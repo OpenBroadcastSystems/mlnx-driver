@@ -34,19 +34,6 @@
 %global POWERKVM %(if (grep -qiE "powerkvm" /etc/issue /etc/*release* 2>/dev/null); then echo -n '1'; else echo -n '0'; fi)
 %global BLUENIX %(if (grep -qiE "Bluenix" /etc/issue /etc/*release* 2>/dev/null); then echo -n '1'; else echo -n '0'; fi)
 %global XENSERVER65 %(if (grep -qiE "XenServer.*6\.5" /etc/issue /etc/*release* 2>/dev/null); then echo -n '1'; else echo -n '0'; fi)
-# Force python3 on RHEL8, fedora3x, SLES15 and similar:
-%global RHEL8 0%{?rhel} >= 8
-%global FEDORA3X 0%{?fedora} >= 30
-%global SLES15 0%{?suse_version} >= 1500
-%global PYTHON3 %{RHEL8} || %{FEDORA3X} || %{SLES15}
-
-# Workaround: To be removed when mlnx_tune has python3 support:
-# mlnx_tune is a python2 script. Avoid generating dependencies
-# from it in some distributions to avoid dragging in a python2
-# dependency
-%if %{PYTHON3}
-%global __requires_exclude_from mlnx_tune
-%endif
 
 %global IS_RHEL_VENDOR "%{_vendor}" == "redhat" || ("%{_vendor}" == "bclinux") || ("%{_vendor}" == "openEuler")
 
@@ -87,17 +74,9 @@
 %endif
 
 %{!?_name: %global _name mlnx-en}
-%{!?_version: %global _version 5.3}
-%{!?_release: %global _release 1.0.0.0.g19d4878}
+%{!?_version: %global _version 5.4}
+%{!?_release: %global _release 1.0.3.0.g3952e7b}
 %global _kmp_rel %{_release}%{?_kmp_build_num}%{?_dist}
-
-%if %{PYTHON3}
-%global mlnx_python_env    export MLNX_PYTHON_EXECUTABLE=%{_bindir}/python3
-%global mlnx_python        python3
-%else
-%global mlnx_python_env    :
-%global mlnx_python        python
-%endif
 
 Name: %{_name}
 Group: System Environment/Kernel
@@ -116,7 +95,7 @@ BuildRoot: %{?build_root:%{build_root}}%{!?build_root:/var/tmp/MLNX_EN}
 Summary: mlnx-en kernel module(s)
 %description
 ConnectX Ehternet device driver
-The driver sources are located at: http://www.mellanox.com/downloads/Drivers/mlnx-en-5.3-1.0.0.tgz
+The driver sources are located at: http://www.mellanox.com/downloads/Drivers/mlnx-en-5.4-1.0.3.tgz
 
 %package doc
 Summary: Documentation for the Mellanox Ethernet Driver for Linux
@@ -124,7 +103,7 @@ Group: System/Kernel
 
 %description doc
 Documentation for the Mellanox Ethernet Driver for Linux
-The driver sources are located at: http://www.mellanox.com/downloads/Drivers/mlnx-en-5.3-1.0.0.tgz
+The driver sources are located at: http://www.mellanox.com/downloads/Drivers/mlnx-en-5.4-1.0.3.tgz
 
 %package sources
 Summary: Sources for the Mellanox Ethernet Driver for Linux
@@ -132,22 +111,23 @@ Group: System Environment/Libraries
 
 %description sources
 Sources for the Mellanox Ethernet Driver for Linux
-The driver sources are located at: http://www.mellanox.com/downloads/Drivers/mlnx-en-5.3-1.0.0.tgz
+The driver sources are located at: http://www.mellanox.com/downloads/Drivers/mlnx-en-5.4-1.0.3.tgz
 
 %package utils
 Summary: Utilities for the Mellanox Ethernet Driver for Linux
 Group: System Environment/Libraries
+Requires: mlnx-tools >= 5.2.0
 
 %description utils
 Utilities for the Mellanox Ethernet Driver for Linux
-The driver sources are located at: http://www.mellanox.com/downloads/Drivers/mlnx-en-5.3-1.0.0.tgz
+The driver sources are located at: http://www.mellanox.com/downloads/Drivers/mlnx-en-5.4-1.0.3.tgz
 
 %package KMP
 Summary: mlnx-en kernel module(s)
 Group: System/Kernel
 %description KMP
 mlnx-en kernel module(s)
-The driver sources are located at: http://www.mellanox.com/downloads/Drivers/mlnx-en-5.3-1.0.0.tgz
+The driver sources are located at: http://www.mellanox.com/downloads/Drivers/mlnx-en-5.4-1.0.3.tgz
 
 # build KMP rpms?
 %if "%{KMP}" == "1"
@@ -174,7 +154,7 @@ Group: System Environment/Base
 Summary: Ethernet NIC Driver
 %description -n mlnx_en
 ConnectX Ehternet device driver
-The driver sources are located at: http://www.mellanox.com/downloads/Drivers/mlnx-en-5.3-1.0.0.tgz
+The driver sources are located at: http://www.mellanox.com/downloads/Drivers/mlnx-en-5.4-1.0.3.tgz
 %endif #end if "%{KMP}" == "1"
 
 #
@@ -216,11 +196,6 @@ The driver sources are located at: http://www.mellanox.com/downloads/Drivers/mln
 %global __find_requires %{nil}
 %endif
 
-%if "%{_vendor}" == "wrs" || "%{_vendor}" == "bluenix"
-%global __python_provides %{nil}
-%global __python_requires %{nil}
-%endif
-
 # set modules dir
 %if %{IS_RHEL_VENDOR}
 %if 0%{?fedora}
@@ -241,15 +216,11 @@ The driver sources are located at: http://www.mellanox.com/downloads/Drivers/mln
 set -- *
 mkdir source
 mv "$@" source/
-%if %{PYTHON3}
-sed -s -i -e '1s|python\>|python3|' `grep -rl '^#!.*python' source/ofed_scripts`
-%endif
 mkdir obj
 
 %build
 rm -rf %{buildroot}
 export EXTRA_CFLAGS='-DVERSION=\"%version\"'
-%{mlnx_python_env}
 for flavor in %{flavors_to_build}; do
 	rm -rf obj/$flavor
 	cp -r source obj/$flavor
@@ -272,14 +243,9 @@ for flavor in %{flavors_to_build}; do
 	cd -
 done
 
-cd source/ofed_scripts/utils
-%{mlnx_python} setup.py build
-cd -
-
 %install
 export INSTALL_MOD_PATH=%{buildroot}
 export INSTALL_MOD_DIR=%{install_mod_dir}
-%{mlnx_python_env}
 for flavor in %{flavors_to_build}; do
 	cd $PWD/obj/$flavor
 	export KSRC=%{kernel_source $flavor}
@@ -308,32 +274,12 @@ done
 %endif
 %endif
 
-install -D -m 755 source/ofed_scripts/common_irq_affinity.sh %{buildroot}/%{_sbindir}/common_irq_affinity.sh
-install -D -m 755 source/ofed_scripts/set_irq_affinity.sh %{buildroot}/%{_sbindir}/set_irq_affinity.sh
-install -D -m 755 source/ofed_scripts/show_irq_affinity.sh %{buildroot}/%{_sbindir}/show_irq_affinity.sh
-install -D -m 755 source/ofed_scripts/show_irq_affinity_hints.sh %{buildroot}/%{_sbindir}/show_irq_affinity_hints.sh
-install -D -m 755 source/ofed_scripts/set_irq_affinity_bynode.sh %{buildroot}/%{_sbindir}/set_irq_affinity_bynode.sh
-install -D -m 755 source/ofed_scripts/set_irq_affinity_cpulist.sh %{buildroot}/%{_sbindir}/set_irq_affinity_cpulist.sh
-install -D -m 755 source/ofed_scripts/sysctl_perf_tuning %{buildroot}/sbin/sysctl_perf_tuning
-install -D -m 755 source/ofed_scripts/mlnx_bf_configure %{buildroot}/sbin/mlnx_bf_configure
-install -D -m 755 source/ofed_scripts/mlnx_bf_configure_ct %{buildroot}/sbin/mlnx_bf_configure_ct
-install -D -m 755 source/ofed_scripts/mlnx-sf %{buildroot}/sbin/mlnx-sf
-install -D -m 755 source/ofed_scripts/mlnx_bf_udev %{buildroot}/lib/udev/mlnx_bf_udev
 install -D -m 644 source/scripts/mlnx-en.conf %{buildroot}/etc/mlnx-en.conf
 install -D -m 755 source/scripts/mlnx-en.d %{buildroot}/etc/init.d/mlnx-en.d
 install -D -m 644 source/ofed_scripts/mlnx-bf.conf   %{buildroot}/etc/modprobe.d/mlnx-bf.conf
 
 mkdir -p %{buildroot}/%{_prefix}/src
 cp -r source %{buildroot}/%{_prefix}/src/%{name}-%{version}
-
-touch ofed-files
-cd source/ofed_scripts/utils
-%{mlnx_python} setup.py install -O1 --root=%{buildroot} --record ../../../ofed-files
-cd -
-
-if [[ "$(ls %{buildroot}/%{_bindir}/tc_wrap.py* 2>/dev/null)" != "" ]]; then
-	echo '%{_bindir}/tc_wrap.py*' >> ofed-files
-fi
 
 %if "%{WITH_SYSTEMD}" == "1"
 install -D -m 644 source/scripts/mlnx-en.d.service %{buildroot}/%{_unitdir}/mlnx-en.d.service
@@ -408,8 +354,9 @@ fi
 
 %post -n mlnx-en-utils
 is_euler=`grep 'NAME=".*Euler' /etc/os-release 2>/dev/null || :`
+is_kylin=`grep 'NAME=".*Kylin' /etc/os-release 2>/dev/null || :`
 if [ $1 -eq 1 ]; then # 1 : This package is being installed
-    if [[ -f /etc/redhat-release || -f /etc/rocks-release || "$is_euler" != '' ]]; then
+    if [[ -f /etc/redhat-release || -f /etc/rocks-release || "$is_euler" != '' || "$is_kylin" != '' ]]; then
         /sbin/chkconfig mlnx-en.d off >/dev/null 2>&1 || true
         /usr/bin/systemctl disable mlnx-en.d >/dev/null 2>&1 || true
         /sbin/chkconfig --del mlnx-en.d >/dev/null 2>&1 || true
@@ -453,11 +400,12 @@ fi # 1 : closed
 
 %preun -n mlnx-en-utils
 is_euler=`grep 'NAME=".*Euler' /etc/os-release 2>/dev/null || :`
+is_kylin=`grep 'NAME=".*Kylin' /etc/os-release 2>/dev/null || :`
 if [ $1 = 0 ]; then  # 1 : Erase, not upgrade
     /sbin/chkconfig mlnx-en.d off >/dev/null 2>&1 || true
     /usr/bin/systemctl disable mlnx-en.d >/dev/null 2>&1 || true
 
-    if [[ -f /etc/redhat-release || -f /etc/rocks-release || "$is_euler" != '' ]]; then
+    if [[ -f /etc/redhat-release || -f /etc/rocks-release || "$is_euler" != '' || "$is_kylin" != '' ]]; then
         /sbin/chkconfig --del mlnx-en.d  >/dev/null 2>&1 || true
     fi
     if [ -f /etc/SuSE-release ] || [ -f /etc/SUSE-brand ]; then
@@ -501,12 +449,9 @@ rm -rf %{buildroot}
 %defattr(-,root,root,-)
 %{_prefix}/src/%{name}-%{version}
 
-%files utils -f ofed-files
+%files utils
 %defattr(-,root,root,-)
 %config(noreplace) /etc/modprobe.d/mlnx-bf.conf
-%{_sbindir}/*
-/sbin/*
-/lib/udev/mlnx_bf_udev
 %config(noreplace) /etc/mlnx-en.conf
 /etc/init.d/mlnx-en.d
 %if "%{WITH_SYSTEMD}" == "1"

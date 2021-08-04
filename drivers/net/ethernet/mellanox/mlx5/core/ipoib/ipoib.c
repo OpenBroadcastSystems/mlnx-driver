@@ -41,6 +41,7 @@
 static int mlx5i_open(struct net_device *netdev);
 static int mlx5i_close(struct net_device *netdev);
 static int mlx5i_change_mtu(struct net_device *netdev, int new_mtu);
+static const struct mlx5e_profile *mlx5_get_profile(struct mlx5_core_dev *mdev);
 
 static const struct net_device_ops mlx5i_netdev_ops = {
 	.ndo_open                = mlx5i_open,
@@ -82,7 +83,7 @@ static void mlx5i_build_nic_params(struct mlx5_core_dev *mdev,
 	params->lro_en = true;
 	MLX5E_SET_PFLAG(params, MLX5E_PFLAG_HWLRO, false);
 #else
-       params->lro_en = false;
+	params->lro_en = false;
 #endif
 	params->hard_mtu = MLX5_IB_GRH_BYTES + MLX5_IPOIB_HARD_LEN;
 	params->tunneled_offload_en = false;
@@ -110,10 +111,11 @@ int mlx5i_init(struct mlx5_core_dev *mdev, struct net_device *netdev)
 	u16 max_mtu;
 #endif
 
-	err = mlx5e_netdev_init(netdev, priv, mdev);
+	err = mlx5e_netdev_init(netdev, priv->profile, priv, mdev);
 	if (err)
 		return err;
 
+	netif_carrier_off(netdev);
 	mlx5e_set_netdev_mtu_boundaries(priv);
 #ifdef HAVE_NET_DEVICE_MIN_MAX_MTU
 	netdev->mtu = netdev->max_mtu;
@@ -513,6 +515,11 @@ static unsigned int mlx5i_stats_grps_num(struct mlx5e_priv *priv)
 	return ARRAY_SIZE(mlx5i_stats_grps);
 }
 
+int mlx5i_max_nch(struct mlx5_core_dev *mdev)
+{
+	return mlx5e_get_max_num_channels(mdev);
+}
+
 static const struct mlx5e_profile mlx5i_nic_profile = {
 	.init		   = mlx5i_init,
 	.cleanup	   = mlx5i_cleanup,
@@ -527,6 +534,7 @@ static const struct mlx5e_profile mlx5i_nic_profile = {
 	.update_carrier    = NULL, /* no HW update in IB link */
 	.rx_handlers       = &mlx5i_rx_handlers,
 	.max_tc		   = MLX5I_MAX_NUM_TC,
+	.max_nch	   = mlx5i_max_nch,
 	.rq_groups	   = MLX5E_NUM_RQ_GROUPS(REGULAR),
 	.stats_grps        = mlx5i_stats_grps,
 	.stats_grps_num    = mlx5i_stats_grps_num,
@@ -780,7 +788,7 @@ static void mlx5_rdma_netdev_free(struct net_device *netdev)
 
 static bool mlx5_is_sub_interface(struct mlx5_core_dev *mdev)
 {
-	return mdev->mlx5e_res.pdn != 0;
+	return mdev->mlx5e_res.hw_objs.pdn != 0;
 }
 
 static const struct mlx5e_profile *mlx5_get_profile(struct mlx5_core_dev *mdev)

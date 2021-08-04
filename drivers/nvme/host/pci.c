@@ -646,7 +646,6 @@ static int nvme_admin_init_request(void *data, struct request *req,
 	return 0;
 }
 #endif
-
 #if defined(HAVE_BLK_MQ_OPS_MAP_QUEUES) && \
 	(defined(HAVE_PCI_IRQ_GET_AFFINITY) || \
 	defined(HAVE_BLK_MQ_PCI_MAP_QUEUES_3_ARGS))
@@ -1460,7 +1459,6 @@ static int __nvme_poll_irqdisable(struct nvme_queue *nvmeq, unsigned int tag)
 	return found;
 }
 #endif
-
 #ifdef HAVE_BLK_MQ_OPS_POLL
 #ifdef HAVE_BLK_MQ_OPS_POLL_1_ARG
 static int nvme_poll(struct blk_mq_hw_ctx *hctx)
@@ -1787,11 +1785,13 @@ static enum blk_eh_timer_return nvme_timeout(struct request *req, bool reserved)
 		atomic_inc(&dev->ctrl.abort_limit);
 		return BLK_EH_RESET_TIMER;
 	}
-
 	abort_req->timeout = ADMIN_TIMEOUT;
 	abort_req->end_io_data = NULL;
+#ifdef HAVE_BLK_EXECUTE_RQ_NOWAIT_5_PARAM
 	blk_execute_rq_nowait(abort_req->q, NULL, abort_req, 0, abort_endio);
-
+#else
+	blk_execute_rq_nowait(NULL, abort_req, 0, abort_endio);
+#endif
 	/*
 	 * The aborted req will be completed on receiving the abort req.
 	 * We enable the timer again. If hit twice, it'll cause a device reset,
@@ -2910,14 +2910,18 @@ static int nvme_delete_queue(struct nvme_queue *nvmeq, u8 opcode)
 
 	req->timeout = ADMIN_TIMEOUT;
 	req->end_io_data = nvmeq;
-
 	init_completion(&nvmeq->delete_done);
+#ifdef HAVE_BLK_EXECUTE_RQ_NOWAIT_5_PARAM
 	blk_execute_rq_nowait(q, NULL, req, false,
+#else
+	blk_execute_rq_nowait(NULL, req, false,
+#endif
 			opcode == nvme_admin_delete_cq ?
 				nvme_del_cq_end : nvme_del_queue_end);
+
+
 	return 0;
 }
-
 static bool __nvme_disable_io_queues(struct nvme_dev *dev, u8 opcode)
 {
 	int nr_queues = dev->online_queues - 1, sent = 0;

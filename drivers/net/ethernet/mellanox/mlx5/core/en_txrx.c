@@ -114,6 +114,7 @@ static bool mlx5e_napi_xsk_post(struct mlx5e_xdpsq *xsksq, struct mlx5e_rq *xskr
 					   mlx5e_post_rx_wqes,
 					   xskrq);
 	busy_xsk |= mlx5e_xsk_update_rx_wakeup(xskrq, xsk_rx_alloc_err);
+
 #else
 	bool busy_xsk = false;
 
@@ -254,7 +255,7 @@ int mlx5e_napi_poll(struct napi_struct *napi, int budget)
 #ifdef HAVE_XDP_REDIRECT
 	mlx5e_cq_arm(&c->xdpsq.cq);
 #endif
- 
+
 #ifdef HAVE_XSK_SUPPORT
 	if (xsk_open) {
 		mlx5e_rx_dim_cq_rearm(c->priv, xskrq);

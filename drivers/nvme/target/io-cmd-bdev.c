@@ -203,8 +203,13 @@ static int nvmet_bdev_alloc_bip(struct nvmet_req *req, struct bio *bio,
 		return -ENODEV;
 	}
 
+#ifdef HAVE_BIO_MAX_SEGS
+	bip = bio_integrity_alloc(bio, GFP_NOIO,
+		bio_max_segs(req->metadata_sg_cnt));
+#else
 	bip = bio_integrity_alloc(bio, GFP_NOIO,
 		min_t(unsigned int, req->metadata_sg_cnt, BIO_MAX_PAGES));
+#endif
 	if (IS_ERR(bip)) {
 		pr_err("Unable to allocate bio_integrity_payload\n");
 		return PTR_ERR(bip);
@@ -244,7 +249,11 @@ static int nvmet_bdev_alloc_bip(struct nvmet_req *req, struct bio *bio,
 
 static void nvmet_bdev_execute_rw(struct nvmet_req *req)
 {
+#ifdef HAVE_BIO_MAX_SEGS
+	unsigned int sg_cnt = req->sg_cnt;
+#else
 	int sg_cnt = req->sg_cnt;
+#endif
 	struct bio *bio;
 	struct scatterlist *sg;
 	struct blk_plug plug;
@@ -308,9 +317,13 @@ static void nvmet_bdev_execute_rw(struct nvmet_req *req)
 		bio->bi_max_vecs = ARRAY_SIZE(req->inline_bvec);
 #endif
 	} else {
+#ifdef HAVE_BIO_MAX_SEGS
+		bio = bio_alloc(GFP_KERNEL, bio_max_segs(sg_cnt));
+#else
 		bio = bio_alloc(GFP_KERNEL, min(sg_cnt, BIO_MAX_PAGES));
+#endif
 	}
-#ifdef HAVE_BIO_BI_DISK
+#if defined HAVE_BIO_BI_DISK || defined HAVE_ENUM_BIO_REMAPPED
 	bio_set_dev(bio, req->ns->bdev);
 #else
 	bio->bi_bdev = req->ns->bdev;
@@ -351,8 +364,12 @@ static void nvmet_bdev_execute_rw(struct nvmet_req *req)
 				}
 			}
 
+#ifdef HAVE_BIO_MAX_SEGS
+			bio = bio_alloc(GFP_KERNEL, bio_max_segs(sg_cnt));
+#else
 			bio = bio_alloc(GFP_KERNEL, min(sg_cnt, BIO_MAX_PAGES));
-#ifdef HAVE_BIO_BI_DISK
+#endif
+#if defined HAVE_BIO_BI_DISK || defined HAVE_ENUM_BIO_REMAPPED
 			bio_set_dev(bio, req->ns->bdev);
 #else
 			bio->bi_bdev = req->ns->bdev;
@@ -410,7 +427,7 @@ static void nvmet_bdev_execute_flush(struct nvmet_req *req)
 	bio->bi_io_vec = req->inline_bvec;
 	bio->bi_max_vecs = ARRAY_SIZE(req->inline_bvec);
 #endif
-#ifdef HAVE_BIO_BI_DISK
+#if defined HAVE_BIO_BI_DISK || defined HAVE_ENUM_BIO_REMAPPED
 	bio_set_dev(bio, req->ns->bdev);
 #else
 	bio->bi_bdev = req->ns->bdev;
@@ -432,10 +449,14 @@ static void nvmet_bdev_execute_flush(struct nvmet_req *req)
 
 u16 nvmet_bdev_flush(struct nvmet_req *req)
 {
+#ifdef HAVE_BLKDEV_ISSUE_FLUSH_1_PARAM
+	if (blkdev_issue_flush(req->ns->bdev))
+#else
 #ifdef HAVE_BLKDEV_ISSUE_FLUSH_2_PARAM
 	if (blkdev_issue_flush(req->ns->bdev, GFP_KERNEL))
 #else
 	if (blkdev_issue_flush(req->ns->bdev, GFP_KERNEL, NULL))
+#endif
 #endif
 		return NVME_SC_INTERNAL | NVME_SC_DNR;
 	return 0;

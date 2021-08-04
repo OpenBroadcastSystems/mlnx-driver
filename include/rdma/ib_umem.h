@@ -6,6 +6,8 @@
 #ifndef IB_UMEM_H
 #define IB_UMEM_H
 
+#include "../../compat/config.h"
+
 #include <linux/list.h>
 #include <linux/scatterlist.h>
 #include <linux/workqueue.h>

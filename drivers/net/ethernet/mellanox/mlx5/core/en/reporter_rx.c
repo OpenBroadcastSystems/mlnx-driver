@@ -4,6 +4,7 @@
 #include "health.h"
 #include "params.h"
 #include "txrx.h"
+#include "devlink.h"
 
 #ifdef HAVE_DEVLINK_HEALTH_REPORT_SUPPORT
 static int mlx5e_query_rq_state(struct mlx5_core_dev *dev, u32 rqn, u8 *state)
@@ -643,9 +644,13 @@ void mlx5e_reporter_rx_create(struct mlx5e_priv *priv)
 #ifndef HAVE_DEVLINK_PORT_HEALTH_REPORTER_CREATE
 	struct devlink *devlink = priv_to_devlink(priv->mdev);
 #endif
-	struct devlink_health_reporter *reporter;
 #ifdef HAVE_DEVLINK_PORT_HEALTH_REPORTER_CREATE 
-	reporter = devlink_port_health_reporter_create(&priv->dl_port, &mlx5_rx_reporter_ops,
+	struct devlink_port *dl_port = mlx5e_devlink_get_dl_port(priv);
+#endif
+	struct devlink_health_reporter *reporter;
+
+#ifdef HAVE_DEVLINK_PORT_HEALTH_REPORTER_CREATE 
+	reporter = devlink_port_health_reporter_create(dl_port, &mlx5_rx_reporter_ops,
 						       MLX5E_REPORTER_RX_GRACEFUL_PERIOD, priv);
 #else
 	reporter = devlink_health_reporter_create(devlink,

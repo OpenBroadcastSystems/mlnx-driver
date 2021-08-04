@@ -758,7 +758,7 @@ m4_if([$1], [v7],
 AC_SUBST([am__tar])
 AC_SUBST([am__untar])
 ])
-m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_4769_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:5: -1- AC_DEFUN([LB_CHECK_FILE], [AS_VAR_PUSHDEF([lb_File], [lb_cv_file_$1])dnl
+m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_26542_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:5: -1- AC_DEFUN([LB_CHECK_FILE], [AS_VAR_PUSHDEF([lb_File], [lb_cv_file_$1])dnl
 AC_CACHE_CHECK([for $1], lb_File,
 [if test -r "$1"; then
     AS_VAR_SET(lb_File, yes)
@@ -768,17 +768,17 @@ fi])
 AS_IF([test AS_VAR_GET(lb_File) = yes], [$2], [$3])[]dnl
 AS_VAR_POPDEF([lb_File])dnl
 ])
-m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_4769_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:21: -1- AC_DEFUN([SET_XEN_INCLUDES], [
+m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_26542_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:21: -1- AC_DEFUN([SET_XEN_INCLUDES], [
 XEN_INCLUDES=
 LB_LINUX_CONFIG([XEN],[XEN_INCLUDES="-I$LINUX/arch/x86/include/mach-xen"],[])
 LB_LINUX_CONFIG_VALUE([XEN_INTERFACE_VERSION],[XEN_INCLUDES="$XEN_INCLUDES -D__XEN_INTERFACE_VERSION__=$res"],[XEN_INCLUDES="$XEN_INCLUDES -D__XEN_INTERFACE_VERSION__=$res"])
 ])
-m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_4769_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:33: -1- AC_DEFUN([LB_LINUX_VERSION], [
+m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_26542_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:33: -1- AC_DEFUN([LB_LINUX_VERSION], [
 KMODEXT=".ko"
 AC_SUBST(KMODEXT)
 
 ])
-m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_4769_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:45: -1- AC_DEFUN([LB_LINUX_RELEASE], [
+m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_26542_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:45: -1- AC_DEFUN([LB_LINUX_RELEASE], [
 LINUXRELEASE=$(LB_LINUX_MAKE_OUTPUT([kernelrelease]))
 if test x$LINUXRELEASE = x ; then
 	AC_MSG_RESULT([unknown])
@@ -828,7 +828,7 @@ LB_LINUX_TRY_COMPILE([
 LB_LINUX_CONFIG([SUSE_KERNEL],[SUSE_KERNEL="yes"],[])
 
 ])
-m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_4769_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:98: -1- AC_DEFUN([LB_ARG_REPLACE_PATH], [
+m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_26542_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:98: -1- AC_DEFUN([LB_ARG_REPLACE_PATH], [
 	new_configure_args=
 	eval "set x $ac_configure_args"
 	shift
@@ -847,14 +847,14 @@ m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_
 	done
 	ac_configure_args=$new_configure_args
 ])
-m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_4769_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:119: -1- AC_DEFUN([__LB_ARG_CANON_PATH], [
+m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_26542_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:119: -1- AC_DEFUN([__LB_ARG_CANON_PATH], [
 	[$3]=$(readlink -f $with_$2)
 	LB_ARG_REPLACE_PATH([$1], $[$3])
 ])
-m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_4769_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:126: -1- AC_DEFUN([LB_ARG_CANON_PATH], [
+m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_26542_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:126: -1- AC_DEFUN([LB_ARG_CANON_PATH], [
 	__LB_ARG_CANON_PATH([$1], m4_translit([$1], [-.], [__]), [$2])
 ])
-m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_4769_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:136: -1- AC_DEFUN([LB_LINUX_PATH], [# prep some default values
+m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_26542_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:136: -1- AC_DEFUN([LB_LINUX_PATH], [# prep some default values
 for DEFAULT_LINUX in /lib/modules/$(uname -r)/{source,build} /usr/src/linux; do
 	if readlink -q -e $DEFAULT_LINUX; then
 		break
@@ -978,7 +978,7 @@ LB_LINUX_TRY_COMPILE([],[],[
 
 LB_LINUX_RELEASE
 ])
-m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_4769_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:265: -1- AC_DEFUN([LB_LINUX_SYMVERFILE], [AC_MSG_CHECKING([name of module symbol version file])
+m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_26542_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:265: -1- AC_DEFUN([LB_LINUX_SYMVERFILE], [AC_MSG_CHECKING([name of module symbol version file])
 	if grep -q Modules.symvers $LINUX/scripts/Makefile.modpost ; then
 		SYMVERFILE=Modules.symvers
 	else
@@ -987,7 +987,7 @@ m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_
 	AC_MSG_RESULT($SYMVERFILE)
 	AC_SUBST(SYMVERFILE)
 ])
-m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_4769_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:281: -1- AC_DEFUN([LB_LINUX_CROSS], [AC_MSG_CHECKING([for cross compilation])
+m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_26542_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:281: -1- AC_DEFUN([LB_LINUX_CROSS], [AC_MSG_CHECKING([for cross compilation])
 CROSS_VARS=
 case $target_vendor in
 	# The K1OM architecture is an extension of the x86 architecture.
@@ -1012,11 +1012,11 @@ case $target_vendor in
 esac
 AC_SUBST(CROSS_VARS)
 ])
-m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_4769_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:334: -1- AC_DEFUN([LB_LINUX_MAKE_OUTPUT], [
+m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_26542_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:334: -1- AC_DEFUN([LB_LINUX_MAKE_OUTPUT], [
 MAKE=${MAKE:-make}
 $MAKE -s M=$PWD -C $LINUX_OBJ $1
 ])
-m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_4769_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:345: -1- AC_DEFUN([LB_LINUX_COMPILE_IFELSE], [m4_ifvaln([$1], [AC_LANG_CONFTEST([$1])])dnl
+m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_26542_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:345: -1- AC_DEFUN([LB_LINUX_COMPILE_IFELSE], [m4_ifvaln([$1], [AC_LANG_CONFTEST([$1])])dnl
 MAKE=${MAKE:-make}
 rm -f build/conftest.o build/conftest.mod.c build/conftest.ko build/output.log
 AS_IF([AC_TRY_COMMAND(cp conftest.c build && env $CROSS_VARS $MAKE -d [$2] ${LD:+"LD=$CROSS_COMPILE$LD"} CC="$CROSS_COMPILE$CC" -f $PWD/build/Makefile MLNX_LINUX_CONFIG=$LINUX_CONFIG LINUXINCLUDE="-include $AUTOCONF_HDIR/autoconf.h $XEN_INCLUDES $EXTRA_MLNX_INCLUDE -I$LINUX/arch/$SRCARCH/include -Iarch/$SRCARCH/include/generated -Iinclude -I$LINUX/arch/$SRCARCH/include/uapi -Iarch/$SRCARCH/include/generated/uapi -I$LINUX/include -I$LINUX/include/uapi -Iinclude/generated/uapi  -I$LINUX/arch/$SRCARCH/include -Iarch/$SRCARCH/include/generated -I$LINUX/arch/$SRCARCH/include -I$LINUX/arch/$SRCARCH/include/generated -I$LINUX_OBJ/include -I$LINUX/include -I$LINUX_OBJ/include2 $CONFIG_INCLUDE_FLAG" -o tmp_include_depends -o scripts -o include/config/MARKER -C $LINUX_OBJ EXTRA_CFLAGS="-Werror-implicit-function-declaration -Wno-unused-variable -Wno-uninitialized $EXTRA_KCFLAGS" $CROSS_VARS M=$PWD/build >/dev/null 2>build/output.log; [[[ $? -ne 0 ]]] && cat build/output.log 1>&2 && false || config/warning_filter.sh build/output.log) >/dev/null && AC_TRY_COMMAND([$3])],
@@ -1025,7 +1025,7 @@ AS_IF([AC_TRY_COMMAND(cp conftest.c build && env $CROSS_VARS $MAKE -d [$2] ${LD:
 m4_ifvaln([$5],[$5])dnl])
 rm -f build/conftest.o build/conftest.mod.c build/conftest.mod.o build/conftest.ko m4_ifval([$1], [build/conftest.c conftest.c])[]dnl
 ])
-m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_4769_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:361: -1- AC_DEFUN([LB_LINUX_ARCH], [AC_MSG_CHECKING([Linux kernel architecture])
+m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_26542_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:361: -1- AC_DEFUN([LB_LINUX_ARCH], [AC_MSG_CHECKING([Linux kernel architecture])
           AS_IF([rm -f $PWD/build/arch
                  make -s --no-print-directory echoarch -f $PWD/build/Makefile \
                      MLNX_LINUX_CONFIG=$LINUX_CONFIG -C $LINUX $CROSS_VARS  \
@@ -1033,12 +1033,12 @@ m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_
                 [AC_MSG_RESULT([$LINUX_ARCH])],
                 [AC_MSG_ERROR([Could not determine the kernel architecture.])])
           rm -f build/arch])
-m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_4769_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:376: -1- AC_DEFUN([LB_LINUX_TRY_COMPILE], [LB_LINUX_COMPILE_IFELSE(
+m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_26542_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:376: -1- AC_DEFUN([LB_LINUX_TRY_COMPILE], [LB_LINUX_COMPILE_IFELSE(
 	[AC_LANG_SOURCE([LB_LANG_PROGRAM([[$1]], [[$2]])])],
 	[modules],
 	[test -s build/conftest.o],
 	[$3], [$4])])
-m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_4769_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:388: -1- AC_DEFUN([LB_LINUX_CONFIG], [
+m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_26542_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:388: -1- AC_DEFUN([LB_LINUX_CONFIG], [
 	AC_MSG_CHECKING([if Linux was built with CONFIG_$1])
 	LB_LINUX_TRY_COMPILE([
 		#include <$AUTOCONF_HDIR/autoconf.h>
@@ -1054,7 +1054,7 @@ m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_
 		$3
 	])
 ])
-m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_4769_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:410: -1- AC_DEFUN([LB_LINUX_CONFIG_IM], [
+m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_26542_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:410: -1- AC_DEFUN([LB_LINUX_CONFIG_IM], [
 	AC_MSG_CHECKING([if Linux was built with CONFIG_$1 in or as module])
 	LB_LINUX_TRY_COMPILE([
 		#include <$AUTOCONF_HDIR/autoconf.h>
@@ -1070,12 +1070,12 @@ m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_
 		$3
 	])
 ])
-m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_4769_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:432: -1- AC_DEFUN([LB_LINUX_TRY_MAKE], [LB_LINUX_COMPILE_IFELSE(
+m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_26542_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:432: -1- AC_DEFUN([LB_LINUX_TRY_MAKE], [LB_LINUX_COMPILE_IFELSE(
 		[AC_LANG_SOURCE([LB_LANG_PROGRAM([[$1]], [[$2]])])],
 		[$3], [$4], [$5], [$6]
 	)
 ])
-m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_4769_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:442: -1- AC_DEFUN([LB_CONFIG_COMPAT_RDMA], [AC_MSG_CHECKING([whether to use Compat RDMA])
+m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_26542_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:442: -1- AC_DEFUN([LB_CONFIG_COMPAT_RDMA], [AC_MSG_CHECKING([whether to use Compat RDMA])
 # set default
 AC_ARG_WITH([o2ib],
 	AC_HELP_STRING([--with-o2ib=path],
@@ -1120,7 +1120,7 @@ else
 	fi
 fi
 ])
-m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_4769_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:495: -1- AC_DEFUN([LB_CONFIG_OFED_BACKPORTS], [AC_MSG_CHECKING([whether to use any OFED backport headers])
+m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_26542_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:495: -1- AC_DEFUN([LB_CONFIG_OFED_BACKPORTS], [AC_MSG_CHECKING([whether to use any OFED backport headers])
 if test $ENABLEO2IB -eq 0; then
 	AC_MSG_RESULT([no])
 else
@@ -1150,7 +1150,7 @@ else
 	fi
 fi
 ])
-m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_4769_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:530: -1- AC_DEFUN([LC_MODULE_LOADING], [AC_MSG_CHECKING([if kernel module loading is possible])
+m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_26542_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:530: -1- AC_DEFUN([LC_MODULE_LOADING], [AC_MSG_CHECKING([if kernel module loading is possible])
 LB_LINUX_TRY_MAKE([
 	#include <linux/kmod.h>
 ],[
@@ -1174,7 +1174,7 @@ LB_LINUX_TRY_MAKE([
 	AC_MSG_WARN([])
 ])
 ])
-m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_4769_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:561: -1- AC_DEFUN([LB_PROG_LINUX], [LB_LINUX_PATH
+m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_26542_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:561: -1- AC_DEFUN([LB_PROG_LINUX], [LB_LINUX_PATH
 LB_LINUX_ARCH
 LB_LINUX_SYMVERFILE
 
@@ -1199,7 +1199,7 @@ LB_CONFIG_COMPAT_RDMA
 # the LN_PROG_LINUX checks are done
 LB_CONFIG_OFED_BACKPORTS
 ])
-m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_4769_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:598: -1- AC_DEFUN([LB_CHECK_SYMBOL_EXPORT], [AC_MSG_CHECKING([if Linux was built with symbol $1 exported])
+m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_26542_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:598: -1- AC_DEFUN([LB_CHECK_SYMBOL_EXPORT], [AC_MSG_CHECKING([if Linux was built with symbol $1 exported])
 grep -q -E '[[[:space:]]]$1[[[:space:]]]' $LINUX_OBJ/$SYMVERFILE 2>/dev/null
 rc=$?
 if test $rc -ne 0; then
@@ -1224,7 +1224,7 @@ else
 	$3
 fi
 ])
-m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_4769_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:645: -1- AC_DEFUN([LB_USES_DPKG], [
+m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_26542_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:645: -1- AC_DEFUN([LB_USES_DPKG], [
 AC_MSG_CHECKING([if this distro uses dpkg])
 case `lsb_release -i -s 2>/dev/null` in
         Ubuntu | Debian)
@@ -1237,7 +1237,7 @@ case `lsb_release -i -s 2>/dev/null` in
                 ;;
 esac
 ])
-m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_4769_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:665: -1- AC_DEFUN([LB_PROG_CC], [AC_PROG_RANLIB
+m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_26542_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:665: -1- AC_DEFUN([LB_PROG_CC], [AC_PROG_RANLIB
 AC_CHECK_TOOL(LD, ld, [no])
 AC_CHECK_TOOL(OBJDUMP, objdump, [no])
 AC_CHECK_TOOL(STRIP, strip, [no])
@@ -1256,7 +1256,7 @@ if test $target_cpu == "powerpc64"; then
 	CC="$CC -m64"
 fi
 ])
-m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_4769_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:688: -1- AC_DEFUN([LB_CONDITIONALS], [
+m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_26542_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:688: -1- AC_DEFUN([LB_CONDITIONALS], [
 AM_CONDITIONAL(ARCH_x86, test x$target_cpu = "xx86_64" -o x$target_cpu = "xi686")
 
 AC_OUTPUT
@@ -1271,7 +1271,7 @@ EXTRA_KCFLAGS: $EXTRA_KCFLAGS
 Type 'make' to build kernel modules.
 _ACEOF
 ])
-m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_4769_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:708: -1- AC_DEFUN([SET_BUILD_ARCH], [
+m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_26542_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:708: -1- AC_DEFUN([SET_BUILD_ARCH], [
 AC_MSG_CHECKING([for build ARCH])
 SRCARCH=${ARCH:-$(uname -m)}
 SRCARCH=$(echo $SRCARCH | sed -e s/i.86/x86/ \
@@ -1290,7 +1290,7 @@ fi
 
 AC_MSG_RESULT([ARCH=$ARCH, SRCARCH=$SRCARCH])
 ])
-m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_4769_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:734: -1- AC_DEFUN([LB_LINUX_CONFIG_VALUE], [
+m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_26542_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:734: -1- AC_DEFUN([LB_LINUX_CONFIG_VALUE], [
 	AC_MSG_CHECKING([get value of CONFIG_$1])
 	if (grep -q "^#define CONFIG_$1 " $LINUX_OBJ/include/$AUTOCONF_HDIR/autoconf.h 2>/dev/null); then
 		res=$(grep "^#define CONFIG_$1 " $LINUX_OBJ/include/$AUTOCONF_HDIR/autoconf.h 2>/dev/null | cut -d' ' -f'3')
@@ -1301,7 +1301,7 @@ m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_
 		$3
 	fi
 ])
-m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_4769_daemon/mlnx-en_build/mlnx-en/compat/config/parallel-build.m4:9: -1- AC_DEFUN([MLNX_PARALLEL_INIT_ONCE], [
+m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_26542_daemon/mlnx-en_build/mlnx-en/compat/config/parallel-build.m4:9: -1- AC_DEFUN([MLNX_PARALLEL_INIT_ONCE], [
 if [[ "X${RAN_MLNX_PARALLEL_INIT_ONCE}" != "X1" ]]; then
 	MAX_JOBS=${NJOBS:-1}
 	RAN_MLNX_PARALLEL_INIT_ONCE=1
@@ -1311,11 +1311,11 @@ if [[ "X${RAN_MLNX_PARALLEL_INIT_ONCE}" != "X1" ]]; then
 	declare -i RUNNING_JOBS=0
 fi
 ])
-m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_4769_daemon/mlnx-en_build/mlnx-en/compat/config/parallel-build.m4:71: -1- AC_DEFUN([MLNX_AC_LANG_SOURCE], [_AC_LANG_DISPATCH([$0], _AC_LANG, $@)])
-m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_4769_daemon/mlnx-en_build/mlnx-en/compat/config/parallel-build.m4:78: -1- AC_DEFUN([MLNX_AC_LANG_CONFTEST], [cat >$tmpbuild/conftest.$ac_ext <<_ACEOF
+m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_26542_daemon/mlnx-en_build/mlnx-en/compat/config/parallel-build.m4:71: -1- AC_DEFUN([MLNX_AC_LANG_SOURCE], [_AC_LANG_DISPATCH([$0], _AC_LANG, $@)])
+m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_26542_daemon/mlnx-en_build/mlnx-en/compat/config/parallel-build.m4:78: -1- AC_DEFUN([MLNX_AC_LANG_CONFTEST], [cat >$tmpbuild/conftest.$ac_ext <<_ACEOF
 $1
 _ACEOF])
-m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_4769_daemon/mlnx-en_build/mlnx-en/compat/config/parallel-build.m4:97: -1- AC_DEFUN([MLNX_LB_LINUX_COMPILE_IFELSE], [
+m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_26542_daemon/mlnx-en_build/mlnx-en/compat/config/parallel-build.m4:97: -1- AC_DEFUN([MLNX_LB_LINUX_COMPILE_IFELSE], [
 {
 MAKE=${MAKE:-make}
 tmpbuild=$(/bin/mktemp -d $PWD/build/build_XXXXX)
@@ -1328,12 +1328,12 @@ m4_ifvaln([$5],[$5])dnl])
 /bin/rm -rf $tmpbuild
 }
 ])
-m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_4769_daemon/mlnx-en_build/mlnx-en/compat/config/parallel-build.m4:117: -1- AC_DEFUN([MLNX_LB_LINUX_TRY_COMPILE], [MLNX_LB_LINUX_COMPILE_IFELSE(
+m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_26542_daemon/mlnx-en_build/mlnx-en/compat/config/parallel-build.m4:117: -1- AC_DEFUN([MLNX_LB_LINUX_TRY_COMPILE], [MLNX_LB_LINUX_COMPILE_IFELSE(
 	[MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[$1]], [[$2]])])],
 	[modules],
 	[test -s $tmpbuild/conftest.o],
 	[$3], [$4])])
-m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_4769_daemon/mlnx-en_build/mlnx-en/compat/config/parallel-build.m4:129: -1- AC_DEFUN([MLNX_BG_LB_LINUX_TRY_COMPILE], [
+m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_26542_daemon/mlnx-en_build/mlnx-en/compat/config/parallel-build.m4:129: -1- AC_DEFUN([MLNX_BG_LB_LINUX_TRY_COMPILE], [
 # init stuff
 MLNX_PARALLEL_INIT_ONCE
 
@@ -1357,7 +1357,7 @@ MLNX_LB_LINUX_TRY_COMPILE([$1], [$2], [$3], [$4])
 }&
 fi
 ])
-m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_4769_daemon/mlnx-en_build/mlnx-en/compat/config/rdma.m4:5: -1- AC_DEFUN([BP_CHECK_RHTABLE], [
+m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_26542_daemon/mlnx-en_build/mlnx-en/compat/config/rdma.m4:5: -1- AC_DEFUN([BP_CHECK_RHTABLE], [
 	AC_MSG_CHECKING([if file include/linux/rhashtable-types.h exists])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <linux/rhashtable-types.h>
@@ -1454,7 +1454,7 @@ m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_
 		])
 	])
 ])
-m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_4769_daemon/mlnx-en_build/mlnx-en/compat/config/rdma.m4:105: -1- AC_DEFUN([LINUX_CONFIG_COMPAT], [
+m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_26542_daemon/mlnx-en_build/mlnx-en/compat/config/rdma.m4:105: -1- AC_DEFUN([LINUX_CONFIG_COMPAT], [
 	AC_MSG_CHECKING([if has kvfree])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 	#include <linux/mm.h>
@@ -1882,17 +1882,17 @@ m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_
 		AC_MSG_RESULT(no)
 	])
 
-	AC_MSG_CHECKING([if devlink.h devlink_port_attrs_set get 2 params])
+	AC_MSG_CHECKING([if devlink.h has devlink_port_attrs_pci_sf_set])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <net/devlink.h>
 	],[
-		devlink_port_attrs_set(NULL, NULL);
+		devlink_port_attrs_pci_sf_set(NULL, 0, 0, 0);
 
 		return 0;
 	],[
 		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_DEVLINK_PORT_ATTRS_SET_GET_2_PARAMS, 1,
-			  [devlink.h devlink_port_attrs_set get 2 params])
+		MLNX_AC_DEFINE(HAVE_DEVLINK_PORT_ATTRS_PC_SF_SET, 1,
+			[devlink.h has devlink_port_attrs_pci_sf_set])
 	],[
 		AC_MSG_RESULT(no)
 	])
@@ -1939,6 +1939,21 @@ m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_
 		])
 	])
 
+	AC_MSG_CHECKING([if devlink.h devlink_port_attrs_pci_pf_set get 2 params])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <net/devlink.h>
+	],[
+		devlink_port_attrs_pci_pf_set(NULL, 0);
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_PORT_ATTRS_PCI_PF_SET_GET_2_PARAMS, 1,
+			  [devlink.h devlink_port_attrs_pci_pf_set get 2 params])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
 	AC_MSG_CHECKING([if devlink.h has devlink_fmsg_binary_pair_nest_start])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <net/devlink.h>
@@ -1978,6 +1993,20 @@ m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_
 		AC_MSG_RESULT(yes)
 		MLNX_AC_DEFINE(HAVE_DEVLINK_INFO_VERSION_FIXED_PUT, 1,
 			  [devlink_info_version_fixed_put exist])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if devlink has devlink_port_type_eth_set])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <net/devlink.h>
+	],[
+		devlink_port_type_eth_set(NULL, NULL);
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_PORT_TYPE_ETH_SET, 1,
+			  [devlink_port_type_eth_set exist])
 	],[
 		AC_MSG_RESULT(no)
 	])
@@ -2059,6 +2088,20 @@ m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_
 		AC_MSG_RESULT(no)
 	])
 
+	AC_MSG_CHECKING([if devlink struct devlink_port_new_attrs exist])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <net/devlink.h>
+	],[
+		struct devlink_port_new_attrs i;
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_PORT_NEW_ATTRS_STRUCT, 1,
+			  [devlink struct devlink_port_new_attrs exist])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
 	AC_MSG_CHECKING([if devlink_port_attrs_set has 7 parameters])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <net/devlink.h>
@@ -2129,6 +2172,34 @@ m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_
                 AC_MSG_RESULT(no)
 	])
 
+	AC_MSG_CHECKING([if devlink enum devlink_port_fn_state exist])
+        MLNX_BG_LB_LINUX_TRY_COMPILE([
+                #include <uapi/linux/devlink.h>
+        ],[
+                enum devlink_port_fn_state fn_state;
+                return 0;
+        ],[
+                AC_MSG_RESULT(yes)
+                MLNX_AC_DEFINE(HAVE_DEVLINK_PORT_FN_STATE, 1,
+                          [enum devlink_port_fn_state exist])
+        ],[
+                AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if devlink enum devlink_port_fn_opstate exist])
+        MLNX_BG_LB_LINUX_TRY_COMPILE([
+                #include <uapi/linux/devlink.h>
+        ],[
+                enum devlink_port_fn_opstate fn_opstate;
+                return 0;
+        ],[
+                AC_MSG_RESULT(yes)
+                MLNX_AC_DEFINE(HAVE_DEVLINK_PORT_FN_OPSTATE, 1,
+                          [enum devlink_port_fn_opstate exist])
+        ],[
+                AC_MSG_RESULT(no)
+	])
+
 	AC_MSG_CHECKING([if devlink enum has DEVLINK_PORT_FLAVOUR_VIRTUAL])
         MLNX_BG_LB_LINUX_TRY_COMPILE([
                 #include <uapi/linux/devlink.h>
@@ -2139,6 +2210,20 @@ m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_
                 AC_MSG_RESULT(yes)
                 MLNX_AC_DEFINE(HAVE_DEVLINK_PORT_FLAVOUR_VIRTUAL, 1,
                           [enum DEVLINK_PORT_FLAVOUR_VIRTUAL is defined])
+        ],[
+                AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if devlink enum has DEVLINK_PORT_FLAVOUR_PCI_SF])
+        MLNX_BG_LB_LINUX_TRY_COMPILE([
+                #include <uapi/linux/devlink.h>
+        ],[
+                int i = DEVLINK_PORT_FLAVOUR_PCI_SF;
+                return 0;
+        ],[
+                AC_MSG_RESULT(yes)
+                MLNX_AC_DEFINE(HAVE_DEVLINK_PORT_FLAVOUR_PCI_SF, 1,
+                          [enum DEVLINK_PORT_FLAVOUR_PCI_SF is defined])
         ],[
                 AC_MSG_RESULT(no)
 	])
@@ -2195,6 +2280,30 @@ m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_
 		AC_MSG_RESULT(yes)
 		MLNX_AC_DEFINE(HAVE_DEVLINK_NET, 1,
 			  [devlink_net exist])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if struct devlink_ops has reload has 2 params])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <net/devlink.h>
+
+		static int devlink_reload(struct devlink *devlink,
+					struct netlink_ext_ack *extack)
+		{
+		        return 0;
+		}
+
+        ],[
+                struct devlink_ops dlops = {
+                        .reload = devlink_reload,
+		};
+
+                return 0;
+        ],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_HAS_RELOAD, 1,
+			  [reload is defined])
 	],[
 		AC_MSG_RESULT(no)
 	])
@@ -2279,6 +2388,102 @@ m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_
 		AC_MSG_RESULT(yes)
 		MLNX_AC_DEFINE(HAVE_DEVLINK_HAS_INFO_GET, 1,
 			  [info_get is defined])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if devlink struct devlink_trap exists])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <net/devlink.h>
+	],[
+		struct devlink_trap t;
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_TRAP_SUPPORT, 1,
+			[devlink struct devlink_trap exists])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if devlink has DEVLINK_TRAP_GENERIC_ID_DMAC_FILTER])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <net/devlink.h>
+	],[
+		int n = DEVLINK_TRAP_GENERIC_ID_DMAC_FILTER;
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_TRAP_DMAC_FILTER, 1,
+			[devlink has DEVLINK_TRAP_GENERIC_ID_DMAC_FILTER])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if devlink_ops.trap_action_set has 4 args])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <net/devlink.h>
+
+		static int mlx5_devlink_trap_action_set(struct devlink *devlink,
+							const struct devlink_trap *trap,
+							enum devlink_trap_action action,
+							struct netlink_ext_ack *extack)
+		{
+			return 0;
+		}
+	],[
+		struct devlink_ops dlops = {
+			.trap_action_set = mlx5_devlink_trap_action_set,
+		};
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_TRAP_ACTION_SET_4_ARGS, 1,
+			[devlink_ops.trap_action_set has 4 args])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if devlink_trap_report has 5 args])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <net/devlink.h>
+	],[
+		devlink_trap_report(NULL, NULL, NULL, NULL, NULL);
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_TRAP_REPORT_5_ARGS, 1,
+			[devlink_trap_report has 5 args])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if devlink has DEVLINK_TRAP_GROUP_GENERIC with 2 args])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <net/devlink.h>
+	],[
+		static const struct devlink_trap_group mlx5_trap_groups_arr[] = {
+			DEVLINK_TRAP_GROUP_GENERIC(L2_DROPS, 0),
+		};
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_TRAP_GROUP_GENERIC_2_ARGS, 1,
+			[devlink has DEVLINK_TRAP_GROUP_GENERIC with 2 args])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if devlink has devlink_trap_groups_register])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <net/devlink.h>
+	],[
+		devlink_trap_groups_register(NULL, NULL, 0);
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_TRAP_GROUPS_REGISTER, 1,
+			[devlink has devlink_trap_groups_register])
 	],[
 		AC_MSG_RESULT(no)
 	])
@@ -4109,19 +4314,6 @@ m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_
 
 	AC_MSG_CHECKING([if linux/dma-map-ops.h exists])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <linux/dma-map-ops.h>
-	],[
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_DMA_MAPS_OPS_H, 1,
-			  [linux/dma-map-ops.h exists])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
-	AC_MSG_CHECKING([if include/linux/build_bug.h exists])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <linux/build_bug.h>
 	],[
 		return 0;
@@ -5261,6 +5453,23 @@ m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_
 		AC_MSG_RESULT(no)
 	])
 
+        AC_MSG_CHECKING([if struct ethtool_ops has get_link_ext_state])
+        MLNX_BG_LB_LINUX_TRY_COMPILE([
+                #include <linux/ethtool.h>
+        ],[
+                const struct ethtool_ops en_ethtool_ops = {
+                        .get_link_ext_state = NULL,
+                };
+
+                return 0;
+        ],[
+                AC_MSG_RESULT(yes)
+                MLNX_AC_DEFINE(HAVE_GET_LINK_EXT_STATE, 1,
+                          [.get_link_ext_state is defined])
+        ],[
+                AC_MSG_RESULT(no)
+        ])
+
        AC_MSG_CHECKING([if ethtool supports 25G,50G,100G link speeds])
        MLNX_BG_LB_LINUX_TRY_COMPILE([
               #include <uapi/linux/ethtool.h>
@@ -5980,6 +6189,22 @@ m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_
 		AC_MSG_RESULT(no)
 	])
 
+	AC_MSG_CHECKING([if nla_policy has validation_type])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <net/netlink.h>
+	],[
+		struct nla_policy x;
+		x.validation_type = NLA_VALIDATE_MIN;
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_NLA_POLICY_HAS_VALIDATION_TYPE, 1,
+			  [nla_policy has validation_type])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
 	AC_MSG_CHECKING([if netlink.h has nla_strlcpy])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <net/netlink.h>
@@ -6111,6 +6336,57 @@ m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_
 		AC_MSG_RESULT(yes)
 		MLNX_AC_DEFINE(HAVE_NETLINK_EXT_ACK, 1,
 			  [struct netlink_ext_ack is defined])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if struct genl_ops has member validate])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <net/genetlink.h>
+	],[
+		struct genl_ops x;
+
+		x.validate = 0;
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_GENL_OPS_VALIDATE, 1,
+			  [struct genl_ops has member validate])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if struct genl_family has member policy])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <net/genetlink.h>
+	],[
+		struct genl_family x;
+
+		x.policy = NULL;
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_GENL_FAMILY_POLICY, 1,
+			  [struct genl_family has member policy])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if struct netlink_callback has member extack])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/netlink.h>
+	],[
+		struct netlink_callback x;
+
+		x.extack = NULL;
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_NETLINK_CALLBACK_EXTACK, 1,
+			  [struct netlink_callback has member extack])
 	],[
 		AC_MSG_RESULT(no)
 	])
@@ -6912,36 +7188,6 @@ m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_
 		AC_MSG_RESULT(no)
 	])
 
-	AC_MSG_CHECKING([if struct netdev_features.h has NETIF_F_GSO_UDP_TUNNEL_CSUM])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <linux/netdev_features.h>
-	],[
-		int x = NETIF_F_GSO_UDP_TUNNEL_CSUM;
-
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_NETIF_F_GSO_UDP_TUNNEL_CSUM, 1,
-			  [NETIF_F_GSO_UDP_TUNNEL_CSUM is defined in netdev_features.h])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
-	AC_MSG_CHECKING([if struct netdev_features.h has NETIF_F_GSO_GRE_CSUM])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <linux/netdev_features.h>
-	],[
-		int x = NETIF_F_GSO_GRE_CSUM;
-
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_NETIF_F_GSO_GRE_CSUM, 1,
-			  [NETIF_F_GSO_GRE_CSUM is defined in netdev_features.h])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
 	AC_MSG_CHECKING([if struct netdev_features.h has NETIF_F_GSO_PARTIAL])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <linux/netdev_features.h>
@@ -7383,6 +7629,23 @@ m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_
 		AC_MSG_RESULT(no)
 	])
 
+	AC_MSG_CHECKING([if xa_for_each_range is defined])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/xarray.h>
+	],[
+		#ifdef xa_for_each_range
+			return 0;
+		#else
+			#return 1;
+		#endif
+	],[
+	AC_MSG_RESULT(yes)
+	MLNX_AC_DEFINE(HAVE_XA_FOR_EACH_RANGE, 1,
+		[xa_for_each_range is defined])
+	],[
+	AC_MSG_RESULT(no)
+	])
+
 	AC_MSG_CHECKING([if nospec.h has array_index_nospec])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <linux/nospec.h>
@@ -7565,6 +7828,22 @@ m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_
 		AC_MSG_RESULT(no)
 	])
 
+	AC_MSG_CHECKING([if bus_find_device get const])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/device.h>
+	],[
+		const void *data;
+ 		bus_find_device(NULL, NULL, data, NULL);
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_BUS_FIND_DEVICE_GET_CONST, 1,
+			  [bus_find_device get const])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
 	AC_MSG_CHECKING([if device.h struct device has dma_ops])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <linux/device.h>
@@ -7681,6 +7960,21 @@ m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_
 		AC_MSG_RESULT(yes)
 		MLNX_AC_DEFINE(HAVE_NET_FLOW_KEYS_H, 1,
 			  [net/flow_keys.h exists])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if pm_domain.h has dev_pm_domain_attach])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/pm_domain.h>
+	],[
+		dev_pm_domain_attach(NULL, true);
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEV_PM_DOMAIN_ATTACH, 1,
+			  [pm_domain.h has dev_pm_domain_attach])
 	],[
 		AC_MSG_RESULT(no)
 	])
@@ -8541,6 +8835,22 @@ m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_
 		AC_MSG_RESULT(no)
 	])
 
+	AC_MSG_CHECKING([if target/target_core_fabric.h has target_stop_session])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <target/target_core_base.h>
+		#include <target/target_core_fabric.h>
+	],[
+		target_stop_session(NULL);
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_TARGET_STOP_SESSION, 1,
+			  [target_stop_session is defined])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
 	AC_MSG_CHECKING([if scsi_device.h has scsi_change_queue_depth])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <scsi/scsi_device.h>
@@ -8735,6 +9045,24 @@ m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_
 		AC_MSG_RESULT(yes)
 		MLNX_AC_DEFINE(HAVE_SE_CMD_HAS_PROT_CHECKS, 1,
 			[struct se_cmd has member prot_checks])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if target_core_base.h struct se_cmd has member sense_info])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <target/target_core_base.h>
+
+	],[
+		struct se_cmd se = {
+			.sense_info = 0,
+		};
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_SE_CMD_HAS_SENSE_INFO, 1,
+			[struct se_cmd has member sense_info])
 	],[
 		AC_MSG_RESULT(no)
 	])
@@ -10421,6 +10749,19 @@ m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_
 		AC_MSG_RESULT(yes)
 		MLNX_AC_DEFINE(HAVE_PR_H, 1,
 			[linux/pr.h exists])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if linux/device/bus.h exists])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/device/bus.h>
+	],[
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_LINUX_DEVICE_BUS_H, 1,
+			[linux/device/bus.h exists])
 	],[
 		AC_MSG_RESULT(no)
 	])
@@ -13066,102 +13407,6 @@ m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_
 		AC_MSG_RESULT(no)
 	])
 
-	AC_MSG_CHECKING([if dma-mapping.h struct dma_map_ops has cache_sync])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <linux/dma-mapping.h>
-	],[
-		struct dma_map_ops ops = {
-			.cache_sync = NULL,
-		};
-
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_DMA_MAP_OPS_CACHE_SYNC, 1,
-			[struct dma_map_ops has cache_sync])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
-	AC_MSG_CHECKING([if dma-mapping.h struct dma_map_ops has map_resource])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <linux/dma-mapping.h>
-	],[
-		struct dma_map_ops ops = {
-			.map_resource = NULL,
-		};
-
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_DMA_MAP_OPS_MAP_RESOURCE, 1,
-			[struct dma_map_ops has map_resource])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
-	AC_MSG_CHECKING([if dma_map_ops has unmap_resource get long attrs])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <linux/dma-mapping.h>
-		static void foo(struct device *dev, dma_addr_t dma_handle,
-				                        	   size_t size, enum dma_data_direction dir,
-                        					   unsigned long attrs)
-		{
-			return;
-		}
-	],[
-		struct dma_map_ops ops = {
-			.unmap_resource = foo,
-		};
-
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_NDO_UNMAP_RESOURCE_GET_LONG_ATTRS, 1,
-			[dma_map_ops has map_resource get long attrs])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
-	AC_MSG_CHECKING([if dma-mapping.h has dma_map_page_attrs])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <linux/dma-mapping.h>
-	],[
-		struct device *dev;
-                struct page *page;
-		size_t offset, size;
-                enum dma_data_direction dir;
-		unsigned long attrs;
-
-		dma_map_page_attrs(dev, page, offset, size, dir, attrs);
-
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_DMA_MAP_PAGE_ATTRS, 1,
-			[dma_map_page_attrs is defined])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
-	AC_MSG_CHECKING([if dma-mapping.h has set_dma_ops])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <linux/dma-mapping.h>
-	],[
-		struct device *dev;
-		struct dma_map_ops *dma_ops;
-
-		set_dma_ops(dev, dma_ops);
-
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_SET_DMA_OPS, 1,
-			[set_dma_ops is defined])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
 	AC_MSG_CHECKING([if tc_cls_common_offload has handle])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <net/pkt_cls.h>
@@ -13638,6 +13883,23 @@ m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_
 		AC_MSG_RESULT(no)
 	])
 
+	AC_MSG_CHECKING([for "xpo_result_payload" inside "struct svc_xprt_ops"])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/sunrpc/svc_xprt.h>
+	],[
+		struct svc_xprt_ops dummy_svc_ops;
+
+		dummy_svc_ops.xpo_result_payload = NULL;
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_XPO_RESULT_PAYLOAD, 1,
+			[struct svc_xprt_ops has 'xpo_result_payload' field])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
 	AC_MSG_CHECKING([for "free_slot" inside "struct rpc_xprt_ops"])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <linux/sunrpc/xprt.h>
@@ -13815,6 +14077,23 @@ m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_
 		AC_MSG_RESULT(yes)
 		MLNX_AC_DEFINE(HAVE_RPC_XPRT_OPS_BC_UP, 1,
 			[struct rpc_xprt_ops has 'bc_up' field])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([for "netid" inside "struct xprt_class"])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/sunrpc/xprt.h>
+	],[
+		struct xprt_class xc;
+
+		xc.netid;
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_XPRT_CLASS_NETID, 1,
+			[struct xprt_class has 'netid' field])
 	],[
 		AC_MSG_RESULT(no)
 	])
@@ -14834,8 +15113,143 @@ m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_
 	],[
 		AC_MSG_RESULT(no)
 	])
+
+	AC_MSG_CHECKING([if linux/blkdev.h has blk_alloc_queue_rh])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/blkdev.h>
+	],[
+		blk_alloc_queue_rh(NULL, 0);
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_BLK_ALLOC_QUEUE_RH, 1,
+				[linux/blkdev.h has blk_alloc_queue_rh])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if blkdev.h struct request has block_device])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/blkdev.h>
+	],[
+		struct block_device *bdev = NULL;
+		struct request rq = { .part = bdev };
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_REQUEST_BDEV, 1,
+			[blkdev.h struct request has block_device])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if blkdev_issue_flush has 1 params])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/blkdev.h>
+	],[
+		blkdev_issue_flush(NULL);
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_BLKDEV_ISSUE_FLUSH_1_PARAM, 1,
+			[blkdev_issue_flush has 1 params])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if bio.h has bio_max_segs])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/bio.h>
+	],[
+		bio_max_segs(0);
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_BIO_MAX_SEGS, 1,
+			[if bio.h has bio_max_segs])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if trace_block_bio_remap has 4 param])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <trace/events/block.h>
+	],[
+		trace_block_bio_remap(NULL, NULL, 0, 0);
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_TRACE_BLOCK_BIO_REMAP_4_PARAM, 1,
+			[trace_block_bio_remap has 4 param])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if genhd.h has bd_set_size])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/genhd.h>
+	],[
+		bd_set_size(NULL, 0);
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_BD_SET_SIZE, 1,
+			[genhd.h has bd_set_size])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if blk_execute_rq_nowait has 5 params])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/blkdev.h>
+	],[
+		blk_execute_rq_nowait(NULL, NULL, NULL, 0, NULL);
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_BLK_EXECUTE_RQ_NOWAIT_5_PARAM, 1,
+				[blk_execute_rq_nowait has 5 params])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if blk_execute_rq has 4 params])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/blkdev.h>
+	],[
+		blk_execute_rq(NULL, NULL, NULL, 0);
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_BLK_EXECUTE_RQ_4_PARAM, 1,
+				[blk_execute_rq  has 4 params])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if struct enum has member BIO_REMAPPED])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/blk_types.h>
+	],[
+		int tmp = BIO_REMAPPED;
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_ENUM_BIO_REMAPPED, 1,
+			[struct enum has member BIO_REMAPPED])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
 ])
-m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_4769_daemon/mlnx-en_build/mlnx-en/compat/config/rdma.m4:13492: -1- AC_DEFUN([COMPAT_CONFIG_HEADERS], [
+m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_26542_daemon/mlnx-en_build/mlnx-en/compat/config/rdma.m4:13906: -1- AC_DEFUN([COMPAT_CONFIG_HEADERS], [
 #
 #	Wait for remaining build tests running in background
 #
@@ -14852,7 +15266,7 @@ m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_
 	EXTRA_KCFLAGS="-include $PWD/config.h $EXTRA_KCFLAGS"
 	AC_SUBST(EXTRA_KCFLAGS)
 ])
-m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_4769_daemon/mlnx-en_build/mlnx-en/compat/config/rdma.m4:13510: -1- AC_DEFUN([MLNX_PROG_LINUX], [
+m4trace:/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_26542_daemon/mlnx-en_build/mlnx-en/compat/config/rdma.m4:13924: -1- AC_DEFUN([MLNX_PROG_LINUX], [
 
 LB_LINUX_PATH
 LB_LINUX_SYMVERFILE
@@ -15089,8 +15503,8 @@ m4trace:configure.ac:33: -1- MLNX_PROG_LINUX
 m4trace:configure.ac:33: -1- LB_LINUX_PATH
 m4trace:configure.ac:33: -2- _m4_warn([obsolete], [The macro `AC_HELP_STRING' is obsolete.
 You should run autoupdate.], [../../lib/autoconf/general.m4:207: AC_HELP_STRING is expanded from...
-/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_4769_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:136: LB_LINUX_PATH is expanded from...
-/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_4769_daemon/mlnx-en_build/mlnx-en/compat/config/rdma.m4:13510: MLNX_PROG_LINUX is expanded from...
+/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_26542_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:136: LB_LINUX_PATH is expanded from...
+/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_26542_daemon/mlnx-en_build/mlnx-en/compat/config/rdma.m4:13924: MLNX_PROG_LINUX is expanded from...
 configure.ac:33: the top level])
 m4trace:configure.ac:33: -1- LB_ARG_CANON_PATH([linux], [LINUX])
 m4trace:configure.ac:33: -1- __LB_ARG_CANON_PATH([linux], [linux], [LINUX])
@@ -15099,8 +15513,8 @@ m4trace:configure.ac:33: -1- m4_pattern_allow([^LINUX$])
 m4trace:configure.ac:33: -1- LB_CHECK_FILE([$LINUX], [], [AC_MSG_ERROR([Kernel source $LINUX could not be found.])])
 m4trace:configure.ac:33: -2- _m4_warn([obsolete], [The macro `AC_HELP_STRING' is obsolete.
 You should run autoupdate.], [../../lib/autoconf/general.m4:207: AC_HELP_STRING is expanded from...
-/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_4769_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:136: LB_LINUX_PATH is expanded from...
-/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_4769_daemon/mlnx-en_build/mlnx-en/compat/config/rdma.m4:13510: MLNX_PROG_LINUX is expanded from...
+/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_26542_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:136: LB_LINUX_PATH is expanded from...
+/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_26542_daemon/mlnx-en_build/mlnx-en/compat/config/rdma.m4:13924: MLNX_PROG_LINUX is expanded from...
 configure.ac:33: the top level])
 m4trace:configure.ac:33: -1- LB_ARG_CANON_PATH([linux-obj], [LINUX_OBJ])
 m4trace:configure.ac:33: -1- __LB_ARG_CANON_PATH([linux-obj], [linux_obj], [LINUX_OBJ])
@@ -15109,8 +15523,8 @@ m4trace:configure.ac:33: -1- m4_pattern_allow([^LINUX_OBJ$])
 m4trace:configure.ac:33: -1- _m4_warn([obsolete], [The macro `AC_HELP_STRING' is obsolete.
 You should run autoupdate.], [../../lib/autoconf/general.m4:207: AC_HELP_STRING is expanded from...
 ../../lib/autoconf/general.m4:1492: AC_ARG_WITH is expanded from...
-/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_4769_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:136: LB_LINUX_PATH is expanded from...
-/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_4769_daemon/mlnx-en_build/mlnx-en/compat/config/rdma.m4:13510: MLNX_PROG_LINUX is expanded from...
+/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_26542_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:136: LB_LINUX_PATH is expanded from...
+/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_26542_daemon/mlnx-en_build/mlnx-en/compat/config/rdma.m4:13924: MLNX_PROG_LINUX is expanded from...
 configure.ac:33: the top level])
 m4trace:configure.ac:33: -1- LB_ARG_CANON_PATH([linux-config], [LINUX_CONFIG])
 m4trace:configure.ac:33: -1- __LB_ARG_CANON_PATH([linux-config], [linux_config], [LINUX_CONFIG])
@@ -15121,8 +15535,8 @@ m4trace:configure.ac:33: -1- LB_CHECK_FILE([/boot/kernel.h], [KERNEL_SOURCE_HEAD
 m4trace:configure.ac:33: -1- LB_CHECK_FILE([/var/adm/running-kernel.h], [KERNEL_SOURCE_HEADER='/var/adm/running-kernel.h'])
 m4trace:configure.ac:33: -2- _m4_warn([obsolete], [The macro `AC_HELP_STRING' is obsolete.
 You should run autoupdate.], [../../lib/autoconf/general.m4:207: AC_HELP_STRING is expanded from...
-/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_4769_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:136: LB_LINUX_PATH is expanded from...
-/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_4769_daemon/mlnx-en_build/mlnx-en/compat/config/rdma.m4:13510: MLNX_PROG_LINUX is expanded from...
+/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_26542_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:136: LB_LINUX_PATH is expanded from...
+/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_26542_daemon/mlnx-en_build/mlnx-en/compat/config/rdma.m4:13924: MLNX_PROG_LINUX is expanded from...
 configure.ac:33: the top level])
 m4trace:configure.ac:33: -1- LB_ARG_CANON_PATH([kernel-source-header], [KERNEL_SOURCE_HEADER])
 m4trace:configure.ac:33: -1- __LB_ARG_CANON_PATH([kernel-source-header], [kernel_source_header], [KERNEL_SOURCE_HEADER])
@@ -15197,9 +15611,9 @@ m4trace:configure.ac:33: -1- m4_pattern_allow([^modulefsdir$])
 m4trace:configure.ac:33: -1- m4_pattern_allow([^modulenetdir$])
 m4trace:configure.ac:33: -2- _m4_warn([obsolete], [The macro `AC_HELP_STRING' is obsolete.
 You should run autoupdate.], [../../lib/autoconf/general.m4:207: AC_HELP_STRING is expanded from...
-/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_4769_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:45: LB_LINUX_RELEASE is expanded from...
-/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_4769_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:136: LB_LINUX_PATH is expanded from...
-/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_4769_daemon/mlnx-en_build/mlnx-en/compat/config/rdma.m4:13510: MLNX_PROG_LINUX is expanded from...
+/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_26542_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:45: LB_LINUX_RELEASE is expanded from...
+/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_26542_daemon/mlnx-en_build/mlnx-en/compat/config/build-linux.m4:136: LB_LINUX_PATH is expanded from...
+/scrap/jenkins_master_workspace/workspace/MLNX_OFED/Releases/jobs/Build_OFED_internal/tmp_build_dir/builder_26542_daemon/mlnx-en_build/mlnx-en/compat/config/rdma.m4:13924: MLNX_PROG_LINUX is expanded from...
 configure.ac:33: the top level])
 m4trace:configure.ac:33: -1- m4_pattern_allow([^RELEASE$])
 m4trace:configure.ac:33: -1- LB_LINUX_TRY_COMPILE([
@@ -18392,13 +18806,13 @@ m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_VF_TX_RATE_LIMITS$])
 m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <net/devlink.h>
 	], [
-		devlink_port_attrs_set(NULL, NULL);
+		devlink_port_attrs_pci_sf_set(NULL, 0, 0, 0);
 
 		return 0;
 	], [
 		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_DEVLINK_PORT_ATTRS_SET_GET_2_PARAMS, 1,
-			  [devlink.h devlink_port_attrs_set get 2 params])
+		MLNX_AC_DEFINE(HAVE_DEVLINK_PORT_ATTRS_PC_SF_SET, 1,
+			[devlink.h has devlink_port_attrs_pci_sf_set])
 	], [
 		AC_MSG_RESULT(no)
 	])
@@ -18406,85 +18820,85 @@ m4trace:configure.ac:33: -1- MLNX_PARALLEL_INIT_ONCE
 m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
 		#include <net/devlink.h>
 	], [
-		devlink_port_attrs_set(NULL, NULL);
+		devlink_port_attrs_pci_sf_set(NULL, 0, 0, 0);
 
 		return 0;
 	], [
 		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_DEVLINK_PORT_ATTRS_SET_GET_2_PARAMS, 1,
-			  [devlink.h devlink_port_attrs_set get 2 params])
+		MLNX_AC_DEFINE(HAVE_DEVLINK_PORT_ATTRS_PC_SF_SET, 1,
+			[devlink.h has devlink_port_attrs_pci_sf_set])
 	], [
 		AC_MSG_RESULT(no)
 	])
 m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
 		#include <net/devlink.h>
 	]], [[
-		devlink_port_attrs_set(NULL, NULL);
+		devlink_port_attrs_pci_sf_set(NULL, 0, 0, 0);
 
 		return 0;
 	]])])], [modules], [test -s $tmpbuild/conftest.o], [
 		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_DEVLINK_PORT_ATTRS_SET_GET_2_PARAMS, 1,
-			  [devlink.h devlink_port_attrs_set get 2 params])
+		MLNX_AC_DEFINE(HAVE_DEVLINK_PORT_ATTRS_PC_SF_SET, 1,
+			[devlink.h has devlink_port_attrs_pci_sf_set])
 	], [
 		AC_MSG_RESULT(no)
 	])
 m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
 		#include <net/devlink.h>
 	]], [[
-		devlink_port_attrs_set(NULL, NULL);
+		devlink_port_attrs_pci_sf_set(NULL, 0, 0, 0);
 
 		return 0;
 	]])])])
 m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
 		#include <net/devlink.h>
 	]], [[
-		devlink_port_attrs_set(NULL, NULL);
+		devlink_port_attrs_pci_sf_set(NULL, 0, 0, 0);
 
 		return 0;
 	]])])
-m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_DEVLINK_PORT_ATTRS_SET_GET_2_PARAMS$])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_DEVLINK_PORT_ATTRS_PC_SF_SET$])
 m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
 		#include <net/devlink.h>
 	], [
-		devlink_port_attrs_set(NULL, NULL);
+		devlink_port_attrs_pci_sf_set(NULL, 0, 0, 0);
 
 		return 0;
 	], [
 		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_DEVLINK_PORT_ATTRS_SET_GET_2_PARAMS, 1,
-			  [devlink.h devlink_port_attrs_set get 2 params])
+		MLNX_AC_DEFINE(HAVE_DEVLINK_PORT_ATTRS_PC_SF_SET, 1,
+			[devlink.h has devlink_port_attrs_pci_sf_set])
 	], [
 		AC_MSG_RESULT(no)
 	])
 m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
 		#include <net/devlink.h>
 	]], [[
-		devlink_port_attrs_set(NULL, NULL);
+		devlink_port_attrs_pci_sf_set(NULL, 0, 0, 0);
 
 		return 0;
 	]])])], [modules], [test -s $tmpbuild/conftest.o], [
 		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_DEVLINK_PORT_ATTRS_SET_GET_2_PARAMS, 1,
-			  [devlink.h devlink_port_attrs_set get 2 params])
+		MLNX_AC_DEFINE(HAVE_DEVLINK_PORT_ATTRS_PC_SF_SET, 1,
+			[devlink.h has devlink_port_attrs_pci_sf_set])
 	], [
 		AC_MSG_RESULT(no)
 	])
 m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
 		#include <net/devlink.h>
 	]], [[
-		devlink_port_attrs_set(NULL, NULL);
+		devlink_port_attrs_pci_sf_set(NULL, 0, 0, 0);
 
 		return 0;
 	]])])])
 m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
 		#include <net/devlink.h>
 	]], [[
-		devlink_port_attrs_set(NULL, NULL);
+		devlink_port_attrs_pci_sf_set(NULL, 0, 0, 0);
 
 		return 0;
 	]])])
-m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_DEVLINK_PORT_ATTRS_SET_GET_2_PARAMS$])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_DEVLINK_PORT_ATTRS_PC_SF_SET$])
 m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <net/devlink.h>
 	], [
@@ -18910,6 +19324,102 @@ m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_DEVLINK_PORT_ATTRS_PCI_VF_S
 m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <net/devlink.h>
 	], [
+		devlink_port_attrs_pci_pf_set(NULL, 0);
+
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_PORT_ATTRS_PCI_PF_SET_GET_2_PARAMS, 1,
+			  [devlink.h devlink_port_attrs_pci_pf_set get 2 params])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_PARALLEL_INIT_ONCE
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <net/devlink.h>
+	], [
+		devlink_port_attrs_pci_pf_set(NULL, 0);
+
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_PORT_ATTRS_PCI_PF_SET_GET_2_PARAMS, 1,
+			  [devlink.h devlink_port_attrs_pci_pf_set get 2 params])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+	]], [[
+		devlink_port_attrs_pci_pf_set(NULL, 0);
+
+		return 0;
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_PORT_ATTRS_PCI_PF_SET_GET_2_PARAMS, 1,
+			  [devlink.h devlink_port_attrs_pci_pf_set get 2 params])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+	]], [[
+		devlink_port_attrs_pci_pf_set(NULL, 0);
+
+		return 0;
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+	]], [[
+		devlink_port_attrs_pci_pf_set(NULL, 0);
+
+		return 0;
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_DEVLINK_PORT_ATTRS_PCI_PF_SET_GET_2_PARAMS$])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <net/devlink.h>
+	], [
+		devlink_port_attrs_pci_pf_set(NULL, 0);
+
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_PORT_ATTRS_PCI_PF_SET_GET_2_PARAMS, 1,
+			  [devlink.h devlink_port_attrs_pci_pf_set get 2 params])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+	]], [[
+		devlink_port_attrs_pci_pf_set(NULL, 0);
+
+		return 0;
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_PORT_ATTRS_PCI_PF_SET_GET_2_PARAMS, 1,
+			  [devlink.h devlink_port_attrs_pci_pf_set get 2 params])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+	]], [[
+		devlink_port_attrs_pci_pf_set(NULL, 0);
+
+		return 0;
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+	]], [[
+		devlink_port_attrs_pci_pf_set(NULL, 0);
+
+		return 0;
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_DEVLINK_PORT_ATTRS_PCI_PF_SET_GET_2_PARAMS$])
+m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <net/devlink.h>
+	], [
 		devlink_fmsg_binary_pair_nest_start(NULL, NULL);
 
 		return 0;
@@ -19177,6 +19687,93 @@ m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
 		return 0;
 	]])])
 m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_DEVLINK_INFO_VERSION_FIXED_PUT$])
+m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <net/devlink.h>
+	], [
+		devlink_port_type_eth_set(NULL, NULL);
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_PORT_TYPE_ETH_SET, 1,
+			  [devlink_port_type_eth_set exist])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_PARALLEL_INIT_ONCE
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <net/devlink.h>
+	], [
+		devlink_port_type_eth_set(NULL, NULL);
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_PORT_TYPE_ETH_SET, 1,
+			  [devlink_port_type_eth_set exist])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+	]], [[
+		devlink_port_type_eth_set(NULL, NULL);
+		return 0;
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_PORT_TYPE_ETH_SET, 1,
+			  [devlink_port_type_eth_set exist])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+	]], [[
+		devlink_port_type_eth_set(NULL, NULL);
+		return 0;
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+	]], [[
+		devlink_port_type_eth_set(NULL, NULL);
+		return 0;
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_DEVLINK_PORT_TYPE_ETH_SET$])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <net/devlink.h>
+	], [
+		devlink_port_type_eth_set(NULL, NULL);
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_PORT_TYPE_ETH_SET, 1,
+			  [devlink_port_type_eth_set exist])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+	]], [[
+		devlink_port_type_eth_set(NULL, NULL);
+		return 0;
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_PORT_TYPE_ETH_SET, 1,
+			  [devlink_port_type_eth_set exist])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+	]], [[
+		devlink_port_type_eth_set(NULL, NULL);
+		return 0;
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+	]], [[
+		devlink_port_type_eth_set(NULL, NULL);
+		return 0;
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_DEVLINK_PORT_TYPE_ETH_SET$])
 m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <net/devlink.h>
 	], [
@@ -19678,6 +20275,93 @@ m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_DEVLINK_PORT_STRUCT$])
 m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <net/devlink.h>
 	], [
+		struct devlink_port_new_attrs i;
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_PORT_NEW_ATTRS_STRUCT, 1,
+			  [devlink struct devlink_port_new_attrs exist])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_PARALLEL_INIT_ONCE
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <net/devlink.h>
+	], [
+		struct devlink_port_new_attrs i;
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_PORT_NEW_ATTRS_STRUCT, 1,
+			  [devlink struct devlink_port_new_attrs exist])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+	]], [[
+		struct devlink_port_new_attrs i;
+		return 0;
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_PORT_NEW_ATTRS_STRUCT, 1,
+			  [devlink struct devlink_port_new_attrs exist])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+	]], [[
+		struct devlink_port_new_attrs i;
+		return 0;
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+	]], [[
+		struct devlink_port_new_attrs i;
+		return 0;
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_DEVLINK_PORT_NEW_ATTRS_STRUCT$])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <net/devlink.h>
+	], [
+		struct devlink_port_new_attrs i;
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_PORT_NEW_ATTRS_STRUCT, 1,
+			  [devlink struct devlink_port_new_attrs exist])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+	]], [[
+		struct devlink_port_new_attrs i;
+		return 0;
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_PORT_NEW_ATTRS_STRUCT, 1,
+			  [devlink struct devlink_port_new_attrs exist])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+	]], [[
+		struct devlink_port_new_attrs i;
+		return 0;
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+	]], [[
+		struct devlink_port_new_attrs i;
+		return 0;
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_DEVLINK_PORT_NEW_ATTRS_STRUCT$])
+m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <net/devlink.h>
+	], [
 		devlink_port_attrs_set(NULL, 0, 0, 0, 0, NULL ,0);
 		return 0;
 	], [
@@ -20113,6 +20797,180 @@ m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_DEVLINK_PORT_FLAVOUR$])
 m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
                 #include <uapi/linux/devlink.h>
         ], [
+                enum devlink_port_fn_state fn_state;
+                return 0;
+        ], [
+                AC_MSG_RESULT(yes)
+                MLNX_AC_DEFINE(HAVE_DEVLINK_PORT_FN_STATE, 1,
+                          [enum devlink_port_fn_state exist])
+        ], [
+                AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_PARALLEL_INIT_ONCE
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+                #include <uapi/linux/devlink.h>
+        ], [
+                enum devlink_port_fn_state fn_state;
+                return 0;
+        ], [
+                AC_MSG_RESULT(yes)
+                MLNX_AC_DEFINE(HAVE_DEVLINK_PORT_FN_STATE, 1,
+                          [enum devlink_port_fn_state exist])
+        ], [
+                AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+                #include <uapi/linux/devlink.h>
+        ]], [[
+                enum devlink_port_fn_state fn_state;
+                return 0;
+        ]])])], [modules], [test -s $tmpbuild/conftest.o], [
+                AC_MSG_RESULT(yes)
+                MLNX_AC_DEFINE(HAVE_DEVLINK_PORT_FN_STATE, 1,
+                          [enum devlink_port_fn_state exist])
+        ], [
+                AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+                #include <uapi/linux/devlink.h>
+        ]], [[
+                enum devlink_port_fn_state fn_state;
+                return 0;
+        ]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+                #include <uapi/linux/devlink.h>
+        ]], [[
+                enum devlink_port_fn_state fn_state;
+                return 0;
+        ]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_DEVLINK_PORT_FN_STATE$])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+                #include <uapi/linux/devlink.h>
+        ], [
+                enum devlink_port_fn_state fn_state;
+                return 0;
+        ], [
+                AC_MSG_RESULT(yes)
+                MLNX_AC_DEFINE(HAVE_DEVLINK_PORT_FN_STATE, 1,
+                          [enum devlink_port_fn_state exist])
+        ], [
+                AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+                #include <uapi/linux/devlink.h>
+        ]], [[
+                enum devlink_port_fn_state fn_state;
+                return 0;
+        ]])])], [modules], [test -s $tmpbuild/conftest.o], [
+                AC_MSG_RESULT(yes)
+                MLNX_AC_DEFINE(HAVE_DEVLINK_PORT_FN_STATE, 1,
+                          [enum devlink_port_fn_state exist])
+        ], [
+                AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+                #include <uapi/linux/devlink.h>
+        ]], [[
+                enum devlink_port_fn_state fn_state;
+                return 0;
+        ]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+                #include <uapi/linux/devlink.h>
+        ]], [[
+                enum devlink_port_fn_state fn_state;
+                return 0;
+        ]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_DEVLINK_PORT_FN_STATE$])
+m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
+                #include <uapi/linux/devlink.h>
+        ], [
+                enum devlink_port_fn_opstate fn_opstate;
+                return 0;
+        ], [
+                AC_MSG_RESULT(yes)
+                MLNX_AC_DEFINE(HAVE_DEVLINK_PORT_FN_OPSTATE, 1,
+                          [enum devlink_port_fn_opstate exist])
+        ], [
+                AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_PARALLEL_INIT_ONCE
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+                #include <uapi/linux/devlink.h>
+        ], [
+                enum devlink_port_fn_opstate fn_opstate;
+                return 0;
+        ], [
+                AC_MSG_RESULT(yes)
+                MLNX_AC_DEFINE(HAVE_DEVLINK_PORT_FN_OPSTATE, 1,
+                          [enum devlink_port_fn_opstate exist])
+        ], [
+                AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+                #include <uapi/linux/devlink.h>
+        ]], [[
+                enum devlink_port_fn_opstate fn_opstate;
+                return 0;
+        ]])])], [modules], [test -s $tmpbuild/conftest.o], [
+                AC_MSG_RESULT(yes)
+                MLNX_AC_DEFINE(HAVE_DEVLINK_PORT_FN_OPSTATE, 1,
+                          [enum devlink_port_fn_opstate exist])
+        ], [
+                AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+                #include <uapi/linux/devlink.h>
+        ]], [[
+                enum devlink_port_fn_opstate fn_opstate;
+                return 0;
+        ]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+                #include <uapi/linux/devlink.h>
+        ]], [[
+                enum devlink_port_fn_opstate fn_opstate;
+                return 0;
+        ]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_DEVLINK_PORT_FN_OPSTATE$])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+                #include <uapi/linux/devlink.h>
+        ], [
+                enum devlink_port_fn_opstate fn_opstate;
+                return 0;
+        ], [
+                AC_MSG_RESULT(yes)
+                MLNX_AC_DEFINE(HAVE_DEVLINK_PORT_FN_OPSTATE, 1,
+                          [enum devlink_port_fn_opstate exist])
+        ], [
+                AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+                #include <uapi/linux/devlink.h>
+        ]], [[
+                enum devlink_port_fn_opstate fn_opstate;
+                return 0;
+        ]])])], [modules], [test -s $tmpbuild/conftest.o], [
+                AC_MSG_RESULT(yes)
+                MLNX_AC_DEFINE(HAVE_DEVLINK_PORT_FN_OPSTATE, 1,
+                          [enum devlink_port_fn_opstate exist])
+        ], [
+                AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+                #include <uapi/linux/devlink.h>
+        ]], [[
+                enum devlink_port_fn_opstate fn_opstate;
+                return 0;
+        ]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+                #include <uapi/linux/devlink.h>
+        ]], [[
+                enum devlink_port_fn_opstate fn_opstate;
+                return 0;
+        ]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_DEVLINK_PORT_FN_OPSTATE$])
+m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
+                #include <uapi/linux/devlink.h>
+        ], [
                 int i = DEVLINK_PORT_FLAVOUR_VIRTUAL;
                 return 0;
         ], [
@@ -20197,6 +21055,93 @@ m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
                 return 0;
         ]])])
 m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_DEVLINK_PORT_FLAVOUR_VIRTUAL$])
+m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
+                #include <uapi/linux/devlink.h>
+        ], [
+                int i = DEVLINK_PORT_FLAVOUR_PCI_SF;
+                return 0;
+        ], [
+                AC_MSG_RESULT(yes)
+                MLNX_AC_DEFINE(HAVE_DEVLINK_PORT_FLAVOUR_PCI_SF, 1,
+                          [enum DEVLINK_PORT_FLAVOUR_PCI_SF is defined])
+        ], [
+                AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_PARALLEL_INIT_ONCE
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+                #include <uapi/linux/devlink.h>
+        ], [
+                int i = DEVLINK_PORT_FLAVOUR_PCI_SF;
+                return 0;
+        ], [
+                AC_MSG_RESULT(yes)
+                MLNX_AC_DEFINE(HAVE_DEVLINK_PORT_FLAVOUR_PCI_SF, 1,
+                          [enum DEVLINK_PORT_FLAVOUR_PCI_SF is defined])
+        ], [
+                AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+                #include <uapi/linux/devlink.h>
+        ]], [[
+                int i = DEVLINK_PORT_FLAVOUR_PCI_SF;
+                return 0;
+        ]])])], [modules], [test -s $tmpbuild/conftest.o], [
+                AC_MSG_RESULT(yes)
+                MLNX_AC_DEFINE(HAVE_DEVLINK_PORT_FLAVOUR_PCI_SF, 1,
+                          [enum DEVLINK_PORT_FLAVOUR_PCI_SF is defined])
+        ], [
+                AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+                #include <uapi/linux/devlink.h>
+        ]], [[
+                int i = DEVLINK_PORT_FLAVOUR_PCI_SF;
+                return 0;
+        ]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+                #include <uapi/linux/devlink.h>
+        ]], [[
+                int i = DEVLINK_PORT_FLAVOUR_PCI_SF;
+                return 0;
+        ]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_DEVLINK_PORT_FLAVOUR_PCI_SF$])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+                #include <uapi/linux/devlink.h>
+        ], [
+                int i = DEVLINK_PORT_FLAVOUR_PCI_SF;
+                return 0;
+        ], [
+                AC_MSG_RESULT(yes)
+                MLNX_AC_DEFINE(HAVE_DEVLINK_PORT_FLAVOUR_PCI_SF, 1,
+                          [enum DEVLINK_PORT_FLAVOUR_PCI_SF is defined])
+        ], [
+                AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+                #include <uapi/linux/devlink.h>
+        ]], [[
+                int i = DEVLINK_PORT_FLAVOUR_PCI_SF;
+                return 0;
+        ]])])], [modules], [test -s $tmpbuild/conftest.o], [
+                AC_MSG_RESULT(yes)
+                MLNX_AC_DEFINE(HAVE_DEVLINK_PORT_FLAVOUR_PCI_SF, 1,
+                          [enum DEVLINK_PORT_FLAVOUR_PCI_SF is defined])
+        ], [
+                AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+                #include <uapi/linux/devlink.h>
+        ]], [[
+                int i = DEVLINK_PORT_FLAVOUR_PCI_SF;
+                return 0;
+        ]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+                #include <uapi/linux/devlink.h>
+        ]], [[
+                int i = DEVLINK_PORT_FLAVOUR_PCI_SF;
+                return 0;
+        ]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_DEVLINK_PORT_FLAVOUR_PCI_SF$])
 m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <net/devlink.h>
 	], [
@@ -20545,6 +21490,183 @@ m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
 		return 0;
 	]])])
 m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_DEVLINK_NET$])
+m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <net/devlink.h>
+
+		static int devlink_reload(struct devlink *devlink,
+					struct netlink_ext_ack *extack)
+		{
+		        return 0;
+		}
+
+        ], [
+                struct devlink_ops dlops = {
+                        .reload = devlink_reload,
+		};
+
+                return 0;
+        ], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_HAS_RELOAD, 1,
+			  [reload is defined])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_PARALLEL_INIT_ONCE
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <net/devlink.h>
+
+		static int devlink_reload(struct devlink *devlink,
+					struct netlink_ext_ack *extack)
+		{
+		        return 0;
+		}
+
+        ], [
+                struct devlink_ops dlops = {
+                        .reload = devlink_reload,
+		};
+
+                return 0;
+        ], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_HAS_RELOAD, 1,
+			  [reload is defined])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+
+		static int devlink_reload(struct devlink *devlink,
+					struct netlink_ext_ack *extack)
+		{
+		        return 0;
+		}
+
+        ]], [[
+                struct devlink_ops dlops = {
+                        .reload = devlink_reload,
+		};
+
+                return 0;
+        ]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_HAS_RELOAD, 1,
+			  [reload is defined])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+
+		static int devlink_reload(struct devlink *devlink,
+					struct netlink_ext_ack *extack)
+		{
+		        return 0;
+		}
+
+        ]], [[
+                struct devlink_ops dlops = {
+                        .reload = devlink_reload,
+		};
+
+                return 0;
+        ]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+
+		static int devlink_reload(struct devlink *devlink,
+					struct netlink_ext_ack *extack)
+		{
+		        return 0;
+		}
+
+        ]], [[
+                struct devlink_ops dlops = {
+                        .reload = devlink_reload,
+		};
+
+                return 0;
+        ]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_DEVLINK_HAS_RELOAD$])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <net/devlink.h>
+
+		static int devlink_reload(struct devlink *devlink,
+					struct netlink_ext_ack *extack)
+		{
+		        return 0;
+		}
+
+        ], [
+                struct devlink_ops dlops = {
+                        .reload = devlink_reload,
+		};
+
+                return 0;
+        ], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_HAS_RELOAD, 1,
+			  [reload is defined])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+
+		static int devlink_reload(struct devlink *devlink,
+					struct netlink_ext_ack *extack)
+		{
+		        return 0;
+		}
+
+        ]], [[
+                struct devlink_ops dlops = {
+                        .reload = devlink_reload,
+		};
+
+                return 0;
+        ]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_HAS_RELOAD, 1,
+			  [reload is defined])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+
+		static int devlink_reload(struct devlink *devlink,
+					struct netlink_ext_ack *extack)
+		{
+		        return 0;
+		}
+
+        ]], [[
+                struct devlink_ops dlops = {
+                        .reload = devlink_reload,
+		};
+
+                return 0;
+        ]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+
+		static int devlink_reload(struct devlink *devlink,
+					struct netlink_ext_ack *extack)
+		{
+		        return 0;
+		}
+
+        ]], [[
+                struct devlink_ops dlops = {
+                        .reload = devlink_reload,
+		};
+
+                return 0;
+        ]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_DEVLINK_HAS_RELOAD$])
 m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <net/devlink.h>
 	], [
@@ -21145,6 +22267,636 @@ m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
 		return 0;
 	]])])
 m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_DEVLINK_HAS_INFO_GET$])
+m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <net/devlink.h>
+	], [
+		struct devlink_trap t;
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_TRAP_SUPPORT, 1,
+			[devlink struct devlink_trap exists])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_PARALLEL_INIT_ONCE
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <net/devlink.h>
+	], [
+		struct devlink_trap t;
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_TRAP_SUPPORT, 1,
+			[devlink struct devlink_trap exists])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+	]], [[
+		struct devlink_trap t;
+		return 0;
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_TRAP_SUPPORT, 1,
+			[devlink struct devlink_trap exists])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+	]], [[
+		struct devlink_trap t;
+		return 0;
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+	]], [[
+		struct devlink_trap t;
+		return 0;
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_DEVLINK_TRAP_SUPPORT$])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <net/devlink.h>
+	], [
+		struct devlink_trap t;
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_TRAP_SUPPORT, 1,
+			[devlink struct devlink_trap exists])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+	]], [[
+		struct devlink_trap t;
+		return 0;
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_TRAP_SUPPORT, 1,
+			[devlink struct devlink_trap exists])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+	]], [[
+		struct devlink_trap t;
+		return 0;
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+	]], [[
+		struct devlink_trap t;
+		return 0;
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_DEVLINK_TRAP_SUPPORT$])
+m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <net/devlink.h>
+	], [
+		int n = DEVLINK_TRAP_GENERIC_ID_DMAC_FILTER;
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_TRAP_DMAC_FILTER, 1,
+			[devlink has DEVLINK_TRAP_GENERIC_ID_DMAC_FILTER])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_PARALLEL_INIT_ONCE
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <net/devlink.h>
+	], [
+		int n = DEVLINK_TRAP_GENERIC_ID_DMAC_FILTER;
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_TRAP_DMAC_FILTER, 1,
+			[devlink has DEVLINK_TRAP_GENERIC_ID_DMAC_FILTER])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+	]], [[
+		int n = DEVLINK_TRAP_GENERIC_ID_DMAC_FILTER;
+		return 0;
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_TRAP_DMAC_FILTER, 1,
+			[devlink has DEVLINK_TRAP_GENERIC_ID_DMAC_FILTER])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+	]], [[
+		int n = DEVLINK_TRAP_GENERIC_ID_DMAC_FILTER;
+		return 0;
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+	]], [[
+		int n = DEVLINK_TRAP_GENERIC_ID_DMAC_FILTER;
+		return 0;
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_DEVLINK_TRAP_DMAC_FILTER$])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <net/devlink.h>
+	], [
+		int n = DEVLINK_TRAP_GENERIC_ID_DMAC_FILTER;
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_TRAP_DMAC_FILTER, 1,
+			[devlink has DEVLINK_TRAP_GENERIC_ID_DMAC_FILTER])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+	]], [[
+		int n = DEVLINK_TRAP_GENERIC_ID_DMAC_FILTER;
+		return 0;
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_TRAP_DMAC_FILTER, 1,
+			[devlink has DEVLINK_TRAP_GENERIC_ID_DMAC_FILTER])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+	]], [[
+		int n = DEVLINK_TRAP_GENERIC_ID_DMAC_FILTER;
+		return 0;
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+	]], [[
+		int n = DEVLINK_TRAP_GENERIC_ID_DMAC_FILTER;
+		return 0;
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_DEVLINK_TRAP_DMAC_FILTER$])
+m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <net/devlink.h>
+
+		static int mlx5_devlink_trap_action_set(struct devlink *devlink,
+							const struct devlink_trap *trap,
+							enum devlink_trap_action action,
+							struct netlink_ext_ack *extack)
+		{
+			return 0;
+		}
+	], [
+		struct devlink_ops dlops = {
+			.trap_action_set = mlx5_devlink_trap_action_set,
+		};
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_TRAP_ACTION_SET_4_ARGS, 1,
+			[devlink_ops.trap_action_set has 4 args])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_PARALLEL_INIT_ONCE
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <net/devlink.h>
+
+		static int mlx5_devlink_trap_action_set(struct devlink *devlink,
+							const struct devlink_trap *trap,
+							enum devlink_trap_action action,
+							struct netlink_ext_ack *extack)
+		{
+			return 0;
+		}
+	], [
+		struct devlink_ops dlops = {
+			.trap_action_set = mlx5_devlink_trap_action_set,
+		};
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_TRAP_ACTION_SET_4_ARGS, 1,
+			[devlink_ops.trap_action_set has 4 args])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+
+		static int mlx5_devlink_trap_action_set(struct devlink *devlink,
+							const struct devlink_trap *trap,
+							enum devlink_trap_action action,
+							struct netlink_ext_ack *extack)
+		{
+			return 0;
+		}
+	]], [[
+		struct devlink_ops dlops = {
+			.trap_action_set = mlx5_devlink_trap_action_set,
+		};
+		return 0;
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_TRAP_ACTION_SET_4_ARGS, 1,
+			[devlink_ops.trap_action_set has 4 args])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+
+		static int mlx5_devlink_trap_action_set(struct devlink *devlink,
+							const struct devlink_trap *trap,
+							enum devlink_trap_action action,
+							struct netlink_ext_ack *extack)
+		{
+			return 0;
+		}
+	]], [[
+		struct devlink_ops dlops = {
+			.trap_action_set = mlx5_devlink_trap_action_set,
+		};
+		return 0;
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+
+		static int mlx5_devlink_trap_action_set(struct devlink *devlink,
+							const struct devlink_trap *trap,
+							enum devlink_trap_action action,
+							struct netlink_ext_ack *extack)
+		{
+			return 0;
+		}
+	]], [[
+		struct devlink_ops dlops = {
+			.trap_action_set = mlx5_devlink_trap_action_set,
+		};
+		return 0;
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_DEVLINK_TRAP_ACTION_SET_4_ARGS$])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <net/devlink.h>
+
+		static int mlx5_devlink_trap_action_set(struct devlink *devlink,
+							const struct devlink_trap *trap,
+							enum devlink_trap_action action,
+							struct netlink_ext_ack *extack)
+		{
+			return 0;
+		}
+	], [
+		struct devlink_ops dlops = {
+			.trap_action_set = mlx5_devlink_trap_action_set,
+		};
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_TRAP_ACTION_SET_4_ARGS, 1,
+			[devlink_ops.trap_action_set has 4 args])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+
+		static int mlx5_devlink_trap_action_set(struct devlink *devlink,
+							const struct devlink_trap *trap,
+							enum devlink_trap_action action,
+							struct netlink_ext_ack *extack)
+		{
+			return 0;
+		}
+	]], [[
+		struct devlink_ops dlops = {
+			.trap_action_set = mlx5_devlink_trap_action_set,
+		};
+		return 0;
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_TRAP_ACTION_SET_4_ARGS, 1,
+			[devlink_ops.trap_action_set has 4 args])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+
+		static int mlx5_devlink_trap_action_set(struct devlink *devlink,
+							const struct devlink_trap *trap,
+							enum devlink_trap_action action,
+							struct netlink_ext_ack *extack)
+		{
+			return 0;
+		}
+	]], [[
+		struct devlink_ops dlops = {
+			.trap_action_set = mlx5_devlink_trap_action_set,
+		};
+		return 0;
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+
+		static int mlx5_devlink_trap_action_set(struct devlink *devlink,
+							const struct devlink_trap *trap,
+							enum devlink_trap_action action,
+							struct netlink_ext_ack *extack)
+		{
+			return 0;
+		}
+	]], [[
+		struct devlink_ops dlops = {
+			.trap_action_set = mlx5_devlink_trap_action_set,
+		};
+		return 0;
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_DEVLINK_TRAP_ACTION_SET_4_ARGS$])
+m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <net/devlink.h>
+	], [
+		devlink_trap_report(NULL, NULL, NULL, NULL, NULL);
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_TRAP_REPORT_5_ARGS, 1,
+			[devlink_trap_report has 5 args])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_PARALLEL_INIT_ONCE
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <net/devlink.h>
+	], [
+		devlink_trap_report(NULL, NULL, NULL, NULL, NULL);
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_TRAP_REPORT_5_ARGS, 1,
+			[devlink_trap_report has 5 args])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+	]], [[
+		devlink_trap_report(NULL, NULL, NULL, NULL, NULL);
+		return 0;
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_TRAP_REPORT_5_ARGS, 1,
+			[devlink_trap_report has 5 args])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+	]], [[
+		devlink_trap_report(NULL, NULL, NULL, NULL, NULL);
+		return 0;
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+	]], [[
+		devlink_trap_report(NULL, NULL, NULL, NULL, NULL);
+		return 0;
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_DEVLINK_TRAP_REPORT_5_ARGS$])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <net/devlink.h>
+	], [
+		devlink_trap_report(NULL, NULL, NULL, NULL, NULL);
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_TRAP_REPORT_5_ARGS, 1,
+			[devlink_trap_report has 5 args])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+	]], [[
+		devlink_trap_report(NULL, NULL, NULL, NULL, NULL);
+		return 0;
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_TRAP_REPORT_5_ARGS, 1,
+			[devlink_trap_report has 5 args])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+	]], [[
+		devlink_trap_report(NULL, NULL, NULL, NULL, NULL);
+		return 0;
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+	]], [[
+		devlink_trap_report(NULL, NULL, NULL, NULL, NULL);
+		return 0;
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_DEVLINK_TRAP_REPORT_5_ARGS$])
+m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <net/devlink.h>
+	], [
+		static const struct devlink_trap_group mlx5_trap_groups_arr[] = {
+			DEVLINK_TRAP_GROUP_GENERIC(L2_DROPS, 0),
+		};
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_TRAP_GROUP_GENERIC_2_ARGS, 1,
+			[devlink has DEVLINK_TRAP_GROUP_GENERIC with 2 args])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_PARALLEL_INIT_ONCE
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <net/devlink.h>
+	], [
+		static const struct devlink_trap_group mlx5_trap_groups_arr[] = {
+			DEVLINK_TRAP_GROUP_GENERIC(L2_DROPS, 0),
+		};
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_TRAP_GROUP_GENERIC_2_ARGS, 1,
+			[devlink has DEVLINK_TRAP_GROUP_GENERIC with 2 args])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+	]], [[
+		static const struct devlink_trap_group mlx5_trap_groups_arr[] = {
+			DEVLINK_TRAP_GROUP_GENERIC(L2_DROPS, 0),
+		};
+		return 0;
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_TRAP_GROUP_GENERIC_2_ARGS, 1,
+			[devlink has DEVLINK_TRAP_GROUP_GENERIC with 2 args])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+	]], [[
+		static const struct devlink_trap_group mlx5_trap_groups_arr[] = {
+			DEVLINK_TRAP_GROUP_GENERIC(L2_DROPS, 0),
+		};
+		return 0;
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+	]], [[
+		static const struct devlink_trap_group mlx5_trap_groups_arr[] = {
+			DEVLINK_TRAP_GROUP_GENERIC(L2_DROPS, 0),
+		};
+		return 0;
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_DEVLINK_TRAP_GROUP_GENERIC_2_ARGS$])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <net/devlink.h>
+	], [
+		static const struct devlink_trap_group mlx5_trap_groups_arr[] = {
+			DEVLINK_TRAP_GROUP_GENERIC(L2_DROPS, 0),
+		};
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_TRAP_GROUP_GENERIC_2_ARGS, 1,
+			[devlink has DEVLINK_TRAP_GROUP_GENERIC with 2 args])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+	]], [[
+		static const struct devlink_trap_group mlx5_trap_groups_arr[] = {
+			DEVLINK_TRAP_GROUP_GENERIC(L2_DROPS, 0),
+		};
+		return 0;
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_TRAP_GROUP_GENERIC_2_ARGS, 1,
+			[devlink has DEVLINK_TRAP_GROUP_GENERIC with 2 args])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+	]], [[
+		static const struct devlink_trap_group mlx5_trap_groups_arr[] = {
+			DEVLINK_TRAP_GROUP_GENERIC(L2_DROPS, 0),
+		};
+		return 0;
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+	]], [[
+		static const struct devlink_trap_group mlx5_trap_groups_arr[] = {
+			DEVLINK_TRAP_GROUP_GENERIC(L2_DROPS, 0),
+		};
+		return 0;
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_DEVLINK_TRAP_GROUP_GENERIC_2_ARGS$])
+m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <net/devlink.h>
+	], [
+		devlink_trap_groups_register(NULL, NULL, 0);
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_TRAP_GROUPS_REGISTER, 1,
+			[devlink has devlink_trap_groups_register])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_PARALLEL_INIT_ONCE
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <net/devlink.h>
+	], [
+		devlink_trap_groups_register(NULL, NULL, 0);
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_TRAP_GROUPS_REGISTER, 1,
+			[devlink has devlink_trap_groups_register])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+	]], [[
+		devlink_trap_groups_register(NULL, NULL, 0);
+		return 0;
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_TRAP_GROUPS_REGISTER, 1,
+			[devlink has devlink_trap_groups_register])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+	]], [[
+		devlink_trap_groups_register(NULL, NULL, 0);
+		return 0;
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+	]], [[
+		devlink_trap_groups_register(NULL, NULL, 0);
+		return 0;
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_DEVLINK_TRAP_GROUPS_REGISTER$])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <net/devlink.h>
+	], [
+		devlink_trap_groups_register(NULL, NULL, 0);
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_TRAP_GROUPS_REGISTER, 1,
+			[devlink has devlink_trap_groups_register])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+	]], [[
+		devlink_trap_groups_register(NULL, NULL, 0);
+		return 0;
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_TRAP_GROUPS_REGISTER, 1,
+			[devlink has devlink_trap_groups_register])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+	]], [[
+		devlink_trap_groups_register(NULL, NULL, 0);
+		return 0;
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/devlink.h>
+	]], [[
+		devlink_trap_groups_register(NULL, NULL, 0);
+		return 0;
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_DEVLINK_TRAP_GROUPS_REGISTER$])
 m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <net/devlink.h>
 	], [
@@ -36590,84 +38342,6 @@ m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
 	]])])
 m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_BITS_H$])
 m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <linux/dma-map-ops.h>
-	], [
-		return 0;
-	], [
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_DMA_MAPS_OPS_H, 1,
-			  [linux/dma-map-ops.h exists])
-	], [
-		AC_MSG_RESULT(no)
-	])
-m4trace:configure.ac:33: -1- MLNX_PARALLEL_INIT_ONCE
-m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
-		#include <linux/dma-map-ops.h>
-	], [
-		return 0;
-	], [
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_DMA_MAPS_OPS_H, 1,
-			  [linux/dma-map-ops.h exists])
-	], [
-		AC_MSG_RESULT(no)
-	])
-m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
-		#include <linux/dma-map-ops.h>
-	]], [[
-		return 0;
-	]])])], [modules], [test -s $tmpbuild/conftest.o], [
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_DMA_MAPS_OPS_H, 1,
-			  [linux/dma-map-ops.h exists])
-	], [
-		AC_MSG_RESULT(no)
-	])
-m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
-		#include <linux/dma-map-ops.h>
-	]], [[
-		return 0;
-	]])])])
-m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
-		#include <linux/dma-map-ops.h>
-	]], [[
-		return 0;
-	]])])
-m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_DMA_MAPS_OPS_H$])
-m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
-		#include <linux/dma-map-ops.h>
-	], [
-		return 0;
-	], [
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_DMA_MAPS_OPS_H, 1,
-			  [linux/dma-map-ops.h exists])
-	], [
-		AC_MSG_RESULT(no)
-	])
-m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
-		#include <linux/dma-map-ops.h>
-	]], [[
-		return 0;
-	]])])], [modules], [test -s $tmpbuild/conftest.o], [
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_DMA_MAPS_OPS_H, 1,
-			  [linux/dma-map-ops.h exists])
-	], [
-		AC_MSG_RESULT(no)
-	])
-m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
-		#include <linux/dma-map-ops.h>
-	]], [[
-		return 0;
-	]])])])
-m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
-		#include <linux/dma-map-ops.h>
-	]], [[
-		return 0;
-	]])])
-m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_DMA_MAPS_OPS_H$])
-m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <linux/build_bug.h>
 	], [
 		return 0;
@@ -44198,6 +45872,120 @@ m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
 	]])])
 m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_GET_SET_LINK_KSETTINGS$])
 m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
+                #include <linux/ethtool.h>
+        ], [
+                const struct ethtool_ops en_ethtool_ops = {
+                        .get_link_ext_state = NULL,
+                };
+
+                return 0;
+        ], [
+                AC_MSG_RESULT(yes)
+                MLNX_AC_DEFINE(HAVE_GET_LINK_EXT_STATE, 1,
+                          [.get_link_ext_state is defined])
+        ], [
+                AC_MSG_RESULT(no)
+        ])
+m4trace:configure.ac:33: -1- MLNX_PARALLEL_INIT_ONCE
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+                #include <linux/ethtool.h>
+        ], [
+                const struct ethtool_ops en_ethtool_ops = {
+                        .get_link_ext_state = NULL,
+                };
+
+                return 0;
+        ], [
+                AC_MSG_RESULT(yes)
+                MLNX_AC_DEFINE(HAVE_GET_LINK_EXT_STATE, 1,
+                          [.get_link_ext_state is defined])
+        ], [
+                AC_MSG_RESULT(no)
+        ])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+                #include <linux/ethtool.h>
+        ]], [[
+                const struct ethtool_ops en_ethtool_ops = {
+                        .get_link_ext_state = NULL,
+                };
+
+                return 0;
+        ]])])], [modules], [test -s $tmpbuild/conftest.o], [
+                AC_MSG_RESULT(yes)
+                MLNX_AC_DEFINE(HAVE_GET_LINK_EXT_STATE, 1,
+                          [.get_link_ext_state is defined])
+        ], [
+                AC_MSG_RESULT(no)
+        ])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+                #include <linux/ethtool.h>
+        ]], [[
+                const struct ethtool_ops en_ethtool_ops = {
+                        .get_link_ext_state = NULL,
+                };
+
+                return 0;
+        ]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+                #include <linux/ethtool.h>
+        ]], [[
+                const struct ethtool_ops en_ethtool_ops = {
+                        .get_link_ext_state = NULL,
+                };
+
+                return 0;
+        ]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_GET_LINK_EXT_STATE$])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+                #include <linux/ethtool.h>
+        ], [
+                const struct ethtool_ops en_ethtool_ops = {
+                        .get_link_ext_state = NULL,
+                };
+
+                return 0;
+        ], [
+                AC_MSG_RESULT(yes)
+                MLNX_AC_DEFINE(HAVE_GET_LINK_EXT_STATE, 1,
+                          [.get_link_ext_state is defined])
+        ], [
+                AC_MSG_RESULT(no)
+        ])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+                #include <linux/ethtool.h>
+        ]], [[
+                const struct ethtool_ops en_ethtool_ops = {
+                        .get_link_ext_state = NULL,
+                };
+
+                return 0;
+        ]])])], [modules], [test -s $tmpbuild/conftest.o], [
+                AC_MSG_RESULT(yes)
+                MLNX_AC_DEFINE(HAVE_GET_LINK_EXT_STATE, 1,
+                          [.get_link_ext_state is defined])
+        ], [
+                AC_MSG_RESULT(no)
+        ])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+                #include <linux/ethtool.h>
+        ]], [[
+                const struct ethtool_ops en_ethtool_ops = {
+                        .get_link_ext_state = NULL,
+                };
+
+                return 0;
+        ]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+                #include <linux/ethtool.h>
+        ]], [[
+                const struct ethtool_ops en_ethtool_ops = {
+                        .get_link_ext_state = NULL,
+                };
+
+                return 0;
+        ]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_GET_LINK_EXT_STATE$])
+m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
               #include <uapi/linux/ethtool.h>
        ], [
               const enum ethtool_link_mode_bit_indices speeds[] = {
@@ -48976,6 +50764,111 @@ m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_IPV6_DST_LOOKUP_FLOW$])
 m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <net/netlink.h>
 	], [
+		struct nla_policy x;
+		x.validation_type = NLA_VALIDATE_MIN;
+
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_NLA_POLICY_HAS_VALIDATION_TYPE, 1,
+			  [nla_policy has validation_type])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_PARALLEL_INIT_ONCE
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <net/netlink.h>
+	], [
+		struct nla_policy x;
+		x.validation_type = NLA_VALIDATE_MIN;
+
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_NLA_POLICY_HAS_VALIDATION_TYPE, 1,
+			  [nla_policy has validation_type])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/netlink.h>
+	]], [[
+		struct nla_policy x;
+		x.validation_type = NLA_VALIDATE_MIN;
+
+		return 0;
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_NLA_POLICY_HAS_VALIDATION_TYPE, 1,
+			  [nla_policy has validation_type])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/netlink.h>
+	]], [[
+		struct nla_policy x;
+		x.validation_type = NLA_VALIDATE_MIN;
+
+		return 0;
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/netlink.h>
+	]], [[
+		struct nla_policy x;
+		x.validation_type = NLA_VALIDATE_MIN;
+
+		return 0;
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_NLA_POLICY_HAS_VALIDATION_TYPE$])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <net/netlink.h>
+	], [
+		struct nla_policy x;
+		x.validation_type = NLA_VALIDATE_MIN;
+
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_NLA_POLICY_HAS_VALIDATION_TYPE, 1,
+			  [nla_policy has validation_type])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/netlink.h>
+	]], [[
+		struct nla_policy x;
+		x.validation_type = NLA_VALIDATE_MIN;
+
+		return 0;
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_NLA_POLICY_HAS_VALIDATION_TYPE, 1,
+			  [nla_policy has validation_type])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/netlink.h>
+	]], [[
+		struct nla_policy x;
+		x.validation_type = NLA_VALIDATE_MIN;
+
+		return 0;
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/netlink.h>
+	]], [[
+		struct nla_policy x;
+		x.validation_type = NLA_VALIDATE_MIN;
+
+		return 0;
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_NLA_POLICY_HAS_VALIDATION_TYPE$])
+m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <net/netlink.h>
+	], [
 		nla_strlcpy(NULL, NULL ,0);
 
 		return 0;
@@ -49837,6 +51730,348 @@ m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
 		return 0;
 	]])])
 m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_NETLINK_EXT_ACK$])
+m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <net/genetlink.h>
+	], [
+		struct genl_ops x;
+
+		x.validate = 0;
+
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_GENL_OPS_VALIDATE, 1,
+			  [struct genl_ops has member validate])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_PARALLEL_INIT_ONCE
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <net/genetlink.h>
+	], [
+		struct genl_ops x;
+
+		x.validate = 0;
+
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_GENL_OPS_VALIDATE, 1,
+			  [struct genl_ops has member validate])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/genetlink.h>
+	]], [[
+		struct genl_ops x;
+
+		x.validate = 0;
+
+		return 0;
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_GENL_OPS_VALIDATE, 1,
+			  [struct genl_ops has member validate])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/genetlink.h>
+	]], [[
+		struct genl_ops x;
+
+		x.validate = 0;
+
+		return 0;
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/genetlink.h>
+	]], [[
+		struct genl_ops x;
+
+		x.validate = 0;
+
+		return 0;
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_GENL_OPS_VALIDATE$])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <net/genetlink.h>
+	], [
+		struct genl_ops x;
+
+		x.validate = 0;
+
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_GENL_OPS_VALIDATE, 1,
+			  [struct genl_ops has member validate])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/genetlink.h>
+	]], [[
+		struct genl_ops x;
+
+		x.validate = 0;
+
+		return 0;
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_GENL_OPS_VALIDATE, 1,
+			  [struct genl_ops has member validate])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/genetlink.h>
+	]], [[
+		struct genl_ops x;
+
+		x.validate = 0;
+
+		return 0;
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/genetlink.h>
+	]], [[
+		struct genl_ops x;
+
+		x.validate = 0;
+
+		return 0;
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_GENL_OPS_VALIDATE$])
+m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <net/genetlink.h>
+	], [
+		struct genl_family x;
+
+		x.policy = NULL;
+
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_GENL_FAMILY_POLICY, 1,
+			  [struct genl_family has member policy])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_PARALLEL_INIT_ONCE
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <net/genetlink.h>
+	], [
+		struct genl_family x;
+
+		x.policy = NULL;
+
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_GENL_FAMILY_POLICY, 1,
+			  [struct genl_family has member policy])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/genetlink.h>
+	]], [[
+		struct genl_family x;
+
+		x.policy = NULL;
+
+		return 0;
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_GENL_FAMILY_POLICY, 1,
+			  [struct genl_family has member policy])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/genetlink.h>
+	]], [[
+		struct genl_family x;
+
+		x.policy = NULL;
+
+		return 0;
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/genetlink.h>
+	]], [[
+		struct genl_family x;
+
+		x.policy = NULL;
+
+		return 0;
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_GENL_FAMILY_POLICY$])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <net/genetlink.h>
+	], [
+		struct genl_family x;
+
+		x.policy = NULL;
+
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_GENL_FAMILY_POLICY, 1,
+			  [struct genl_family has member policy])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/genetlink.h>
+	]], [[
+		struct genl_family x;
+
+		x.policy = NULL;
+
+		return 0;
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_GENL_FAMILY_POLICY, 1,
+			  [struct genl_family has member policy])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/genetlink.h>
+	]], [[
+		struct genl_family x;
+
+		x.policy = NULL;
+
+		return 0;
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <net/genetlink.h>
+	]], [[
+		struct genl_family x;
+
+		x.policy = NULL;
+
+		return 0;
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_GENL_FAMILY_POLICY$])
+m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/netlink.h>
+	], [
+		struct netlink_callback x;
+
+		x.extack = NULL;
+
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_NETLINK_CALLBACK_EXTACK, 1,
+			  [struct netlink_callback has member extack])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_PARALLEL_INIT_ONCE
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <linux/netlink.h>
+	], [
+		struct netlink_callback x;
+
+		x.extack = NULL;
+
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_NETLINK_CALLBACK_EXTACK, 1,
+			  [struct netlink_callback has member extack])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/netlink.h>
+	]], [[
+		struct netlink_callback x;
+
+		x.extack = NULL;
+
+		return 0;
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_NETLINK_CALLBACK_EXTACK, 1,
+			  [struct netlink_callback has member extack])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/netlink.h>
+	]], [[
+		struct netlink_callback x;
+
+		x.extack = NULL;
+
+		return 0;
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/netlink.h>
+	]], [[
+		struct netlink_callback x;
+
+		x.extack = NULL;
+
+		return 0;
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_NETLINK_CALLBACK_EXTACK$])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <linux/netlink.h>
+	], [
+		struct netlink_callback x;
+
+		x.extack = NULL;
+
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_NETLINK_CALLBACK_EXTACK, 1,
+			  [struct netlink_callback has member extack])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/netlink.h>
+	]], [[
+		struct netlink_callback x;
+
+		x.extack = NULL;
+
+		return 0;
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_NETLINK_CALLBACK_EXTACK, 1,
+			  [struct netlink_callback has member extack])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/netlink.h>
+	]], [[
+		struct netlink_callback x;
+
+		x.extack = NULL;
+
+		return 0;
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/netlink.h>
+	]], [[
+		struct netlink_callback x;
+
+		x.extack = NULL;
+
+		return 0;
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_NETLINK_CALLBACK_EXTACK$])
 m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <linux/ethtool.h>
 	], [
@@ -54655,198 +56890,6 @@ m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_NETIF_F_GSO_UDP_L4$])
 m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <linux/netdev_features.h>
 	], [
-		int x = NETIF_F_GSO_UDP_TUNNEL_CSUM;
-
-		return 0;
-	], [
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_NETIF_F_GSO_UDP_TUNNEL_CSUM, 1,
-			  [NETIF_F_GSO_UDP_TUNNEL_CSUM is defined in netdev_features.h])
-	], [
-		AC_MSG_RESULT(no)
-	])
-m4trace:configure.ac:33: -1- MLNX_PARALLEL_INIT_ONCE
-m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
-		#include <linux/netdev_features.h>
-	], [
-		int x = NETIF_F_GSO_UDP_TUNNEL_CSUM;
-
-		return 0;
-	], [
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_NETIF_F_GSO_UDP_TUNNEL_CSUM, 1,
-			  [NETIF_F_GSO_UDP_TUNNEL_CSUM is defined in netdev_features.h])
-	], [
-		AC_MSG_RESULT(no)
-	])
-m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
-		#include <linux/netdev_features.h>
-	]], [[
-		int x = NETIF_F_GSO_UDP_TUNNEL_CSUM;
-
-		return 0;
-	]])])], [modules], [test -s $tmpbuild/conftest.o], [
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_NETIF_F_GSO_UDP_TUNNEL_CSUM, 1,
-			  [NETIF_F_GSO_UDP_TUNNEL_CSUM is defined in netdev_features.h])
-	], [
-		AC_MSG_RESULT(no)
-	])
-m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
-		#include <linux/netdev_features.h>
-	]], [[
-		int x = NETIF_F_GSO_UDP_TUNNEL_CSUM;
-
-		return 0;
-	]])])])
-m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
-		#include <linux/netdev_features.h>
-	]], [[
-		int x = NETIF_F_GSO_UDP_TUNNEL_CSUM;
-
-		return 0;
-	]])])
-m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_NETIF_F_GSO_UDP_TUNNEL_CSUM$])
-m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
-		#include <linux/netdev_features.h>
-	], [
-		int x = NETIF_F_GSO_UDP_TUNNEL_CSUM;
-
-		return 0;
-	], [
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_NETIF_F_GSO_UDP_TUNNEL_CSUM, 1,
-			  [NETIF_F_GSO_UDP_TUNNEL_CSUM is defined in netdev_features.h])
-	], [
-		AC_MSG_RESULT(no)
-	])
-m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
-		#include <linux/netdev_features.h>
-	]], [[
-		int x = NETIF_F_GSO_UDP_TUNNEL_CSUM;
-
-		return 0;
-	]])])], [modules], [test -s $tmpbuild/conftest.o], [
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_NETIF_F_GSO_UDP_TUNNEL_CSUM, 1,
-			  [NETIF_F_GSO_UDP_TUNNEL_CSUM is defined in netdev_features.h])
-	], [
-		AC_MSG_RESULT(no)
-	])
-m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
-		#include <linux/netdev_features.h>
-	]], [[
-		int x = NETIF_F_GSO_UDP_TUNNEL_CSUM;
-
-		return 0;
-	]])])])
-m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
-		#include <linux/netdev_features.h>
-	]], [[
-		int x = NETIF_F_GSO_UDP_TUNNEL_CSUM;
-
-		return 0;
-	]])])
-m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_NETIF_F_GSO_UDP_TUNNEL_CSUM$])
-m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <linux/netdev_features.h>
-	], [
-		int x = NETIF_F_GSO_GRE_CSUM;
-
-		return 0;
-	], [
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_NETIF_F_GSO_GRE_CSUM, 1,
-			  [NETIF_F_GSO_GRE_CSUM is defined in netdev_features.h])
-	], [
-		AC_MSG_RESULT(no)
-	])
-m4trace:configure.ac:33: -1- MLNX_PARALLEL_INIT_ONCE
-m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
-		#include <linux/netdev_features.h>
-	], [
-		int x = NETIF_F_GSO_GRE_CSUM;
-
-		return 0;
-	], [
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_NETIF_F_GSO_GRE_CSUM, 1,
-			  [NETIF_F_GSO_GRE_CSUM is defined in netdev_features.h])
-	], [
-		AC_MSG_RESULT(no)
-	])
-m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
-		#include <linux/netdev_features.h>
-	]], [[
-		int x = NETIF_F_GSO_GRE_CSUM;
-
-		return 0;
-	]])])], [modules], [test -s $tmpbuild/conftest.o], [
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_NETIF_F_GSO_GRE_CSUM, 1,
-			  [NETIF_F_GSO_GRE_CSUM is defined in netdev_features.h])
-	], [
-		AC_MSG_RESULT(no)
-	])
-m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
-		#include <linux/netdev_features.h>
-	]], [[
-		int x = NETIF_F_GSO_GRE_CSUM;
-
-		return 0;
-	]])])])
-m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
-		#include <linux/netdev_features.h>
-	]], [[
-		int x = NETIF_F_GSO_GRE_CSUM;
-
-		return 0;
-	]])])
-m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_NETIF_F_GSO_GRE_CSUM$])
-m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
-		#include <linux/netdev_features.h>
-	], [
-		int x = NETIF_F_GSO_GRE_CSUM;
-
-		return 0;
-	], [
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_NETIF_F_GSO_GRE_CSUM, 1,
-			  [NETIF_F_GSO_GRE_CSUM is defined in netdev_features.h])
-	], [
-		AC_MSG_RESULT(no)
-	])
-m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
-		#include <linux/netdev_features.h>
-	]], [[
-		int x = NETIF_F_GSO_GRE_CSUM;
-
-		return 0;
-	]])])], [modules], [test -s $tmpbuild/conftest.o], [
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_NETIF_F_GSO_GRE_CSUM, 1,
-			  [NETIF_F_GSO_GRE_CSUM is defined in netdev_features.h])
-	], [
-		AC_MSG_RESULT(no)
-	])
-m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
-		#include <linux/netdev_features.h>
-	]], [[
-		int x = NETIF_F_GSO_GRE_CSUM;
-
-		return 0;
-	]])])])
-m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
-		#include <linux/netdev_features.h>
-	]], [[
-		int x = NETIF_F_GSO_GRE_CSUM;
-
-		return 0;
-	]])])
-m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_NETIF_F_GSO_GRE_CSUM$])
-m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <linux/netdev_features.h>
-	], [
 		int x = NETIF_F_GSO_PARTIAL;
 
 		return 0;
@@ -57710,6 +59753,120 @@ m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
 	]])])
 m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_XARRAY$])
 m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/xarray.h>
+	], [
+		#ifdef xa_for_each_range
+			return 0;
+		#else
+			#return 1;
+		#endif
+	], [
+	AC_MSG_RESULT(yes)
+	MLNX_AC_DEFINE(HAVE_XA_FOR_EACH_RANGE, 1,
+		[xa_for_each_range is defined])
+	], [
+	AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_PARALLEL_INIT_ONCE
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <linux/xarray.h>
+	], [
+		#ifdef xa_for_each_range
+			return 0;
+		#else
+			#return 1;
+		#endif
+	], [
+	AC_MSG_RESULT(yes)
+	MLNX_AC_DEFINE(HAVE_XA_FOR_EACH_RANGE, 1,
+		[xa_for_each_range is defined])
+	], [
+	AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/xarray.h>
+	]], [[
+		#ifdef xa_for_each_range
+			return 0;
+		#else
+			#return 1;
+		#endif
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+	AC_MSG_RESULT(yes)
+	MLNX_AC_DEFINE(HAVE_XA_FOR_EACH_RANGE, 1,
+		[xa_for_each_range is defined])
+	], [
+	AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/xarray.h>
+	]], [[
+		#ifdef xa_for_each_range
+			return 0;
+		#else
+			#return 1;
+		#endif
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/xarray.h>
+	]], [[
+		#ifdef xa_for_each_range
+			return 0;
+		#else
+			#return 1;
+		#endif
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_XA_FOR_EACH_RANGE$])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <linux/xarray.h>
+	], [
+		#ifdef xa_for_each_range
+			return 0;
+		#else
+			#return 1;
+		#endif
+	], [
+	AC_MSG_RESULT(yes)
+	MLNX_AC_DEFINE(HAVE_XA_FOR_EACH_RANGE, 1,
+		[xa_for_each_range is defined])
+	], [
+	AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/xarray.h>
+	]], [[
+		#ifdef xa_for_each_range
+			return 0;
+		#else
+			#return 1;
+		#endif
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+	AC_MSG_RESULT(yes)
+	MLNX_AC_DEFINE(HAVE_XA_FOR_EACH_RANGE, 1,
+		[xa_for_each_range is defined])
+	], [
+	AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/xarray.h>
+	]], [[
+		#ifdef xa_for_each_range
+			return 0;
+		#else
+			#return 1;
+		#endif
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/xarray.h>
+	]], [[
+		#ifdef xa_for_each_range
+			return 0;
+		#else
+			#return 1;
+		#endif
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_XA_FOR_EACH_RANGE$])
+m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <linux/nospec.h>
 	], [
 		array_index_nospec(0, 0);
@@ -58921,6 +61078,111 @@ m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_VM_OPERATIONS_STRUCT_HAS_FA
 m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <linux/device.h>
 	], [
+		const void *data;
+ 		bus_find_device(NULL, NULL, data, NULL);
+
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_BUS_FIND_DEVICE_GET_CONST, 1,
+			  [bus_find_device get const])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_PARALLEL_INIT_ONCE
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <linux/device.h>
+	], [
+		const void *data;
+ 		bus_find_device(NULL, NULL, data, NULL);
+
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_BUS_FIND_DEVICE_GET_CONST, 1,
+			  [bus_find_device get const])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/device.h>
+	]], [[
+		const void *data;
+ 		bus_find_device(NULL, NULL, data, NULL);
+
+		return 0;
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_BUS_FIND_DEVICE_GET_CONST, 1,
+			  [bus_find_device get const])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/device.h>
+	]], [[
+		const void *data;
+ 		bus_find_device(NULL, NULL, data, NULL);
+
+		return 0;
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/device.h>
+	]], [[
+		const void *data;
+ 		bus_find_device(NULL, NULL, data, NULL);
+
+		return 0;
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_BUS_FIND_DEVICE_GET_CONST$])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <linux/device.h>
+	], [
+		const void *data;
+ 		bus_find_device(NULL, NULL, data, NULL);
+
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_BUS_FIND_DEVICE_GET_CONST, 1,
+			  [bus_find_device get const])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/device.h>
+	]], [[
+		const void *data;
+ 		bus_find_device(NULL, NULL, data, NULL);
+
+		return 0;
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_BUS_FIND_DEVICE_GET_CONST, 1,
+			  [bus_find_device get const])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/device.h>
+	]], [[
+		const void *data;
+ 		bus_find_device(NULL, NULL, data, NULL);
+
+		return 0;
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/device.h>
+	]], [[
+		const void *data;
+ 		bus_find_device(NULL, NULL, data, NULL);
+
+		return 0;
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_BUS_FIND_DEVICE_GET_CONST$])
+m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/device.h>
+	], [
 		struct device devx = {
 			.dma_ops = NULL,
 		};
@@ -59764,6 +62026,102 @@ m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
 		return 0;
 	]])])
 m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_NET_FLOW_KEYS_H$])
+m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/pm_domain.h>
+	], [
+		dev_pm_domain_attach(NULL, true);
+
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEV_PM_DOMAIN_ATTACH, 1,
+			  [pm_domain.h has dev_pm_domain_attach])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_PARALLEL_INIT_ONCE
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <linux/pm_domain.h>
+	], [
+		dev_pm_domain_attach(NULL, true);
+
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEV_PM_DOMAIN_ATTACH, 1,
+			  [pm_domain.h has dev_pm_domain_attach])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/pm_domain.h>
+	]], [[
+		dev_pm_domain_attach(NULL, true);
+
+		return 0;
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEV_PM_DOMAIN_ATTACH, 1,
+			  [pm_domain.h has dev_pm_domain_attach])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/pm_domain.h>
+	]], [[
+		dev_pm_domain_attach(NULL, true);
+
+		return 0;
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/pm_domain.h>
+	]], [[
+		dev_pm_domain_attach(NULL, true);
+
+		return 0;
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_DEV_PM_DOMAIN_ATTACH$])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <linux/pm_domain.h>
+	], [
+		dev_pm_domain_attach(NULL, true);
+
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEV_PM_DOMAIN_ATTACH, 1,
+			  [pm_domain.h has dev_pm_domain_attach])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/pm_domain.h>
+	]], [[
+		dev_pm_domain_attach(NULL, true);
+
+		return 0;
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEV_PM_DOMAIN_ATTACH, 1,
+			  [pm_domain.h has dev_pm_domain_attach])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/pm_domain.h>
+	]], [[
+		dev_pm_domain_attach(NULL, true);
+
+		return 0;
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/pm_domain.h>
+	]], [[
+		dev_pm_domain_attach(NULL, true);
+
+		return 0;
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_DEV_PM_DOMAIN_ATTACH$])
 m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <linux/netdevice.h>
 	], [
@@ -65877,6 +68235,111 @@ m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
 	]])])
 m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_TARGET_PUT_SESS_CMD_HAS_1_PARAM$])
 m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <target/target_core_base.h>
+		#include <target/target_core_fabric.h>
+	], [
+		target_stop_session(NULL);
+
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_TARGET_STOP_SESSION, 1,
+			  [target_stop_session is defined])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_PARALLEL_INIT_ONCE
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <target/target_core_base.h>
+		#include <target/target_core_fabric.h>
+	], [
+		target_stop_session(NULL);
+
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_TARGET_STOP_SESSION, 1,
+			  [target_stop_session is defined])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <target/target_core_base.h>
+		#include <target/target_core_fabric.h>
+	]], [[
+		target_stop_session(NULL);
+
+		return 0;
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_TARGET_STOP_SESSION, 1,
+			  [target_stop_session is defined])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <target/target_core_base.h>
+		#include <target/target_core_fabric.h>
+	]], [[
+		target_stop_session(NULL);
+
+		return 0;
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <target/target_core_base.h>
+		#include <target/target_core_fabric.h>
+	]], [[
+		target_stop_session(NULL);
+
+		return 0;
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_TARGET_STOP_SESSION$])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <target/target_core_base.h>
+		#include <target/target_core_fabric.h>
+	], [
+		target_stop_session(NULL);
+
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_TARGET_STOP_SESSION, 1,
+			  [target_stop_session is defined])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <target/target_core_base.h>
+		#include <target/target_core_fabric.h>
+	]], [[
+		target_stop_session(NULL);
+
+		return 0;
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_TARGET_STOP_SESSION, 1,
+			  [target_stop_session is defined])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <target/target_core_base.h>
+		#include <target/target_core_fabric.h>
+	]], [[
+		target_stop_session(NULL);
+
+		return 0;
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <target/target_core_base.h>
+		#include <target/target_core_fabric.h>
+	]], [[
+		target_stop_session(NULL);
+
+		return 0;
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_TARGET_STOP_SESSION$])
+m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <scsi/scsi_device.h>
 	], [
 		scsi_change_queue_depth(NULL, 0);
@@ -67190,6 +69653,129 @@ m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
 		return 0;
 	]])])
 m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_SE_CMD_HAS_PROT_CHECKS$])
+m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <target/target_core_base.h>
+
+	], [
+		struct se_cmd se = {
+			.sense_info = 0,
+		};
+
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_SE_CMD_HAS_SENSE_INFO, 1,
+			[struct se_cmd has member sense_info])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_PARALLEL_INIT_ONCE
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <target/target_core_base.h>
+
+	], [
+		struct se_cmd se = {
+			.sense_info = 0,
+		};
+
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_SE_CMD_HAS_SENSE_INFO, 1,
+			[struct se_cmd has member sense_info])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <target/target_core_base.h>
+
+	]], [[
+		struct se_cmd se = {
+			.sense_info = 0,
+		};
+
+		return 0;
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_SE_CMD_HAS_SENSE_INFO, 1,
+			[struct se_cmd has member sense_info])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <target/target_core_base.h>
+
+	]], [[
+		struct se_cmd se = {
+			.sense_info = 0,
+		};
+
+		return 0;
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <target/target_core_base.h>
+
+	]], [[
+		struct se_cmd se = {
+			.sense_info = 0,
+		};
+
+		return 0;
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_SE_CMD_HAS_SENSE_INFO$])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <target/target_core_base.h>
+
+	], [
+		struct se_cmd se = {
+			.sense_info = 0,
+		};
+
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_SE_CMD_HAS_SENSE_INFO, 1,
+			[struct se_cmd has member sense_info])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <target/target_core_base.h>
+
+	]], [[
+		struct se_cmd se = {
+			.sense_info = 0,
+		};
+
+		return 0;
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_SE_CMD_HAS_SENSE_INFO, 1,
+			[struct se_cmd has member sense_info])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <target/target_core_base.h>
+
+	]], [[
+		struct se_cmd se = {
+			.sense_info = 0,
+		};
+
+		return 0;
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <target/target_core_base.h>
+
+	]], [[
+		struct se_cmd se = {
+			.sense_info = 0,
+		};
+
+		return 0;
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_SE_CMD_HAS_SENSE_INFO$])
 m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <linux/types.h>
 	], [
@@ -77986,6 +80572,84 @@ m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
 		return 0;
 	]])])
 m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_PR_H$])
+m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/device/bus.h>
+	], [
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_LINUX_DEVICE_BUS_H, 1,
+			[linux/device/bus.h exists])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_PARALLEL_INIT_ONCE
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <linux/device/bus.h>
+	], [
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_LINUX_DEVICE_BUS_H, 1,
+			[linux/device/bus.h exists])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/device/bus.h>
+	]], [[
+		return 0;
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_LINUX_DEVICE_BUS_H, 1,
+			[linux/device/bus.h exists])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/device/bus.h>
+	]], [[
+		return 0;
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/device/bus.h>
+	]], [[
+		return 0;
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_LINUX_DEVICE_BUS_H$])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <linux/device/bus.h>
+	], [
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_LINUX_DEVICE_BUS_H, 1,
+			[linux/device/bus.h exists])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/device/bus.h>
+	]], [[
+		return 0;
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_LINUX_DEVICE_BUS_H, 1,
+			[linux/device/bus.h exists])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/device/bus.h>
+	]], [[
+		return 0;
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/device/bus.h>
+	]], [[
+		return 0;
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_LINUX_DEVICE_BUS_H$])
 m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <linux/t10-pi.h>
 	], [
@@ -95591,675 +98255,6 @@ m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
 	]])])
 m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_BITMAP_FROM_ARR32$])
 m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <linux/dma-mapping.h>
-	], [
-		struct dma_map_ops ops = {
-			.cache_sync = NULL,
-		};
-
-		return 0;
-	], [
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_DMA_MAP_OPS_CACHE_SYNC, 1,
-			[struct dma_map_ops has cache_sync])
-	], [
-		AC_MSG_RESULT(no)
-	])
-m4trace:configure.ac:33: -1- MLNX_PARALLEL_INIT_ONCE
-m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
-		#include <linux/dma-mapping.h>
-	], [
-		struct dma_map_ops ops = {
-			.cache_sync = NULL,
-		};
-
-		return 0;
-	], [
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_DMA_MAP_OPS_CACHE_SYNC, 1,
-			[struct dma_map_ops has cache_sync])
-	], [
-		AC_MSG_RESULT(no)
-	])
-m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
-		#include <linux/dma-mapping.h>
-	]], [[
-		struct dma_map_ops ops = {
-			.cache_sync = NULL,
-		};
-
-		return 0;
-	]])])], [modules], [test -s $tmpbuild/conftest.o], [
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_DMA_MAP_OPS_CACHE_SYNC, 1,
-			[struct dma_map_ops has cache_sync])
-	], [
-		AC_MSG_RESULT(no)
-	])
-m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
-		#include <linux/dma-mapping.h>
-	]], [[
-		struct dma_map_ops ops = {
-			.cache_sync = NULL,
-		};
-
-		return 0;
-	]])])])
-m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
-		#include <linux/dma-mapping.h>
-	]], [[
-		struct dma_map_ops ops = {
-			.cache_sync = NULL,
-		};
-
-		return 0;
-	]])])
-m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_DMA_MAP_OPS_CACHE_SYNC$])
-m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
-		#include <linux/dma-mapping.h>
-	], [
-		struct dma_map_ops ops = {
-			.cache_sync = NULL,
-		};
-
-		return 0;
-	], [
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_DMA_MAP_OPS_CACHE_SYNC, 1,
-			[struct dma_map_ops has cache_sync])
-	], [
-		AC_MSG_RESULT(no)
-	])
-m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
-		#include <linux/dma-mapping.h>
-	]], [[
-		struct dma_map_ops ops = {
-			.cache_sync = NULL,
-		};
-
-		return 0;
-	]])])], [modules], [test -s $tmpbuild/conftest.o], [
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_DMA_MAP_OPS_CACHE_SYNC, 1,
-			[struct dma_map_ops has cache_sync])
-	], [
-		AC_MSG_RESULT(no)
-	])
-m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
-		#include <linux/dma-mapping.h>
-	]], [[
-		struct dma_map_ops ops = {
-			.cache_sync = NULL,
-		};
-
-		return 0;
-	]])])])
-m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
-		#include <linux/dma-mapping.h>
-	]], [[
-		struct dma_map_ops ops = {
-			.cache_sync = NULL,
-		};
-
-		return 0;
-	]])])
-m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_DMA_MAP_OPS_CACHE_SYNC$])
-m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <linux/dma-mapping.h>
-	], [
-		struct dma_map_ops ops = {
-			.map_resource = NULL,
-		};
-
-		return 0;
-	], [
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_DMA_MAP_OPS_MAP_RESOURCE, 1,
-			[struct dma_map_ops has map_resource])
-	], [
-		AC_MSG_RESULT(no)
-	])
-m4trace:configure.ac:33: -1- MLNX_PARALLEL_INIT_ONCE
-m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
-		#include <linux/dma-mapping.h>
-	], [
-		struct dma_map_ops ops = {
-			.map_resource = NULL,
-		};
-
-		return 0;
-	], [
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_DMA_MAP_OPS_MAP_RESOURCE, 1,
-			[struct dma_map_ops has map_resource])
-	], [
-		AC_MSG_RESULT(no)
-	])
-m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
-		#include <linux/dma-mapping.h>
-	]], [[
-		struct dma_map_ops ops = {
-			.map_resource = NULL,
-		};
-
-		return 0;
-	]])])], [modules], [test -s $tmpbuild/conftest.o], [
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_DMA_MAP_OPS_MAP_RESOURCE, 1,
-			[struct dma_map_ops has map_resource])
-	], [
-		AC_MSG_RESULT(no)
-	])
-m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
-		#include <linux/dma-mapping.h>
-	]], [[
-		struct dma_map_ops ops = {
-			.map_resource = NULL,
-		};
-
-		return 0;
-	]])])])
-m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
-		#include <linux/dma-mapping.h>
-	]], [[
-		struct dma_map_ops ops = {
-			.map_resource = NULL,
-		};
-
-		return 0;
-	]])])
-m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_DMA_MAP_OPS_MAP_RESOURCE$])
-m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
-		#include <linux/dma-mapping.h>
-	], [
-		struct dma_map_ops ops = {
-			.map_resource = NULL,
-		};
-
-		return 0;
-	], [
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_DMA_MAP_OPS_MAP_RESOURCE, 1,
-			[struct dma_map_ops has map_resource])
-	], [
-		AC_MSG_RESULT(no)
-	])
-m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
-		#include <linux/dma-mapping.h>
-	]], [[
-		struct dma_map_ops ops = {
-			.map_resource = NULL,
-		};
-
-		return 0;
-	]])])], [modules], [test -s $tmpbuild/conftest.o], [
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_DMA_MAP_OPS_MAP_RESOURCE, 1,
-			[struct dma_map_ops has map_resource])
-	], [
-		AC_MSG_RESULT(no)
-	])
-m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
-		#include <linux/dma-mapping.h>
-	]], [[
-		struct dma_map_ops ops = {
-			.map_resource = NULL,
-		};
-
-		return 0;
-	]])])])
-m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
-		#include <linux/dma-mapping.h>
-	]], [[
-		struct dma_map_ops ops = {
-			.map_resource = NULL,
-		};
-
-		return 0;
-	]])])
-m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_DMA_MAP_OPS_MAP_RESOURCE$])
-m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <linux/dma-mapping.h>
-		static void foo(struct device *dev, dma_addr_t dma_handle,
-				                        	   size_t size, enum dma_data_direction dir,
-                        					   unsigned long attrs)
-		{
-			return;
-		}
-	], [
-		struct dma_map_ops ops = {
-			.unmap_resource = foo,
-		};
-
-		return 0;
-	], [
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_NDO_UNMAP_RESOURCE_GET_LONG_ATTRS, 1,
-			[dma_map_ops has map_resource get long attrs])
-	], [
-		AC_MSG_RESULT(no)
-	])
-m4trace:configure.ac:33: -1- MLNX_PARALLEL_INIT_ONCE
-m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
-		#include <linux/dma-mapping.h>
-		static void foo(struct device *dev, dma_addr_t dma_handle,
-				                        	   size_t size, enum dma_data_direction dir,
-                        					   unsigned long attrs)
-		{
-			return;
-		}
-	], [
-		struct dma_map_ops ops = {
-			.unmap_resource = foo,
-		};
-
-		return 0;
-	], [
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_NDO_UNMAP_RESOURCE_GET_LONG_ATTRS, 1,
-			[dma_map_ops has map_resource get long attrs])
-	], [
-		AC_MSG_RESULT(no)
-	])
-m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
-		#include <linux/dma-mapping.h>
-		static void foo(struct device *dev, dma_addr_t dma_handle,
-				                        	   size_t size, enum dma_data_direction dir,
-                        					   unsigned long attrs)
-		{
-			return;
-		}
-	]], [[
-		struct dma_map_ops ops = {
-			.unmap_resource = foo,
-		};
-
-		return 0;
-	]])])], [modules], [test -s $tmpbuild/conftest.o], [
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_NDO_UNMAP_RESOURCE_GET_LONG_ATTRS, 1,
-			[dma_map_ops has map_resource get long attrs])
-	], [
-		AC_MSG_RESULT(no)
-	])
-m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
-		#include <linux/dma-mapping.h>
-		static void foo(struct device *dev, dma_addr_t dma_handle,
-				                        	   size_t size, enum dma_data_direction dir,
-                        					   unsigned long attrs)
-		{
-			return;
-		}
-	]], [[
-		struct dma_map_ops ops = {
-			.unmap_resource = foo,
-		};
-
-		return 0;
-	]])])])
-m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
-		#include <linux/dma-mapping.h>
-		static void foo(struct device *dev, dma_addr_t dma_handle,
-				                        	   size_t size, enum dma_data_direction dir,
-                        					   unsigned long attrs)
-		{
-			return;
-		}
-	]], [[
-		struct dma_map_ops ops = {
-			.unmap_resource = foo,
-		};
-
-		return 0;
-	]])])
-m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_NDO_UNMAP_RESOURCE_GET_LONG_ATTRS$])
-m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
-		#include <linux/dma-mapping.h>
-		static void foo(struct device *dev, dma_addr_t dma_handle,
-				                        	   size_t size, enum dma_data_direction dir,
-                        					   unsigned long attrs)
-		{
-			return;
-		}
-	], [
-		struct dma_map_ops ops = {
-			.unmap_resource = foo,
-		};
-
-		return 0;
-	], [
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_NDO_UNMAP_RESOURCE_GET_LONG_ATTRS, 1,
-			[dma_map_ops has map_resource get long attrs])
-	], [
-		AC_MSG_RESULT(no)
-	])
-m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
-		#include <linux/dma-mapping.h>
-		static void foo(struct device *dev, dma_addr_t dma_handle,
-				                        	   size_t size, enum dma_data_direction dir,
-                        					   unsigned long attrs)
-		{
-			return;
-		}
-	]], [[
-		struct dma_map_ops ops = {
-			.unmap_resource = foo,
-		};
-
-		return 0;
-	]])])], [modules], [test -s $tmpbuild/conftest.o], [
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_NDO_UNMAP_RESOURCE_GET_LONG_ATTRS, 1,
-			[dma_map_ops has map_resource get long attrs])
-	], [
-		AC_MSG_RESULT(no)
-	])
-m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
-		#include <linux/dma-mapping.h>
-		static void foo(struct device *dev, dma_addr_t dma_handle,
-				                        	   size_t size, enum dma_data_direction dir,
-                        					   unsigned long attrs)
-		{
-			return;
-		}
-	]], [[
-		struct dma_map_ops ops = {
-			.unmap_resource = foo,
-		};
-
-		return 0;
-	]])])])
-m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
-		#include <linux/dma-mapping.h>
-		static void foo(struct device *dev, dma_addr_t dma_handle,
-				                        	   size_t size, enum dma_data_direction dir,
-                        					   unsigned long attrs)
-		{
-			return;
-		}
-	]], [[
-		struct dma_map_ops ops = {
-			.unmap_resource = foo,
-		};
-
-		return 0;
-	]])])
-m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_NDO_UNMAP_RESOURCE_GET_LONG_ATTRS$])
-m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <linux/dma-mapping.h>
-	], [
-		struct device *dev;
-                struct page *page;
-		size_t offset, size;
-                enum dma_data_direction dir;
-		unsigned long attrs;
-
-		dma_map_page_attrs(dev, page, offset, size, dir, attrs);
-
-		return 0;
-	], [
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_DMA_MAP_PAGE_ATTRS, 1,
-			[dma_map_page_attrs is defined])
-	], [
-		AC_MSG_RESULT(no)
-	])
-m4trace:configure.ac:33: -1- MLNX_PARALLEL_INIT_ONCE
-m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
-		#include <linux/dma-mapping.h>
-	], [
-		struct device *dev;
-                struct page *page;
-		size_t offset, size;
-                enum dma_data_direction dir;
-		unsigned long attrs;
-
-		dma_map_page_attrs(dev, page, offset, size, dir, attrs);
-
-		return 0;
-	], [
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_DMA_MAP_PAGE_ATTRS, 1,
-			[dma_map_page_attrs is defined])
-	], [
-		AC_MSG_RESULT(no)
-	])
-m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
-		#include <linux/dma-mapping.h>
-	]], [[
-		struct device *dev;
-                struct page *page;
-		size_t offset, size;
-                enum dma_data_direction dir;
-		unsigned long attrs;
-
-		dma_map_page_attrs(dev, page, offset, size, dir, attrs);
-
-		return 0;
-	]])])], [modules], [test -s $tmpbuild/conftest.o], [
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_DMA_MAP_PAGE_ATTRS, 1,
-			[dma_map_page_attrs is defined])
-	], [
-		AC_MSG_RESULT(no)
-	])
-m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
-		#include <linux/dma-mapping.h>
-	]], [[
-		struct device *dev;
-                struct page *page;
-		size_t offset, size;
-                enum dma_data_direction dir;
-		unsigned long attrs;
-
-		dma_map_page_attrs(dev, page, offset, size, dir, attrs);
-
-		return 0;
-	]])])])
-m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
-		#include <linux/dma-mapping.h>
-	]], [[
-		struct device *dev;
-                struct page *page;
-		size_t offset, size;
-                enum dma_data_direction dir;
-		unsigned long attrs;
-
-		dma_map_page_attrs(dev, page, offset, size, dir, attrs);
-
-		return 0;
-	]])])
-m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_DMA_MAP_PAGE_ATTRS$])
-m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
-		#include <linux/dma-mapping.h>
-	], [
-		struct device *dev;
-                struct page *page;
-		size_t offset, size;
-                enum dma_data_direction dir;
-		unsigned long attrs;
-
-		dma_map_page_attrs(dev, page, offset, size, dir, attrs);
-
-		return 0;
-	], [
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_DMA_MAP_PAGE_ATTRS, 1,
-			[dma_map_page_attrs is defined])
-	], [
-		AC_MSG_RESULT(no)
-	])
-m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
-		#include <linux/dma-mapping.h>
-	]], [[
-		struct device *dev;
-                struct page *page;
-		size_t offset, size;
-                enum dma_data_direction dir;
-		unsigned long attrs;
-
-		dma_map_page_attrs(dev, page, offset, size, dir, attrs);
-
-		return 0;
-	]])])], [modules], [test -s $tmpbuild/conftest.o], [
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_DMA_MAP_PAGE_ATTRS, 1,
-			[dma_map_page_attrs is defined])
-	], [
-		AC_MSG_RESULT(no)
-	])
-m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
-		#include <linux/dma-mapping.h>
-	]], [[
-		struct device *dev;
-                struct page *page;
-		size_t offset, size;
-                enum dma_data_direction dir;
-		unsigned long attrs;
-
-		dma_map_page_attrs(dev, page, offset, size, dir, attrs);
-
-		return 0;
-	]])])])
-m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
-		#include <linux/dma-mapping.h>
-	]], [[
-		struct device *dev;
-                struct page *page;
-		size_t offset, size;
-                enum dma_data_direction dir;
-		unsigned long attrs;
-
-		dma_map_page_attrs(dev, page, offset, size, dir, attrs);
-
-		return 0;
-	]])])
-m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_DMA_MAP_PAGE_ATTRS$])
-m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <linux/dma-mapping.h>
-	], [
-		struct device *dev;
-		struct dma_map_ops *dma_ops;
-
-		set_dma_ops(dev, dma_ops);
-
-		return 0;
-	], [
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_SET_DMA_OPS, 1,
-			[set_dma_ops is defined])
-	], [
-		AC_MSG_RESULT(no)
-	])
-m4trace:configure.ac:33: -1- MLNX_PARALLEL_INIT_ONCE
-m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
-		#include <linux/dma-mapping.h>
-	], [
-		struct device *dev;
-		struct dma_map_ops *dma_ops;
-
-		set_dma_ops(dev, dma_ops);
-
-		return 0;
-	], [
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_SET_DMA_OPS, 1,
-			[set_dma_ops is defined])
-	], [
-		AC_MSG_RESULT(no)
-	])
-m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
-		#include <linux/dma-mapping.h>
-	]], [[
-		struct device *dev;
-		struct dma_map_ops *dma_ops;
-
-		set_dma_ops(dev, dma_ops);
-
-		return 0;
-	]])])], [modules], [test -s $tmpbuild/conftest.o], [
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_SET_DMA_OPS, 1,
-			[set_dma_ops is defined])
-	], [
-		AC_MSG_RESULT(no)
-	])
-m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
-		#include <linux/dma-mapping.h>
-	]], [[
-		struct device *dev;
-		struct dma_map_ops *dma_ops;
-
-		set_dma_ops(dev, dma_ops);
-
-		return 0;
-	]])])])
-m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
-		#include <linux/dma-mapping.h>
-	]], [[
-		struct device *dev;
-		struct dma_map_ops *dma_ops;
-
-		set_dma_ops(dev, dma_ops);
-
-		return 0;
-	]])])
-m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_SET_DMA_OPS$])
-m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
-		#include <linux/dma-mapping.h>
-	], [
-		struct device *dev;
-		struct dma_map_ops *dma_ops;
-
-		set_dma_ops(dev, dma_ops);
-
-		return 0;
-	], [
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_SET_DMA_OPS, 1,
-			[set_dma_ops is defined])
-	], [
-		AC_MSG_RESULT(no)
-	])
-m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
-		#include <linux/dma-mapping.h>
-	]], [[
-		struct device *dev;
-		struct dma_map_ops *dma_ops;
-
-		set_dma_ops(dev, dma_ops);
-
-		return 0;
-	]])])], [modules], [test -s $tmpbuild/conftest.o], [
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_SET_DMA_OPS, 1,
-			[set_dma_ops is defined])
-	], [
-		AC_MSG_RESULT(no)
-	])
-m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
-		#include <linux/dma-mapping.h>
-	]], [[
-		struct device *dev;
-		struct dma_map_ops *dma_ops;
-
-		set_dma_ops(dev, dma_ops);
-
-		return 0;
-	]])])])
-m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
-		#include <linux/dma-mapping.h>
-	]], [[
-		struct device *dev;
-		struct dma_map_ops *dma_ops;
-
-		set_dma_ops(dev, dma_ops);
-
-		return 0;
-	]])])
-m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_SET_DMA_OPS$])
-m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <net/pkt_cls.h>
 	], [
 		struct tc_cls_common_offload x;
@@ -99381,6 +101376,120 @@ m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
 		return 0;
 	]])])
 m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_XPO_READ_PAYLOAD$])
+m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/sunrpc/svc_xprt.h>
+	], [
+		struct svc_xprt_ops dummy_svc_ops;
+
+		dummy_svc_ops.xpo_result_payload = NULL;
+
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_XPO_RESULT_PAYLOAD, 1,
+			[struct svc_xprt_ops has 'xpo_result_payload' field])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_PARALLEL_INIT_ONCE
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <linux/sunrpc/svc_xprt.h>
+	], [
+		struct svc_xprt_ops dummy_svc_ops;
+
+		dummy_svc_ops.xpo_result_payload = NULL;
+
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_XPO_RESULT_PAYLOAD, 1,
+			[struct svc_xprt_ops has 'xpo_result_payload' field])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/sunrpc/svc_xprt.h>
+	]], [[
+		struct svc_xprt_ops dummy_svc_ops;
+
+		dummy_svc_ops.xpo_result_payload = NULL;
+
+		return 0;
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_XPO_RESULT_PAYLOAD, 1,
+			[struct svc_xprt_ops has 'xpo_result_payload' field])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/sunrpc/svc_xprt.h>
+	]], [[
+		struct svc_xprt_ops dummy_svc_ops;
+
+		dummy_svc_ops.xpo_result_payload = NULL;
+
+		return 0;
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/sunrpc/svc_xprt.h>
+	]], [[
+		struct svc_xprt_ops dummy_svc_ops;
+
+		dummy_svc_ops.xpo_result_payload = NULL;
+
+		return 0;
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_XPO_RESULT_PAYLOAD$])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <linux/sunrpc/svc_xprt.h>
+	], [
+		struct svc_xprt_ops dummy_svc_ops;
+
+		dummy_svc_ops.xpo_result_payload = NULL;
+
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_XPO_RESULT_PAYLOAD, 1,
+			[struct svc_xprt_ops has 'xpo_result_payload' field])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/sunrpc/svc_xprt.h>
+	]], [[
+		struct svc_xprt_ops dummy_svc_ops;
+
+		dummy_svc_ops.xpo_result_payload = NULL;
+
+		return 0;
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_XPO_RESULT_PAYLOAD, 1,
+			[struct svc_xprt_ops has 'xpo_result_payload' field])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/sunrpc/svc_xprt.h>
+	]], [[
+		struct svc_xprt_ops dummy_svc_ops;
+
+		dummy_svc_ops.xpo_result_payload = NULL;
+
+		return 0;
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/sunrpc/svc_xprt.h>
+	]], [[
+		struct svc_xprt_ops dummy_svc_ops;
+
+		dummy_svc_ops.xpo_result_payload = NULL;
+
+		return 0;
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_XPO_RESULT_PAYLOAD$])
 m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <linux/sunrpc/xprt.h>
 	], [
@@ -100574,6 +102683,120 @@ m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
 		return 0;
 	]])])
 m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_RPC_XPRT_OPS_BC_UP$])
+m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/sunrpc/xprt.h>
+	], [
+		struct xprt_class xc;
+
+		xc.netid;
+
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_XPRT_CLASS_NETID, 1,
+			[struct xprt_class has 'netid' field])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_PARALLEL_INIT_ONCE
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <linux/sunrpc/xprt.h>
+	], [
+		struct xprt_class xc;
+
+		xc.netid;
+
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_XPRT_CLASS_NETID, 1,
+			[struct xprt_class has 'netid' field])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/sunrpc/xprt.h>
+	]], [[
+		struct xprt_class xc;
+
+		xc.netid;
+
+		return 0;
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_XPRT_CLASS_NETID, 1,
+			[struct xprt_class has 'netid' field])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/sunrpc/xprt.h>
+	]], [[
+		struct xprt_class xc;
+
+		xc.netid;
+
+		return 0;
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/sunrpc/xprt.h>
+	]], [[
+		struct xprt_class xc;
+
+		xc.netid;
+
+		return 0;
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_XPRT_CLASS_NETID$])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <linux/sunrpc/xprt.h>
+	], [
+		struct xprt_class xc;
+
+		xc.netid;
+
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_XPRT_CLASS_NETID, 1,
+			[struct xprt_class has 'netid' field])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/sunrpc/xprt.h>
+	]], [[
+		struct xprt_class xc;
+
+		xc.netid;
+
+		return 0;
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_XPRT_CLASS_NETID, 1,
+			[struct xprt_class has 'netid' field])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/sunrpc/xprt.h>
+	]], [[
+		struct xprt_class xc;
+
+		xc.netid;
+
+		return 0;
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/sunrpc/xprt.h>
+	]], [[
+		struct xprt_class xc;
+
+		xc.netid;
+
+		return 0;
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_XPRT_CLASS_NETID$])
 m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <linux/sysctl.h>
 	], [
@@ -107039,6 +109262,861 @@ m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
 		return 0;
 	]])])
 m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_BLK_MQ_SET_REQUEST_COMPLETE$])
+m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/blkdev.h>
+	], [
+		blk_alloc_queue_rh(NULL, 0);
+
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_BLK_ALLOC_QUEUE_RH, 1,
+				[linux/blkdev.h has blk_alloc_queue_rh])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_PARALLEL_INIT_ONCE
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <linux/blkdev.h>
+	], [
+		blk_alloc_queue_rh(NULL, 0);
+
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_BLK_ALLOC_QUEUE_RH, 1,
+				[linux/blkdev.h has blk_alloc_queue_rh])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/blkdev.h>
+	]], [[
+		blk_alloc_queue_rh(NULL, 0);
+
+		return 0;
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_BLK_ALLOC_QUEUE_RH, 1,
+				[linux/blkdev.h has blk_alloc_queue_rh])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/blkdev.h>
+	]], [[
+		blk_alloc_queue_rh(NULL, 0);
+
+		return 0;
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/blkdev.h>
+	]], [[
+		blk_alloc_queue_rh(NULL, 0);
+
+		return 0;
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_BLK_ALLOC_QUEUE_RH$])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <linux/blkdev.h>
+	], [
+		blk_alloc_queue_rh(NULL, 0);
+
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_BLK_ALLOC_QUEUE_RH, 1,
+				[linux/blkdev.h has blk_alloc_queue_rh])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/blkdev.h>
+	]], [[
+		blk_alloc_queue_rh(NULL, 0);
+
+		return 0;
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_BLK_ALLOC_QUEUE_RH, 1,
+				[linux/blkdev.h has blk_alloc_queue_rh])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/blkdev.h>
+	]], [[
+		blk_alloc_queue_rh(NULL, 0);
+
+		return 0;
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/blkdev.h>
+	]], [[
+		blk_alloc_queue_rh(NULL, 0);
+
+		return 0;
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_BLK_ALLOC_QUEUE_RH$])
+m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/blkdev.h>
+	], [
+		struct block_device *bdev = NULL;
+		struct request rq = { .part = bdev };
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_REQUEST_BDEV, 1,
+			[blkdev.h struct request has block_device])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_PARALLEL_INIT_ONCE
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <linux/blkdev.h>
+	], [
+		struct block_device *bdev = NULL;
+		struct request rq = { .part = bdev };
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_REQUEST_BDEV, 1,
+			[blkdev.h struct request has block_device])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/blkdev.h>
+	]], [[
+		struct block_device *bdev = NULL;
+		struct request rq = { .part = bdev };
+		return 0;
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_REQUEST_BDEV, 1,
+			[blkdev.h struct request has block_device])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/blkdev.h>
+	]], [[
+		struct block_device *bdev = NULL;
+		struct request rq = { .part = bdev };
+		return 0;
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/blkdev.h>
+	]], [[
+		struct block_device *bdev = NULL;
+		struct request rq = { .part = bdev };
+		return 0;
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_REQUEST_BDEV$])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <linux/blkdev.h>
+	], [
+		struct block_device *bdev = NULL;
+		struct request rq = { .part = bdev };
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_REQUEST_BDEV, 1,
+			[blkdev.h struct request has block_device])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/blkdev.h>
+	]], [[
+		struct block_device *bdev = NULL;
+		struct request rq = { .part = bdev };
+		return 0;
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_REQUEST_BDEV, 1,
+			[blkdev.h struct request has block_device])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/blkdev.h>
+	]], [[
+		struct block_device *bdev = NULL;
+		struct request rq = { .part = bdev };
+		return 0;
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/blkdev.h>
+	]], [[
+		struct block_device *bdev = NULL;
+		struct request rq = { .part = bdev };
+		return 0;
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_REQUEST_BDEV$])
+m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/blkdev.h>
+	], [
+		blkdev_issue_flush(NULL);
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_BLKDEV_ISSUE_FLUSH_1_PARAM, 1,
+			[blkdev_issue_flush has 1 params])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_PARALLEL_INIT_ONCE
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <linux/blkdev.h>
+	], [
+		blkdev_issue_flush(NULL);
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_BLKDEV_ISSUE_FLUSH_1_PARAM, 1,
+			[blkdev_issue_flush has 1 params])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/blkdev.h>
+	]], [[
+		blkdev_issue_flush(NULL);
+		return 0;
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_BLKDEV_ISSUE_FLUSH_1_PARAM, 1,
+			[blkdev_issue_flush has 1 params])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/blkdev.h>
+	]], [[
+		blkdev_issue_flush(NULL);
+		return 0;
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/blkdev.h>
+	]], [[
+		blkdev_issue_flush(NULL);
+		return 0;
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_BLKDEV_ISSUE_FLUSH_1_PARAM$])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <linux/blkdev.h>
+	], [
+		blkdev_issue_flush(NULL);
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_BLKDEV_ISSUE_FLUSH_1_PARAM, 1,
+			[blkdev_issue_flush has 1 params])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/blkdev.h>
+	]], [[
+		blkdev_issue_flush(NULL);
+		return 0;
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_BLKDEV_ISSUE_FLUSH_1_PARAM, 1,
+			[blkdev_issue_flush has 1 params])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/blkdev.h>
+	]], [[
+		blkdev_issue_flush(NULL);
+		return 0;
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/blkdev.h>
+	]], [[
+		blkdev_issue_flush(NULL);
+		return 0;
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_BLKDEV_ISSUE_FLUSH_1_PARAM$])
+m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/bio.h>
+	], [
+		bio_max_segs(0);
+
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_BIO_MAX_SEGS, 1,
+			[if bio.h has bio_max_segs])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_PARALLEL_INIT_ONCE
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <linux/bio.h>
+	], [
+		bio_max_segs(0);
+
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_BIO_MAX_SEGS, 1,
+			[if bio.h has bio_max_segs])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/bio.h>
+	]], [[
+		bio_max_segs(0);
+
+		return 0;
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_BIO_MAX_SEGS, 1,
+			[if bio.h has bio_max_segs])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/bio.h>
+	]], [[
+		bio_max_segs(0);
+
+		return 0;
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/bio.h>
+	]], [[
+		bio_max_segs(0);
+
+		return 0;
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_BIO_MAX_SEGS$])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <linux/bio.h>
+	], [
+		bio_max_segs(0);
+
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_BIO_MAX_SEGS, 1,
+			[if bio.h has bio_max_segs])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/bio.h>
+	]], [[
+		bio_max_segs(0);
+
+		return 0;
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_BIO_MAX_SEGS, 1,
+			[if bio.h has bio_max_segs])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/bio.h>
+	]], [[
+		bio_max_segs(0);
+
+		return 0;
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/bio.h>
+	]], [[
+		bio_max_segs(0);
+
+		return 0;
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_BIO_MAX_SEGS$])
+m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <trace/events/block.h>
+	], [
+		trace_block_bio_remap(NULL, NULL, 0, 0);
+
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_TRACE_BLOCK_BIO_REMAP_4_PARAM, 1,
+			[trace_block_bio_remap has 4 param])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_PARALLEL_INIT_ONCE
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <trace/events/block.h>
+	], [
+		trace_block_bio_remap(NULL, NULL, 0, 0);
+
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_TRACE_BLOCK_BIO_REMAP_4_PARAM, 1,
+			[trace_block_bio_remap has 4 param])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <trace/events/block.h>
+	]], [[
+		trace_block_bio_remap(NULL, NULL, 0, 0);
+
+		return 0;
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_TRACE_BLOCK_BIO_REMAP_4_PARAM, 1,
+			[trace_block_bio_remap has 4 param])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <trace/events/block.h>
+	]], [[
+		trace_block_bio_remap(NULL, NULL, 0, 0);
+
+		return 0;
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <trace/events/block.h>
+	]], [[
+		trace_block_bio_remap(NULL, NULL, 0, 0);
+
+		return 0;
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_TRACE_BLOCK_BIO_REMAP_4_PARAM$])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <trace/events/block.h>
+	], [
+		trace_block_bio_remap(NULL, NULL, 0, 0);
+
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_TRACE_BLOCK_BIO_REMAP_4_PARAM, 1,
+			[trace_block_bio_remap has 4 param])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <trace/events/block.h>
+	]], [[
+		trace_block_bio_remap(NULL, NULL, 0, 0);
+
+		return 0;
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_TRACE_BLOCK_BIO_REMAP_4_PARAM, 1,
+			[trace_block_bio_remap has 4 param])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <trace/events/block.h>
+	]], [[
+		trace_block_bio_remap(NULL, NULL, 0, 0);
+
+		return 0;
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <trace/events/block.h>
+	]], [[
+		trace_block_bio_remap(NULL, NULL, 0, 0);
+
+		return 0;
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_TRACE_BLOCK_BIO_REMAP_4_PARAM$])
+m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/genhd.h>
+	], [
+		bd_set_size(NULL, 0);
+
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_BD_SET_SIZE, 1,
+			[genhd.h has bd_set_size])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_PARALLEL_INIT_ONCE
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <linux/genhd.h>
+	], [
+		bd_set_size(NULL, 0);
+
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_BD_SET_SIZE, 1,
+			[genhd.h has bd_set_size])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/genhd.h>
+	]], [[
+		bd_set_size(NULL, 0);
+
+		return 0;
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_BD_SET_SIZE, 1,
+			[genhd.h has bd_set_size])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/genhd.h>
+	]], [[
+		bd_set_size(NULL, 0);
+
+		return 0;
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/genhd.h>
+	]], [[
+		bd_set_size(NULL, 0);
+
+		return 0;
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_BD_SET_SIZE$])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <linux/genhd.h>
+	], [
+		bd_set_size(NULL, 0);
+
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_BD_SET_SIZE, 1,
+			[genhd.h has bd_set_size])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/genhd.h>
+	]], [[
+		bd_set_size(NULL, 0);
+
+		return 0;
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_BD_SET_SIZE, 1,
+			[genhd.h has bd_set_size])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/genhd.h>
+	]], [[
+		bd_set_size(NULL, 0);
+
+		return 0;
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/genhd.h>
+	]], [[
+		bd_set_size(NULL, 0);
+
+		return 0;
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_BD_SET_SIZE$])
+m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/blkdev.h>
+	], [
+		blk_execute_rq_nowait(NULL, NULL, NULL, 0, NULL);
+
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_BLK_EXECUTE_RQ_NOWAIT_5_PARAM, 1,
+				[blk_execute_rq_nowait has 5 params])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_PARALLEL_INIT_ONCE
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <linux/blkdev.h>
+	], [
+		blk_execute_rq_nowait(NULL, NULL, NULL, 0, NULL);
+
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_BLK_EXECUTE_RQ_NOWAIT_5_PARAM, 1,
+				[blk_execute_rq_nowait has 5 params])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/blkdev.h>
+	]], [[
+		blk_execute_rq_nowait(NULL, NULL, NULL, 0, NULL);
+
+		return 0;
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_BLK_EXECUTE_RQ_NOWAIT_5_PARAM, 1,
+				[blk_execute_rq_nowait has 5 params])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/blkdev.h>
+	]], [[
+		blk_execute_rq_nowait(NULL, NULL, NULL, 0, NULL);
+
+		return 0;
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/blkdev.h>
+	]], [[
+		blk_execute_rq_nowait(NULL, NULL, NULL, 0, NULL);
+
+		return 0;
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_BLK_EXECUTE_RQ_NOWAIT_5_PARAM$])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <linux/blkdev.h>
+	], [
+		blk_execute_rq_nowait(NULL, NULL, NULL, 0, NULL);
+
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_BLK_EXECUTE_RQ_NOWAIT_5_PARAM, 1,
+				[blk_execute_rq_nowait has 5 params])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/blkdev.h>
+	]], [[
+		blk_execute_rq_nowait(NULL, NULL, NULL, 0, NULL);
+
+		return 0;
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_BLK_EXECUTE_RQ_NOWAIT_5_PARAM, 1,
+				[blk_execute_rq_nowait has 5 params])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/blkdev.h>
+	]], [[
+		blk_execute_rq_nowait(NULL, NULL, NULL, 0, NULL);
+
+		return 0;
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/blkdev.h>
+	]], [[
+		blk_execute_rq_nowait(NULL, NULL, NULL, 0, NULL);
+
+		return 0;
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_BLK_EXECUTE_RQ_NOWAIT_5_PARAM$])
+m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/blkdev.h>
+	], [
+		blk_execute_rq(NULL, NULL, NULL, 0);
+
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_BLK_EXECUTE_RQ_4_PARAM, 1,
+				[blk_execute_rq  has 4 params])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_PARALLEL_INIT_ONCE
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <linux/blkdev.h>
+	], [
+		blk_execute_rq(NULL, NULL, NULL, 0);
+
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_BLK_EXECUTE_RQ_4_PARAM, 1,
+				[blk_execute_rq  has 4 params])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/blkdev.h>
+	]], [[
+		blk_execute_rq(NULL, NULL, NULL, 0);
+
+		return 0;
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_BLK_EXECUTE_RQ_4_PARAM, 1,
+				[blk_execute_rq  has 4 params])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/blkdev.h>
+	]], [[
+		blk_execute_rq(NULL, NULL, NULL, 0);
+
+		return 0;
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/blkdev.h>
+	]], [[
+		blk_execute_rq(NULL, NULL, NULL, 0);
+
+		return 0;
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_BLK_EXECUTE_RQ_4_PARAM$])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <linux/blkdev.h>
+	], [
+		blk_execute_rq(NULL, NULL, NULL, 0);
+
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_BLK_EXECUTE_RQ_4_PARAM, 1,
+				[blk_execute_rq  has 4 params])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/blkdev.h>
+	]], [[
+		blk_execute_rq(NULL, NULL, NULL, 0);
+
+		return 0;
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_BLK_EXECUTE_RQ_4_PARAM, 1,
+				[blk_execute_rq  has 4 params])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/blkdev.h>
+	]], [[
+		blk_execute_rq(NULL, NULL, NULL, 0);
+
+		return 0;
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/blkdev.h>
+	]], [[
+		blk_execute_rq(NULL, NULL, NULL, 0);
+
+		return 0;
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_BLK_EXECUTE_RQ_4_PARAM$])
+m4trace:configure.ac:33: -1- MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/blk_types.h>
+	], [
+		int tmp = BIO_REMAPPED;
+
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_ENUM_BIO_REMAPPED, 1,
+			[struct enum has member BIO_REMAPPED])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_PARALLEL_INIT_ONCE
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <linux/blk_types.h>
+	], [
+		int tmp = BIO_REMAPPED;
+
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_ENUM_BIO_REMAPPED, 1,
+			[struct enum has member BIO_REMAPPED])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/blk_types.h>
+	]], [[
+		int tmp = BIO_REMAPPED;
+
+		return 0;
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_ENUM_BIO_REMAPPED, 1,
+			[struct enum has member BIO_REMAPPED])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/blk_types.h>
+	]], [[
+		int tmp = BIO_REMAPPED;
+
+		return 0;
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/blk_types.h>
+	]], [[
+		int tmp = BIO_REMAPPED;
+
+		return 0;
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_ENUM_BIO_REMAPPED$])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_TRY_COMPILE([
+		#include <linux/blk_types.h>
+	], [
+		int tmp = BIO_REMAPPED;
+
+		return 0;
+	], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_ENUM_BIO_REMAPPED, 1,
+			[struct enum has member BIO_REMAPPED])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_LB_LINUX_COMPILE_IFELSE([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/blk_types.h>
+	]], [[
+		int tmp = BIO_REMAPPED;
+
+		return 0;
+	]])])], [modules], [test -s $tmpbuild/conftest.o], [
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_ENUM_BIO_REMAPPED, 1,
+			[struct enum has member BIO_REMAPPED])
+	], [
+		AC_MSG_RESULT(no)
+	])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_CONFTEST([MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/blk_types.h>
+	]], [[
+		int tmp = BIO_REMAPPED;
+
+		return 0;
+	]])])])
+m4trace:configure.ac:33: -1- MLNX_AC_LANG_SOURCE([LB_LANG_PROGRAM([[
+		#include <linux/blk_types.h>
+	]], [[
+		int tmp = BIO_REMAPPED;
+
+		return 0;
+	]])])
+m4trace:configure.ac:33: -1- m4_pattern_allow([^HAVE_ENUM_BIO_REMAPPED$])
 m4trace:configure.ac:33: -1- COMPAT_CONFIG_HEADERS
 m4trace:configure.ac:33: -1- m4_pattern_allow([^EXTRA_KCFLAGS$])
 m4trace:configure.ac:34: -1- LB_CONDITIONALS

@@ -9,6 +9,9 @@
 #endif
 #include "fs_core.h"
 #include "eswitch.h"
+#include "mlx5_devm.h"
+#include "sf/dev/dev.h"
+#include "sf/sf.h"
 #include "en/tc_ct.h"
 
 #ifdef HAVE_DEVLINK_DRIVERINIT_VAL
@@ -35,6 +38,9 @@ static int mlx5_devlink_flash_update(struct devlink *devlink,
 	const struct firmware *fw;
 	int err;
 
+#ifdef HAVE_DEVLINK_FLASH_UPDATE_PARAMS_HAS_STRUCT_FW
+	return mlx5_firmware_flash(dev, params->fw, extack);
+#else
 #ifdef HAVE_FLASH_UPDATE_GET_3_PARAMS
 	if (params->component)
 #else
@@ -44,11 +50,7 @@ static int mlx5_devlink_flash_update(struct devlink *devlink,
 
 	err = request_firmware_direct(&fw,
 #ifdef HAVE_FLASH_UPDATE_GET_3_PARAMS
-#ifdef HAVE_DEVLINK_FLASH_UPDATE_PARAMS_HAS_STRUCT_FW
-			params->fw->data,
-#else
 			params->file_name,
-#endif
 #else
 			file_name,
 #endif
@@ -60,8 +62,9 @@ static int mlx5_devlink_flash_update(struct devlink *devlink,
 	release_firmware(fw);
 
 	return err;
+#endif /* HAVE_DEVLINK_FLASH_UPDATE_PARAMS_HAS_STRUCT_FW */
 }
-#endif
+#endif /* HAVE_DEVLINK_HAS_FLASH_UPDATE */
 
 #ifdef HAVE_DEVLINK_RELOAD_DOWN_SUPPORT_RELOAD_ACTION
 static int mlx5_devlink_reload_fw_activate(struct devlink *devlink, struct netlink_ext_ack *extack)
@@ -112,6 +115,31 @@ static int mlx5_devlink_trigger_fw_live_patch(struct devlink *devlink,
 }
 #endif
 
+#if defined(HAVE_DEVLINK_HAS_RELOAD) || defined(HAVE_DEVLINK_HAS_RELOAD_UP_DOWN)
+static int load_one_and_check(struct mlx5_core_dev *dev,
+			      struct netlink_ext_ack *extack)
+{
+	int err;
+
+	err = mlx5_load_one(dev, false);
+	if (err == -EUSERS)
+		NL_SET_ERR_MSG_MOD(extack, "IRQs for requested CPU affinity are not available");
+	return err;
+}
+
+#endif
+
+#ifdef HAVE_DEVLINK_HAS_RELOAD
+static int mlx5_devlink_reload(struct devlink *devlink,
+			       struct netlink_ext_ack *extack)
+{
+	struct mlx5_core_dev *dev = devlink_priv(devlink);
+
+	mlx5_unload_one(dev, false);
+	return load_one_and_check(dev, extack);
+}
+#endif
+
 #ifdef HAVE_DEVLINK_HAS_RELOAD_UP_DOWN
 static int mlx5_devlink_reload_down(struct devlink *devlink,
 #ifdef HAVE_DEVLINK_RELOAD_DOWN_SUPPORT_RELOAD_ACTION
@@ -124,6 +152,7 @@ static int mlx5_devlink_reload_down(struct devlink *devlink,
 			     struct netlink_ext_ack *extack)
 {
 	struct mlx5_core_dev *dev = devlink_priv(devlink);
+	bool sf_dev_allocated;
 #ifdef CONFIG_MLX5_ESWITCH
 	u16 mode = 0;
 
@@ -134,6 +163,15 @@ static int mlx5_devlink_reload_down(struct devlink *devlink,
 		}
 	}
 #endif
+	sf_dev_allocated = mlx5_sf_dev_allocated(dev);
+	if (sf_dev_allocated) {
+		/* Reload results in deleting SF device which further results in
+		 * unregistering devlink instance while holding devlink_mutext.
+		 * Hence, do not support reload.
+		 */
+		NL_SET_ERR_MSG_MOD(extack, "reload is unsupported when SFs are allocated\n");
+		return -EOPNOTSUPP;
+	}
 #ifdef HAVE_DEVLINK_RELOAD_DOWN_SUPPORT_RELOAD_ACTION
 	switch (action) {
 		case DEVLINK_RELOAD_ACTION_DRIVER_REINIT:
@@ -167,13 +205,13 @@ static int mlx5_devlink_reload_up(struct devlink *devlink,
 	*actions_performed = BIT(action);
 	switch (action) {
 		case DEVLINK_RELOAD_ACTION_DRIVER_REINIT:
-			return mlx5_load_one(dev, false);
+			return load_one_and_check(dev, extack);
 		case DEVLINK_RELOAD_ACTION_FW_ACTIVATE:
 			if (limit == DEVLINK_RELOAD_LIMIT_NO_RESET)
 				break;
 			/* On fw_activate action, also driver is reloaded and reinit performed */
 			*actions_performed |= BIT(DEVLINK_RELOAD_ACTION_DRIVER_REINIT);
-			return mlx5_load_one(dev, false);
+			return load_one_and_check(dev, extack);
 		default:
 			/* Unsupported action should not get to this function */
 			WARN_ON(1);
@@ -182,7 +220,7 @@ static int mlx5_devlink_reload_up(struct devlink *devlink,
 
 	return 0;
 #else
-	return mlx5_load_one(dev, false);
+	return load_one_and_check(dev, extack);
 #endif /* HAVE_DEVLINK_RELOAD_DOWN_SUPPORT_RELOAD_ACTION */
 }
 
@@ -214,7 +252,7 @@ mlx5_devlink_info_get(struct devlink *devlink, struct devlink_info_req *req,
 	u32 running_fw, stored_fw;
 	int err;
 
-	err = devlink_info_driver_name_put(req, DRIVER_NAME);
+	err = devlink_info_driver_name_put(req, KBUILD_MODNAME);
 	if (err)
 		return err;
 
@@ -248,6 +286,104 @@ mlx5_devlink_info_get(struct devlink *devlink, struct devlink_info_req *req,
 }
 #endif
 
+#ifdef HAVE_DEVLINK_TRAP_SUPPORT
+static struct mlx5_devlink_trap *mlx5_find_trap_by_id(struct mlx5_core_dev *dev, int trap_id)
+{
+	struct mlx5_devlink_trap *dl_trap;
+
+	list_for_each_entry(dl_trap, &dev->priv.traps, list)
+		if (dl_trap->trap.id == trap_id)
+			return dl_trap;
+
+	return NULL;
+}
+
+static int mlx5_devlink_trap_init(struct devlink *devlink, const struct devlink_trap *trap,
+				  void *trap_ctx)
+{
+	struct mlx5_core_dev *dev = devlink_priv(devlink);
+	struct mlx5_devlink_trap *dl_trap;
+
+	dl_trap = kzalloc(sizeof(*dl_trap), GFP_KERNEL);
+	if (!dl_trap)
+		return -ENOMEM;
+
+	dl_trap->trap.id = trap->id;
+	dl_trap->trap.action = DEVLINK_TRAP_ACTION_DROP;
+	dl_trap->item = trap_ctx;
+
+	if (mlx5_find_trap_by_id(dev, trap->id)) {
+		kfree(dl_trap);
+		mlx5_core_err(dev, "Devlink trap: Trap 0x%x already found", trap->id);
+		return -EEXIST;
+	}
+
+	list_add_tail(&dl_trap->list, &dev->priv.traps);
+	return 0;
+}
+
+static void mlx5_devlink_trap_fini(struct devlink *devlink, const struct devlink_trap *trap,
+				   void *trap_ctx)
+{
+	struct mlx5_core_dev *dev = devlink_priv(devlink);
+	struct mlx5_devlink_trap *dl_trap;
+
+	dl_trap = mlx5_find_trap_by_id(dev, trap->id);
+	if (!dl_trap) {
+		mlx5_core_err(dev, "Devlink trap: Missing trap id 0x%x", trap->id);
+		return;
+	}
+	list_del(&dl_trap->list);
+	kfree(dl_trap);
+}
+
+static int mlx5_devlink_trap_action_set(struct devlink *devlink,
+					const struct devlink_trap *trap,
+#ifdef HAVE_DEVLINK_TRAP_ACTION_SET_4_ARGS
+					enum devlink_trap_action action,
+					struct netlink_ext_ack *extack)
+#else
+					enum devlink_trap_action action)
+#endif
+{
+	struct mlx5_core_dev *dev = devlink_priv(devlink);
+	enum devlink_trap_action action_orig;
+	struct mlx5_devlink_trap *dl_trap;
+	int err = 0;
+
+	if (is_mdev_switchdev_mode(dev)) {
+#ifdef HAVE_DEVLINK_TRAP_ACTION_SET_4_ARGS
+		NL_SET_ERR_MSG_MOD(extack, "Devlink traps can't be set in switchdev mode");
+#endif
+		return -EOPNOTSUPP;
+	}
+
+	dl_trap = mlx5_find_trap_by_id(dev, trap->id);
+	if (!dl_trap) {
+		mlx5_core_err(dev, "Devlink trap: Set action on invalid trap id 0x%x", trap->id);
+		err = -EINVAL;
+		goto out;
+	}
+
+	if (action != DEVLINK_TRAP_ACTION_DROP && action != DEVLINK_TRAP_ACTION_TRAP) {
+		err = -EOPNOTSUPP;
+		goto out;
+	}
+
+	if (action == dl_trap->trap.action)
+		goto out;
+
+	action_orig = dl_trap->trap.action;
+	dl_trap->trap.action = action;
+	err = mlx5_blocking_notifier_call_chain(dev, MLX5_DRIVER_EVENT_TYPE_TRAP,
+						&dl_trap->trap);
+	if (err)
+		dl_trap->trap.action = action_orig;
+out:
+	return err;
+}
+#endif /* HAVE_DEVLINK_TRAP_SUPPORT */
+
 static const struct devlink_ops mlx5_devlink_ops = {
 #ifdef CONFIG_MLX5_ESWITCH
 #ifdef HAVE_DEVLINK_HAS_ESWITCH_MODE_GET_SET
@@ -262,14 +398,30 @@ static const struct devlink_ops mlx5_devlink_ops = {
 	.eswitch_encap_mode_set = mlx5_devlink_eswitch_encap_mode_set,
 	.eswitch_encap_mode_get = mlx5_devlink_eswitch_encap_mode_get,
 #endif /* HAVE_DEVLINK_HAS_ESWITCH_ENCAP_MODE_SET */
-#endif
 #ifdef HAVE_DEVLINK_HAS_PORT_FUNCTION_HW_ADDR_GET
 	.port_function_hw_addr_get = mlx5_devlink_port_function_hw_addr_get,
 	.port_function_hw_addr_set = mlx5_devlink_port_function_hw_addr_set,
 #endif
+#endif /* CONFIG_MLX5_ESWITCH */
+
+/* HAVE_DEVLINK_PORT_ATTRS_PC_SF_SET condition should be moved to backports in next rebase
+   as a result of CONFIG_MLX5_SF_MANAGER is set  we need to block it
+   to allow compilation without backports on base kernel 5.9
+*/
+#if !IS_ENABLED(CONFIG_MLXDEVM)
+#if defined(CONFIG_MLX5_SF_MANAGER) && defined(HAVE_DEVLINK_PORT_ATTRS_PC_SF_SET)
+	.port_new = mlx5_devlink_sf_port_new,
+	.port_del = mlx5_devlink_sf_port_del,
+	.port_fn_state_get = mlx5_devlink_sf_port_fn_state_get,
+	.port_fn_state_set = mlx5_devlink_sf_port_fn_state_set,
+#endif
+#endif
 #ifdef HAVE_DEVLINK_HAS_FLASH_UPDATE
 	.flash_update = mlx5_devlink_flash_update,
 #endif /* HAVE_DEVLINK_HAS_FLASH_UPDATE */
+#if defined(HAVE_DEVLINK_HAS_INFO_GET) && defined(HAVE_DEVLINK_INFO_VERSION_FIXED_PUT)
+	.info_get = mlx5_devlink_info_get,
+#endif /* HAVE_DEVLINK_HAS_INFO_GET && HAVE_DEVLINK_INFO_VERSION_FIXED_PUT */
 #ifdef HAVE_DEVLINK_RELOAD_DOWN_SUPPORT_RELOAD_ACTION
 	.reload_actions = BIT(DEVLINK_RELOAD_ACTION_DRIVER_REINIT) |
 		       	  BIT(DEVLINK_RELOAD_ACTION_FW_ACTIVATE),
@@ -279,10 +431,69 @@ static const struct devlink_ops mlx5_devlink_ops = {
 	.reload_down = mlx5_devlink_reload_down,
 	.reload_up = mlx5_devlink_reload_up,
 #endif /* HAVE_DEVLINK_HAS_RELOAD_UP_DOWN */
-#if defined(HAVE_DEVLINK_HAS_INFO_GET) && defined(HAVE_DEVLINK_INFO_VERSION_FIXED_PUT)
-	.info_get = mlx5_devlink_info_get,
-#endif /* HAVE_DEVLINK_HAS_INFO_GET */
+#ifdef HAVE_DEVLINK_HAS_RELOAD
+	.reload = mlx5_devlink_reload,
+#endif
+#ifdef HAVE_DEVLINK_TRAP_SUPPORT
+	.trap_init = mlx5_devlink_trap_init,
+	.trap_fini = mlx5_devlink_trap_fini,
+	.trap_action_set = mlx5_devlink_trap_action_set,
+#endif /* HAVE_DEVLINK_TRAP_SUPPORT */
 };
+
+#ifdef HAVE_DEVLINK_TRAP_SUPPORT
+void mlx5_devlink_trap_report(struct mlx5_core_dev *dev, int trap_id, struct sk_buff *skb,
+			      struct devlink_port *dl_port)
+{
+	struct devlink *devlink = priv_to_devlink(dev);
+	struct mlx5_devlink_trap *dl_trap;
+
+	dl_trap = mlx5_find_trap_by_id(dev, trap_id);
+	if (!dl_trap) {
+		mlx5_core_err(dev, "Devlink trap: Report on invalid trap id 0x%x", trap_id);
+		return;
+	}
+
+	if (dl_trap->trap.action != DEVLINK_TRAP_ACTION_TRAP) {
+		mlx5_core_dbg(dev, "Devlink trap: Trap id %d has action %d", trap_id,
+			      dl_trap->trap.action);
+		return;
+	}
+#ifdef HAVE_DEVLINK_TRAP_REPORT_5_ARGS
+	devlink_trap_report(devlink, skb, dl_trap->item, dl_port, NULL);
+#else
+	devlink_trap_report(devlink, skb, dl_trap->item, dl_port);
+#endif
+}
+
+int mlx5_devlink_trap_get_num_active(struct mlx5_core_dev *dev)
+{
+	struct mlx5_devlink_trap *dl_trap;
+	int count = 0;
+
+	list_for_each_entry(dl_trap, &dev->priv.traps, list)
+		if (dl_trap->trap.action == DEVLINK_TRAP_ACTION_TRAP)
+			count++;
+
+	return count;
+}
+
+int mlx5_devlink_traps_get_action(struct mlx5_core_dev *dev, int trap_id,
+				  enum devlink_trap_action *action)
+{
+	struct mlx5_devlink_trap *dl_trap;
+
+	dl_trap = mlx5_find_trap_by_id(dev, trap_id);
+	if (!dl_trap) {
+		mlx5_core_err(dev, "Devlink trap: Get action on invalid trap id 0x%x",
+			      trap_id);
+		return -EINVAL;
+	}
+
+	*action = dl_trap->trap.action;
+	return 0;
+}
+#endif /* HAVE_DEVLINK_TRAP_SUPPORT */
 
 struct devlink *mlx5_devlink_alloc(void)
 {
@@ -310,7 +521,7 @@ static int mlx5_devlink_fs_mode_validate(struct devlink *devlink, u32 id,
 		u8 eswitch_mode;
 		bool smfs_cap;
 
-		eswitch_mode = mlx5_eswitch_mode(dev->priv.eswitch);
+		eswitch_mode = mlx5_eswitch_mode(dev);
 		smfs_cap = mlx5_fs_dr_is_supported(dev);
 
 		if (!smfs_cap) {
@@ -443,7 +654,7 @@ static int mlx5_devlink_esw_pet_insert_validate(struct devlink *devlink, u32 id,
 		return -EOPNOTSUPP;
 	}
 
-	esw_mode = mlx5_eswitch_mode(dev->priv.eswitch);
+	esw_mode = mlx5_eswitch_mode(dev);
 	if (esw_mode == MLX5_ESWITCH_OFFLOADS) {
 		NL_SET_ERR_MSG_MOD(extack,
 				   "E-Switch must either disabled or non switchdev mode");
@@ -458,6 +669,30 @@ static int mlx5_devlink_esw_pet_insert_validate(struct devlink *devlink, u32 id,
 
 	return 0;
 }
+
+static int mlx5_devlink_esw_port_metadata_set(struct devlink *devlink, u32 id,
+					      struct devlink_param_gset_ctx *ctx)
+{
+	struct mlx5_core_dev *dev = devlink_priv(devlink);
+
+	if (!MLX5_ESWITCH_MANAGER(dev))
+		return -EOPNOTSUPP;
+
+	return mlx5_esw_offloads_vport_metadata_set(dev->priv.eswitch, ctx->val.vbool);
+}
+
+static int mlx5_devlink_esw_port_metadata_get(struct devlink *devlink, u32 id,
+					      struct devlink_param_gset_ctx *ctx)
+{
+	struct mlx5_core_dev *dev = devlink_priv(devlink);
+
+	if (!MLX5_ESWITCH_MANAGER(dev))
+		return -EOPNOTSUPP;
+
+	ctx->val.vbool = mlx5_eswitch_vport_match_metadata_enabled(dev->priv.eswitch);
+	return 0;
+}
+
 #endif /* CONFIG_MLX5_ESWITCH */
 
 static int mlx5_devlink_ct_max_offloaded_conns_set(struct devlink *devlink, u32 id,
@@ -475,6 +710,26 @@ static int mlx5_devlink_ct_max_offloaded_conns_get(struct devlink *devlink, u32 
 	struct mlx5_core_dev *dev = devlink_priv(devlink);
 
 	ctx->val.vu32 = mlx5_tc_ct_max_offloaded_conns_get(dev);
+	return 0;
+}
+
+static int mlx5_devlink_esw_port_metadata_validate(struct devlink *devlink, u32 id,
+						   union devlink_param_value val,
+						   struct netlink_ext_ack *extack)
+{
+	struct mlx5_core_dev *dev = devlink_priv(devlink);
+	u8 esw_mode;
+
+	if (!MLX5_ESWITCH_MANAGER(dev)) {
+		NL_SET_ERR_MSG_MOD(extack, "E-Switch is unsupported");
+		return -EOPNOTSUPP;
+	}
+	esw_mode = mlx5_eswitch_mode(dev);
+	if (esw_mode == MLX5_ESWITCH_OFFLOADS) {
+		NL_SET_ERR_MSG_MOD(extack,
+				   "E-Switch must either disabled or non switchdev mode");
+		return -EBUSY;
+	}
 	return 0;
 }
 
@@ -531,6 +786,12 @@ static const struct devlink_param mlx5_devlink_params[] = {
 			     BIT(DEVLINK_PARAM_CMODE_DRIVERINIT),
 			     NULL, NULL,
 			     mlx5_devlink_large_group_num_validate),
+	DEVLINK_PARAM_DRIVER(MLX5_DEVLINK_PARAM_ID_ESW_PORT_METADATA,
+			     "esw_port_metadata", DEVLINK_PARAM_TYPE_BOOL,
+			     BIT(DEVLINK_PARAM_CMODE_RUNTIME),
+			     mlx5_devlink_esw_port_metadata_get,
+			     mlx5_devlink_esw_port_metadata_set,
+			     mlx5_devlink_esw_port_metadata_validate),
 #if IS_ENABLED(CONFIG_NET_CLS_E2E_CACHE)
 	DEVLINK_PARAM_DRIVER(MLX5_DEVLINK_PARAM_ID_ESW_E2E_CACHE_SIZE,
 			     "e2e_cache_size", DEVLINK_PARAM_TYPE_U32,
@@ -584,12 +845,92 @@ static void mlx5_devlink_set_params_init_values(struct devlink *devlink)
 						   MLX5_DEVLINK_PARAM_ID_ESW_PET_INSERT,
 						   value);
 	}
+
+	if (MLX5_ESWITCH_MANAGER(dev)) {
+		if (mlx5_esw_vport_match_metadata_supported(dev->priv.eswitch)) {
+			dev->priv.eswitch->flags |= MLX5_ESWITCH_VPORT_MATCH_METADATA;
+			value.vbool = true;
+		} else {
+			value.vbool = false;
+		}
+		devlink_param_driverinit_value_set(devlink,
+						   MLX5_DEVLINK_PARAM_ID_ESW_PORT_METADATA,
+						   value);
+	}
 #endif
 }
 #endif /* HAVE_DEVLINK_HAS_INFO_GET && HAVE_DEVLINK_INFO_VERSION_FIXED_PUT */
 
+#ifdef HAVE_DEVLINK_TRAP_SUPPORT
+#ifdef HAVE_DEVLINK_TRAP_GROUPS_REGISTER
+#define MLX5_TRAP_DROP(_id, _group_id)					\
+	DEVLINK_TRAP_GENERIC(DROP, DROP, _id,				\
+			     DEVLINK_TRAP_GROUP_GENERIC_ID_##_group_id, \
+			     DEVLINK_TRAP_METADATA_TYPE_F_IN_PORT)
+#else
+#define MLX5_TRAP_DROP(_id, group)					\
+	DEVLINK_TRAP_GENERIC(DROP, DROP, _id,				\
+			     DEVLINK_TRAP_GROUP_GENERIC(group),         \
+			     DEVLINK_TRAP_METADATA_TYPE_F_IN_PORT)
+#endif
+
+static const struct devlink_trap mlx5_traps_arr[] = {
+	MLX5_TRAP_DROP(INGRESS_VLAN_FILTER, L2_DROPS),
+#ifdef HAVE_DEVLINK_TRAP_DMAC_FILTER
+	MLX5_TRAP_DROP(DMAC_FILTER, L2_DROPS),
+#endif
+};
+
+static const struct devlink_trap_group mlx5_trap_groups_arr[] = {
+#ifdef HAVE_DEVLINK_TRAP_GROUP_GENERIC_2_ARGS
+	DEVLINK_TRAP_GROUP_GENERIC(L2_DROPS, 0),
+#else
+	DEVLINK_TRAP_GROUP_GENERIC(L2_DROPS),
+#endif
+};
+
+static int mlx5_devlink_traps_register(struct devlink *devlink)
+{
+	struct mlx5_core_dev *core_dev = devlink_priv(devlink);
+	int err;
+
+#ifdef HAVE_DEVLINK_TRAP_GROUPS_REGISTER
+	err = devlink_trap_groups_register(devlink, mlx5_trap_groups_arr,
+					   ARRAY_SIZE(mlx5_trap_groups_arr));
+	if (err)
+		return err;
+#endif
+
+	err = devlink_traps_register(devlink, mlx5_traps_arr, ARRAY_SIZE(mlx5_traps_arr),
+				     &core_dev->priv);
+#ifdef HAVE_DEVLINK_TRAP_GROUPS_REGISTER
+	if (err)
+		goto err_trap_group;
+	return 0;
+
+err_trap_group:
+	devlink_trap_groups_unregister(devlink, mlx5_trap_groups_arr,
+				       ARRAY_SIZE(mlx5_trap_groups_arr));
+#endif
+	return err;
+}
+
+static void mlx5_devlink_traps_unregister(struct devlink *devlink)
+{
+	devlink_traps_unregister(devlink, mlx5_traps_arr, ARRAY_SIZE(mlx5_traps_arr));
+#ifdef HAVE_DEVLINK_TRAP_GROUPS_REGISTER
+	devlink_trap_groups_unregister(devlink, mlx5_trap_groups_arr,
+				       ARRAY_SIZE(mlx5_trap_groups_arr));
+#endif
+}
+#endif /* HAVE_DEVLINK_TRAP_SUPPORT */
+
 int mlx5_devlink_register(struct devlink *devlink, struct device *dev)
 {
+#if (!defined(HAVE_DEVLINK_PARAM) || !defined(HAVE_DEVLINK_PARAMS_PUBLISHED)) && defined(CONFIG_MLX5_ESWITCH)
+	struct mlx5_core_dev *priv_dev;
+	struct mlx5_eswitch *eswitch;
+#endif
 	int err;
 
 	err = devlink_register(devlink, dev);
@@ -605,10 +946,27 @@ int mlx5_devlink_register(struct devlink *devlink, struct device *dev)
 #ifdef HAVE_DEVLINK_PARAMS_PUBLISHED
 	devlink_params_publish(devlink);
 #endif /* HAVE_DEVLINK_PARAMS_PUBLISHED */
+
+#ifdef HAVE_DEVLINK_TRAP_SUPPORT
+	err = mlx5_devlink_traps_register(devlink);
+	if (err)
+		goto traps_reg_err;
+#endif /* HAVE_DEVLINK_TRAP_SUPPORT */
+
 	return 0;
 
+#ifdef HAVE_DEVLINK_TRAP_SUPPORT
+traps_reg_err:
+	devlink_params_unregister(devlink, mlx5_devlink_params,
+				  ARRAY_SIZE(mlx5_devlink_params));
+#endif /* HAVE_DEVLINK_TRAP_SUPPORT */
 params_reg_err:
 	devlink_unregister(devlink);
+#elif defined(CONFIG_MLX5_ESWITCH)
+	priv_dev = devlink_priv(devlink);
+	eswitch = priv_dev->priv.eswitch;
+	if (eswitch && mlx5_esw_vport_match_metadata_supported(eswitch))
+		eswitch->flags |= MLX5_ESWITCH_VPORT_MATCH_METADATA;
 #endif
 	return err;
 }
@@ -616,6 +974,9 @@ params_reg_err:
 void mlx5_devlink_unregister(struct devlink *devlink)
 {
 #if defined(HAVE_DEVLINK_PARAM) && defined(HAVE_DEVLINK_PARAMS_PUBLISHED)
+#ifdef HAVE_DEVLINK_TRAP_SUPPORT
+	mlx5_devlink_traps_unregister(devlink);
+#endif /* HAVE_DEVLINK_TRAP_SUPPORT */
 	devlink_params_unregister(devlink, mlx5_devlink_params,
 				  ARRAY_SIZE(mlx5_devlink_params));
 #endif

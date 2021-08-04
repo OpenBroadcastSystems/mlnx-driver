@@ -658,6 +658,7 @@ static int mlx5_perout_configure(struct ptp_clock_info *ptp,
 #else
 	pin = mlx5_ptp_find_pin(clock, PTP_PF_PEROUT, rq->perout.index, on);
 #endif
+
 	if (pin < 0)
 		return -EBUSY;
 	if (on) {

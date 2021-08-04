@@ -2,6 +2,8 @@
 #ifndef NVM_H
 #define NVM_H
 
+#include "../../compat/config.h"
+
 #include <linux/blkdev.h>
 #include <linux/types.h>
 #include <uapi/linux/lightnvm.h>
