@@ -39,6 +39,7 @@
 #include "en_accel/ipsec.h"
 #include "accel/accel.h"
 #include "en.h"
+#include "../esw/ipsec.h"
 
 enum {
 	MLX5E_IPSEC_RX_SYNDROME_DECRYPTED = 0x11,
@@ -134,35 +135,137 @@ static int mlx5e_ipsec_remove_trailer(struct sk_buff *skb, struct xfrm_state *x)
 
 static void mlx5e_ipsec_set_swp(struct sk_buff *skb,
 				struct mlx5_wqe_eth_seg *eseg, u8 mode,
+#ifndef HAVE_XFRM_OFFLOAD_INNER_IPPROTO
+				struct mlx5e_accel_tx_ipsec_state *ipsec_st,
+#endif
 				struct xfrm_offload *xo)
 {
-	struct mlx5e_swp_spec swp_spec = {};
-
 	/* Tunnel Mode:
 	 * SWP:      OutL3       InL3  InL4
 	 * Pkt: MAC  IP     ESP  IP    L4
 	 *
 	 * Transport Mode:
-	 * SWP:      OutL3       InL4
-	 *           InL3
+	 * SWP:      OutL3       OutL4
 	 * Pkt: MAC  IP     ESP  L4
+	 *
+	 * Tunnel(VXLAN TCP/UDP) over Transport Mode
+	 * SWP:      OutL3                   InL3  InL4
+	 * Pkt: MAC  IP     ESP  UDP  VXLAN  IP    L4
 	 */
-	swp_spec.l3_proto = skb->protocol;
-	swp_spec.is_tun = mode == XFRM_MODE_TUNNEL;
-	if (swp_spec.is_tun) {
-		if (xo->proto == IPPROTO_IPV6) {
-			swp_spec.tun_l3_proto = htons(ETH_P_IPV6);
-			swp_spec.tun_l4_proto = inner_ipv6_hdr(skb)->nexthdr;
-		} else {
-			swp_spec.tun_l3_proto = htons(ETH_P_IP);
-			swp_spec.tun_l4_proto = inner_ip_hdr(skb)->protocol;
+#ifndef HAVE_XFRM_OFFLOAD_INNER_IPPROTO
+	struct ethhdr *eth;
+#endif
+	u8 inner_ipproto = 0;
+	struct xfrm_state *x;
+	/* Shared settings */
+	eseg->swp_outer_l3_offset = skb_network_offset(skb) / 2;
+	if (skb->protocol == htons(ETH_P_IPV6))
+		eseg->swp_flags |= MLX5_ETH_WQE_SWP_OUTER_L3_IPV6;
+
+	/* Tunnel mode */
+	if (mode == XFRM_MODE_TUNNEL) {
+#ifdef HAVE_XFRM_OFFLOAD_INNER_IPPROTO
+		inner_ipproto = xo->inner_ipproto;
+#endif
+		/* Backport code to support kernels that don't have IPsec Tunnel mode Fix:
+		 * 45a98ef4922d net/xfrm: IPsec tunnel mode fix inner_ipproto setting in sec_path
+		 */
+		if (!inner_ipproto) {
+			x = xfrm_input_state(skb);
+			switch (x->props.family) {
+			case AF_INET:
+				inner_ipproto = ((struct iphdr *)(skb->data + skb_inner_network_offset(skb)))->protocol;
+				break;
+			case AF_INET6:
+				inner_ipproto = ((struct ipv6hdr *)(skb->data + skb_inner_network_offset(skb)))->nexthdr;
+				break;
+			default:
+				break;
+			}
 		}
-	} else {
-		swp_spec.tun_l3_proto = skb->protocol;
-		swp_spec.tun_l4_proto = xo->proto;
+
+#ifdef HAVE_XFRM_OFFLOAD_INNER_IPPROTO
+		xo->inner_ipproto = inner_ipproto;
+#else
+		ipsec_st->inner_ipproto = inner_ipproto;
+#endif
+		eseg->swp_inner_l3_offset = skb_inner_network_offset(skb) / 2;
+		if (xo->proto == IPPROTO_IPV6)
+			eseg->swp_flags |= MLX5_ETH_WQE_SWP_INNER_L3_IPV6;
+
+		switch (inner_ipproto) {
+		case IPPROTO_UDP:
+			eseg->swp_flags |= MLX5_ETH_WQE_SWP_INNER_L4_UDP;
+			fallthrough;
+		case IPPROTO_TCP:
+			/* IP | ESP | IP | [TCP | UDP] */
+			eseg->swp_inner_l4_offset = skb_inner_transport_offset(skb) / 2;
+			break;
+		default:
+			break;
+		}
+		return;
 	}
 
-	mlx5e_set_eseg_swp(skb, eseg, &swp_spec);
+	/* Transport mode */
+	if (mode != XFRM_MODE_TRANSPORT)
+		return;
+
+#ifdef HAVE_XFRM_OFFLOAD_INNER_IPPROTO
+	inner_ipproto = xo->inner_ipproto;
+#else
+	if (skb->inner_protocol_type != ENCAP_TYPE_ETHER){
+		return;
+	}
+
+	if (skb->inner_protocol_type == ENCAP_TYPE_IPPROTO) {
+		inner_ipproto = skb->inner_ipproto;
+	} else {
+		eth = (struct ethhdr *)skb_inner_mac_header(skb);
+		switch (ntohs(eth->h_proto)) {
+		case ETH_P_IP:
+			inner_ipproto = ((struct iphdr *)(skb->data + skb_inner_network_offset(skb)))->protocol;;
+			break;
+		case ETH_P_IPV6:
+			inner_ipproto = ((struct ipv6hdr *)(skb->data + skb_inner_network_offset(skb)))->nexthdr;
+			break;
+		default:
+			break;
+		}
+	}
+	ipsec_st->inner_ipproto = inner_ipproto;
+#endif
+
+	if (!inner_ipproto) {
+		switch (xo->proto) {
+		case IPPROTO_UDP:
+			eseg->swp_flags |= MLX5_ETH_WQE_SWP_OUTER_L4_UDP;
+			fallthrough;
+		case IPPROTO_TCP:
+			/* IP | ESP | TCP */
+			eseg->swp_outer_l4_offset = skb_inner_transport_offset(skb) / 2;
+			break;
+		default:
+			break;
+		}
+	} else {
+		/* Tunnel(VXLAN TCP/UDP) over Transport Mode */
+		switch (inner_ipproto) {
+		case IPPROTO_UDP:
+			eseg->swp_flags |= MLX5_ETH_WQE_SWP_INNER_L4_UDP;
+			fallthrough;
+		case IPPROTO_TCP:
+			eseg->swp_inner_l3_offset = skb_inner_network_offset(skb) / 2;
+			eseg->swp_inner_l4_offset =
+				(skb->csum_start + skb->head - skb->data) / 2;
+			if (inner_ip_hdr(skb)->version == 6)
+				eseg->swp_flags |= MLX5_ETH_WQE_SWP_INNER_L3_IPV6;
+			break;
+		default:
+			break;
+		}
+	}
+
 }
 
 void mlx5e_ipsec_set_iv_esn(struct sk_buff *skb, struct xfrm_state *x,
@@ -288,17 +391,24 @@ static int mlx5e_ipsec_set_state(struct mlx5e_priv *priv,
 }
 
 void mlx5e_ipsec_tx_build_eseg(struct mlx5e_priv *priv, struct sk_buff *skb,
+#ifndef HAVE_XFRM_OFFLOAD_INNER_IPPROTO
+			       struct mlx5e_accel_tx_ipsec_state *ipsec_st,
+#endif
 			       struct mlx5_wqe_eth_seg *eseg)
 {
 	struct xfrm_offload *xo = xfrm_offload(skb);
 	struct xfrm_encap_tmpl  *encap;
 	struct xfrm_state *x;
+#ifdef HAVE_SECPATH_SET_RETURN_POINTER
 	struct sec_path *sp;
+#endif
 	u8 l3_proto;
 
+#ifdef HAVE_SECPATH_SET_RETURN_POINTER
 	sp = skb_sec_path(skb);
 	if (unlikely(sp->len != 1))
 		return;
+#endif
 
 	x = xfrm_input_state(skb);
 	if (unlikely(!x))
@@ -309,7 +419,11 @@ void mlx5e_ipsec_tx_build_eseg(struct mlx5e_priv *priv, struct sk_buff *skb,
 		      skb->protocol != htons(ETH_P_IPV6))))
 		return;
 
+#ifdef HAVE_XFRM_OFFLOAD_INNER_IPPROTO
 	mlx5e_ipsec_set_swp(skb, eseg, x->props.mode, xo);
+#else
+	mlx5e_ipsec_set_swp(skb, eseg, x->props.mode, ipsec_st, xo);
+#endif
 
 	l3_proto = (x->props.family == AF_INET) ?
 		   ((struct iphdr *)skb_network_header(skb))->protocol :
@@ -340,11 +454,11 @@ bool mlx5e_ipsec_handle_tx_skb(struct net_device *netdev,
 	struct mlx5e_ipsec_sa_entry *sa_entry;
 	struct mlx5e_ipsec_metadata *mdata = NULL;
 	struct xfrm_state *x;
-#ifdef SECPATH_SET_RETURN_POINTER
+#ifdef HAVE_SECPATH_SET_RETURN_POINTER
 	struct sec_path *sp;
 #endif
 
-#ifdef SECPATH_SET_RETURN_POINTER
+#ifdef HAVE_SECPATH_SET_RETURN_POINTER
 	sp = skb_sec_path(skb);
 	if (unlikely(sp->len != 1)) {
 #else
@@ -402,12 +516,12 @@ mlx5e_ipsec_build_sp(struct net_device *netdev, struct sk_buff *skb,
 	struct mlx5e_priv *priv = netdev_priv(netdev);
 	struct xfrm_offload *xo;
 	struct xfrm_state *xs;
-#ifdef SECPATH_SET_RETURN_POINTER
+#ifdef HAVE_SECPATH_SET_RETURN_POINTER
 	struct sec_path *sp;
 #endif
 	u32 sa_handle;
 
-#ifdef SECPATH_SET_RETURN_POINTER
+#ifdef HAVE_SECPATH_SET_RETURN_POINTER
 	sp = secpath_set(skb);
 	if (unlikely(!sp)) {
 #else
@@ -425,7 +539,7 @@ mlx5e_ipsec_build_sp(struct net_device *netdev, struct sk_buff *skb,
 		return NULL;
 	}
 
-#ifdef SECPATH_SET_RETURN_POINTER
+#ifdef HAVE_SECPATH_SET_RETURN_POINTER
 	sp = skb_sec_path(skb);
 	sp->xvec[sp->len++] = xs;
 	sp->olen++;
@@ -486,22 +600,60 @@ enum {
 	MLX5E_IPSEC_OFFLOAD_RX_SYNDROME_BAD_TRAILER,
 };
 
-void mlx5e_ipsec_offload_handle_rx_skb(struct net_device *netdev,
-				       struct sk_buff *skb,
-				       struct mlx5_cqe64 *cqe)
+static void
+handle_rx_skb_full(struct mlx5e_priv *priv,
+		   struct sk_buff *skb,
+		   struct mlx5_cqe64 *cqe)
+{
+	struct xfrm_state *xs;
+#ifdef HAVE_SECPATH_SET_RETURN_POINTER
+	struct sec_path *sp;
+#endif
+	struct iphdr *v4_hdr;
+	u8 ip_ver;
+
+	v4_hdr = (struct iphdr *)(skb->data + ETH_HLEN);
+	ip_ver = v4_hdr->version;
+
+	if ((ip_ver != 4) && (ip_ver != 6))
+		return;
+
+	xs = mlx5e_ipsec_sadb_rx_lookup_state(priv->ipsec, skb, ip_ver);
+	if (!xs)
+		return;
+
+#ifdef HAVE_SECPATH_SET_RETURN_POINTER
+       sp = secpath_set(skb);
+       if (unlikely(!sp))
+#else
+	skb->sp = secpath_dup(skb->sp);
+	if (unlikely(!skb->sp))
+#endif
+		return;
+
+#ifdef HAVE_SECPATH_SET_RETURN_POINTER
+	sp->xvec[sp->len++] = xs;
+#else
+	skb->sp->xvec[skb->sp->len++] = xs;
+#endif
+	return;
+}
+
+static void
+handle_rx_skb_inline(struct mlx5e_priv *priv,
+		     struct sk_buff *skb,
+		     struct mlx5_cqe64 *cqe)
 {
 	u32 ipsec_meta_data = be32_to_cpu(cqe->ft_metadata);
-	struct mlx5e_priv *priv;
 	struct xfrm_offload *xo;
 	struct xfrm_state *xs;
-#ifdef SECPATH_SET_RETURN_POINTER
+#ifdef HAVE_SECPATH_SET_RETURN_POINTER
 	struct sec_path *sp;
 #endif
 	u32  sa_handle;
 
 	sa_handle = MLX5_IPSEC_METADATA_HANDLE(ipsec_meta_data);
-	priv = netdev_priv(netdev);
-#ifdef SECPATH_SET_RETURN_POINTER
+#ifdef HAVE_SECPATH_SET_RETURN_POINTER
 	sp = secpath_set(skb);
 	if (unlikely(!sp)) {
 #else
@@ -518,7 +670,7 @@ void mlx5e_ipsec_offload_handle_rx_skb(struct net_device *netdev,
 		return;
 	}
 
-#ifdef SECPATH_SET_RETURN_POINTER
+#ifdef HAVE_SECPATH_SET_RETURN_POINTER
 	sp = skb_sec_path(skb);
 	sp->xvec[sp->len++] = xs;
 	sp->olen++;
@@ -547,25 +699,16 @@ void mlx5e_ipsec_offload_handle_rx_skb(struct net_device *netdev,
 	}
 }
 
-bool mlx5e_ipsec_feature_check(struct sk_buff *skb, struct net_device *netdev,
-			       netdev_features_t features)
+void mlx5e_ipsec_offload_handle_rx_skb(struct net_device *netdev,
+				       struct sk_buff *skb,
+				       struct mlx5_cqe64 *cqe)
 {
-#ifdef SECPATH_SET_RETURN_POINTER
-	struct sec_path *sp = skb_sec_path(skb);
-#endif
-	struct xfrm_state *x;
+	struct mlx5e_priv *priv = netdev_priv(netdev);
 
-#ifdef SECPATH_SET_RETURN_POINTER
-	if (sp && sp->len) {
-		x = sp->xvec[0];
-#else
-	if (skb->sp && skb->sp->len) {
-		x = skb->sp->xvec[0];
-#endif
-		if (x && x->xso.offload_handle)
-			return true;
-	}
-	return false;
+	if (mlx5_is_ipsec_full_offload(priv))
+		handle_rx_skb_full(priv, skb, cqe);
+	else
+		handle_rx_skb_inline(priv, skb, cqe);
 }
 
 void mlx5e_ipsec_build_inverse_table(void)
@@ -599,8 +742,8 @@ int mlx5e_ipsec_set_flow_attrs(struct mlx5e_priv *priv, u32 *match_c, u32 *match
 	if (err)
 		return err;
 
-	mdata_c = (void *)MLX5_ADDR_OF(fte_match_set_misc, misc_param_c, outer_emd_tag_data_0);
-	mdata_v = (void *)MLX5_ADDR_OF(fte_match_set_misc, misc_param_v, outer_emd_tag_data_0);
+	mdata_c = (void *)MLX5_ADDR_OF(fte_match_set_misc, misc_param_c, outer_emd_tag_data);
+	mdata_v = (void *)MLX5_ADDR_OF(fte_match_set_misc, misc_param_v, outer_emd_tag_data);
 
 	MLX5_SET(fte_match_set_misc, misc_param_c, outer_emd_tag, 1);
 	mdata_c->content.rx.sa_handle = 0xFFFFFFFF;

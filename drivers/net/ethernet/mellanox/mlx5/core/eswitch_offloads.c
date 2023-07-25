@@ -38,23 +38,20 @@
 #include <linux/mlx5/fs.h>
 #include "mlx5_core.h"
 #include <linux/mlx5/eswitch.h>
+#include "esw/indir_table.h"
 #include "esw/acl/ofld.h"
 #include "accel/ipsec_offload.h"
-#include "esw/ipsec.h"
-#include "esw/indir_table.h"
 #include "rdma.h"
 #include "en.h"
 #include "fs_core.h"
-#include "fs_ft_pool.h"
 #include "lib/devcom.h"
 #include "lib/eq.h"
 #include "lib/fs_chains.h"
 #include "en_tc.h"
-#include "en_rep.h"
-#if IS_ENABLED(CONFIG_MLX5_CLS_ACT)
 #include "en/mapping.h"
-#endif
-#include "lag.h"
+#include "esw/ipsec.h"
+#include "lag/lag.h"
+#include "devlink.h"
 
 #define mlx5_esw_for_each_rep(esw, i, rep) \
 	xa_for_each(&((esw)->offloads.vport_reps), i, rep)
@@ -74,58 +71,12 @@
 
 #define MLX5_ESW_VPORT_TBL_SIZE 128
 #define MLX5_ESW_VPORT_TBL_NUM_GROUPS  4
-#define ESW_MAX_INT_VPORT_NUM (32)
 
 static const struct esw_vport_tbl_namespace mlx5_esw_vport_tbl_mirror_ns = {
 	.max_fte = MLX5_ESW_VPORT_TBL_SIZE,
 	.max_num_groups = MLX5_ESW_VPORT_TBL_NUM_GROUPS,
 	.flags = 0,
 };
-
-#if IS_ENABLED(CONFIG_MLX5_CLS_ACT)
-static void mlx5_esw_vport_tbl_put(struct mlx5_eswitch *esw)
-{
-	struct mlx5_vport_tbl_attr attr;
-	struct mlx5_vport *vport;
-	unsigned long i;
-
-	attr.chain = 0;
-	attr.prio = 1;
-	mlx5_esw_for_each_vport(esw, i, vport) {
-		attr.vport = vport->vport;
-		attr.vport_ns = &mlx5_esw_vport_tbl_mirror_ns;
-		esw_vport_tbl_put(esw, &attr);
-	}
-}
-
-static int mlx5_esw_vport_tbl_get(struct mlx5_eswitch *esw)
-{
-	struct mlx5_vport_tbl_attr attr;
-	struct mlx5_flow_table *fdb;
-	struct mlx5_vport *vport;
-	unsigned long i;
-
-	attr.chain = 0;
-	attr.prio = 1;
-	mlx5_esw_for_each_vport(esw, i, vport) {
-		attr.vport = vport->vport;
-		attr.vport_ns = &mlx5_esw_vport_tbl_mirror_ns;
-		fdb = esw_vport_tbl_get(esw, &attr);
-		if (IS_ERR(fdb))
-			goto out;
-	}
-	return 0;
-
-out:
-	mlx5_esw_vport_tbl_put(esw);
-	return PTR_ERR(fdb);
-}
-#endif /* CONFIG_MLX5_CLS_ACT */
-
-static bool same_vhca_id(struct mlx5_core_dev *mdev1, struct mlx5_core_dev *mdev2)
-{
-	return (MLX5_CAP_GEN(mdev1, vhca_id) == MLX5_CAP_GEN(mdev2, vhca_id));
-}
 
 static struct mlx5_eswitch_rep *mlx5_eswitch_get_rep(struct mlx5_eswitch *esw,
 						     u16 vport_num)
@@ -138,24 +89,25 @@ mlx5_eswitch_set_rule_flow_source(struct mlx5_eswitch *esw,
 				  struct mlx5_flow_spec *spec,
 				  struct mlx5_esw_flow_attr *attr)
 {
-	if (MLX5_CAP_ESW_FLOWTABLE(esw->dev, flow_source) && attr && attr->in_rep) {
-		if (attr->int_port) {
-			spec->flow_context.flow_source =
-				attr->int_port->type == MLX5_ESW_INT_VPORT_EGRESS ?
-				MLX5_FLOW_CONTEXT_FLOW_SOURCE_ANY_VPORT:
-				MLX5_FLOW_CONTEXT_FLOW_SOURCE_UPLINK;
-		} else if (attr->in_rep->vport == MLX5_VPORT_UPLINK) {
-			spec->flow_context.flow_source = MLX5_FLOW_CONTEXT_FLOW_SOURCE_UPLINK;
-		} else {
-			spec->flow_context.flow_source = MLX5_FLOW_CONTEXT_FLOW_SOURCE_LOCAL_VPORT;
-		}
+	if (!MLX5_CAP_ESW_FLOWTABLE(esw->dev, flow_source) || !attr || !attr->in_rep)
+		return;
+
+	if (attr->int_port) {
+		spec->flow_context.flow_source = mlx5e_tc_int_port_get_flow_source(attr->int_port);
+
+		return;
 	}
+
+	spec->flow_context.flow_source = (attr->in_rep->vport == MLX5_VPORT_UPLINK) ?
+					 MLX5_FLOW_CONTEXT_FLOW_SOURCE_UPLINK :
+					 MLX5_FLOW_CONTEXT_FLOW_SOURCE_LOCAL_VPORT;
 }
 
+/* Actually only the upper 16 bits of reg c0 need to be cleared, but the lower 16 bits
+ * are not needed as well in the following process. So clear them all for simplicity.
+ */
 void
-mlx5_eswitch_clear_rule_source_port(struct mlx5_eswitch *esw,
-				    struct mlx5_flow_spec *spec,
-				    struct mlx5_esw_flow_attr *attr)
+mlx5_eswitch_clear_rule_source_port(struct mlx5_eswitch *esw, struct mlx5_flow_spec *spec)
 {
 	if (mlx5_eswitch_vport_match_metadata_enabled(esw)) {
 		void *misc2;
@@ -166,45 +118,35 @@ mlx5_eswitch_clear_rule_source_port(struct mlx5_eswitch *esw,
 		misc2 = MLX5_ADDR_OF(fte_match_param, spec->match_criteria, misc_parameters_2);
 		MLX5_SET(fte_match_set_misc2, misc2, metadata_reg_c_0, 0);
 
-		spec->match_criteria_enable &= ~MLX5_MATCH_MISC_PARAMETERS_2;
+		if (!memchr_inv(misc2, 0, MLX5_ST_SZ_BYTES(fte_match_set_misc2)))
+			spec->match_criteria_enable &= ~MLX5_MATCH_MISC_PARAMETERS_2;
 	}
 }
 
-static u32 mlx5_eswitch_get_int_vport_metadata_for_match(struct mlx5_esw_int_vport *int_vport)
-{
-	return int_vport->match_metadata << (32 - ESW_SOURCE_PORT_METADATA_BITS);
-}
-
-static void
-mlx5_eswitch_set_rule_source_port(struct mlx5_eswitch *esw,
+void mlx5_eswitch_set_rule_source_port(struct mlx5_eswitch *esw,
 				  struct mlx5_flow_spec *spec,
-				  struct mlx5_eswitch *from_esw,
 				  struct mlx5_flow_attr *attr,
+				  struct mlx5_eswitch *src_esw,
 				  u16 vport)
 {
-	struct mlx5_esw_flow_attr *esw_attr;
+	struct mlx5_esw_flow_attr *esw_attr = attr->esw_attr;
 	u32 metadata;
 	void *misc2;
 	void *misc;
-
-	if (attr) {
-		esw_attr = attr->esw_attr;
-		vport = esw_attr->in_rep->vport;
-	}
 
 	/* Use metadata matching because vport is not represented by single
 	 * VHCA in dual-port RoCE mode, and matching on source vport may fail.
 	 */
 	if (mlx5_eswitch_vport_match_metadata_enabled(esw)) {
-		if (attr && esw_attr->decap_vport)
-			vport = esw_attr->decap_vport;
+		if (attr && mlx5_esw_indir_table_decap_vport(attr))
+			vport = mlx5_esw_indir_table_decap_vport(attr);
 
 		if (attr && !attr->chain && esw_attr->int_port)
 			metadata =
-			    mlx5_eswitch_get_int_vport_metadata_for_match(esw_attr->int_port);
+				mlx5e_tc_int_port_get_metadata_for_match(esw_attr->int_port);
 		else
 			metadata =
-			    mlx5_eswitch_get_vport_metadata_for_match(from_esw, vport);
+				mlx5_eswitch_get_vport_metadata_for_match(src_esw, vport);
 
 		misc2 = MLX5_ADDR_OF(fte_match_param, spec->match_value, misc_parameters_2);
 		MLX5_SET(fte_match_set_misc2, misc2, metadata_reg_c_0, metadata);
@@ -221,7 +163,7 @@ mlx5_eswitch_set_rule_source_port(struct mlx5_eswitch *esw,
 		if (MLX5_CAP_ESW(esw->dev, merged_eswitch))
 			MLX5_SET(fte_match_set_misc, misc,
 				 source_eswitch_owner_vhca_id,
-				 MLX5_CAP_GEN(from_esw->dev, vhca_id));
+				 MLX5_CAP_GEN(src_esw->dev, vhca_id));
 
 		misc = MLX5_ADDR_OF(fte_match_param, spec->match_criteria, misc_parameters);
 		MLX5_SET_TO_ONES(fte_match_set_misc, misc, source_port);
@@ -233,232 +175,386 @@ mlx5_eswitch_set_rule_source_port(struct mlx5_eswitch *esw,
 	}
 }
 
-struct mlx5_flow_table *
-mlx5_eswitch_e2e_cache_get_table(struct mlx5_eswitch *esw)
+static int
+esw_setup_decap_indir(struct mlx5_eswitch *esw,
+		      struct mlx5_flow_attr *attr,
+		      struct mlx5_flow_spec *spec)
 {
-	struct mlx5_flow_table *fdb = ERR_PTR(-ENOSPC);
-	struct mlx5_flow_table_attr ft_attr = {};
-	struct mlx5_flow_namespace *ns;
+	struct mlx5_flow_table *ft;
 
-	if (esw->params.e2e_cache_size &&
-	    refcount_read(&esw->fdb_table.offloads.e2e_cache_ref) >= esw->params.e2e_cache_size)
-		return ERR_PTR(-ENOSPC);
+	if (!(attr->flags & MLX5_ATTR_FLAG_SRC_REWRITE))
+		return -EOPNOTSUPP;
 
-	ns = mlx5_get_flow_namespace(esw->dev, MLX5_FLOW_NAMESPACE_FDB);
-	if (!ns)
-		return ERR_PTR(-EOPNOTSUPP);
-
-	if (likely(refcount_inc_not_zero(&esw->fdb_table.offloads.e2e_cache_ref)))
-		goto out_fdb;
-
-	mutex_lock(&esw->fdb_table.offloads.e2e_cache_lock);
-	/* A pending get() already created the table */
-	if (refcount_inc_not_zero(&esw->fdb_table.offloads.e2e_cache_ref))
-		goto out_unlock;
-
-	/* A pending put() didn't yet free the table, re-use it */
-	if (esw->fdb_table.offloads.e2e_cache_fdb)
-		goto out_ref;
-
-	ft_attr.autogroup.max_num_groups = ESW_OFFLOADS_DEFAULT_NUM_GROUPS;
-	ft_attr.max_fte = POOL_NEXT_SIZE;
-	ft_attr.prio = FDB_E2E_CACHE;
-	ft_attr.flags = MLX5_FLOW_TABLE_TUNNEL_EN_REFORMAT | MLX5_FLOW_TABLE_TUNNEL_EN_DECAP;
-
-	fdb = mlx5_create_auto_grouped_flow_table(ns, &ft_attr);
-	if (IS_ERR(fdb))
-		goto out_err;
-
-	esw->fdb_table.offloads.e2e_cache_fdb = fdb;
-
-out_ref:
-	refcount_set(&esw->fdb_table.offloads.e2e_cache_ref, 1);
-out_unlock:
-	mutex_unlock(&esw->fdb_table.offloads.e2e_cache_lock);
-out_fdb:
-	atomic_inc(&esw->dev->priv.ct_debugfs->stats.e2e_offloaded);
-	return esw->fdb_table.offloads.e2e_cache_fdb;
-
-out_err:
-	esw_warn(esw->dev, "Failed to e2e cache FDB Table, err: %ld\n",  PTR_ERR(fdb));
-	mutex_unlock(&esw->fdb_table.offloads.e2e_cache_lock);
-	return fdb;
+	ft = mlx5_esw_indir_table_get(esw, attr, spec,
+				      mlx5_esw_indir_table_decap_vport(attr), true);
+	return PTR_ERR_OR_ZERO(ft);
 }
 
-void
-mlx5_eswitch_e2e_cache_put_table(struct mlx5_eswitch *esw)
+static void
+esw_cleanup_decap_indir(struct mlx5_eswitch *esw,
+			struct mlx5_flow_attr *attr)
 {
-	atomic_dec(&esw->dev->priv.ct_debugfs->stats.e2e_offloaded);
-
-	if (likely(!refcount_dec_and_test(&esw->fdb_table.offloads.e2e_cache_ref)))
-		return;
-
-	mutex_lock(&esw->fdb_table.offloads.e2e_cache_lock);
-	/* A pending get() re-used the table, abort */
-	if (refcount_read(&esw->fdb_table.offloads.e2e_cache_ref)) {
-		mutex_unlock(&esw->fdb_table.offloads.e2e_cache_lock);
-		return;
-	}
-
-	mlx5_destroy_flow_table(esw->fdb_table.offloads.e2e_cache_fdb);
-	esw->fdb_table.offloads.e2e_cache_fdb = NULL;
-
-	mutex_unlock(&esw->fdb_table.offloads.e2e_cache_lock);
+	if (mlx5_esw_indir_table_decap_vport(attr))
+		mlx5_esw_indir_table_put(esw, attr,
+					 mlx5_esw_indir_table_decap_vport(attr),
+					 true);
 }
 
-static void esw_put_dest_tables_loop(struct mlx5_eswitch *esw,
-				     struct mlx5_esw_flow_attr *attr, u32 action,
-				     int from, int to)
+static int
+esw_setup_sampler_dest(struct mlx5_flow_destination *dest,
+		       struct mlx5_flow_act *flow_act,
+		       u32 sampler_id,
+		       int i)
 {
-	struct mlx5_fs_chains *chains = esw_chains(esw);
-	int i;
+	flow_act->flags |= FLOW_ACT_IGNORE_FLOW_LEVEL;
+	dest[i].type = MLX5_FLOW_DESTINATION_TYPE_FLOW_SAMPLER;
+	dest[i].sampler_id = sampler_id;
 
-	for (i = from ; i < to; i++)
-		if (attr->dests[i].flags & MLX5_ESW_DEST_CHAIN_WITH_SRC_PORT_CHANGE)
-			mlx5_chains_put_table(chains, 0, 1, 0);
-		else if (esw_indir_tbl_needed(esw, attr, action, i))
-			esw_indir_tbl_put(esw, attr, attr->dests[i].rep->vport, false);
+	return 0;
 }
 
-static struct mlx5_flow_table *
-esw_handle_chain(struct mlx5_fs_chains *chains,
-		 struct mlx5_flow_destination *dest,
-		 struct mlx5_flow_act *flow_act,
-		 u32 chain, u32 prio, u32 level,
-		 int i)
+static int
+esw_setup_ft_dest(struct mlx5_flow_destination *dest,
+		  struct mlx5_flow_act *flow_act,
+		  struct mlx5_eswitch *esw,
+		  struct mlx5_flow_attr *attr,
+		  struct mlx5_flow_spec *spec,
+		  int i)
+{
+	flow_act->flags |= FLOW_ACT_IGNORE_FLOW_LEVEL;
+	dest[i].type = MLX5_FLOW_DESTINATION_TYPE_FLOW_TABLE;
+	dest[i].ft = attr->dest_ft;
+
+	if (mlx5_esw_indir_table_decap_vport(attr))
+		return esw_setup_decap_indir(esw, attr, spec);
+	return 0;
+}
+
+static void
+esw_setup_accept_dest(struct mlx5_flow_destination *dest, struct mlx5_flow_act *flow_act,
+		      struct mlx5_fs_chains *chains, int i)
+{
+	if (mlx5_chains_ignore_flow_level_supported(chains))
+		flow_act->flags |= FLOW_ACT_IGNORE_FLOW_LEVEL;
+	dest[i].type = MLX5_FLOW_DESTINATION_TYPE_FLOW_TABLE;
+	dest[i].ft = mlx5_chains_get_tc_end_ft(chains);
+}
+
+static void
+esw_setup_slow_path_dest(struct mlx5_flow_destination *dest, struct mlx5_flow_act *flow_act,
+			 struct mlx5_eswitch *esw, int i)
+{
+	if (MLX5_CAP_ESW_FLOWTABLE_FDB(esw->dev, ignore_flow_level))
+		flow_act->flags |= FLOW_ACT_IGNORE_FLOW_LEVEL;
+	dest[i].type = MLX5_FLOW_DESTINATION_TYPE_FLOW_TABLE;
+	dest[i].ft = esw->fdb_table.offloads.slow_fdb;
+}
+
+static int
+esw_setup_chain_dest(struct mlx5_flow_destination *dest,
+		     struct mlx5_flow_act *flow_act,
+		     struct mlx5_fs_chains *chains,
+		     u32 chain, u32 prio, u32 level,
+		     int i)
 {
 	struct mlx5_flow_table *ft;
 
 	flow_act->flags |= FLOW_ACT_IGNORE_FLOW_LEVEL;
 	ft = mlx5_chains_get_table(chains, chain, prio, level);
 	if (IS_ERR(ft))
-		return ft;
+		return PTR_ERR(ft);
 
 	dest[i].type = MLX5_FLOW_DESTINATION_TYPE_FLOW_TABLE;
 	dest[i].ft = ft;
-	return  ft;
+	return  0;
 }
 
-static int
-esw_handle_chain_src_port_rewrite(struct mlx5_fs_chains *chains,
-				  struct mlx5_flow_destination *dest,
-				  struct mlx5_flow_act *flow_act,
-				  struct mlx5_pkt_reformat *pkt_reformat,
-				  u32 chain, u32 prio, u32 level,
-				  int i)
-{
-	struct mlx5_flow_table *ft;
-
-	ft = esw_handle_chain(chains, dest, flow_act, chain, prio, level, i);
-	if (IS_ERR(ft))
-		return PTR_ERR(ft);
-
-	if (pkt_reformat) {
-		flow_act->action |= MLX5_FLOW_CONTEXT_ACTION_PACKET_REFORMAT;
-		flow_act->pkt_reformat = pkt_reformat;
-	}
-	return 0;
-}
-
-static struct mlx5_flow_table *
-mlx5_esw_handle_dests(struct mlx5_eswitch *esw,
-		      struct mlx5_flow_attr *attr,
-		      struct mlx5_flow_spec *spec,
-		      struct mlx5_flow_destination *dest,
-		      struct mlx5_flow_act *flow_act,
-		      int *i)
+static void esw_put_dest_tables_loop(struct mlx5_eswitch *esw, struct mlx5_flow_attr *attr,
+				     int from, int to)
 {
 	struct mlx5_esw_flow_attr *esw_attr = attr->esw_attr;
 	struct mlx5_fs_chains *chains = esw_chains(esw);
-	struct mlx5_flow_table *ft;
-	int j, err;
+	int i;
 
-	for (j = esw_attr->split_count; j < esw_attr->out_count; j++) {
-		if (esw_attr->dests[j].flags & MLX5_ESW_DEST_CHAIN_WITH_SRC_PORT_CHANGE) {
-			if (!esw_attr->src_port_rewrite_supported) {
-				ft = ERR_PTR(-EOPNOTSUPP);
-				goto err_not_sup;
-			}
-
-			err = esw_handle_chain_src_port_rewrite(chains, dest, flow_act,
-								esw_attr->dests[j].pkt_reformat,
-								attr->dest_chain, 1, 0, *i);
-			if (err) {
-				ft = ERR_PTR(err);
-				goto err_chain_port;
-			}
-		} else if (esw_indir_tbl_needed(esw, esw_attr, attr->action, j)) {
-			flow_act->flags |= FLOW_ACT_IGNORE_FLOW_LEVEL;
-			dest[*i].type = MLX5_FLOW_DESTINATION_TYPE_FLOW_TABLE;
-
-			ft = esw_indir_tbl_get(esw, esw_attr, spec, esw_attr->dests[j].rep->vport,
-					       false);
-			if (IS_ERR(ft))
-				goto err_get_tbl;
-			dest[*i].ft = ft;
-		} else {
-			if (esw->offloads.ipsec == DEVLINK_ESWITCH_IPSEC_MODE_FULL &&
-			    esw_attr->dests[j].rep &&
-			    esw_attr->dests[j].rep->vport == MLX5_VPORT_UPLINK &&
-			    same_vhca_id(esw_attr->dests[j].mdev, esw->dev)) {
-				dest[*i].type = MLX5_FLOW_DESTINATION_TYPE_FLOW_TABLE;
-				dest[*i].ft = mlx5_esw_ipsec_get_table(esw, MLX5_ESW_IPSEC_FT_TX_CRYPTO);
-			} else {
-				dest[*i].type = MLX5_FLOW_DESTINATION_TYPE_VPORT;
-				dest[*i].vport.num = esw_attr->dests[j].rep->vport;
-				dest[*i].vport.vhca_id =
-					MLX5_CAP_GEN(esw_attr->dests[j].mdev, vhca_id);
-				if (MLX5_CAP_ESW(esw->dev, merged_eswitch))
-					dest[*i].vport.flags |=
-						MLX5_FLOW_DEST_VPORT_VHCA_ID;
-			}
-
-			if (esw_attr->dests[j].flags & MLX5_ESW_DEST_ENCAP) {
-				flow_act->action |= MLX5_FLOW_CONTEXT_ACTION_PACKET_REFORMAT;
-				flow_act->pkt_reformat =
-					esw_attr->dests[j].pkt_reformat;
-				dest[*i].vport.flags |= MLX5_FLOW_DEST_VPORT_REFORMAT_ID;
-				dest[*i].vport.pkt_reformat =
-					esw_attr->dests[j].pkt_reformat;
-			}
-		}
-		(*i)++;
-	}
-
-	if (esw_attr->decap_vport) {
-		if (!esw_attr->src_port_rewrite_supported) {
-			ft = ERR_PTR(-EOPNOTSUPP);
-			goto err_not_sup;
-		}
-
-		ft = esw_indir_tbl_get(esw, esw_attr, spec, esw_attr->decap_vport, true);
-		if (IS_ERR(ft))
-			goto err_get_tbl;
-	}
-	return NULL;
-
-err_not_sup:
-err_chain_port:
-err_get_tbl:
-	esw_put_dest_tables_loop(esw, esw_attr, attr->action, esw_attr->split_count, j);
-	return ft;
+	for (i = from; i < to; i++)
+		if (esw_attr->dests[i].flags & MLX5_ESW_DEST_CHAIN_WITH_SRC_PORT_CHANGE)
+			mlx5_chains_put_table(chains, 0, 1, 0);
+		else if (mlx5_esw_indir_table_needed(esw, attr, esw_attr->dests[i].rep->vport,
+						     esw_attr->dests[i].mdev))
+			mlx5_esw_indir_table_put(esw, attr, esw_attr->dests[i].rep->vport,
+						 false);
 }
 
-static void esw_cleanup_dests(struct mlx5_eswitch *esw, struct mlx5_flow_attr *attr)
+static bool
+esw_is_chain_src_port_rewrite(struct mlx5_eswitch *esw, struct mlx5_esw_flow_attr *esw_attr)
+{
+	int i;
+
+	for (i = esw_attr->split_count; i < esw_attr->out_count; i++)
+		if (esw_attr->dests[i].flags & MLX5_ESW_DEST_CHAIN_WITH_SRC_PORT_CHANGE)
+			return true;
+	return false;
+}
+
+static int
+esw_setup_chain_src_port_rewrite(struct mlx5_flow_destination *dest,
+				 struct mlx5_flow_act *flow_act,
+				 struct mlx5_eswitch *esw,
+				 struct mlx5_fs_chains *chains,
+				 struct mlx5_flow_attr *attr,
+				 int *i)
+{
+	struct mlx5_esw_flow_attr *esw_attr = attr->esw_attr;
+	int err;
+
+	if (!(attr->flags & MLX5_ATTR_FLAG_SRC_REWRITE))
+		return -EOPNOTSUPP;
+
+	/* flow steering cannot handle more than one dest with the same ft
+	 * in a single flow
+	 */
+	if (esw_attr->out_count - esw_attr->split_count > 1)
+		return -EOPNOTSUPP;
+
+	err = esw_setup_chain_dest(dest, flow_act, chains, attr->dest_chain, 1, 0, *i);
+	if (err)
+		return err;
+
+	if (esw_attr->dests[esw_attr->split_count].pkt_reformat) {
+		flow_act->action |= MLX5_FLOW_CONTEXT_ACTION_PACKET_REFORMAT;
+		flow_act->pkt_reformat = esw_attr->dests[esw_attr->split_count].pkt_reformat;
+	}
+	(*i)++;
+
+	return 0;
+}
+
+static void esw_cleanup_chain_src_port_rewrite(struct mlx5_eswitch *esw,
+					       struct mlx5_flow_attr *attr)
 {
 	struct mlx5_esw_flow_attr *esw_attr = attr->esw_attr;
 
-	esw_put_dest_tables_loop(esw, esw_attr, attr->action,
-				 esw_attr->split_count, esw_attr->out_count);
-	if (esw_attr->decap_vport)
-		esw_indir_tbl_put(esw, esw_attr, esw_attr->decap_vport, true);
+	esw_put_dest_tables_loop(esw, attr, esw_attr->split_count, esw_attr->out_count);
+}
+
+static bool
+esw_is_indir_table(struct mlx5_eswitch *esw, struct mlx5_flow_attr *attr)
+{
+	struct mlx5_esw_flow_attr *esw_attr = attr->esw_attr;
+	bool result = false;
+	int i;
+
+	/* Indirect table is supported only for flows with in_port uplink
+	 * and the destination is vport on the same eswitch as the uplink,
+	 * return false in case at least one of destinations doesn't meet
+	 * this criteria.
+	 */
+	for (i = esw_attr->split_count; i < esw_attr->out_count; i++) {
+		if (esw_attr->dests[i].rep &&
+		    mlx5_esw_indir_table_needed(esw, attr, esw_attr->dests[i].rep->vport,
+						esw_attr->dests[i].mdev)) {
+			result = true;
+		} else {
+			result = false;
+			break;
+		}
+	}
+	return result;
+}
+
+static int
+esw_setup_indir_table(struct mlx5_flow_destination *dest,
+		      struct mlx5_flow_act *flow_act,
+		      struct mlx5_eswitch *esw,
+		      struct mlx5_flow_attr *attr,
+		      struct mlx5_flow_spec *spec,
+		      bool ignore_flow_lvl,
+		      int *i)
+{
+	struct mlx5_esw_flow_attr *esw_attr = attr->esw_attr;
+	int j, err;
+
+	if (!(attr->flags & MLX5_ATTR_FLAG_SRC_REWRITE))
+		return -EOPNOTSUPP;
+
+	for (j = esw_attr->split_count; j < esw_attr->out_count; j++, (*i)++) {
+		if (ignore_flow_lvl)
+			flow_act->flags |= FLOW_ACT_IGNORE_FLOW_LEVEL;
+		dest[*i].type = MLX5_FLOW_DESTINATION_TYPE_FLOW_TABLE;
+
+		dest[*i].ft = mlx5_esw_indir_table_get(esw, attr, spec,
+						       esw_attr->dests[j].rep->vport, false);
+		if (IS_ERR(dest[*i].ft)) {
+			err = PTR_ERR(dest[*i].ft);
+			goto err_indir_tbl_get;
+		}
+	}
+
+	if (mlx5_esw_indir_table_decap_vport(attr)) {
+		err = esw_setup_decap_indir(esw, attr, spec);
+		if (err)
+			goto err_indir_tbl_get;
+	}
+
+	return 0;
+
+err_indir_tbl_get:
+	esw_put_dest_tables_loop(esw, attr, esw_attr->split_count, j);
+	return err;
+}
+
+static void esw_cleanup_indir_table(struct mlx5_eswitch *esw, struct mlx5_flow_attr *attr)
+{
+	struct mlx5_esw_flow_attr *esw_attr = attr->esw_attr;
+
+	esw_put_dest_tables_loop(esw, attr, esw_attr->split_count, esw_attr->out_count);
+	esw_cleanup_decap_indir(esw, attr);
+}
+
+static void
+esw_cleanup_chain_dest(struct mlx5_fs_chains *chains, u32 chain, u32 prio, u32 level)
+{
+	mlx5_chains_put_table(chains, chain, prio, level);
+}
+
+static bool esw_same_vhca_id(struct mlx5_core_dev *mdev1, struct mlx5_core_dev *mdev2)
+{
+	return (MLX5_CAP_GEN(mdev1, vhca_id) == MLX5_CAP_GEN(mdev2, vhca_id));
+}
+
+static void
+esw_setup_vport_dest(struct mlx5_flow_destination *dest, struct mlx5_flow_act *flow_act,
+		     struct mlx5_eswitch *esw, struct mlx5_esw_flow_attr *esw_attr,
+		     int attr_idx, int dest_idx, bool pkt_reformat)
+{
+	if (esw->offloads.ipsec == DEVLINK_ESWITCH_IPSEC_MODE_FULL &&
+	    esw_attr->dests[attr_idx].rep &&
+	    esw_attr->dests[attr_idx].rep->vport == MLX5_VPORT_UPLINK &&
+	    esw_attr->dests[attr_idx].rep != esw_attr->in_rep &&
+	    esw_same_vhca_id(esw_attr->dests[attr_idx].mdev, esw->dev)) {
+		/* No vhca_id support with IPsec */
+		dest[dest_idx].type = MLX5_FLOW_DESTINATION_TYPE_FLOW_TABLE;
+		dest[dest_idx].ft = mlx5_esw_ipsec_get_table(esw, MLX5_ESW_IPSEC_FT_TX_IKE);
+	} else {
+		if (esw_attr->dests[attr_idx].rep->vport == MLX5_VPORT_UPLINK &&
+		    mlx5_lag_mpesw_is_activated(esw))
+			dest[dest_idx].type = MLX5_FLOW_DESTINATION_TYPE_UPLINK;
+		else
+			dest[dest_idx].type = MLX5_FLOW_DESTINATION_TYPE_VPORT;
+		dest[dest_idx].vport.num = esw_attr->dests[attr_idx].rep->vport;
+		if (MLX5_CAP_ESW(esw->dev, merged_eswitch)) {
+			dest[dest_idx].vport.vhca_id =
+				MLX5_CAP_GEN(esw_attr->dests[attr_idx].mdev, vhca_id);
+			dest[dest_idx].vport.flags |= MLX5_FLOW_DEST_VPORT_VHCA_ID;
+		}
+	}
+
+	if (esw_attr->dests[attr_idx].flags & MLX5_ESW_DEST_ENCAP_VALID) {
+		if (pkt_reformat) {
+			flow_act->action |= MLX5_FLOW_CONTEXT_ACTION_PACKET_REFORMAT;
+			flow_act->pkt_reformat = esw_attr->dests[attr_idx].pkt_reformat;
+		}
+		dest[dest_idx].vport.flags |= MLX5_FLOW_DEST_VPORT_REFORMAT_ID;
+		dest[dest_idx].vport.pkt_reformat = esw_attr->dests[attr_idx].pkt_reformat;
+	}
+}
+
+
+static int
+esw_setup_vport_dests(struct mlx5_flow_destination *dest, struct mlx5_flow_act *flow_act,
+		      struct mlx5_eswitch *esw, struct mlx5_esw_flow_attr *esw_attr,
+		      int i)
+{
+	int j;
+
+	for (j = esw_attr->split_count; j < esw_attr->out_count; j++, i++)
+		esw_setup_vport_dest(dest, flow_act, esw, esw_attr, j, i, true);
+	return i;
 }
 
 static bool
 esw_src_port_rewrite_supported(struct mlx5_eswitch *esw)
 {
 	return MLX5_CAP_GEN(esw->dev, reg_c_preserve) &&
-	       mlx5_eswitch_vport_match_metadata_enabled(esw);
+	       mlx5_eswitch_vport_match_metadata_enabled(esw) &&
+	       MLX5_CAP_ESW_FLOWTABLE_FDB(esw->dev, ignore_flow_level);
+}
+
+static int
+esw_setup_dests(struct mlx5_flow_destination *dest,
+		struct mlx5_flow_act *flow_act,
+		struct mlx5_eswitch *esw,
+		struct mlx5_flow_attr *attr,
+		struct mlx5_flow_spec *spec,
+		int *i)
+{
+	struct mlx5_esw_flow_attr *esw_attr = attr->esw_attr;
+	struct mlx5_fs_chains *chains = esw_chains(esw);
+	int err = 0;
+
+	if (!mlx5_eswitch_termtbl_required(esw, attr, flow_act, spec) &&
+	    esw_src_port_rewrite_supported(esw))
+		attr->flags |= MLX5_ATTR_FLAG_SRC_REWRITE;
+
+	if (attr->flags & MLX5_ATTR_FLAG_SAMPLE &&
+	    !(attr->flags & MLX5_ATTR_FLAG_SLOW_PATH)) {
+		esw_setup_sampler_dest(dest, flow_act, attr->sample_attr.sampler_id, *i);
+		(*i)++;
+	} else if (attr->dest_ft) {
+		esw_setup_ft_dest(dest, flow_act, esw, attr, spec, *i);
+		(*i)++;
+	} else if (attr->flags & MLX5_ATTR_FLAG_SLOW_PATH) {
+		esw_setup_slow_path_dest(dest, flow_act, esw, *i);
+		(*i)++;
+	} else if (attr->flags & MLX5_ATTR_FLAG_ACCEPT) {
+		esw_setup_accept_dest(dest, flow_act, chains, *i);
+		(*i)++;
+	} else if (attr->dest_chain) {
+		err = esw_setup_chain_dest(dest, flow_act, chains, attr->dest_chain,
+					   1, 0, *i);
+		(*i)++;
+	} else if (esw_is_indir_table(esw, attr)) {
+		err = esw_setup_indir_table(dest, flow_act, esw, attr, spec, true, i);
+	} else if (esw_is_chain_src_port_rewrite(esw, esw_attr)) {
+		err = esw_setup_chain_src_port_rewrite(dest, flow_act, esw, chains, attr, i);
+	} else {
+		*i = esw_setup_vport_dests(dest, flow_act, esw, esw_attr, *i);
+	}
+
+	return err;
+}
+
+static void
+esw_cleanup_dests(struct mlx5_eswitch *esw,
+		  struct mlx5_flow_attr *attr)
+{
+	struct mlx5_esw_flow_attr *esw_attr = attr->esw_attr;
+	struct mlx5_fs_chains *chains = esw_chains(esw);
+
+	if (attr->dest_ft) {
+		esw_cleanup_decap_indir(esw, attr);
+	} else if (!mlx5e_tc_attr_flags_skip(attr->flags)) {
+		if (attr->dest_chain)
+			esw_cleanup_chain_dest(chains, attr->dest_chain, 1, 0);
+		else if (esw_is_indir_table(esw, attr))
+			esw_cleanup_indir_table(esw, attr);
+		else if (esw_is_chain_src_port_rewrite(esw, esw_attr))
+			esw_cleanup_chain_src_port_rewrite(esw, attr);
+	}
+}
+
+static void
+esw_setup_meter(struct mlx5_flow_attr *attr, struct mlx5_flow_act *flow_act)
+{
+	struct mlx5e_flow_meter_handle *meter;
+
+	meter = attr->meter_attr.meter;
+	flow_act->exe_aso.type = attr->exe_aso_type;
+	flow_act->exe_aso.object_id = meter->obj_id;
+	flow_act->exe_aso.flow_meter.meter_idx = meter->idx;
+	flow_act->exe_aso.flow_meter.init_color = MLX5_FLOW_METER_COLOR_GREEN;
+	/* use metadata reg 5 for packet color */
+	flow_act->exe_aso.return_reg_id = 5;
 }
 
 struct mlx5_flow_handle *
@@ -466,18 +562,22 @@ mlx5_eswitch_add_offloaded_rule(struct mlx5_eswitch *esw,
 				struct mlx5_flow_spec *spec,
 				struct mlx5_flow_attr *attr)
 {
-	struct mlx5_flow_destination dest[MLX5_MAX_FLOW_FWD_VPORTS + 1] = {};
 	struct mlx5_flow_act flow_act = { .flags = FLOW_ACT_NO_APPEND, };
 	struct mlx5_esw_flow_attr *esw_attr = attr->esw_attr;
 	struct mlx5_fs_chains *chains = esw_chains(esw);
 	bool split = !!(esw_attr->split_count);
 	struct mlx5_vport_tbl_attr fwd_attr;
+	struct mlx5_flow_destination *dest;
 	struct mlx5_flow_handle *rule;
 	struct mlx5_flow_table *fdb;
 	int i = 0;
 
 	if (esw->mode != MLX5_ESWITCH_OFFLOADS)
 		return ERR_PTR(-EOPNOTSUPP);
+
+	dest = kcalloc(MLX5_MAX_FLOW_FWD_VPORTS + 1, sizeof(*dest), GFP_KERNEL);
+	if (!dest)
+		return ERR_PTR(-ENOMEM);
 
 	flow_act.action = attr->action;
 	/* if per flow vlan pop/push is emulated, don't set that into the firmware */
@@ -498,59 +598,17 @@ mlx5_eswitch_add_offloaded_rule(struct mlx5_eswitch *esw,
 	mlx5_eswitch_set_rule_flow_source(esw, spec, esw_attr);
 
 	if (flow_act.action & MLX5_FLOW_CONTEXT_ACTION_FWD_DEST) {
-		struct mlx5_flow_table *ft;
+		int err;
 
-		esw_attr->src_port_rewrite_supported = !mlx5_eswitch_termtbl_required(esw, attr,
-									    &flow_act, spec) &&
-			esw_src_port_rewrite_supported(esw);
-		if (attr->flags & MLX5_ESW_ATTR_FLAG_SAMPLE) {
-			flow_act.flags |= FLOW_ACT_IGNORE_FLOW_LEVEL;
-			dest[i].type = MLX5_FLOW_DESTINATION_TYPE_FLOW_SAMPLER;
-			dest[i].sampler_id = esw_attr->sample->sampler_id;
-			i++;
-		} else if (attr->dest_ft) {
-			flow_act.flags |= FLOW_ACT_IGNORE_FLOW_LEVEL;
-			dest[i].type = MLX5_FLOW_DESTINATION_TYPE_FLOW_TABLE;
-			dest[i].ft = attr->dest_ft;
-			i++;
-			if (esw_attr->decap_vport) {
-				if (!esw_attr->src_port_rewrite_supported) {
-					rule = ERR_PTR(-EOPNOTSUPP);
-					goto err_create_goto_table;
-				}
-
-				ft = esw_indir_tbl_get(esw, esw_attr, spec,
-						       esw_attr->decap_vport, true);
-				if (IS_ERR(ft)) {
-					rule = ERR_CAST(ft);
-					goto err_indir_tbl;
-				}
-			}
-		} else if (attr->flags & MLX5_ESW_ATTR_FLAG_SLOW_PATH) {
-			if (MLX5_CAP_ESW_FLOWTABLE_FDB((esw)->dev, ignore_flow_level))
-				flow_act.flags |= FLOW_ACT_IGNORE_FLOW_LEVEL;
-			dest[i].type = MLX5_FLOW_DESTINATION_TYPE_FLOW_TABLE;
-			dest[i].ft = mlx5_chains_get_tc_end_ft(chains);
-			i++;
-		} else if (attr->dest_chain) {
-			ft = esw_handle_chain(chains, dest, &flow_act, attr->dest_chain,
-					      1, 0, i);
-			if (IS_ERR(ft)) {
-				rule = ERR_CAST(ft);
-				goto err_create_goto_table;
-			}
-			i++;
-		} else {
-			ft = mlx5_esw_handle_dests(esw, attr, spec, dest, &flow_act, &i);
-			if (IS_ERR(ft)) {
-				rule = ERR_CAST(ft);
-				goto err_create_goto_table;
-			}
+		err = esw_setup_dests(dest, &flow_act, esw, attr, spec, &i);
+		if (err) {
+			rule = ERR_PTR(err);
+			goto err_create_goto_table;
 		}
 	}
 
-	if (attr->decap_pkt_reformat)
-		flow_act.pkt_reformat = attr->decap_pkt_reformat;
+	if (esw_attr->decap_pkt_reformat)
+		flow_act.pkt_reformat = esw_attr->decap_pkt_reformat;
 
 	if (flow_act.action & MLX5_FLOW_CONTEXT_ACTION_COUNT) {
 		dest[i].type = MLX5_FLOW_DESTINATION_TYPE_COUNTER;
@@ -566,29 +624,28 @@ mlx5_eswitch_add_offloaded_rule(struct mlx5_eswitch *esw,
 	if (flow_act.action & MLX5_FLOW_CONTEXT_ACTION_MOD_HDR)
 		flow_act.modify_hdr = attr->modify_hdr;
 
-	/* esw_attr->sample is allocated only when there is a sample action */
-	if (esw_attr->sample && esw_attr->sample->sample_default_tbl) {
-		fdb = esw_attr->sample->sample_default_tbl;
-	} else if (split) {
+	if ((flow_act.action & MLX5_FLOW_CONTEXT_ACTION_EXECUTE_ASO) &&
+	    attr->exe_aso_type == MLX5_EXE_ASO_FLOW_METER)
+		esw_setup_meter(attr, &flow_act);
+
+	if (split) {
 		fwd_attr.chain = attr->chain;
 		fwd_attr.prio = attr->prio;
 		fwd_attr.vport = esw_attr->in_rep->vport;
 		fwd_attr.vport_ns = &mlx5_esw_vport_tbl_mirror_ns;
 
-		fdb = esw_vport_tbl_get(esw, &fwd_attr);
+		fdb = mlx5_esw_vporttbl_get(esw, &fwd_attr);
 	} else {
-		if (attr->flags & MLX5_ESW_ATTR_FLAG_E2E_CACHE)
-			fdb = mlx5_eswitch_e2e_cache_get_table(esw);
-		else if (attr->chain || attr->prio)
+		if (attr->chain || attr->prio)
 			fdb = mlx5_chains_get_table(chains, attr->chain,
 						    attr->prio, 0);
 		else
 			fdb = attr->ft;
 
-		if (!(attr->flags & MLX5_ESW_ATTR_FLAG_NO_IN_PORT))
-			mlx5_eswitch_set_rule_source_port(esw, spec,
-					esw_attr->in_mdev->priv.eswitch,
-					attr, 0);
+		if (!(attr->flags & MLX5_ATTR_FLAG_NO_IN_PORT))
+			mlx5_eswitch_set_rule_source_port(esw, spec, attr,
+							  esw_attr->in_mdev->priv.eswitch,
+							  esw_attr->in_rep->vport);
 	}
 	if (IS_ERR(fdb)) {
 		rule = ERR_CAST(fdb);
@@ -602,27 +659,21 @@ mlx5_eswitch_add_offloaded_rule(struct mlx5_eswitch *esw,
 		rule = mlx5_add_flow_rules(fdb, spec, &flow_act, dest, i);
 	if (IS_ERR(rule))
 		goto err_add_rule;
+	else
+		atomic64_inc(&esw->offloads.num_flows);
 
+	kfree(dest);
 	return rule;
 
 err_add_rule:
 	if (split)
-		esw_vport_tbl_put(esw, &fwd_attr);
-	else if (attr->flags & MLX5_ESW_ATTR_FLAG_E2E_CACHE)
-		mlx5_eswitch_e2e_cache_put_table(esw);
+		mlx5_esw_vporttbl_put(esw, &fwd_attr);
 	else if (attr->chain || attr->prio)
 		mlx5_chains_put_table(chains, attr->chain, attr->prio, 0);
-err_indir_tbl:
 err_esw_get:
-	if (attr->dest_ft) {
-		if (esw_attr->decap_vport)
-			esw_indir_tbl_put(esw, esw_attr, esw_attr->decap_vport, true);
-	} else if (!(attr->flags & MLX5_ESW_ATTR_FLAG_SLOW_PATH) && attr->dest_chain) {
-		mlx5_chains_put_table(chains, attr->dest_chain, 1, 0);
-	} else if (!(attr->flags & MLX5_ESW_ATTR_FLAG_SLOW_PATH) && !attr->dest_chain) {
-		esw_cleanup_dests(esw, attr);
-	}
+	esw_cleanup_dests(esw, attr);
 err_create_goto_table:
+	kfree(dest);
 	return rule;
 }
 
@@ -631,15 +682,19 @@ mlx5_eswitch_add_fwd_rule(struct mlx5_eswitch *esw,
 			  struct mlx5_flow_spec *spec,
 			  struct mlx5_flow_attr *attr)
 {
-	struct mlx5_flow_destination dest[MLX5_MAX_FLOW_FWD_VPORTS + 1] = {};
 	struct mlx5_flow_act flow_act = { .flags = FLOW_ACT_NO_APPEND, };
 	struct mlx5_esw_flow_attr *esw_attr = attr->esw_attr;
 	struct mlx5_fs_chains *chains = esw_chains(esw);
 	struct mlx5_vport_tbl_attr fwd_attr;
+	struct mlx5_flow_destination *dest;
 	struct mlx5_flow_table *fast_fdb;
 	struct mlx5_flow_table *fwd_fdb;
 	struct mlx5_flow_handle *rule;
-	int i, err;
+	int i, err = 0;
+
+	dest = kcalloc(MLX5_MAX_FLOW_FWD_VPORTS + 1, sizeof(*dest), GFP_KERNEL);
+	if (!dest)
+		return ERR_PTR(-ENOMEM);
 
 	fast_fdb = mlx5_chains_get_table(chains, attr->chain, attr->prio, 0);
 	if (IS_ERR(fast_fdb)) {
@@ -651,7 +706,7 @@ mlx5_eswitch_add_fwd_rule(struct mlx5_eswitch *esw,
 	fwd_attr.prio = attr->prio;
 	fwd_attr.vport = esw_attr->in_rep->vport;
 	fwd_attr.vport_ns = &mlx5_esw_vport_tbl_mirror_ns;
-	fwd_fdb = esw_vport_tbl_get(esw, &fwd_attr);
+	fwd_fdb = mlx5_esw_vporttbl_get(esw, &fwd_attr);
 	if (IS_ERR(fwd_fdb)) {
 		rule = ERR_CAST(fwd_fdb);
 		goto err_get_fwd;
@@ -659,51 +714,26 @@ mlx5_eswitch_add_fwd_rule(struct mlx5_eswitch *esw,
 
 	flow_act.action = MLX5_FLOW_CONTEXT_ACTION_FWD_DEST;
 	for (i = 0; i < esw_attr->split_count; i++) {
-		if (esw_attr->dests[i].flags & MLX5_ESW_DEST_CHAIN_WITH_SRC_PORT_CHANGE) {
-			if (!esw_attr->src_port_rewrite_supported) {
-				rule = ERR_PTR(-EOPNOTSUPP);
-				esw_put_dest_tables_loop(esw, esw_attr, 0, 0, i);
-				goto err_not_sup;
-			}
+		if (esw_is_indir_table(esw, attr))
+			err = esw_setup_indir_table(dest, &flow_act, esw, attr, spec, false, &i);
+		else if (esw_is_chain_src_port_rewrite(esw, esw_attr))
+			err = esw_setup_chain_src_port_rewrite(dest, &flow_act, esw, chains, attr,
+							       &i);
+		else
+			esw_setup_vport_dest(dest, &flow_act, esw, esw_attr, i, i, false);
 
-			err = esw_handle_chain_src_port_rewrite(chains, dest, &flow_act,
-								esw_attr->dests[i].pkt_reformat,
-								0, 1, 0, i);
-			if (err) {
-				rule = ERR_PTR(err);
-				esw_put_dest_tables_loop(esw, esw_attr, 0, 0, i);
-				goto err_get_tbl;
-			}
-		} else if (esw_indir_tbl_needed(esw, esw_attr, 0, i)) {
-			dest[i].type = MLX5_FLOW_DESTINATION_TYPE_FLOW_TABLE;
-			dest[i].ft = esw_indir_tbl_get(esw, esw_attr, spec,
-						       esw_attr->dests[i].rep->vport, false);
-			if (IS_ERR(dest[i].ft)) {
-				rule = ERR_CAST(dest[i].ft);
-				esw_put_dest_tables_loop(esw, esw_attr, 0, 0, i);
-				goto err_get_tbl;
-			}
-		} else {
-			dest[i].type = MLX5_FLOW_DESTINATION_TYPE_VPORT;
-			dest[i].vport.num = esw_attr->dests[i].rep->vport;
-			dest[i].vport.vhca_id =
-				MLX5_CAP_GEN(esw_attr->dests[i].mdev, vhca_id);
-			if (MLX5_CAP_ESW(esw->dev, merged_eswitch))
-				dest[i].vport.flags |= MLX5_FLOW_DEST_VPORT_VHCA_ID;
-			if (esw_attr->dests[i].flags & MLX5_ESW_DEST_ENCAP) {
-				dest[i].vport.flags |= MLX5_FLOW_DEST_VPORT_REFORMAT_ID;
-				dest[i].vport.pkt_reformat = esw_attr->dests[i].pkt_reformat;
-			}
+		if (err) {
+			rule = ERR_PTR(err);
+			goto err_chain_src_rewrite;
 		}
 	}
 	dest[i].type = MLX5_FLOW_DESTINATION_TYPE_FLOW_TABLE;
-	dest[i].ft = fwd_fdb,
+	dest[i].ft = fwd_fdb;
 	i++;
 
-	mlx5_eswitch_set_rule_source_port(esw, spec,
-			esw_attr->in_mdev->priv.eswitch,
-			attr, 0);
-	mlx5_eswitch_set_rule_flow_source(esw, spec, esw_attr);
+	mlx5_eswitch_set_rule_source_port(esw, spec, attr,
+					  esw_attr->in_mdev->priv.eswitch,
+					  esw_attr->in_rep->vport);
 
 	if (attr->outer_match_level != MLX5_MATCH_NONE)
 		spec->match_criteria_enable |= MLX5_MATCH_OUTER_HEADERS;
@@ -711,18 +741,22 @@ mlx5_eswitch_add_fwd_rule(struct mlx5_eswitch *esw,
 	flow_act.flags |= FLOW_ACT_IGNORE_FLOW_LEVEL;
 	rule = mlx5_add_flow_rules(fast_fdb, spec, &flow_act, dest, i);
 
-	if (IS_ERR(rule))
-		goto add_err;
+	if (IS_ERR(rule)) {
+		i = esw_attr->split_count;
+		goto err_chain_src_rewrite;
+	}
 
+	atomic64_inc(&esw->offloads.num_flows);
+
+	kfree(dest);
 	return rule;
-add_err:
-	esw_put_dest_tables_loop(esw, esw_attr, 0, 0, esw_attr->split_count);
-err_not_sup:
-err_get_tbl:
-	esw_vport_tbl_put(esw, &fwd_attr);
+err_chain_src_rewrite:
+	esw_put_dest_tables_loop(esw, attr, 0, i);
+	mlx5_esw_vporttbl_put(esw, &fwd_attr);
 err_get_fwd:
 	mlx5_chains_put_table(chains, attr->chain, attr->prio, 0);
 err_get_fast:
+	kfree(dest);
 	return rule;
 }
 
@@ -740,43 +774,33 @@ __mlx5_eswitch_del_rule(struct mlx5_eswitch *esw,
 
 	mlx5_del_flow_rules(rule);
 
-	if (!(attr->flags & MLX5_ESW_ATTR_FLAG_SLOW_PATH)) {
+	if (!mlx5e_tc_attr_flags_skip(attr->flags)) {
 		/* unref the term table */
 		for (i = 0; i < MLX5_MAX_FLOW_FWD_VPORTS; i++) {
 			if (esw_attr->dests[i].termtbl)
 				mlx5_eswitch_termtbl_put(esw, esw_attr->dests[i].termtbl);
 		}
+	}
 
-		if (fwd_rule || split) {
-			fwd_attr.chain = attr->chain;
-			fwd_attr.prio = attr->prio;
-			fwd_attr.vport = esw_attr->in_rep->vport;
-			fwd_attr.vport_ns = &mlx5_esw_vport_tbl_mirror_ns;
-		}
+	atomic64_dec(&esw->offloads.num_flows);
+
+	if (fwd_rule || split) {
+		fwd_attr.chain = attr->chain;
+		fwd_attr.prio = attr->prio;
+		fwd_attr.vport = esw_attr->in_rep->vport;
+		fwd_attr.vport_ns = &mlx5_esw_vport_tbl_mirror_ns;
 	}
 
 	if (fwd_rule)  {
-		esw_vport_tbl_put(esw, &fwd_attr);
+		mlx5_esw_vporttbl_put(esw, &fwd_attr);
 		mlx5_chains_put_table(chains, attr->chain, attr->prio, 0);
-		esw_put_dest_tables_loop(esw, esw_attr, 0, 0, esw_attr->split_count);
+		esw_put_dest_tables_loop(esw, attr, 0, esw_attr->split_count);
 	} else {
 		if (split)
-			esw_vport_tbl_put(esw, &fwd_attr);
-		else if (attr->flags & MLX5_ESW_ATTR_FLAG_E2E_CACHE)
-			mlx5_eswitch_e2e_cache_put_table(esw);
+			mlx5_esw_vporttbl_put(esw, &fwd_attr);
 		else if (attr->chain || attr->prio)
 			mlx5_chains_put_table(chains, attr->chain, attr->prio, 0);
-		if (attr->dest_ft) {
-			if (esw_attr->decap_vport)
-				esw_indir_tbl_put(esw, esw_attr, esw_attr->decap_vport, true);
-		} else if (attr->dest_chain) {
-			mlx5_chains_put_table(chains, attr->dest_chain, 1, 0);
-		} else if (!(attr->flags & MLX5_ESW_ATTR_FLAG_SLOW_PATH)) {
-			esw_put_dest_tables_loop(esw, esw_attr, attr->action,
-						 esw_attr->split_count, esw_attr->out_count);
-			if (esw_attr->decap_vport)
-				esw_indir_tbl_put(esw, esw_attr, esw_attr->decap_vport, true);
-		}
+		esw_cleanup_dests(esw, attr);
 	}
 }
 
@@ -893,7 +917,7 @@ int mlx5_eswitch_add_vlan_action(struct mlx5_eswitch *esw,
 	if (err)
 		goto unlock;
 
-	attr->flags &= ~MLX5_ESW_ATTR_FLAG_VLAN_HANDLED;
+	attr->flags &= ~MLX5_ATTR_FLAG_VLAN_HANDLED;
 
 	vport = esw_vlan_action_get_vport(esw_attr, push, pop);
 
@@ -901,7 +925,7 @@ int mlx5_eswitch_add_vlan_action(struct mlx5_eswitch *esw,
 		/* tracks VF --> wire rules without vlan push action */
 		if (esw_attr->dests[0].rep->vport == MLX5_VPORT_UPLINK) {
 			vport->vlan_refcount++;
-			attr->flags |= MLX5_ESW_ATTR_FLAG_VLAN_HANDLED;
+			attr->flags |= MLX5_ATTR_FLAG_VLAN_HANDLED;
 		}
 
 		goto unlock;
@@ -933,7 +957,7 @@ skip_set_push:
 	}
 out:
 	if (!err)
-		attr->flags |= MLX5_ESW_ATTR_FLAG_VLAN_HANDLED;
+		attr->flags |= MLX5_ATTR_FLAG_VLAN_HANDLED;
 unlock:
 	mutex_unlock(&esw->state_lock);
 	return err;
@@ -952,7 +976,7 @@ int mlx5_eswitch_del_vlan_action(struct mlx5_eswitch *esw,
 	if (mlx5_eswitch_vlan_actions_supported(esw->dev, 1))
 		return 0;
 
-	if (!(attr->flags & MLX5_ESW_ATTR_FLAG_VLAN_HANDLED))
+	if (!(attr->flags & MLX5_ATTR_FLAG_VLAN_HANDLED))
 		return 0;
 
 	push = !!(attr->action & MLX5_FLOW_CONTEXT_ACTION_VLAN_PUSH);
@@ -1017,20 +1041,25 @@ mlx5_eswitch_add_send_to_vport_rule(struct mlx5_eswitch *on_esw,
 
 	misc = MLX5_ADDR_OF(fte_match_param, spec->match_value, misc_parameters);
 	MLX5_SET(fte_match_set_misc, misc, source_sqn, sqn);
+	/* source vport is the esw manager */
+	MLX5_SET(fte_match_set_misc, misc, source_port, from_esw->manager_vport);
+	if (MLX5_CAP_ESW(on_esw->dev, merged_eswitch))
+		MLX5_SET(fte_match_set_misc, misc, source_eswitch_owner_vhca_id,
+			 MLX5_CAP_GEN(from_esw->dev, vhca_id));
 
 	misc = MLX5_ADDR_OF(fte_match_param, spec->match_criteria, misc_parameters);
 	MLX5_SET_TO_ONES(fte_match_set_misc, misc, source_sqn);
+	MLX5_SET_TO_ONES(fte_match_set_misc, misc, source_port);
+	if (MLX5_CAP_ESW(on_esw->dev, merged_eswitch))
+		MLX5_SET_TO_ONES(fte_match_set_misc, misc,
+				 source_eswitch_owner_vhca_id);
+
 	spec->match_criteria_enable = MLX5_MATCH_MISC_PARAMETERS;
-
-	/* source vport is the esw manager */
-	mlx5_eswitch_set_rule_source_port(on_esw, spec, from_esw,
-					  NULL, from_esw->manager_vport);
-
 	if (on_esw->offloads.ipsec == DEVLINK_ESWITCH_IPSEC_MODE_FULL &&
-	    rep->vport == MLX5_VPORT_UPLINK &&
-	    same_vhca_id(rep->esw->dev, on_esw->dev)) {
+	    rep->vport == MLX5_VPORT_UPLINK) {
+		/* no vhca_id support for IPsec */
 		dest.type = MLX5_FLOW_DESTINATION_TYPE_FLOW_TABLE;
-		dest.ft = mlx5_esw_ipsec_get_table(on_esw, MLX5_ESW_IPSEC_FT_TX_CRYPTO);
+		dest.ft = mlx5_esw_ipsec_get_table(on_esw, MLX5_ESW_IPSEC_FT_TX_IKE);
 	} else {
 		dest.type = MLX5_FLOW_DESTINATION_TYPE_VPORT;
 		dest.vport.num = rep->vport;
@@ -1045,7 +1074,8 @@ mlx5_eswitch_add_send_to_vport_rule(struct mlx5_eswitch *on_esw,
 	flow_rule = mlx5_add_flow_rules(on_esw->fdb_table.offloads.slow_fdb,
 					spec, &flow_act, &dest, 1);
 	if (IS_ERR(flow_rule))
-		esw_warn(on_esw->dev, "FDB: Failed to add send to vport rule err %ld\n", PTR_ERR(flow_rule));
+		esw_warn(on_esw->dev, "FDB: Failed to add send to vport rule err %ld\n",
+			 PTR_ERR(flow_rule));
 out:
 	kvfree(spec);
 	return flow_rule;
@@ -1057,43 +1087,23 @@ void mlx5_eswitch_del_send_to_vport_rule(struct mlx5_flow_handle *rule)
 	mlx5_del_flow_rules(rule);
 }
 
-static void mlx5_eswitch_del_send_to_vport_meta_rules(struct mlx5_eswitch *esw)
+void mlx5_eswitch_del_send_to_vport_meta_rule(struct mlx5_flow_handle *rule)
 {
-	struct mlx5_flow_handle **flows = esw->fdb_table.offloads.send_to_vport_meta_rules;
-	int i = 0, num_vfs = esw->esw_funcs.num_vfs;
-
-	if (!num_vfs || !flows)
-		return;
-
-	for (i = 0; i < num_vfs; i++)
-		mlx5_del_flow_rules(flows[i]);
-
-	kvfree(flows);
+	if (rule)
+		mlx5_del_flow_rules(rule);
 }
 
-static int
-mlx5_eswitch_add_send_to_vport_meta_rules(struct mlx5_eswitch *esw)
+struct mlx5_flow_handle *
+mlx5_eswitch_add_send_to_vport_meta_rule(struct mlx5_eswitch *esw, u16 vport_num)
 {
 	struct mlx5_flow_destination dest = {};
-	struct mlx5_flow_act flow_act = {};
-	int num_vfs, rule_idx = 0, err = 0;
+	struct mlx5_flow_act flow_act = {0};
 	struct mlx5_flow_handle *flow_rule;
-	struct mlx5_flow_handle **flows;
 	struct mlx5_flow_spec *spec;
-	struct mlx5_vport *vport;
-	unsigned long i;
-	u16 vport_num;
-
-	num_vfs = esw->esw_funcs.num_vfs;
-	flows = kvzalloc(num_vfs * sizeof(*flows), GFP_KERNEL);
-	if (!flows)
-		return -ENOMEM;
 
 	spec = kvzalloc(sizeof(*spec), GFP_KERNEL);
-	if (!spec) {
-		err = -ENOMEM;
-		goto alloc_err;
-	}
+	if (!spec)
+		return ERR_PTR(-ENOMEM);
 
 	MLX5_SET(fte_match_param, spec->match_criteria,
 		 misc_parameters_2.metadata_reg_c_0, mlx5_eswitch_get_vport_metadata_mask());
@@ -1106,34 +1116,18 @@ mlx5_eswitch_add_send_to_vport_meta_rules(struct mlx5_eswitch *esw)
 	dest.type = MLX5_FLOW_DESTINATION_TYPE_VPORT;
 	flow_act.action = MLX5_FLOW_CONTEXT_ACTION_FWD_DEST;
 
-	mlx5_esw_for_each_vf_vport(esw, i, vport, num_vfs) {
-		vport_num = vport->vport;
-		MLX5_SET(fte_match_param, spec->match_value, misc_parameters_2.metadata_reg_c_0,
-			 mlx5_eswitch_get_vport_metadata_for_match(esw, vport_num));
-		dest.vport.num = vport_num;
+	MLX5_SET(fte_match_param, spec->match_value, misc_parameters_2.metadata_reg_c_0,
+		 mlx5_eswitch_get_vport_metadata_for_match(esw, vport_num));
+	dest.vport.num = vport_num;
 
-		flow_rule = mlx5_add_flow_rules(esw->fdb_table.offloads.slow_fdb,
-						spec, &flow_act, &dest, 1);
-		if (IS_ERR(flow_rule)) {
-			err = PTR_ERR(flow_rule);
-			esw_warn(esw->dev, "FDB: Failed to add send to vport meta rule idx %d, err %ld\n",
-				 rule_idx, PTR_ERR(flow_rule));
-			goto rule_err;
-		}
-		flows[rule_idx++] = flow_rule;
-	}
+	flow_rule = mlx5_add_flow_rules(esw->fdb_table.offloads.slow_fdb,
+					spec, &flow_act, &dest, 1);
+	if (IS_ERR(flow_rule))
+		esw_warn(esw->dev, "FDB: Failed to add send to vport meta rule vport %d, err %ld\n",
+			 vport_num, PTR_ERR(flow_rule));
 
-	esw->fdb_table.offloads.send_to_vport_meta_rules = flows;
 	kvfree(spec);
-	return 0;
-
-rule_err:
-	while (--rule_idx >= 0)
-		mlx5_del_flow_rules(flows[rule_idx]);
-	kvfree(spec);
-alloc_err:
-	kvfree(flows);
-	return err;
+	return flow_rule;
 }
 
 static bool mlx5_eswitch_reg_c1_loopback_supported(struct mlx5_eswitch *esw)
@@ -1264,7 +1258,7 @@ static int esw_add_fdb_peer_miss_rules(struct mlx5_eswitch *esw,
 
 	peer_miss_rules_setup(esw, peer_dev, spec, &dest);
 
-	flows = kvzalloc(nvports * sizeof(*flows), GFP_KERNEL);
+	flows = kvcalloc(nvports, sizeof(*flows), GFP_KERNEL);
 	if (!flows) {
 		err = -ENOMEM;
 		goto alloc_flows_err;
@@ -1275,7 +1269,8 @@ static int esw_add_fdb_peer_miss_rules(struct mlx5_eswitch *esw,
 			    misc_parameters);
 
 	if (mlx5_core_is_ecpf_esw_manager(esw->dev) &&
-	    mlx5_esw_host_functions_enabled(esw->dev)) {
+	    mlx5_esw_host_functions_enabled(esw->dev) &&
+	    mlx5_esw_host_functions_enabled(peer_dev)) {
 		vport = mlx5_eswitch_get_vport(esw, MLX5_VPORT_PF);
 		esw_set_peer_miss_rule_source_port(esw, peer_dev->priv.eswitch,
 						   spec, MLX5_VPORT_PF);
@@ -1301,18 +1296,20 @@ static int esw_add_fdb_peer_miss_rules(struct mlx5_eswitch *esw,
 		flows[vport->index] = flow;
 	}
 
-	mlx5_esw_for_each_vf_vport(esw, i, vport, mlx5_core_max_vfs(esw->dev)) {
-		esw_set_peer_miss_rule_source_port(esw,
-						   peer_dev->priv.eswitch,
-						   spec, vport->vport);
+	if (mlx5_esw_host_functions_enabled(esw->dev) &&
+	    mlx5_esw_host_functions_enabled(peer_dev)) {
+		mlx5_esw_for_each_vf_vport(esw, i, vport, mlx5_core_max_vfs(esw->dev)) {
+			esw_set_peer_miss_rule_source_port(esw, peer_dev->priv.eswitch,
+							   spec, vport->vport);
 
-		flow = mlx5_add_flow_rules(esw->fdb_table.offloads.slow_fdb,
-					   spec, &flow_act, &dest, 1);
-		if (IS_ERR(flow)) {
-			err = PTR_ERR(flow);
-			goto add_vf_flow_err;
+			flow = mlx5_add_flow_rules(esw->fdb_table.offloads.slow_fdb,
+						   spec, &flow_act, &dest, 1);
+			if (IS_ERR(flow)) {
+				err = PTR_ERR(flow);
+				goto add_vf_flow_err;
+			}
+			flows[vport->index] = flow;
 		}
-		flows[vport->index] = flow;
 	}
 
 	esw->fdb_table.offloads.peer_miss_rules = flows;
@@ -1332,7 +1329,8 @@ add_vf_flow_err:
 	}
 add_ecpf_flow_err:
 	if (mlx5_core_is_ecpf_esw_manager(esw->dev) &&
-	    mlx5_esw_host_functions_enabled(esw->dev)) {
+	    mlx5_esw_host_functions_enabled(esw->dev) &&
+	    mlx5_esw_host_functions_enabled(peer_dev)) {
 		vport = mlx5_eswitch_get_vport(esw, MLX5_VPORT_PF);
 		mlx5_del_flow_rules(flows[vport->index]);
 	}
@@ -1352,8 +1350,11 @@ static void esw_del_fdb_peer_miss_rules(struct mlx5_eswitch *esw)
 
 	flows = esw->fdb_table.offloads.peer_miss_rules;
 
-	mlx5_esw_for_each_vf_vport(esw, i, vport, mlx5_core_max_vfs(esw->dev))
+	mlx5_esw_for_each_vf_vport(esw, i, vport, mlx5_core_max_vfs(esw->dev)) {
+		if (!flows[vport->index])
+			continue;
 		mlx5_del_flow_rules(flows[vport->index]);
+	}
 
 	if (mlx5_ecpf_vport_exists(esw->dev)) {
 		vport = mlx5_eswitch_get_vport(esw, MLX5_VPORT_ECPF);
@@ -1363,7 +1364,8 @@ static void esw_del_fdb_peer_miss_rules(struct mlx5_eswitch *esw)
 	if (mlx5_core_is_ecpf_esw_manager(esw->dev) &&
 	    mlx5_esw_host_functions_enabled(esw->dev)) {
 		vport = mlx5_eswitch_get_vport(esw, MLX5_VPORT_PF);
-		mlx5_del_flow_rules(flows[vport->index]);
+		if (flows[vport->index])
+			mlx5_del_flow_rules(flows[vport->index]);
 	}
 	kvfree(flows);
 }
@@ -1448,7 +1450,7 @@ esw_add_restore_rule(struct mlx5_eswitch *esw, u32 tag)
 	if (!mlx5_eswitch_reg_c1_loopback_supported(esw))
 		return ERR_PTR(-EOPNOTSUPP);
 
-	spec = kzalloc(sizeof(*spec), GFP_KERNEL);
+	spec = kvzalloc(sizeof(*spec), GFP_KERNEL);
 	if (!spec)
 		return ERR_PTR(-ENOMEM);
 
@@ -1471,7 +1473,7 @@ esw_add_restore_rule(struct mlx5_eswitch *esw, u32 tag)
 	dest.ft = esw->offloads.ft_offloads;
 
 	flow_rule = mlx5_add_flow_rules(ft, spec, &flow_act, &dest, 1);
-	kfree(spec);
+	kvfree(spec);
 
 	if (IS_ERR(flow_rule))
 		esw_warn(esw->dev,
@@ -1494,8 +1496,6 @@ static void esw_set_flow_group_source_port(struct mlx5_eswitch *esw,
 	if (mlx5_eswitch_vport_match_metadata_enabled(esw)) {
 		MLX5_SET(create_flow_group_in, flow_group_in,
 			 match_criteria_enable,
-			 MLX5_GET(create_flow_group_in, flow_group_in,
-				  match_criteria_enable) |
 			 MLX5_MATCH_MISC_PARAMETERS_2);
 
 		MLX5_SET(fte_match_param, match_criteria,
@@ -1504,8 +1504,6 @@ static void esw_set_flow_group_source_port(struct mlx5_eswitch *esw,
 	} else {
 		MLX5_SET(create_flow_group_in, flow_group_in,
 			 match_criteria_enable,
-			 MLX5_GET(create_flow_group_in, flow_group_in,
-				  match_criteria_enable) |
 			 MLX5_MATCH_MISC_PARAMETERS);
 
 		MLX5_SET_TO_ONES(fte_match_param, match_criteria,
@@ -1513,28 +1511,45 @@ static void esw_set_flow_group_source_port(struct mlx5_eswitch *esw,
 	}
 }
 
-static void esw_set_flow_group_source_port_vhca_id(struct mlx5_eswitch *esw,
-						   u32 *flow_group_in)
+#if IS_ENABLED(CONFIG_MLX5_CLS_ACT)
+static void esw_vport_tbl_put(struct mlx5_eswitch *esw)
 {
-	void *match_criteria;
+	struct mlx5_vport_tbl_attr attr;
+	struct mlx5_vport *vport;
+	unsigned long i;
 
-	esw_set_flow_group_source_port(esw, flow_group_in);
-
-	if (!mlx5_eswitch_vport_match_metadata_enabled(esw) &&
-	    MLX5_CAP_ESW(esw->dev, merged_eswitch)) {
-		match_criteria = MLX5_ADDR_OF(create_flow_group_in,
-					      flow_group_in,
-					      match_criteria);
-
-		MLX5_SET_TO_ONES(fte_match_param, match_criteria,
-				 misc_parameters.source_eswitch_owner_vhca_id);
-
-		MLX5_SET(create_flow_group_in, flow_group_in,
-			 source_eswitch_owner_vhca_id_valid, 1);
+	attr.chain = 0;
+	attr.prio = 1;
+	mlx5_esw_for_each_vport(esw, i, vport) {
+		attr.vport = vport->vport;
+		attr.vport_ns = &mlx5_esw_vport_tbl_mirror_ns;
+		mlx5_esw_vporttbl_put(esw, &attr);
 	}
 }
 
-#if IS_ENABLED(CONFIG_MLX5_CLS_ACT)
+static int esw_vport_tbl_get(struct mlx5_eswitch *esw)
+{
+	struct mlx5_vport_tbl_attr attr;
+	struct mlx5_flow_table *fdb;
+	struct mlx5_vport *vport;
+	unsigned long i;
+
+	attr.chain = 0;
+	attr.prio = 1;
+	mlx5_esw_for_each_vport(esw, i, vport) {
+		attr.vport = vport->vport;
+		attr.vport_ns = &mlx5_esw_vport_tbl_mirror_ns;
+		fdb = mlx5_esw_vporttbl_get(esw, &attr);
+		if (IS_ERR(fdb))
+			goto out;
+	}
+	return 0;
+
+out:
+	esw_vport_tbl_put(esw);
+	return PTR_ERR(fdb);
+}
+
 #define fdb_modify_header_fwd_to_table_supported(esw) \
 	(MLX5_CAP_ESW_FLOWTABLE((esw)->dev, fdb_modify_header_fwd_to_table))
 static void esw_init_chains_offload_flags(struct mlx5_eswitch *esw, u32 *flags)
@@ -1584,9 +1599,7 @@ esw_chains_create(struct mlx5_eswitch *esw, struct mlx5_flow_table *miss_fdb)
 	attr.max_ft_sz = fdb_max;
 	attr.max_grp_num = esw->params.large_group_num;
 	attr.default_ft = miss_fdb;
-#if IS_ENABLED(CONFIG_MLX5_CLS_ACT)
-	attr.chains_mapping = esw->offloads.reg_c0_obj_pool;
-#endif
+	attr.mapping = esw->offloads.reg_c0_obj_pool;
 
 	chains = mlx5_chains_create(dev, &attr);
 	if (IS_ERR(chains)) {
@@ -1614,7 +1627,7 @@ esw_chains_create(struct mlx5_eswitch *esw, struct mlx5_flow_table *miss_fdb)
 
 	/* Open level 1 for split fdb rules now if prios isn't supported  */
 	if (!mlx5_chains_prios_supported(chains)) {
-		err = mlx5_esw_vport_tbl_get(esw);
+		err = esw_vport_tbl_get(esw);
 		if (err)
 			goto level_1_err;
 	}
@@ -1638,7 +1651,7 @@ static void
 esw_chains_destroy(struct mlx5_eswitch *esw, struct mlx5_fs_chains *chains)
 {
 	if (!mlx5_chains_prios_supported(chains))
-		mlx5_esw_vport_tbl_put(esw);
+		esw_vport_tbl_put(esw);
 	mlx5_chains_put_table(chains, 0, 1, 0);
 	mlx5_chains_put_table(chains, mlx5_chains_get_nf_ft_chain(chains), 1, 0);
 	mlx5_chains_destroy(chains);
@@ -1656,18 +1669,315 @@ esw_chains_destroy(struct mlx5_eswitch *esw, struct mlx5_fs_chains *chains)
 
 #endif
 
+static int
+esw_create_send_to_vport_group(struct mlx5_eswitch *esw,
+			       struct mlx5_flow_table *fdb,
+			       u32 *flow_group_in,
+			       int *ix)
+{
+	int inlen = MLX5_ST_SZ_BYTES(create_flow_group_in);
+	struct mlx5_flow_group *g;
+	void *match_criteria;
+	int count, err = 0;
+
+	memset(flow_group_in, 0, inlen);
+
+	MLX5_SET(create_flow_group_in, flow_group_in, match_criteria_enable,
+		 MLX5_MATCH_MISC_PARAMETERS);
+
+	match_criteria = MLX5_ADDR_OF(create_flow_group_in, flow_group_in, match_criteria);
+
+	MLX5_SET_TO_ONES(fte_match_param, match_criteria, misc_parameters.source_sqn);
+	MLX5_SET_TO_ONES(fte_match_param, match_criteria, misc_parameters.source_port);
+	if (MLX5_CAP_ESW(esw->dev, merged_eswitch)) {
+		MLX5_SET_TO_ONES(fte_match_param, match_criteria,
+				 misc_parameters.source_eswitch_owner_vhca_id);
+		MLX5_SET(create_flow_group_in, flow_group_in,
+			 source_eswitch_owner_vhca_id_valid, 1);
+	}
+
+	/* See comment at table_size calculation */
+	count = MLX5_MAX_PORTS * (esw->total_vports * MAX_SQ_NVPORTS + MAX_PF_SQ);
+	MLX5_SET(create_flow_group_in, flow_group_in, start_flow_index, 0);
+	MLX5_SET(create_flow_group_in, flow_group_in, end_flow_index, *ix + count - 1);
+	*ix += count;
+
+	g = mlx5_create_flow_group(fdb, flow_group_in);
+	if (IS_ERR(g)) {
+		err = PTR_ERR(g);
+		esw_warn(esw->dev, "Failed to create send-to-vport flow group err(%d)\n", err);
+		goto out;
+	}
+	esw->fdb_table.offloads.send_to_vport_grp = g;
+
+out:
+	return err;
+}
+
+static int
+esw_create_meta_send_to_vport_group(struct mlx5_eswitch *esw,
+				    struct mlx5_flow_table *fdb,
+				    u32 *flow_group_in,
+				    int *ix)
+{
+	int inlen = MLX5_ST_SZ_BYTES(create_flow_group_in);
+	struct mlx5_flow_group *g;
+	void *match_criteria;
+	int err = 0;
+
+	if (!esw_src_port_rewrite_supported(esw))
+		return 0;
+
+	memset(flow_group_in, 0, inlen);
+
+	MLX5_SET(create_flow_group_in, flow_group_in, match_criteria_enable,
+		 MLX5_MATCH_MISC_PARAMETERS_2);
+
+	match_criteria = MLX5_ADDR_OF(create_flow_group_in, flow_group_in, match_criteria);
+
+	MLX5_SET(fte_match_param, match_criteria,
+		 misc_parameters_2.metadata_reg_c_0,
+		 mlx5_eswitch_get_vport_metadata_mask());
+	MLX5_SET(fte_match_param, match_criteria,
+		 misc_parameters_2.metadata_reg_c_1, ESW_TUN_MASK);
+
+	MLX5_SET(create_flow_group_in, flow_group_in, start_flow_index, *ix);
+	MLX5_SET(create_flow_group_in, flow_group_in,
+		 end_flow_index, *ix + esw->total_vports - 1);
+	*ix += esw->total_vports;
+
+	g = mlx5_create_flow_group(fdb, flow_group_in);
+	if (IS_ERR(g)) {
+		err = PTR_ERR(g);
+		esw_warn(esw->dev,
+			 "Failed to create send-to-vport meta flow group err(%d)\n", err);
+		goto send_vport_meta_err;
+	}
+	esw->fdb_table.offloads.send_to_vport_meta_grp = g;
+
+	return 0;
+
+send_vport_meta_err:
+	return err;
+}
+
+static int
+esw_create_peer_esw_miss_group(struct mlx5_eswitch *esw,
+			       struct mlx5_flow_table *fdb,
+			       u32 *flow_group_in,
+			       int *ix)
+{
+	int inlen = MLX5_ST_SZ_BYTES(create_flow_group_in);
+	struct mlx5_flow_group *g;
+	void *match_criteria;
+	int err = 0;
+
+	if (!MLX5_CAP_ESW(esw->dev, merged_eswitch))
+		return 0;
+
+	memset(flow_group_in, 0, inlen);
+
+	esw_set_flow_group_source_port(esw, flow_group_in);
+
+	if (!mlx5_eswitch_vport_match_metadata_enabled(esw)) {
+		match_criteria = MLX5_ADDR_OF(create_flow_group_in,
+					      flow_group_in,
+					      match_criteria);
+
+		MLX5_SET_TO_ONES(fte_match_param, match_criteria,
+				 misc_parameters.source_eswitch_owner_vhca_id);
+
+		MLX5_SET(create_flow_group_in, flow_group_in,
+			 source_eswitch_owner_vhca_id_valid, 1);
+	}
+
+	MLX5_SET(create_flow_group_in, flow_group_in, start_flow_index, *ix);
+	MLX5_SET(create_flow_group_in, flow_group_in, end_flow_index,
+		 *ix + esw->total_vports - 1);
+	*ix += esw->total_vports;
+
+	g = mlx5_create_flow_group(fdb, flow_group_in);
+	if (IS_ERR(g)) {
+		err = PTR_ERR(g);
+		esw_warn(esw->dev, "Failed to create peer miss flow group err(%d)\n", err);
+		goto out;
+	}
+	esw->fdb_table.offloads.peer_miss_grp = g;
+
+out:
+	return err;
+}
+
+static int
+esw_create_miss_group(struct mlx5_eswitch *esw,
+		      struct mlx5_flow_table *fdb,
+		      u32 *flow_group_in,
+		      int *ix)
+{
+	int inlen = MLX5_ST_SZ_BYTES(create_flow_group_in);
+	struct mlx5_flow_group *g;
+	void *match_criteria;
+	int err = 0;
+	u8 *dmac;
+
+	memset(flow_group_in, 0, inlen);
+
+	MLX5_SET(create_flow_group_in, flow_group_in, match_criteria_enable,
+		 MLX5_MATCH_OUTER_HEADERS);
+	match_criteria = MLX5_ADDR_OF(create_flow_group_in, flow_group_in,
+				      match_criteria);
+	dmac = MLX5_ADDR_OF(fte_match_param, match_criteria,
+			    outer_headers.dmac_47_16);
+	dmac[0] = 0x01;
+
+	MLX5_SET(create_flow_group_in, flow_group_in, start_flow_index, *ix);
+	MLX5_SET(create_flow_group_in, flow_group_in, end_flow_index,
+		 *ix + MLX5_ESW_MISS_FLOWS);
+
+	g = mlx5_create_flow_group(fdb, flow_group_in);
+	if (IS_ERR(g)) {
+		err = PTR_ERR(g);
+		esw_warn(esw->dev, "Failed to create miss flow group err(%d)\n", err);
+		goto miss_err;
+	}
+	esw->fdb_table.offloads.miss_grp = g;
+
+	err = esw_add_fdb_miss_rule(esw);
+	if (err)
+		goto miss_rule_err;
+
+	return 0;
+
+miss_rule_err:
+	mlx5_destroy_flow_group(esw->fdb_table.offloads.miss_grp);
+miss_err:
+	return err;
+}
+
+static int esw_create_miss_meter_fdb_tables(struct mlx5_eswitch *esw)
+{
+	int inlen = MLX5_ST_SZ_BYTES(create_flow_group_in);
+	struct mlx5_flow_table_attr ft_attr = {};
+	int num_vfs, table_size, err = 0;
+	struct mlx5_core_dev *dev = esw->dev;
+	struct mlx5_flow_namespace *root_ns;
+	struct mlx5_flow_table *fdb = NULL;
+	struct mlx5_flow_group *g;
+	void *match_criteria;
+	void *misc2;
+	u32 *flow_group_in;
+
+	flow_group_in = kvzalloc(inlen, GFP_KERNEL);
+	if (!flow_group_in)
+		return -ENOMEM;
+
+	num_vfs = mlx5_core_max_vfs(esw->dev);
+	root_ns = esw->fdb_table.offloads.ns;
+
+	/* Create miss meter table and group */
+	table_size = num_vfs + 1;
+	if (mlx5_core_is_ecpf(dev))
+		table_size++;
+
+	table_size += mlx5_sf_max_functions(esw->dev);
+
+	ft_attr.max_fte = table_size;
+	ft_attr.prio = FDB_MISS_METER;
+
+	fdb = mlx5_create_flow_table(root_ns, &ft_attr);
+	if (IS_ERR(fdb)) {
+		err = PTR_ERR(fdb);
+		esw_warn(dev, "Failed to create miss meter FDB Table err %d\n", err);
+		goto meter_fdb_err;
+	}
+
+	esw->fdb_table.offloads.miss_meter_fdb = fdb;
+
+	match_criteria = MLX5_ADDR_OF(create_flow_group_in, flow_group_in, match_criteria);
+	esw_set_flow_group_source_port(esw, flow_group_in);
+	MLX5_SET(create_flow_group_in, flow_group_in, start_flow_index, 0);
+	MLX5_SET(create_flow_group_in, flow_group_in, end_flow_index, table_size - 1);
+
+	g = mlx5_create_flow_group(fdb, flow_group_in);
+	if (IS_ERR(g)) {
+		err = PTR_ERR(g);
+		esw_warn(dev, "Failed to create miss meter flow group err(%d)\n", err);
+		goto meter_g_err;
+	}
+	esw->fdb_table.offloads.miss_meter_grp = g;
+
+	/* Create post meter table and group - we only
+	 * need 1 rule per rep to match on red color since
+	 * green will continue to slow_fdb via miss on this
+	 * table.
+	 */
+
+	ft_attr.level = 1;
+
+	fdb = mlx5_create_flow_table(root_ns, &ft_attr);
+	if (IS_ERR(fdb)) {
+		err = PTR_ERR(fdb);
+		esw_warn(dev, "Failed to create post miss meter FDB Table err %d\n", err);
+		goto post_meter_fdb_err;
+	}
+	esw->fdb_table.offloads.post_miss_meter_fdb = fdb;
+
+	MLX5_SET(create_flow_group_in, flow_group_in, match_criteria_enable,
+		 MLX5_GET(create_flow_group_in, flow_group_in,
+			  match_criteria_enable) |
+		 MLX5_MATCH_MISC_PARAMETERS_2);
+	misc2 = MLX5_ADDR_OF(fte_match_param, match_criteria, misc_parameters_2);
+	MLX5_SET(fte_match_set_misc2, misc2, metadata_reg_c_5, 0x3);
+
+	/* Use the already masked source vport and add the
+	 * meter color to the match criteria.
+	 */
+	g = mlx5_create_flow_group(fdb, flow_group_in);
+	if (IS_ERR(g)) {
+		err = PTR_ERR(g);
+		esw_warn(dev, "Failed to create post miss meter flow group err(%d)\n", err);
+		goto post_meter_g_err;
+	}
+	esw->fdb_table.offloads.post_miss_meter_grp = g;
+
+	kvfree(flow_group_in);
+	return 0;
+
+post_meter_g_err:
+	mlx5_destroy_flow_table(esw->fdb_table.offloads.post_miss_meter_fdb);
+
+post_meter_fdb_err:
+	mlx5_destroy_flow_group(esw->fdb_table.offloads.miss_meter_grp);
+
+meter_g_err:
+	mlx5_destroy_flow_table(esw->fdb_table.offloads.miss_meter_fdb);
+
+meter_fdb_err:
+	kvfree(flow_group_in);
+
+	return err;
+}
+
+static void esw_destroy_miss_meter_fdb_tables(struct mlx5_eswitch *esw)
+{
+	mlx5_destroy_flow_group(esw->fdb_table.offloads.post_miss_meter_grp);
+	mlx5_destroy_flow_table(esw->fdb_table.offloads.post_miss_meter_fdb);
+
+	mlx5_destroy_flow_group(esw->fdb_table.offloads.miss_meter_grp);
+	mlx5_destroy_flow_table(esw->fdb_table.offloads.miss_meter_fdb);
+}
+
 static int esw_create_offloads_fdb_tables(struct mlx5_eswitch *esw)
 {
 	int inlen = MLX5_ST_SZ_BYTES(create_flow_group_in);
 	struct mlx5_flow_table_attr ft_attr = {};
-	int num_vfs, table_size, ix, err = 0;
 	struct mlx5_core_dev *dev = esw->dev;
 	struct mlx5_flow_namespace *root_ns;
 	struct mlx5_flow_table *fdb = NULL;
+	int table_size, ix = 0, err = 0;
+	struct mlx5_flow_table *miss_fdb;
 	u32 flags = 0, *flow_group_in;
-	struct mlx5_flow_group *g;
-	void *match_criteria;
-	u8 *dmac;
+	bool miss_meter_supp;
 
 	esw_debug(esw->dev, "Create offloads FDB Tables\n");
 
@@ -1689,9 +1999,20 @@ static int esw_create_offloads_fdb_tables(struct mlx5_eswitch *esw)
 		goto ns_err;
 	}
 
+	/* To be strictly correct:
+	 *	MLX5_MAX_PORTS * (esw->total_vports * MAX_SQ_NVPORTS + MAX_PF_SQ)
+	 * should be:
+	 *	esw->total_vports * MAX_SQ_NVPORTS + MAX_PF_SQ +
+	 *	peer_esw->total_vports * MAX_SQ_NVPORTS + MAX_PF_SQ
+	 * but as the peer device might not be in switchdev mode it's not
+	 * possible. We use the fact that by default FW sets max vfs and max sfs
+	 * to the same value on both devices. If it needs to be changed in the future note
+	 * the peer miss group should also be created based on the number of
+	 * total vports of the peer (currently is also uses esw->total_vports).
+	 */
 	table_size = 2 * esw->total_vports * MAX_SQ_NVPORTS +
 		     2 * MLX5E_MAX_NUM_TC * MAX_PF_SQ +
-		     MLX5_ESW_MISS_FLOWS + esw->total_vports;
+		     MLX5_ESW_MISS_FLOWS + esw->total_vports * 2;
 
 	/* create the slow path fdb with encap set, so further table instances
 	 * can be created at run time while VFs are probed if the FW allows that.
@@ -1711,8 +2032,35 @@ static int esw_create_offloads_fdb_tables(struct mlx5_eswitch *esw)
 		goto slow_fdb_err;
 	}
 	esw->fdb_table.offloads.slow_fdb = fdb;
+	miss_fdb = esw->fdb_table.offloads.slow_fdb;
 
-	err = esw_chains_create(esw, fdb);
+	miss_meter_supp = !!(MLX5_CAP_GEN_64(esw->dev, general_obj_types) &
+				MLX5_HCA_CAP_GENERAL_OBJECT_TYPES_FLOW_METER_ASO);
+	if (miss_meter_supp) {
+		err = esw_create_miss_meter_fdb_tables(esw);
+		if (err) {
+			esw_warn(dev, "Failed to open miss meter fdb err(%d)\n", err);
+			goto miss_meter_fdb_err;
+		}
+
+		miss_fdb = esw->fdb_table.offloads.miss_meter_fdb;
+	}
+
+	/* Create empty TC-miss managed table. This allows plugging in following
+	 * priorities without directly exposing their level 0 table to
+	 * eswitch_offloads and passing it as miss_fdb to following call to
+	 * esw_chains_create().
+	 */
+	memset(&ft_attr, 0, sizeof(ft_attr));
+	ft_attr.prio = FDB_TC_MISS;
+	esw->fdb_table.offloads.tc_miss_table = mlx5_create_flow_table(root_ns, &ft_attr);
+	if (IS_ERR(esw->fdb_table.offloads.tc_miss_table)) {
+		err = PTR_ERR(esw->fdb_table.offloads.tc_miss_table);
+		esw_warn(dev, "Failed to create TC miss FDB Table err %d\n", err);
+		goto tc_miss_table_err;
+	}
+
+	err = esw_chains_create(esw, esw->fdb_table.offloads.tc_miss_table);
 	if (err) {
 		esw_warn(dev, "Failed to open fdb chains err(%d)\n", err);
 		goto fdb_chains_err;
@@ -1724,121 +2072,29 @@ static int esw_create_offloads_fdb_tables(struct mlx5_eswitch *esw)
 		goto fdb_ipsec_rx_err;
 	}
 
-	/* create send-to-vport group */
-	MLX5_SET(create_flow_group_in, flow_group_in, match_criteria_enable,
-		 MLX5_MATCH_MISC_PARAMETERS);
-
-	match_criteria = MLX5_ADDR_OF(create_flow_group_in, flow_group_in, match_criteria);
-
-	MLX5_SET_TO_ONES(fte_match_param, match_criteria, misc_parameters.source_sqn);
-
-	esw_set_flow_group_source_port_vhca_id(esw, flow_group_in);
-
-	ix = 2 * esw->total_vports * MAX_SQ_NVPORTS + 2 * MLX5E_MAX_NUM_TC * MAX_PF_SQ;
-	MLX5_SET(create_flow_group_in, flow_group_in, start_flow_index, 0);
-	MLX5_SET(create_flow_group_in, flow_group_in, end_flow_index, ix - 1);
-
-	g = mlx5_create_flow_group(fdb, flow_group_in);
-	if (IS_ERR(g)) {
-		err = PTR_ERR(g);
-		esw_warn(dev, "Failed to create send-to-vport flow group err(%d)\n", err);
-		goto send_vport_err;
-	}
-	esw->fdb_table.offloads.send_to_vport_grp = g;
-
-	/* meta send to vport */
-	if (esw_src_port_rewrite_supported(esw)) {
-		memset(flow_group_in, 0, inlen);
-		MLX5_SET(create_flow_group_in, flow_group_in, match_criteria_enable,
-			 MLX5_MATCH_MISC_PARAMETERS_2);
-
-		match_criteria = MLX5_ADDR_OF(create_flow_group_in, flow_group_in, match_criteria);
-
-		MLX5_SET(fte_match_param, match_criteria,
-			 misc_parameters_2.metadata_reg_c_0,
-			 mlx5_eswitch_get_vport_metadata_mask());
-		MLX5_SET(fte_match_param, match_criteria,
-			 misc_parameters_2.metadata_reg_c_1, ESW_TUN_MASK);
-
-		num_vfs = esw->esw_funcs.num_vfs;
-		if (num_vfs) {
-			MLX5_SET(create_flow_group_in, flow_group_in, start_flow_index, ix);
-			MLX5_SET(create_flow_group_in, flow_group_in, end_flow_index,
-				 ix + num_vfs - 1);
-			ix += num_vfs;
-
-			g = mlx5_create_flow_group(fdb, flow_group_in);
-			if (IS_ERR(g)) {
-				err = PTR_ERR(g);
-				esw_warn(dev, "Failed to create send-to-vport meta flow group err(%d)\n",
-					 err);
-				goto send_vport_meta_err;
-			}
-			esw->fdb_table.offloads.send_to_vport_meta_grp = g;
-
-			err = mlx5_eswitch_add_send_to_vport_meta_rules(esw);
-			if (err)
-				goto meta_rule_err;
-		}
-	}
-
-	if (MLX5_CAP_ESW(esw->dev, merged_eswitch)) {
-		/* create peer esw miss group */
-		memset(flow_group_in, 0, inlen);
-
-		esw_set_flow_group_source_port_vhca_id(esw, flow_group_in);
-
-		MLX5_SET(create_flow_group_in, flow_group_in, start_flow_index, ix);
-		MLX5_SET(create_flow_group_in, flow_group_in, end_flow_index,
-			 ix + esw->total_vports - 1);
-		ix += esw->total_vports;
-
-		g = mlx5_create_flow_group(fdb, flow_group_in);
-		if (IS_ERR(g)) {
-			err = PTR_ERR(g);
-			esw_warn(dev, "Failed to create peer miss flow group err(%d)\n", err);
-			goto peer_miss_err;
-		}
-		esw->fdb_table.offloads.peer_miss_grp = g;
-	}
-
-	/* create miss group */
-	memset(flow_group_in, 0, inlen);
-	MLX5_SET(create_flow_group_in, flow_group_in, match_criteria_enable,
-		 MLX5_MATCH_OUTER_HEADERS);
-	match_criteria = MLX5_ADDR_OF(create_flow_group_in, flow_group_in,
-				      match_criteria);
-	dmac = MLX5_ADDR_OF(fte_match_param, match_criteria,
-			    outer_headers.dmac_47_16);
-	dmac[0] = 0x01;
-
-	MLX5_SET(create_flow_group_in, flow_group_in, start_flow_index, ix);
-	MLX5_SET(create_flow_group_in, flow_group_in, end_flow_index,
-		 ix + MLX5_ESW_MISS_FLOWS);
-
-	g = mlx5_create_flow_group(fdb, flow_group_in);
-	if (IS_ERR(g)) {
-		err = PTR_ERR(g);
-		esw_warn(dev, "Failed to create miss flow group err(%d)\n", err);
-		goto miss_err;
-	}
-	esw->fdb_table.offloads.miss_grp = g;
-
-	err = esw_add_fdb_miss_rule(esw);
+	err = esw_create_send_to_vport_group(esw, fdb, flow_group_in, &ix);
 	if (err)
-		goto miss_rule_err;
+		goto send_vport_err;
+
+	err = esw_create_meta_send_to_vport_group(esw, fdb, flow_group_in, &ix);
+	if (err)
+		goto send_vport_meta_err;
+
+	err = esw_create_peer_esw_miss_group(esw, fdb, flow_group_in, &ix);
+	if (err)
+		goto peer_miss_err;
+
+	err = esw_create_miss_group(esw, fdb, flow_group_in, &ix);
+	if (err)
+		goto miss_err;
 
 	kvfree(flow_group_in);
 	return 0;
 
-miss_rule_err:
-	mlx5_destroy_flow_group(esw->fdb_table.offloads.miss_grp);
 miss_err:
 	if (MLX5_CAP_ESW(esw->dev, merged_eswitch))
 		mlx5_destroy_flow_group(esw->fdb_table.offloads.peer_miss_grp);
 peer_miss_err:
-	mlx5_eswitch_del_send_to_vport_meta_rules(esw);
-meta_rule_err:
 	if (esw->fdb_table.offloads.send_to_vport_meta_grp)
 		mlx5_destroy_flow_group(esw->fdb_table.offloads.send_to_vport_meta_grp);
 send_vport_meta_err:
@@ -1848,6 +2104,11 @@ send_vport_err:
 fdb_ipsec_rx_err:
 	esw_chains_destroy(esw, esw_chains(esw));
 fdb_chains_err:
+	mlx5_destroy_flow_table(esw->fdb_table.offloads.tc_miss_table);
+tc_miss_table_err:
+	if (miss_meter_supp)
+		esw_destroy_miss_meter_fdb_tables(esw);
+miss_meter_fdb_err:
 	mlx5_destroy_flow_table(esw->fdb_table.offloads.slow_fdb);
 slow_fdb_err:
 	/* Holds true only as long as DMFS is the default */
@@ -1865,7 +2126,6 @@ static void esw_destroy_offloads_fdb_tables(struct mlx5_eswitch *esw)
 	esw_debug(esw->dev, "Destroy offloads FDB Tables\n");
 	mlx5_del_flow_rules(esw->fdb_table.offloads.miss_rule_multi);
 	mlx5_del_flow_rules(esw->fdb_table.offloads.miss_rule_uni);
-	mlx5_eswitch_del_send_to_vport_meta_rules(esw);
 	mlx5_destroy_flow_group(esw->fdb_table.offloads.send_to_vport_grp);
 	if (esw->fdb_table.offloads.send_to_vport_meta_grp)
 		mlx5_destroy_flow_group(esw->fdb_table.offloads.send_to_vport_meta_grp);
@@ -1875,10 +2135,28 @@ static void esw_destroy_offloads_fdb_tables(struct mlx5_eswitch *esw)
 
 	mlx5_esw_ipsec_destroy(esw);
 	esw_chains_destroy(esw, esw_chains(esw));
+
+	if (MLX5_CAP_GEN_64(esw->dev, general_obj_types) &
+			MLX5_HCA_CAP_GENERAL_OBJECT_TYPES_FLOW_METER_ASO)
+		esw_destroy_miss_meter_fdb_tables(esw);
+
+	mlx5_destroy_flow_table(esw->fdb_table.offloads.tc_miss_table);
 	mlx5_destroy_flow_table(esw->fdb_table.offloads.slow_fdb);
 	/* Holds true only as long as DMFS is the default */
 	mlx5_flow_namespace_set_mode(esw->fdb_table.offloads.ns,
 				     MLX5_FLOW_STEERING_MODE_DMFS);
+	atomic64_set(&esw->user_count, 0);
+}
+
+static int esw_get_offloads_ft_size(struct mlx5_eswitch *esw)
+{
+	int nvports;
+
+	nvports = esw->total_vports + MLX5_ESW_MISS_FLOWS;
+	if (mlx5e_tc_int_port_supported(esw))
+		nvports += MLX5E_TC_MAX_INT_PORT_NUM;
+
+	return nvports;
 }
 
 static int esw_create_offloads_table(struct mlx5_eswitch *esw)
@@ -1896,8 +2174,7 @@ static int esw_create_offloads_table(struct mlx5_eswitch *esw)
 		return -EOPNOTSUPP;
 	}
 
-	ft_attr.max_fte = esw->total_vports + MLX5_ESW_MISS_FLOWS +
-		ESW_MAX_INT_VPORT_NUM + ESW_NIC_RX_DROP_RULE;
+	ft_attr.max_fte = esw_get_offloads_ft_size(esw) + ESW_NIC_RX_DROP_RULE;
 	ft_attr.prio = 1;
 
 	ft_offloads = mlx5_create_flow_table(ns, &ft_attr);
@@ -1922,62 +2199,32 @@ static int esw_create_vport_rx_group(struct mlx5_eswitch *esw)
 {
 	int inlen = MLX5_ST_SZ_BYTES(create_flow_group_in);
 	struct mlx5_flow_group *g;
-	void *match_criteria;
 	u32 *flow_group_in;
 	int nvports;
 	int err = 0;
 
+	nvports = esw_get_offloads_ft_size(esw);
 	flow_group_in = kvzalloc(inlen, GFP_KERNEL);
 	if (!flow_group_in)
 		return -ENOMEM;
 
+	/* create vport rx group */
 	esw_set_flow_group_source_port(esw, flow_group_in);
 
 	MLX5_SET(create_flow_group_in, flow_group_in, start_flow_index, 0);
-	MLX5_SET(create_flow_group_in, flow_group_in, end_flow_index, ESW_MAX_INT_VPORT_NUM - 1);
-
-	g = mlx5_create_flow_group(esw->offloads.ft_offloads, flow_group_in);
-
-	if (IS_ERR(g)) {
-		err = PTR_ERR(g);
-		mlx5_core_warn(esw->dev, "Failed to create vport rx internal group err %d\n", err);
-		goto out;
-	}
-	esw->offloads.vport_rx_internal_group = g;
-	nvports = esw->total_vports + MLX5_ESW_MISS_FLOWS;
-	memset(flow_group_in, 0, inlen);
-
-	/* create vport rx group */
-	match_criteria = MLX5_ADDR_OF(create_flow_group_in,
-				      flow_group_in,
-				      match_criteria);
-
-	MLX5_SET(create_flow_group_in, flow_group_in,
-		 match_criteria_enable,
-		 MLX5_GET(create_flow_group_in, flow_group_in,
-			  match_criteria_enable) |
-		 MLX5_MATCH_MISC_PARAMETERS);
-
-	MLX5_SET_TO_ONES(fte_match_param, match_criteria,
-			 misc_parameters.source_port);
-
-	MLX5_SET(create_flow_group_in, flow_group_in, start_flow_index, ESW_MAX_INT_VPORT_NUM);
-	MLX5_SET(create_flow_group_in, flow_group_in, end_flow_index, ESW_MAX_INT_VPORT_NUM + nvports - 1);
+	MLX5_SET(create_flow_group_in, flow_group_in, end_flow_index, nvports - 1);
 
 	g = mlx5_create_flow_group(esw->offloads.ft_offloads, flow_group_in);
 
 	if (IS_ERR(g)) {
 		err = PTR_ERR(g);
 		mlx5_core_warn(esw->dev, "Failed to create vport rx group err %d\n", err);
-		goto err_vport_rx_group;
+		goto out;
 	}
+ 
 
 	esw->offloads.vport_rx_group = g;
 
-	goto out;
-
-err_vport_rx_group:
-	mlx5_destroy_flow_group(esw->offloads.vport_rx_internal_group);
 out:
 	kvfree(flow_group_in);
 	return err;
@@ -1986,7 +2233,6 @@ out:
 static void esw_destroy_vport_rx_group(struct mlx5_eswitch *esw)
 {
 	mlx5_destroy_flow_group(esw->offloads.vport_rx_group);
-	mlx5_destroy_flow_group(esw->offloads.vport_rx_internal_group);
 }
 
 static int esw_create_vport_rx_drop_group(struct mlx5_eswitch *esw)
@@ -1997,7 +2243,7 @@ static int esw_create_vport_rx_drop_group(struct mlx5_eswitch *esw)
 	int nvports;
 	int err = 0;
 
-	nvports = esw->total_vports + MLX5_ESW_MISS_FLOWS + ESW_MAX_INT_VPORT_NUM;
+	nvports = esw_get_offloads_ft_size(esw);
 
 	flow_group_in = kvzalloc(inlen, GFP_KERNEL);
 	if (!flow_group_in)
@@ -2026,58 +2272,6 @@ static void esw_destroy_vport_rx_drop_group(struct mlx5_eswitch *esw)
 		mlx5_destroy_flow_group(esw->offloads.vport_rx_drop_group);
 }
 
-#if IS_ENABLED(CONFIG_MLX5_CLS_ACT)
-static struct mlx5_flow_handle *
-mlx5_eswitch_create_int_vport_rx_rule(struct mlx5_eswitch *esw,
-				      struct mlx5_esw_int_vport *int_vport,
-				      struct mlx5_flow_destination *dest)
-
-{
-	struct mlx5_flow_context *flow_context;
-	struct mlx5_flow_act flow_act = {0};
-	struct mlx5_flow_handle *flow_rule;
-	struct mlx5_flow_spec *spec;
-	void *misc;
-
-	if (!mlx5_eswitch_vport_match_metadata_enabled(esw))
-		return ERR_PTR(-EOPNOTSUPP);
-
-	spec = kvzalloc(sizeof(*spec), GFP_KERNEL);
-	if (!spec)
-		return ERR_PTR(-ENOMEM);
-
-	misc = MLX5_ADDR_OF(fte_match_param, spec->match_value, misc_parameters_2);
-	MLX5_SET(fte_match_set_misc2, misc, metadata_reg_c_0,
-		 mlx5_eswitch_get_int_vport_metadata_for_match(int_vport));
-
-	misc = MLX5_ADDR_OF(fte_match_param, spec->match_criteria, misc_parameters_2);
-	MLX5_SET(fte_match_set_misc2, misc, metadata_reg_c_0,
-		 mlx5_eswitch_get_vport_metadata_mask());
-
-	spec->match_criteria_enable = MLX5_MATCH_MISC_PARAMETERS_2;
-
-	/* Overwrite flow tag with the int port metadata mapping
-	 * instead of the chain mapping.
-	 */
-	flow_context = &spec->flow_context;
-	flow_context->flags |= FLOW_CONTEXT_HAS_TAG;
-	flow_context->flow_tag = int_vport->mapping;
-	flow_act.action = MLX5_FLOW_CONTEXT_ACTION_FWD_DEST;
-	flow_rule = mlx5_add_flow_rules(esw->offloads.ft_offloads, spec,
-					&flow_act, dest, 1);
-	if (IS_ERR(flow_rule)) {
-		esw_warn(esw->dev, "fs offloads: Failed to add internal vport rx rule err %ld\n",
-			 PTR_ERR(flow_rule));
-		goto out;
-	}
-
-out:
-	kvfree(spec);
-
-	return flow_rule;
-}
-#endif
-
 struct mlx5_flow_handle *
 mlx5_eswitch_create_vport_rx_rule(struct mlx5_eswitch *esw, u16 vport,
 				  struct mlx5_flow_destination *dest)
@@ -2093,13 +2287,26 @@ mlx5_eswitch_create_vport_rx_rule(struct mlx5_eswitch *esw, u16 vport,
 		goto out;
 	}
 
-	misc = MLX5_ADDR_OF(fte_match_param, spec->match_value, misc_parameters);
-	MLX5_SET(fte_match_set_misc, misc, source_port, vport);
+	if (mlx5_eswitch_vport_match_metadata_enabled(esw)) {
+		misc = MLX5_ADDR_OF(fte_match_param, spec->match_value, misc_parameters_2);
+		MLX5_SET(fte_match_set_misc2, misc, metadata_reg_c_0,
+			 mlx5_eswitch_get_vport_metadata_for_match(esw, vport));
 
-	misc = MLX5_ADDR_OF(fte_match_param, spec->match_criteria, misc_parameters);
-	MLX5_SET_TO_ONES(fte_match_set_misc, misc, source_port);
+		misc = MLX5_ADDR_OF(fte_match_param, spec->match_criteria, misc_parameters_2);
+		MLX5_SET(fte_match_set_misc2, misc, metadata_reg_c_0,
+			 mlx5_eswitch_get_vport_metadata_mask());
 
-	spec->match_criteria_enable = MLX5_MATCH_MISC_PARAMETERS;
+		spec->match_criteria_enable = MLX5_MATCH_MISC_PARAMETERS_2;
+	} else {
+		misc = MLX5_ADDR_OF(fte_match_param, spec->match_value, misc_parameters);
+		MLX5_SET(fte_match_set_misc, misc, source_port, vport);
+
+		misc = MLX5_ADDR_OF(fte_match_param, spec->match_criteria, misc_parameters);
+		MLX5_SET_TO_ONES(fte_match_set_misc, misc, source_port);
+
+		spec->match_criteria_enable = MLX5_MATCH_MISC_PARAMETERS;
+	}
+
 	flow_act.action = MLX5_FLOW_CONTEXT_ACTION_FWD_DEST;
 	flow_rule = mlx5_add_flow_rules(esw->offloads.ft_offloads, spec,
 					&flow_act, dest, 1);
@@ -2149,7 +2356,7 @@ static int mlx5_eswitch_inline_mode_get(struct mlx5_eswitch *esw, u8 *mode)
 	if (!MLX5_CAP_GEN(dev, vport_group_manager))
 		return -EOPNOTSUPP;
 
-	if (esw->mode == MLX5_ESWITCH_NONE)
+	if (!mlx5_sriov_is_enabled(esw->dev) && !is_mdev_switchdev_mode(esw->dev))
 		return -EOPNOTSUPP;
 
 	switch (MLX5_CAP_ETH(dev, wqe_inline_mode)) {
@@ -2227,7 +2434,6 @@ static int esw_create_restore_table(struct mlx5_eswitch *esw)
 		goto out_free;
 	}
 
-	memset(flow_group_in, 0, inlen);
 	match_criteria = MLX5_ADDR_OF(create_flow_group_in, flow_group_in,
 				      match_criteria);
 	misc = MLX5_ADDR_OF(fte_match_param, match_criteria,
@@ -2282,22 +2488,17 @@ out_free:
 }
 
 static int esw_offloads_start(struct mlx5_eswitch *esw,
-			      struct netlink_ext_ack *extack,
-			      struct mlx5_lag *ldev)
+				  struct netlink_ext_ack *extack)
 {
-	int err, err1;
+	int err;
 
-	mlx5_eswitch_disable_locked(esw, false);
-	err = mlx5_eswitch_enable_locked(esw, MLX5_ESWITCH_OFFLOADS,
-					 esw->dev->priv.sriov.num_vfs);
+	esw->mode = MLX5_ESWITCH_OFFLOADS;
+	err = mlx5_eswitch_enable_locked(esw, esw->dev->priv.sriov.num_vfs);
 	if (err) {
-		NL_SET_ERR_MSG_MOD(extack,
-				   "Failed setting eswitch to offloads");
-		err1 = mlx5_eswitch_enable_locked(esw, MLX5_ESWITCH_LEGACY,
-						  MLX5_ESWITCH_IGNORE_NUM_VFS);
-		if (err1)
-			NL_SET_ERR_MSG_MOD(extack,
-					   "Failed setting eswitch back to legacy");
+		NL_SET_ERR_MSG_MOD(extack, "Failed setting eswitch to offloads");
+		esw->mode = MLX5_ESWITCH_LEGACY;
+		esw->fdb_table.flags &= ~MLX5_ESW_FDB_CREATED;
+		mlx5_rescan_drivers(esw->dev);
 	}
 	if (esw->offloads.inline_mode == MLX5_INLINE_MODE_NONE) {
 		if (mlx5_eswitch_inline_mode_get(esw,
@@ -2307,7 +2508,7 @@ static int esw_offloads_start(struct mlx5_eswitch *esw,
 					   "Inline mode is different between vports");
 		}
 	}
-	mlx5_lag_enable(esw->dev ,ldev);
+
 	return err;
 }
 
@@ -2382,7 +2583,6 @@ int esw_offloads_init_reps(struct mlx5_eswitch *esw)
 		if (err)
 			goto err;
 	}
-
 	return 0;
 
 err:
@@ -2430,7 +2630,9 @@ static void __unload_reps_all_vport(struct mlx5_eswitch *esw, u8 rep_type)
 	}
 
 	rep = mlx5_eswitch_get_rep(esw, MLX5_VPORT_UPLINK);
+	down_write(&esw->mode_lock);
 	__esw_offloads_unload_rep(esw, rep, rep_type);
+	up_write(&esw->mode_lock);
 }
 
 int mlx5_esw_offloads_rep_load(struct mlx5_eswitch *esw, u16 vport_num)
@@ -2456,30 +2658,6 @@ err_reps:
 	return err;
 }
 
-static int esw_offloads_load_rep_cond(struct mlx5_eswitch *esw, u16 vport_num,
-				      int rep_type,
-				      int loaded_rep_type)
-{
-	struct mlx5_eswitch_rep *rep;
-	int err;
-
-	if (esw->mode != MLX5_ESWITCH_OFFLOADS)
-		return 0;
-
-	rep = mlx5_eswitch_get_rep(esw, vport_num);
-	if (atomic_read(&rep->rep_data[loaded_rep_type].state) == REP_LOADED) {
-		err = esw_offloads_load_rep(esw, vport_num);
-		if (err)
-			goto err_load;
-	}
-
-	return 0;
-
-err_load:
-	__esw_offloads_unload_rep(esw, rep, rep_type);
-	return err;
-}
-
 void mlx5_esw_offloads_rep_unload(struct mlx5_eswitch *esw, u16 vport_num)
 {
 	struct mlx5_eswitch_rep *rep;
@@ -2492,21 +2670,16 @@ void mlx5_esw_offloads_rep_unload(struct mlx5_eswitch *esw, u16 vport_num)
 
 int esw_offloads_load_rep(struct mlx5_eswitch *esw, u16 vport_num)
 {
-	struct mlx5_eswitch_rep *rep;
 	int err;
 
 	if (esw->mode != MLX5_ESWITCH_OFFLOADS)
 		return 0;
 
-	rep = mlx5_eswitch_get_rep(esw, vport_num);
-
 #ifdef HAVE_DEVLINK_PORT_ATRRS_SET_GET_SUPPORT
 	if (vport_num != MLX5_VPORT_UPLINK) {
-		if (atomic_read(&rep->rep_data[REP_ETH].state) == REP_REGISTERED) {
-			err = mlx5_esw_offloads_devlink_port_register(esw, vport_num);
-			if (err)
-				return err;
-		}
+		err = mlx5_esw_offloads_devlink_port_register(esw, vport_num);
+		if (err)
+			return err;
 	}
 #endif
 
@@ -2536,54 +2709,6 @@ void esw_offloads_unload_rep(struct mlx5_eswitch *esw, u16 vport_num)
 #endif
 }
 
-static int esw_set_uplink_slave_ingress_root(struct mlx5_core_dev *master,
-					     struct mlx5_core_dev *slave)
-{
-	u32 in[MLX5_ST_SZ_DW(set_flow_table_root_in)]   = {};
-	u32 out[MLX5_ST_SZ_DW(set_flow_table_root_out)] = {};
-	struct mlx5_eswitch *esw;
-	struct mlx5_flow_root_namespace *root;
-	struct mlx5_flow_namespace *ns;
-	struct mlx5_vport *vport;
-
-	MLX5_SET(set_flow_table_root_in, in, opcode,
-		 MLX5_CMD_OP_SET_FLOW_TABLE_ROOT);
-	MLX5_SET(set_flow_table_root_in, in, table_type, FS_FT_ESW_INGRESS_ACL);
-	MLX5_SET(set_flow_table_root_in, in, other_vport, 1);
-	MLX5_SET(set_flow_table_root_in, in, vport_number, MLX5_VPORT_UPLINK);
-
-	if (master) {
-		esw = master->priv.eswitch;
-		vport = mlx5_eswitch_get_vport(esw, MLX5_VPORT_UPLINK);
-		MLX5_SET(set_flow_table_root_in, in, table_of_other_vport, 1);
-		MLX5_SET(set_flow_table_root_in, in, table_vport_number,
-			 MLX5_VPORT_UPLINK);
-
-		ns = mlx5_get_flow_vport_acl_namespace(master,
-						       MLX5_FLOW_NAMESPACE_ESW_INGRESS,
-						       vport->index);
-		root = find_root(&ns->node);
-
-		MLX5_SET(set_flow_table_root_in, in,
-			 table_eswitch_owner_vhca_id_valid, 1);
-		MLX5_SET(set_flow_table_root_in, in,
-			 table_eswitch_owner_vhca_id,
-			 MLX5_CAP_GEN(master, vhca_id));
-		MLX5_SET(set_flow_table_root_in, in, table_id,
-			 root->root_ft->id);
-	} else {
-		esw = slave->priv.eswitch;
-		vport = mlx5_eswitch_get_vport(esw, MLX5_VPORT_UPLINK);
-		ns = mlx5_get_flow_vport_acl_namespace(slave,
-						       MLX5_FLOW_NAMESPACE_ESW_INGRESS,
-						       vport->index);
-		root = find_root(&ns->node);
-		MLX5_SET(set_flow_table_root_in, in, table_id, root->root_ft->id);
-	}
-
-	return mlx5_cmd_exec(slave, in, sizeof(in), out, sizeof(out));
-}
-
 static int esw_set_slave_root_fdb(struct mlx5_core_dev *master,
 				  struct mlx5_core_dev *slave)
 {
@@ -2591,6 +2716,7 @@ static int esw_set_slave_root_fdb(struct mlx5_core_dev *master,
 	u32 out[MLX5_ST_SZ_DW(set_flow_table_root_out)] = {};
 	struct mlx5_flow_root_namespace *root;
 	struct mlx5_flow_namespace *ns;
+	int err;
 
 	MLX5_SET(set_flow_table_root_in, in, opcode,
 		 MLX5_CMD_OP_SET_FLOW_TABLE_ROOT);
@@ -2601,6 +2727,7 @@ static int esw_set_slave_root_fdb(struct mlx5_core_dev *master,
 		ns = mlx5_get_flow_namespace(master,
 					     MLX5_FLOW_NAMESPACE_FDB);
 		root = find_root(&ns->node);
+		mutex_lock(&root->chain_lock);
 		MLX5_SET(set_flow_table_root_in, in,
 			 table_eswitch_owner_vhca_id_valid, 1);
 		MLX5_SET(set_flow_table_root_in, in,
@@ -2612,11 +2739,15 @@ static int esw_set_slave_root_fdb(struct mlx5_core_dev *master,
 		ns = mlx5_get_flow_namespace(slave,
 					     MLX5_FLOW_NAMESPACE_FDB);
 		root = find_root(&ns->node);
+		mutex_lock(&root->chain_lock);
 		MLX5_SET(set_flow_table_root_in, in, table_id,
 			 root->root_ft->id);
 	}
 
-	return mlx5_cmd_exec(slave, in, sizeof(in), out, sizeof(out));
+	err = mlx5_cmd_exec(slave, in, sizeof(in), out, sizeof(out));
+	mutex_unlock(&root->chain_lock);
+
+	return err;
 }
 
 static int __esw_set_master_egress_rule(struct mlx5_core_dev *master,
@@ -2669,6 +2800,10 @@ static int esw_set_master_egress_rule(struct mlx5_core_dev *master,
 {
 	int inlen = MLX5_ST_SZ_BYTES(create_flow_group_in);
 	struct mlx5_eswitch *esw = master->priv.eswitch;
+	struct mlx5_flow_table_attr ft_attr = {
+		.max_fte = 1, .prio = 0, .level = 0,
+		.flags = MLX5_FLOW_TABLE_OTHER_VPORT,
+	};
 	struct mlx5_flow_namespace *egress_ns;
 	struct mlx5_flow_table *acl;
 	struct mlx5_flow_group *g;
@@ -2678,6 +2813,9 @@ static int esw_set_master_egress_rule(struct mlx5_core_dev *master,
 	int err;
 
 	vport = mlx5_eswitch_get_vport(esw, esw->manager_vport);
+	if (IS_ERR(vport))
+		return PTR_ERR(vport);
+
 	egress_ns = mlx5_get_flow_vport_acl_namespace(master,
 						      MLX5_FLOW_NAMESPACE_ESW_EGRESS,
 						      vport->index);
@@ -2691,7 +2829,7 @@ static int esw_set_master_egress_rule(struct mlx5_core_dev *master,
 	if (!flow_group_in)
 		return -ENOMEM;
 
-	acl = mlx5_create_vport_flow_table(egress_ns, 0, 1, 0, vport->vport);
+	acl = mlx5_create_vport_flow_table(egress_ns, &ft_attr, vport->vport);
 	if (IS_ERR(acl)) {
 		err = PTR_ERR(acl);
 		goto out;
@@ -2747,20 +2885,15 @@ static void esw_unset_master_egress_rule(struct mlx5_core_dev *dev)
 	esw_acl_egress_ofld_cleanup(vport);
 }
 
-int esw_offloads_config_single_fdb(struct mlx5_eswitch *master_esw,
-				   struct mlx5_eswitch *slave_esw)
+int mlx5_eswitch_offloads_config_single_fdb(struct mlx5_eswitch *master_esw,
+					    struct mlx5_eswitch *slave_esw)
 {
 	int err;
-
-	err = esw_set_uplink_slave_ingress_root(master_esw->dev,
-						slave_esw->dev);
-	if (err)
-		return -EINVAL;
 
 	err = esw_set_slave_root_fdb(master_esw->dev,
 				     slave_esw->dev);
 	if (err)
-		goto err_fdb;
+		return err;
 
 	err = esw_set_master_egress_rule(master_esw->dev,
 					 slave_esw->dev);
@@ -2772,18 +2905,14 @@ int esw_offloads_config_single_fdb(struct mlx5_eswitch *master_esw,
 err_acl:
 	esw_set_slave_root_fdb(NULL, slave_esw->dev);
 
-err_fdb:
-	esw_set_uplink_slave_ingress_root(NULL, slave_esw->dev);
-
 	return err;
 }
 
-void esw_offloads_destroy_single_fdb(struct mlx5_eswitch *master_esw,
-				     struct mlx5_eswitch *slave_esw)
+void mlx5_eswitch_offloads_destroy_single_fdb(struct mlx5_eswitch *master_esw,
+					      struct mlx5_eswitch *slave_esw)
 {
 	esw_unset_master_egress_rule(master_esw->dev);
 	esw_set_slave_root_fdb(NULL, slave_esw->dev);
-	esw_set_uplink_slave_ingress_root(NULL, slave_esw->dev);
 }
 
 #define ESW_OFFLOADS_DEVCOM_PAIR	(0)
@@ -2791,25 +2920,21 @@ void esw_offloads_destroy_single_fdb(struct mlx5_eswitch *master_esw,
 
 static void mlx5_esw_offloads_rep_event_unpair(struct mlx5_eswitch *esw)
 {
+	const struct mlx5_eswitch_rep_ops *ops;
 	struct mlx5_eswitch_rep *rep;
-	u8 rep_type;
 	unsigned long i;
+	u8 rep_type;
 
-	i = esw->total_vports;
 	mlx5_esw_for_each_rep(esw, i, rep) {
 		rep_type = NUM_REP_TYPES;
 		while (rep_type--) {
+			ops = esw->offloads.rep_ops[rep_type];
 			if (atomic_read(&rep->rep_data[rep_type].state) == REP_LOADED &&
-					esw->offloads.rep_ops[rep_type]->event)
-				esw->offloads.rep_ops[rep_type]->event(esw,
-						rep,
-						MLX5_SWITCHDEV_EVENT_UNPAIR,
-						NULL);
+			    ops->event)
+				ops->event(esw, rep, MLX5_SWITCHDEV_EVENT_UNPAIR, NULL);
 		}
 	}
 }
-
-void mlx5e_tc_clean_fdb_peer_flows(struct mlx5_eswitch *esw);
 
 static void mlx5_esw_offloads_unpair(struct mlx5_eswitch *esw)
 {
@@ -2823,10 +2948,11 @@ static void mlx5_esw_offloads_unpair(struct mlx5_eswitch *esw)
 static int mlx5_esw_offloads_pair(struct mlx5_eswitch *esw,
 				  struct mlx5_eswitch *peer_esw)
 {
+	const struct mlx5_eswitch_rep_ops *ops;
 	struct mlx5_eswitch_rep *rep;
+	unsigned long i;
 	u8 rep_type;
 	int err;
-	unsigned long i;
 
 	err = esw_add_fdb_peer_miss_rules(esw, peer_esw->dev);
 	if (err)
@@ -2834,18 +2960,18 @@ static int mlx5_esw_offloads_pair(struct mlx5_eswitch *esw,
 
 	mlx5_esw_for_each_rep(esw, i, rep) {
 		for (rep_type = 0; rep_type < NUM_REP_TYPES; rep_type++) {
+			ops = esw->offloads.rep_ops[rep_type];
 			if (atomic_read(&rep->rep_data[rep_type].state) == REP_LOADED &&
-					esw->offloads.rep_ops[rep_type]->event) {
-				err = esw->offloads.rep_ops[rep_type]->event(esw,
-						rep,
-						MLX5_SWITCHDEV_EVENT_PAIR,
-						peer_esw);
+			    ops->event) {
+				err = ops->event(esw, rep, MLX5_SWITCHDEV_EVENT_PAIR, peer_esw);
 				if (err)
 					goto err_out;
 			}
 		}
 	}
+
 	return 0;
+
 err_out:
 	mlx5_esw_offloads_unpair(esw);
 	return err;
@@ -2891,12 +3017,8 @@ static int mlx5_esw_offloads_devcom_event(int event,
 
 	switch (event) {
 	case ESW_OFFLOADS_DEVCOM_PAIR:
-		mlx5_dev_list_lock();
-		if (mlx5_get_next_phys_dev(esw->dev) != peer_esw->dev) {
-			mlx5_dev_list_unlock();
+		if (mlx5_get_next_phys_dev_lag(esw->dev) != peer_esw->dev)
 			break;
-		}
-		mlx5_dev_list_unlock();
 
 		if (mlx5_eswitch_vport_match_metadata_enabled(esw) !=
 		    mlx5_eswitch_vport_match_metadata_enabled(peer_esw))
@@ -2949,6 +3071,9 @@ static void esw_offloads_devcom_init(struct mlx5_eswitch *esw)
 	if (!MLX5_CAP_ESW(esw->dev, merged_eswitch))
 		return;
 
+	if (!mlx5_lag_is_supported(esw->dev))
+		return;
+
 	mlx5_devcom_register_component(devcom,
 				       MLX5_DEVCOM_ESW_OFFLOADS,
 				       mlx5_esw_offloads_devcom_event,
@@ -2964,6 +3089,9 @@ static void esw_offloads_devcom_cleanup(struct mlx5_eswitch *esw)
 	struct mlx5_devcom *devcom = esw->dev->priv.devcom;
 
 	if (!MLX5_CAP_ESW(esw->dev, merged_eswitch))
+		return;
+
+	if (!mlx5_lag_is_supported(esw->dev))
 		return;
 
 	mlx5_devcom_send_event(devcom, MLX5_DEVCOM_ESW_OFFLOADS,
@@ -3003,12 +3131,13 @@ static u32 mlx5_esw_match_metadata_reserved(struct mlx5_eswitch *esw)
 u32 mlx5_esw_match_metadata_alloc(struct mlx5_eswitch *esw)
 {
 	u32 vport_end_ida = (1 << ESW_VPORT_BITS) - 1;
-	u32 max_pf_num = (1 << ESW_PFNUM_BITS) - 1;
+	/* Reserve 0xf for internal port offload */
+	u32 max_pf_num = (1 << ESW_PFNUM_BITS) - 2;
 	u32 pf_num;
 	int id;
 
 	/* Only 4 bits of pf_num */
-	pf_num = PCI_FUNC(esw->dev->pdev->devfn);
+	pf_num = mlx5_get_dev_index(esw->dev);
 	if (pf_num > max_pf_num)
 		return 0;
 
@@ -3079,8 +3208,8 @@ static void esw_offloads_metadata_uninit(struct mlx5_eswitch *esw)
 static int esw_offloads_metadata_init(struct mlx5_eswitch *esw)
 {
 	struct mlx5_vport *vport;
-	int err;
 	unsigned long i;
+	int err;
 
 	if (!mlx5_eswitch_vport_match_metadata_enabled(esw))
 		return 0;
@@ -3098,339 +3227,12 @@ metadata_err:
 	return err;
 }
 
-#if IS_ENABLED(CONFIG_MLX5_CLS_ACT)
-static struct mlx5_esw_int_vport *
-esw_get_internal_vport(struct mlx5_eswitch *esw,
-		       struct net_device *netdev,
-		       enum mlx5_esw_int_vport_type type)
-{
-	struct mlx5_esw_int_vport *int_vport;
-
-	if (esw->offloads.int_vport_removing)
-		return ERR_PTR(-EINVAL);
-
-	list_for_each_entry(int_vport,
-			    &esw->offloads.int_vports,
-			    list)
-		if (int_vport->ifindex == netdev->ifindex && int_vport->type == type) {
-			if (int_vport->removing)
-				return ERR_PTR(-EINVAL);
-
-			refcount_inc(&int_vport->refcnt);
-			return int_vport;
-		}
-
-	return NULL;
-}
-
-static int int_vport_rep_map_insert(struct mlx5_eswitch *esw,
-				    struct mlx5_esw_int_vport *int_vport)
-{
-	struct mlx5e_rep_priv *rpriv_uplink;
-	u32 metadata;
-	int err;
-
-	if (!mlx5e_esw_offloads_pet_enabled(esw))
-		return 0;
-
-	rpriv_uplink = mlx5_eswitch_get_uplink_priv(esw, REP_ETH);
-
-	metadata = mlx5_eswitch_get_int_vport_metadata_for_match(int_vport);
-	err = xa_insert(&rpriv_uplink->vport_rep_map,
-			metadata,
-			rpriv_uplink->rep, GFP_KERNEL);
-	if (err) {
-		esw_warn(esw->dev, "Error %d inserting int_vport metadata\n", err);
-		goto err;
-	}
-	return 0;
-err:
-	return err;
-}
-
-static void int_vport_rep_map_remove(struct mlx5_eswitch *esw,
-				     struct mlx5_esw_int_vport *int_vport)
-{
-	struct mlx5e_rep_priv *rpriv_uplink;
-	u32 metadata;
-
-	if (!mlx5e_esw_offloads_pet_enabled(esw))
-		return;
-
-	rpriv_uplink = mlx5_eswitch_get_uplink_priv(esw, REP_ETH);
-	metadata = mlx5_eswitch_get_int_vport_metadata_for_match(int_vport);
-	xa_erase(&rpriv_uplink->vport_rep_map, metadata);
-}
-
-static struct mlx5_esw_int_vport *
-esw_internal_vport_add(struct mlx5_eswitch *esw,
-		       struct net_device *netdev,
-		       enum mlx5_esw_int_vport_type type)
-{
-	struct mapping_ctx *ctx = esw->offloads.reg_c0_obj_pool;
-	struct mlx5_mapped_obj mapped_obj = {};
-	struct mlx5_esw_int_vport *int_vport;
-	u32 match_metadata;
-	u32 mapping;
-	int err;
-
-	int_vport = kzalloc(sizeof(*int_vport), GFP_KERNEL);
-	if (!int_vport)
-		return ERR_PTR(-ENOMEM);
-
-	match_metadata = mlx5_esw_match_metadata_alloc(esw);
-	if (!match_metadata) {
-		esw_warn(esw->dev, "Can't add a new internal vport, max capacity reached");
-		err = -ENOSPC;
-		goto err_metadata;
-	}
-
-	/* map metadata to reg_c0 object for miss handling */
-	mapped_obj.type = MLX5_MAPPED_OBJ_INT_VPORT_METADATA;
-	mapped_obj.int_vport_metadata = match_metadata;
-	err = mapping_add(ctx, &mapped_obj, &mapping);
-	if (err)
-		goto err_map;
-
-	int_vport->type = type;
-	int_vport->ifindex = netdev->ifindex;
-	int_vport->match_metadata = match_metadata;
-	int_vport->mapping = mapping;
-
-	err = int_vport_rep_map_insert(esw, int_vport);
-	if (err)
-		goto err_insert;
-
-	refcount_set(&int_vport->refcnt, 1);
-	init_completion(&int_vport->res_ready);
-	list_add_rcu(&int_vport->list, &esw->offloads.int_vports);
-
-	return int_vport;
-
-err_insert:
-	mapping_remove(ctx, int_vport->mapping);
-
-err_map:
-	mlx5_esw_match_metadata_free(esw, match_metadata);
-
-err_metadata:
-	kfree(int_vport);
-
-	return ERR_PTR(err);
-}
-
-static void
-esw_internal_vport_remove(struct mlx5_eswitch *esw,
-			  struct mlx5_esw_int_vport *int_vport)
-{
-	struct mapping_ctx *ctx = esw->offloads.reg_c0_obj_pool;
-
-	list_del_rcu(&int_vport->list);
-	int_vport_rep_map_remove(esw, int_vport);
-	mapping_remove(ctx, int_vport->mapping);
-	mlx5_esw_match_metadata_free(esw, int_vport->match_metadata);
-}
-
-/* Must be called with rcu_read_lock held */
-struct mlx5_esw_int_vport *
-mlx5_esw_get_int_vport_from_metadata(struct mlx5_eswitch *esw,
-				     u32 metadata)
-{
-	struct mlx5_esw_int_vport *int_vport, *result = NULL;
-
-	list_for_each_entry_rcu(int_vport,
-			    	&esw->offloads.int_vports,
-			    	list) {
-		if (int_vport->match_metadata == metadata) {
-			if (int_vport->removing) {
-				result = ERR_PTR(-EINVAL);
-			} else {
-				result = int_vport;
-			}
-			break;
-		}
-	}
-
-	return result;
-}
-
-struct mlx5_esw_int_vport *
-mlx5_esw_get_int_vport(struct mlx5_eswitch *esw,
-		       struct net_device *netdev,
-		       enum mlx5_esw_int_vport_type type)
-{
-	struct mlx5_esw_int_vport *int_vport;
-	struct mlx5e_rep_priv *uplink_rpriv;
-	struct mlx5_flow_destination dest;
-	int err;
-
-	if (!esw_src_port_rewrite_supported(esw))
-		return ERR_PTR(-EOPNOTSUPP);
-
-	spin_lock(&esw->offloads.int_vports_lock);
-	rcu_read_lock();
-
-	int_vport = esw_get_internal_vport(esw, netdev, type);
-	if (IS_ERR(int_vport)) {
-		/* int port exists but in the middle of removal process */
-		rcu_read_unlock();
-		spin_unlock(&esw->offloads.int_vports_lock);
-
-		return int_vport;
-	} else if (int_vport) {
-		rcu_read_unlock();
-		spin_unlock(&esw->offloads.int_vports_lock);
-		wait_for_completion(&int_vport->res_ready);
-
-		if (int_vport->compl_result < 0) {
-			err = -EREMOTEIO;
-			goto compl_result_err;
-		}
-
-		return int_vport;
-	}
-
-	int_vport = esw_internal_vport_add(esw, netdev, type);
-	if (IS_ERR(int_vport))
-		return int_vport;
-
-	rcu_read_unlock();
-	spin_unlock(&esw->offloads.int_vports_lock);
-	/* Create match on internal vport metadata in vport table */
-	uplink_rpriv = mlx5_eswitch_get_uplink_priv(esw, REP_ETH);
-
-	dest.type = MLX5_FLOW_DESTINATION_TYPE_FLOW_TABLE;
-	dest.ft = uplink_rpriv->root_ft;
-
-	int_vport->rx_rule = mlx5_eswitch_create_int_vport_rx_rule(esw, int_vport, &dest);
-	if (IS_ERR(int_vport->rx_rule)) {
-		err = PTR_ERR(int_vport->rx_rule);
-		int_vport->compl_result = err;
-		esw_warn(esw->dev, "Can't add internal port rx rule, err %d", err);
-		goto rx_rule_err;
-	}
-
-	int_vport->compl_result = 1;
-	complete_all(&int_vport->res_ready);
-
-	return int_vport;
-
-rx_rule_err:
-	complete_all(&int_vport->res_ready);
-compl_result_err:
-	mlx5_esw_put_int_vport(esw, int_vport);
-
-	return ERR_PTR(err);
-}
-
-void
-mlx5_esw_put_int_vport(struct mlx5_eswitch *esw,
-		       struct mlx5_esw_int_vport *int_vport)
-{
-	spinlock_t *lock = &esw->offloads.int_vports_lock;
-	struct mlx5_flow_handle *temp;
-
-	spin_lock(lock);
-	rcu_read_lock();
-
-	if (!refcount_dec_and_test(&int_vport->refcnt)) {
-		rcu_read_unlock();
-		spin_unlock(lock);
-		return;
-	}
-
-//	if (!refcount_dec_and_lock(&int_vport->refcnt, lock))
-//		return;
-
-	/* Setting the resource to invalid but not removing.
-	 * This should prevent from new flows with this int port
-	 * to attempt adding an rx rule before we removed the
-	 * existing rx rule.
-	 */
-	int_vport->removing = true;
-	temp = int_vport->rx_rule;
-	int_vport->rx_rule = NULL;
-
-	rcu_read_unlock();
-	spin_unlock(lock);
-
-	if (int_vport->compl_result > 0 && !IS_ERR_OR_NULL(temp))
-		mlx5_del_flow_rules(temp);
-
-	/* RX rule was removed, not we can remove
-	 * the int port mappings.
-	 */
-	spin_lock(lock);
-	rcu_read_lock();
-
-	esw_internal_vport_remove(esw, int_vport);
-
-	rcu_read_unlock();
-	spin_unlock(lock);
-
-	kfree_rcu(int_vport, rcu_head);
-}
-
-void mlx5_esw_init_int_vport(struct mlx5_eswitch *esw)
-{
-	if (!esw)
-		return;
-
-	spin_lock(&esw->offloads.int_vports_lock);
-	esw->offloads.int_vport_removing = false;
-	spin_unlock(&esw->offloads.int_vports_lock);
-}
-
-void mlx5_esw_cleanup_int_vport(struct mlx5_eswitch *esw)
-{
-	struct mlx5_esw_int_vport *int_vport;
-	struct mlx5_flow_handle *temp;
-	spinlock_t *lock; /* lock variable */
-
-	/* If the teardown triggered by ESW first,
-	 * we don't need to clean up here.
-	 */
-	if (!esw)
-		return;
-	lock = &esw->offloads.int_vports_lock;
-
-	spin_lock(lock);
-	rcu_read_lock();
-
-	/* prevent add/del int_vport from tc/tc_rx_skb */
-	esw->offloads.int_vport_removing = true;
-
-	list_for_each_entry_rcu(int_vport,
-			    &esw->offloads.int_vports,
-			    list) {
-		/* this will takes ownership of rx rules and prevent
-		 * other functions from removing them.
-		 */
-		int_vport->compl_result = 0;
-		temp = int_vport->rx_rule;
-		int_vport->rx_rule = NULL;
-		rcu_read_unlock();
-		spin_unlock(lock);
-
-		if (!IS_ERR_OR_NULL(temp))
-			mlx5_del_flow_rules(temp);
-
-		spin_lock(lock);
-		rcu_read_lock();
-	}
-
-	rcu_read_unlock();
-	spin_unlock(lock);
-}
-
-#endif
-
 int mlx5_esw_offloads_vport_metadata_set(struct mlx5_eswitch *esw, bool enable)
 {
 	int err = 0;
 
-	mutex_lock(&esw->mode_lock);
-	if (esw->mode != MLX5_ESWITCH_NONE) {
+	down_write(&esw->mode_lock);
+	if (mlx5_sriov_is_enabled(esw->dev) || is_mdev_switchdev_mode(esw->dev)) {
 		err = -EBUSY;
 		goto done;
 	}
@@ -3443,7 +3245,7 @@ int mlx5_esw_offloads_vport_metadata_set(struct mlx5_eswitch *esw, bool enable)
 	else
 		esw->flags &= ~MLX5_ESWITCH_VPORT_MATCH_METADATA;
 done:
-	mutex_unlock(&esw->mode_lock);
+	up_write(&esw->mode_lock);
 	return err;
 }
 
@@ -3513,97 +3315,53 @@ static void esw_destroy_default_offloads_acl_tables(struct mlx5_eswitch *esw)
 	}
 
 	vport = mlx5_eswitch_get_vport(esw, MLX5_VPORT_UPLINK);
+	if (IS_ERR(vport))
+		return;
+
 	esw_vport_destroy_offloads_acl_tables(esw, vport);
 }
 
-static int load_reps_all_vport(struct mlx5_eswitch *esw, u8 rep_type) 
+int mlx5_eswitch_reload_reps(struct mlx5_eswitch *esw)
 {
-	struct mlx5_eswitch_rep *rep = NULL;
-	struct mlx5_vport *vport;
-	int ret;
+	struct mlx5_eswitch_rep *rep;
 	unsigned long i;
+	int ret;
 
-	ret = esw_offloads_load_rep(esw, MLX5_VPORT_UPLINK);
-	if (ret)
-		return ret;
-
-	if (mlx5_core_is_ecpf_esw_manager(esw->dev) &&
-	    mlx5_esw_host_functions_enabled(esw->dev)) {
-		ret = esw_offloads_load_rep(esw, MLX5_VPORT_PF);
-		if (ret)
-			goto unload_uplink;
-	}
-	if (mlx5_ecpf_vport_exists(esw->dev)) {
-		ret = esw_offloads_load_rep(esw, MLX5_VPORT_ECPF);
-		if (ret)
-			goto unload_pf;
-	}
-
-	mlx5_esw_for_each_vf_vport(esw, i, vport, esw->esw_funcs.num_vfs) {
-		ret = esw_offloads_load_rep(esw, vport->vport);
-		if (ret)
-			goto unload_vfs;
-	}
-
-	mlx5_esw_for_each_sf_rep(esw, i, rep) {
-		ret = esw_offloads_load_rep_cond(esw, i, rep_type, REP_ETH);
-		if (ret)
-			goto unload_sfs;
-	}
-
-	return ret;
-
-unload_sfs:
-	__unload_reps_sf_vport(esw, rep_type);
-
-unload_vfs:
-	mlx5_esw_for_each_vf_vport(esw, i, vport, esw->esw_funcs.num_vfs)
-		__esw_offloads_unload_rep(esw, rep, rep_type);
-
-	if (mlx5_ecpf_vport_exists(esw->dev)) {
-		rep = mlx5_eswitch_get_rep(esw, MLX5_VPORT_ECPF);
-		__esw_offloads_unload_rep(esw, rep, rep_type);
-	}
-unload_pf:
-	if (mlx5_core_is_ecpf_esw_manager(esw->dev) &&
-	    mlx5_esw_host_functions_enabled(esw->dev)) {
-		rep = mlx5_eswitch_get_rep(esw, MLX5_VPORT_PF);
-		__esw_offloads_unload_rep(esw, rep, rep_type);
-	}
-unload_uplink:
-	rep = mlx5_eswitch_get_rep(esw, MLX5_VPORT_UPLINK);
-	__esw_offloads_unload_rep(esw, rep, rep_type);
-
-	return ret;
-}
-
-int esw_offloads_reload_reps(struct mlx5_eswitch *esw)
-{
 	if (!esw || esw->mode != MLX5_ESWITCH_OFFLOADS)
 		return 0;
 
-	return load_reps_all_vport(esw, REP_IB);
+	rep = mlx5_eswitch_get_rep(esw, MLX5_VPORT_UPLINK);
+	if (atomic_read(&rep->rep_data[REP_ETH].state) != REP_LOADED)
+		return 0;
+
+	ret = mlx5_esw_offloads_rep_load(esw, MLX5_VPORT_UPLINK);
+	if (ret)
+		return ret;
+
+	mlx5_esw_for_each_rep(esw, i, rep) {
+		if (atomic_read(&rep->rep_data[REP_ETH].state) == REP_LOADED)
+			mlx5_esw_offloads_rep_load(esw, rep->vport);
+	}
+
+	return 0;
 }
 
 static int esw_offloads_steering_init(struct mlx5_eswitch *esw)
 {
-	struct mlx5_core_dev    *dev = esw->dev;
-	struct mlx5_flow_steering *steering = dev->priv.steering;
-
+	struct mlx5_esw_indir_table *indir;
 	int err;
-
-	if ((steering->mode == MLX5_FLOW_STEERING_MODE_SMFS) && mlx5_lag_is_active(dev))
-		mlx5_lag_update(dev);
 
 	memset(&esw->fdb_table.offloads, 0, sizeof(struct offloads_fdb));
 	mutex_init(&esw->fdb_table.offloads.vports.lock);
 	hash_init(esw->fdb_table.offloads.vports.table);
+	atomic64_set(&esw->user_count, 0);
 
-	mutex_init(&esw->fdb_table.offloads.e2e_cache_lock);
-	refcount_set(&esw->fdb_table.offloads.e2e_cache_ref, 0);
-
-	mutex_init(&esw->fdb_table.offloads.indir.lock);
-	hash_init(esw->fdb_table.offloads.indir.table);
+	indir = mlx5_esw_indir_table_init();
+	if (IS_ERR(indir)) {
+		err = PTR_ERR(indir);
+		goto create_indir_err;
+	}
+	esw->fdb_table.offloads.indir = indir;
 
 	err = esw_create_default_offloads_acl_tables(esw);
 	if (err)
@@ -3648,8 +3406,9 @@ create_restore_err:
 create_offloads_err:
 	esw_destroy_default_offloads_acl_tables(esw);
 create_acl_err:
+	mlx5_esw_indir_table_destroy(esw->fdb_table.offloads.indir);
+create_indir_err:
 	mutex_destroy(&esw->fdb_table.offloads.vports.lock);
-	mutex_destroy(&esw->fdb_table.offloads.e2e_cache_lock);
 	return err;
 }
 
@@ -3662,14 +3421,16 @@ static void esw_offloads_steering_cleanup(struct mlx5_eswitch *esw)
 	esw_destroy_restore_table(esw);
 	esw_destroy_offloads_table(esw);
 	esw_destroy_default_offloads_acl_tables(esw);
-	mutex_destroy(&esw->fdb_table.offloads.indir.lock);
+	mlx5_esw_indir_table_destroy(esw->fdb_table.offloads.indir);
 	mutex_destroy(&esw->fdb_table.offloads.vports.lock);
-	mutex_destroy(&esw->fdb_table.offloads.e2e_cache_lock);
 }
 
 static void
 esw_vfs_changed_event_handler(struct mlx5_eswitch *esw, const u32 *out)
 {
+#ifdef HAVE_DEVL_PORT_REGISTER //forward port
+	struct devlink *devlink;
+#endif
 	bool host_pf_disabled;
 	u16 new_num_vfs;
 
@@ -3681,6 +3442,10 @@ esw_vfs_changed_event_handler(struct mlx5_eswitch *esw, const u32 *out)
 	if (new_num_vfs == esw->esw_funcs.num_vfs || host_pf_disabled)
 		return;
 
+#ifdef HAVE_DEVL_PORT_REGISTER //forward port
+	devlink = priv_to_devlink(esw->dev);
+	devl_lock(devlink);
+#endif
 	/* Number of VFs can only change from "0 to x" or "x to 0". */
 	if (esw->esw_funcs.num_vfs > 0) {
 		mlx5_eswitch_unload_vf_vports(esw, esw->esw_funcs.num_vfs);
@@ -3689,10 +3454,17 @@ esw_vfs_changed_event_handler(struct mlx5_eswitch *esw, const u32 *out)
 
 		err = mlx5_eswitch_load_vf_vports(esw, new_num_vfs,
 						  MLX5_VPORT_UC_ADDR_CHANGE);
-		if (err)
+		if (err) {
+#ifdef HAVE_DEVL_PORT_REGISTER //forward port
+			devl_unlock(devlink);
+#endif
 			return;
+		}
 	}
 	esw->esw_funcs.num_vfs = new_num_vfs;
+#ifdef HAVE_DEVL_PORT_REGISTER //forward port
+	devl_unlock(devlink);
+#endif
 }
 
 static void esw_functions_changed_event_handler(struct work_struct *work)
@@ -3768,12 +3540,10 @@ bool mlx5_esw_offloads_controller_valid(const struct mlx5_eswitch *esw, u32 cont
 
 int esw_offloads_enable(struct mlx5_eswitch *esw)
 {
-#if IS_ENABLED(CONFIG_MLX5_CLS_ACT)
 	struct mapping_ctx *reg_c0_obj_pool;
-	u64 mapping_id;
-#endif
 	struct mlx5_vport *vport;
 	unsigned long i;
+	u64 mapping_id;
 	int err;
 
 	mutex_init(&esw->offloads.termtbl_mutex);
@@ -3781,7 +3551,7 @@ int esw_offloads_enable(struct mlx5_eswitch *esw)
 
 	err = mlx5_esw_host_number_init(esw);
 	if (err)
-		goto err_vport_metadata;
+		goto err_metadata;
 
 	err = esw_offloads_metadata_init(esw);
 	if (err)
@@ -3791,19 +3561,18 @@ int esw_offloads_enable(struct mlx5_eswitch *esw)
 	if (err)
 		goto err_vport_metadata;
 
-#if IS_ENABLED(CONFIG_MLX5_CLS_ACT)
 	mapping_id = mlx5_query_nic_system_image_guid(esw->dev);
 
-	reg_c0_obj_pool = mapping_create_for_id(mapping_id + MAPPING_ID_CHAIN,
+	reg_c0_obj_pool = mapping_create_for_id(mapping_id, MAPPING_TYPE_CHAIN,
 						sizeof(struct mlx5_mapped_obj),
 						ESW_REG_C0_USER_DATA_METADATA_MASK,
 						true);
+
 	if (IS_ERR(reg_c0_obj_pool)) {
 		err = PTR_ERR(reg_c0_obj_pool);
 		goto err_pool;
 	}
 	esw->offloads.reg_c0_obj_pool = reg_c0_obj_pool;
-#endif
 
 	err = esw_offloads_steering_init(esw);
 	if (err)
@@ -3812,8 +3581,6 @@ int esw_offloads_enable(struct mlx5_eswitch *esw)
 	/* Representor will control the vport link state */
 	mlx5_esw_for_each_vf_vport(esw, i, vport, esw->esw_funcs.num_vfs)
 		vport->info.link_state = MLX5_VPORT_ADMIN_STATE_DOWN;
-
-	INIT_LIST_HEAD(&esw->offloads.int_vports);
 
 	/* Uplink vport rep must load first. */
 	err = esw_offloads_load_rep(esw, MLX5_VPORT_UPLINK);
@@ -3833,10 +3600,8 @@ err_vports:
 err_uplink:
 	esw_offloads_steering_cleanup(esw);
 err_steering_init:
-#if IS_ENABLED(CONFIG_MLX5_CLS_ACT)
 	mapping_destroy(reg_c0_obj_pool);
 err_pool:
-#endif
 	esw_set_passing_vport_metadata(esw, false);
 err_vport_metadata:
 	esw_offloads_metadata_uninit(esw);
@@ -3847,24 +3612,16 @@ err_metadata:
 }
 
 static int esw_offloads_stop(struct mlx5_eswitch *esw,
-			     struct netlink_ext_ack *extack,
-			     struct mlx5_lag *ldev)
+				 struct netlink_ext_ack *extack)
 {
-	int err, err1;
+	int err;
 
-	mlx5_eswitch_disable_locked(esw, false);
-	err = mlx5_eswitch_enable_locked(esw, MLX5_ESWITCH_LEGACY,
-					 MLX5_ESWITCH_IGNORE_NUM_VFS);
+	esw->mode = MLX5_ESWITCH_LEGACY;
+	err = mlx5_eswitch_enable_locked(esw, MLX5_ESWITCH_IGNORE_NUM_VFS);
 	if (err) {
 		NL_SET_ERR_MSG_MOD(extack, "Failed setting eswitch to legacy");
-		err1 = mlx5_eswitch_enable_locked(esw, MLX5_ESWITCH_OFFLOADS,
-						  MLX5_ESWITCH_IGNORE_NUM_VFS);
-		if (err1)
-			NL_SET_ERR_MSG_MOD(extack,
-					   "Failed setting eswitch back to offloads");
+		esw->fdb_table.flags &= ~MLX5_ESW_FDB_CREATED;
 	}
-
-	mlx5_lag_enable(esw->dev, ldev);
 	return err;
 }
 
@@ -3875,9 +3632,7 @@ void esw_offloads_disable(struct mlx5_eswitch *esw)
 	esw_offloads_unload_rep(esw, MLX5_VPORT_UPLINK);
 	esw_set_passing_vport_metadata(esw, false);
 	esw_offloads_steering_cleanup(esw);
-#if IS_ENABLED(CONFIG_MLX5_CLS_ACT)
 	mapping_destroy(esw->offloads.reg_c0_obj_pool);
-#endif
 	esw_offloads_metadata_uninit(esw);
 	mlx5_rdma_disable_roce(esw->dev);
 	mutex_destroy(&esw->offloads.termtbl_mutex);
@@ -3959,29 +3714,20 @@ static int esw_inline_mode_to_devlink(u8 mlx5_mode, u8 *mode)
 	return 0;
 }
 
-static int eswitch_devlink_esw_mode_check(const struct mlx5_eswitch *esw)
-{
-	/* devlink commands in NONE eswitch mode are currently supported only
-	 * on ECPF.
-	 */
-	return (esw->mode == MLX5_ESWITCH_NONE &&
-		!mlx5_core_is_ecpf_esw_manager(esw->dev)) ? -EOPNOTSUPP : 0;
-}
-
-int mlx5_devlink_eswitch_mode_set(struct devlink *devlink, u16 mode
 #ifdef HAVE_DEVLINK_ESWITCH_MODE_SET_EXTACK
-				 , struct netlink_ext_ack *extack
+int mlx5_devlink_eswitch_mode_set(struct devlink *devlink, u16 mode,
+				  struct netlink_ext_ack *extack)
+#else
+int mlx5_devlink_eswitch_mode_set(struct devlink *devlink, u16 mode)
 #endif
-				 )
 {
 #ifndef HAVE_DEVLINK_ESWITCH_MODE_SET_EXTACK
 	struct netlink_ext_ack *extack;
 #endif
 	u16 cur_mlx5_mode, mlx5_mode = 0;
 	struct mlx5_eswitch *esw;
-	struct mlx5_lag *ldev;
-	
 	int err = 0;
+
 #ifndef HAVE_DEVLINK_ESWITCH_MODE_SET_EXTACK
 	extack = NULL;
 #endif
@@ -3993,13 +3739,19 @@ int mlx5_devlink_eswitch_mode_set(struct devlink *devlink, u16 mode
 	if (esw_mode_from_devlink(mode, &mlx5_mode))
 		return -EINVAL;
 
-	mutex_lock(&esw->mode_lock);
+	mlx5_lag_disable_change(esw->dev);
+	err = mlx5_esw_try_lock(esw);
+	if (err < 0) {
+		NL_SET_ERR_MSG_MOD(extack, "Can't change mode, E-Switch is busy");
+		goto enable_lag;
+	}
+	cur_mlx5_mode = err;
+	err = 0;
 
-	cur_mlx5_mode = esw->mode;
 	if (cur_mlx5_mode == mlx5_mode)
 		goto unlock;
 
-	if (!atomic_dec_unless_positive(&esw->tc_refcnt)) {
+	if (atomic64_read(&esw->offloads.num_flows) > 0) {
 		NL_SET_ERR_MSG_MOD(extack,
 				   "Can't change mode when flows are configured");
 		err = -EOPNOTSUPP;
@@ -4013,20 +3765,30 @@ int mlx5_devlink_eswitch_mode_set(struct devlink *devlink, u16 mode
 		goto unlock;
 	}
 
-	ldev = mlx5_lag_disable(esw->dev);
+	mlx5_eswitch_disable_locked(esw);
+	if (mode == DEVLINK_ESWITCH_MODE_SWITCHDEV) {
+#ifdef HAVE_DEVLINK_TRAP_SUPPORT
+		if (mlx5_devlink_trap_get_num_active(esw->dev)) {
+			NL_SET_ERR_MSG_MOD(extack,
+					   "Can't change mode while devlink traps are active");
+			err = -EOPNOTSUPP;
+			goto unlock;
+		}
+#endif
+		err = esw_offloads_start(esw, extack);
+	} else if (mode == DEVLINK_ESWITCH_MODE_LEGACY) {
+		err = esw_offloads_stop(esw, extack);
+		mlx5_rescan_drivers(esw->dev);
+	} else {
+		err = -EINVAL;
+	}
 
-	if (mode == DEVLINK_ESWITCH_MODE_SWITCHDEV)
-		err = esw_offloads_start(esw, extack, ldev);
-	else if (mode == DEVLINK_ESWITCH_MODE_LEGACY)
-		err = esw_offloads_stop(esw, extack, ldev);
-
-	atomic_set(&esw->tc_refcnt, 0);
 	mlx5_esw_ipsec_release(esw);
-	mutex_unlock(&esw->mode_lock);
-	return err;
 
 unlock:
-	mutex_unlock(&esw->mode_lock);
+	mlx5_esw_unlock(esw);
+enable_lag:
+	mlx5_lag_enable_change(esw->dev);
 	return err;
 }
 
@@ -4039,12 +3801,11 @@ int mlx5_devlink_eswitch_mode_get(struct devlink *devlink, u16 *mode)
 	if (IS_ERR(esw))
 		return PTR_ERR(esw);
 
-	err = eswitch_devlink_esw_mode_check(esw);
-	if (err)
-		goto unlock;
+	if (!down_write_trylock(&esw->mode_lock))
+		return -EBUSY;
 
 	err = esw_mode_to_devlink(esw->mode, mode);
-unlock:
+	up_write(&esw->mode_lock);
 	return err;
 }
 
@@ -4100,17 +3861,16 @@ int mlx5_devlink_eswitch_inline_mode_set(struct devlink *devlink, u8 mode
 	if (IS_ERR(esw))
 		return PTR_ERR(esw);
 
-	mutex_lock(&esw->mode_lock);
-	err = eswitch_devlink_esw_mode_check(esw);
-	if (err)
-		goto out;
+	down_write(&esw->mode_lock);
 
 	switch (MLX5_CAP_ETH(dev, wqe_inline_mode)) {
 	case MLX5_CAP_INLINE_MODE_NOT_REQUIRED:
-		if (mode == DEVLINK_ESWITCH_INLINE_MODE_NONE)
+		if (mode == DEVLINK_ESWITCH_INLINE_MODE_NONE) {
+			err = 0;
 			goto out;
-		fallthrough;
+		}
 
+		fallthrough;
 	case MLX5_CAP_INLINE_MODE_L2:
 		NL_SET_ERR_MSG_MOD(extack, "Inline mode can't be set");
 		err = -EOPNOTSUPP;
@@ -4119,29 +3879,27 @@ int mlx5_devlink_eswitch_inline_mode_set(struct devlink *devlink, u8 mode
 		break;
 	}
 
-	err = esw_inline_mode_from_devlink(mode, &mlx5_mode);
-	if (err)
-		goto out;
-
-	if (!atomic_dec_unless_positive(&esw->tc_refcnt)) {
+	if (atomic64_read(&esw->offloads.num_flows) > 0) {
 		NL_SET_ERR_MSG_MOD(extack,
 				   "Can't set inline mode when flows are configured");
 		err = -EOPNOTSUPP;
 		goto out;
 	}
 
+	err = esw_inline_mode_from_devlink(mode, &mlx5_mode);
+	if (err)
+		goto out;
+
 	err = mlx5_esw_vports_inline_set(esw, mlx5_mode, extack);
 	if (err)
 		goto out;
 
 	esw->offloads.inline_mode = mlx5_mode;
-	atomic_set(&esw->tc_refcnt, 0);
-	mutex_unlock(&esw->mode_lock);
+	up_write(&esw->mode_lock);
 	return 0;
 
 out:
-	atomic_set(&esw->tc_refcnt, 0);
-	mutex_unlock(&esw->mode_lock);
+	up_write(&esw->mode_lock);
 	return err;
 }
 
@@ -4154,12 +3912,11 @@ int mlx5_devlink_eswitch_inline_mode_get(struct devlink *devlink, u8 *mode)
 	if (IS_ERR(esw))
 		return PTR_ERR(esw);
 
-	err = eswitch_devlink_esw_mode_check(esw);
-	if (err)
-		goto unlock;
+	if (!down_write_trylock(&esw->mode_lock))
+		return -EBUSY;
 
 	err = esw_inline_mode_to_devlink(esw->offloads.inline_mode, mode);
-unlock:
+	up_write(&esw->mode_lock);
 	return err;
 }
 
@@ -4179,19 +3936,16 @@ int mlx5_devlink_eswitch_encap_mode_set(struct devlink *devlink,
 #endif
 	struct mlx5_core_dev *dev = devlink_priv(devlink);
 	struct mlx5_eswitch *esw;
-	int err;
+	int err = 0;
+
 #ifndef HAVE_DEVLINK_ESWITCH_MODE_SET_EXTACK
 	extack = NULL;
 #endif
-
 	esw = mlx5_devlink_eswitch_get(devlink);
 	if (IS_ERR(esw))
 		return PTR_ERR(esw);
 
-	mutex_lock(&esw->mode_lock);
-	err = eswitch_devlink_esw_mode_check(esw);
-	if (err)
-		goto unlock;
+	down_write(&esw->mode_lock);
 
 	if (encap != DEVLINK_ESWITCH_ENCAP_MODE_NONE &&
 	    (!MLX5_CAP_ESW_FLOWTABLE_FDB(dev, reformat) ||
@@ -4213,7 +3967,7 @@ int mlx5_devlink_eswitch_encap_mode_set(struct devlink *devlink,
 	if (esw->offloads.encap == encap)
 		goto unlock;
 
-	if (!atomic_dec_unless_positive(&esw->tc_refcnt)) {
+	if (atomic64_read(&esw->offloads.num_flows) > 0) {
 		NL_SET_ERR_MSG_MOD(extack,
 				   "Can't set encapsulation when flows are configured");
 		err = -EOPNOTSUPP;
@@ -4233,9 +3987,8 @@ int mlx5_devlink_eswitch_encap_mode_set(struct devlink *devlink,
 		(void)esw_create_offloads_fdb_tables(esw);
 	}
 
-	atomic_set(&esw->tc_refcnt, 0);
 unlock:
-	mutex_unlock(&esw->mode_lock);
+	up_write(&esw->mode_lock);
 	return err;
 }
 
@@ -4247,19 +4000,16 @@ int mlx5_devlink_eswitch_encap_mode_get(struct devlink *devlink,
 #endif
 {
 	struct mlx5_eswitch *esw;
-	int err;
 
 	esw = mlx5_devlink_eswitch_get(devlink);
 	if (IS_ERR(esw))
 		return PTR_ERR(esw);
 
-
-	err = eswitch_devlink_esw_mode_check(esw);
-	if (err)
-		goto unlock;
+	if (!down_write_trylock(&esw->mode_lock))
+		return -EBUSY;
 
 	*encap = esw->offloads.encap;
-unlock:
+	up_write(&esw->mode_lock);
 	return 0;
 }
 
@@ -4303,10 +4053,12 @@ int mlx5_devlink_eswitch_ipsec_mode_set(struct devlink *devlink,
 	if (IS_ERR(esw))
 		return PTR_ERR(esw);
 
-	mutex_lock(&esw->mode_lock);
-	err = eswitch_devlink_esw_mode_check(esw);
-	if (err)
-		goto unlock;
+	err = mlx5_esw_try_lock(esw);
+	if (err < 0) {
+		NL_SET_ERR_MSG_MOD(extack,
+				   "Can't set ipsec mode, E-Switch is busy");
+		return err;
+	}
 
 	if (!mlx5_is_ipsec_device(dev)) {
 		err = -EOPNOTSUPP;
@@ -4328,17 +4080,9 @@ int mlx5_devlink_eswitch_ipsec_mode_set(struct devlink *devlink,
 	if (esw->offloads.ipsec == ipsec)
 		goto unlock;
 
-	if (!atomic_dec_unless_positive(&esw->tc_refcnt)) {
-		NL_SET_ERR_MSG_MOD(extack,
-				   "Can't set ipsec mode when flows are configured");
-		err = -EOPNOTSUPP;
-		goto unlock;
-	}
-
 	esw->offloads.ipsec = ipsec;
-	atomic_set(&esw->tc_refcnt, 0);
 unlock:
-	mutex_unlock(&esw->mode_lock);
+	mlx5_esw_unlock(esw);
 	return err;
 }
 
@@ -4347,20 +4091,14 @@ int mlx5_devlink_eswitch_ipsec_mode_get(struct devlink *devlink,
 {
 	struct mlx5_core_dev *dev = devlink_priv(devlink);
 	struct mlx5_eswitch *esw = dev->priv.eswitch;
-	int err;
 
 	esw = mlx5_devlink_eswitch_get(devlink);
 	if (IS_ERR(esw))
 		return PTR_ERR(esw);
 
-	mutex_lock(&esw->mode_lock);
-	err = eswitch_devlink_esw_mode_check(esw);
-	if (err)
-		goto unlock;
-
+	down_write(&esw->mode_lock);
 	*ipsec = esw->offloads.ipsec;
-unlock:
-	mutex_unlock(&esw->mode_lock);
+	up_write(&esw->mode_lock);
 	return 0;
 }
 
@@ -4369,7 +4107,7 @@ int mlx5_devlink_eswitch_steering_mode_set(struct devlink *devlink,
 {
 	struct mlx5_core_dev *dev = devlink_priv(devlink);
 
-	if (is_mdev_switchdev_mode(dev)) {
+	if (mlx5_eswitch_mode(dev) == MLX5_ESWITCH_OFFLOADS) {
 		esw_warn(dev, "Cannot switch to DMFS/SMFS while switchdev enabled\n");
 		return -EOPNOTSUPP;
 	}
@@ -4379,10 +4117,9 @@ int mlx5_devlink_eswitch_steering_mode_set(struct devlink *devlink,
 	} else if (mode == DEVLINK_ESWITCH_STEERING_MODE_SMFS) {
 		if (!mlx5_fs_dr_is_supported(dev)) {
 			esw_warn(dev,
-				 "Software managed steering is not supported by current device\n");
+					"Software managed steering is not supported by current device\n");
 			return -EOPNOTSUPP;
 		}
-
 		dev->priv.steering->mode = MLX5_FLOW_STEERING_MODE_SMFS;
 	} else {
 		return -EINVAL;
@@ -4396,6 +4133,79 @@ int mlx5_devlink_eswitch_steering_mode_get(struct devlink *devlink,
 {
 	struct mlx5_core_dev *dev = devlink_priv(devlink);
 	*mode = dev->priv.steering->mode;
+	return 0;
+}
+
+int
+mlx5_devlink_eswitch_lag_port_select_mode_set(struct devlink *devlink,
+					      enum devlink_eswitch_lag_port_select_mode mode)
+{
+	struct mlx5_core_dev *dev = devlink_priv(devlink);
+	u8 eswitch_mode = mlx5_eswitch_mode(dev);
+
+	if (!mlx5_lag_is_supported(dev))
+		return -EOPNOTSUPP;
+
+	if (mode == DEVLINK_ESWITCH_LAG_PORT_SELECT_MODE_HASH &&
+	    !MLX5_CAP_PORT_SELECTION(dev, port_select_flow_table)) {
+		mlx5_core_err(dev,
+			      "hash based LAG is not supported by current device");
+		return -EOPNOTSUPP;
+	}
+
+	if (eswitch_mode == MLX5_ESWITCH_OFFLOADS) {
+		mlx5_core_err(dev,
+			      "Configure lag port selection mode is not supported when eswitch offloads enabled.");
+		return -EOPNOTSUPP;
+	}
+
+	switch (mode) {
+	case DEVLINK_ESWITCH_LAG_PORT_SELECT_MODE_HASH:
+		mlx5_lag_set_user_mode(dev, MLX5_LAG_USER_PREF_MODE_HASH);
+		break;
+	case DEVLINK_ESWITCH_LAG_PORT_SELECT_MODE_QUEUE_AFFINITY:
+		mlx5_lag_set_user_mode(dev, MLX5_LAG_USER_PREF_MODE_QUEUE_AFFINITY);
+		break;
+	case DEVLINK_ESWITCH_LAG_PORT_SELECT_MODE_MULTIPORT_ESW:
+		if (!MLX5_CAP_GEN(dev, create_lag_when_not_master_up)) {
+			mlx5_core_err(dev, "multiport eswitch is supported if LAG_RESOURCE_ALLOCATION is set");
+			return -EOPNOTSUPP;
+		}
+		mlx5_lag_set_user_mode(dev, MLX5_LAG_USER_PREF_MODE_MULTI_PORT_ESW);
+		break;
+	default:
+		return -EINVAL;
+	}
+
+	return 0;
+}
+
+int
+mlx5_devlink_eswitch_lag_port_select_mode_get(struct devlink *devlink,
+					      enum devlink_eswitch_lag_port_select_mode *mode)
+{
+	struct mlx5_core_dev *dev = devlink_priv(devlink);
+	enum mlx5_lag_user_pref md;
+
+	if (!mlx5_lag_is_supported(dev))
+		return -EOPNOTSUPP;
+
+	md = mlx5_lag_get_user_mode(dev);
+
+	switch (md) {
+	case MLX5_LAG_USER_PREF_MODE_HASH:
+		*mode = DEVLINK_ESWITCH_LAG_PORT_SELECT_MODE_HASH;
+		break;
+	case MLX5_LAG_USER_PREF_MODE_QUEUE_AFFINITY:
+		*mode = DEVLINK_ESWITCH_LAG_PORT_SELECT_MODE_QUEUE_AFFINITY;
+		break;
+	case MLX5_LAG_USER_PREF_MODE_MULTI_PORT_ESW:
+		*mode = DEVLINK_ESWITCH_LAG_PORT_SELECT_MODE_MULTIPORT_ESW;
+		break;
+	default:
+		return -EINVAL;
+	}
+
 	return 0;
 }
 
@@ -4534,6 +4344,137 @@ u32 mlx5_eswitch_get_vport_metadata_for_match(struct mlx5_eswitch *esw,
 }
 EXPORT_SYMBOL(mlx5_eswitch_get_vport_metadata_for_match);
 
+int mlx5_esw_offloads_sf_vport_enable(struct mlx5_eswitch *esw, struct devlink_port *dl_port,
+				      u16 vport_num, u32 controller, u32 sfnum)
+{
+	int err;
+
+	err = mlx5_esw_vport_enable(esw, vport_num, MLX5_VPORT_UC_ADDR_CHANGE);
+	if (err)
+		return err;
+
+	err = mlx5_esw_devlink_sf_port_register(esw, dl_port, vport_num, controller, sfnum);
+	if (err)
+		goto devlink_err;
+
+	mlx5_esw_vport_debugfs_create(esw, vport_num, true, sfnum);
+	err = mlx5_esw_offloads_rep_load(esw, vport_num);
+	if (err)
+		goto rep_err;
+	return 0;
+
+rep_err:
+	mlx5_esw_vport_debugfs_destroy(esw, vport_num);
+	mlx5_esw_devlink_sf_port_unregister(esw, vport_num);
+devlink_err:
+	mlx5_esw_vport_disable(esw, vport_num);
+	return err;
+}
+
+void mlx5_esw_offloads_sf_vport_disable(struct mlx5_eswitch *esw, u16 vport_num)
+{
+	mlx5_esw_offloads_rep_unload(esw, vport_num);
+	mlx5_esw_vport_debugfs_destroy(esw, vport_num);
+	mlx5_esw_devlink_sf_port_unregister(esw, vport_num);
+	mlx5_esw_vport_disable(esw, vport_num);
+}
+
+int mlx5_esw_query_vport_vhca_id(struct mlx5_eswitch *esw, u16 vport_num, u16 *vhca_id)
+{
+	int query_out_sz = MLX5_ST_SZ_BYTES(query_hca_cap_out);
+	void *query_ctx;
+	void *hca_caps;
+	int err;
+
+	*vhca_id = 0;
+	if (mlx5_esw_is_manager_vport(esw, vport_num) ||
+	    !MLX5_CAP_GEN(esw->dev, vhca_resource_manager))
+		return -EPERM;
+
+	query_ctx = kzalloc(query_out_sz, GFP_KERNEL);
+	if (!query_ctx)
+		return -ENOMEM;
+
+	err = mlx5_vport_get_other_func_cap(esw->dev, vport_num, query_ctx);
+	if (err)
+		goto out_free;
+
+	hca_caps = MLX5_ADDR_OF(query_hca_cap_out, query_ctx, capability);
+	*vhca_id = MLX5_GET(cmd_hca_cap, hca_caps, vhca_id);
+
+out_free:
+	kfree(query_ctx);
+	return err;
+}
+
+struct mlx5_vhca_map_entry {
+	u16 vhca_id;
+	u16 vport_num;
+};
+
+int mlx5_esw_vport_vhca_id_set(struct mlx5_eswitch *esw, u16 vport_num)
+{
+	struct mlx5_vhca_map_entry *old_entry, *new_entry;
+	u16 vhca_id;
+	int err;
+
+	err = mlx5_esw_query_vport_vhca_id(esw, vport_num, &vhca_id);
+	if (err) {
+		esw_warn(esw->dev, "Getting vhca_id for vport failed (vport=%u,err=%d)\n",
+			 vport_num, err);
+		return err;
+	}
+
+	new_entry = kmalloc(sizeof(*new_entry), GFP_KERNEL);
+	if (!new_entry)
+		return -ENOMEM;
+
+	new_entry->vport_num = vport_num;
+	new_entry->vhca_id = vhca_id;
+	old_entry = xa_store(&esw->offloads.vhca_map, vhca_id, new_entry, GFP_KERNEL);
+	if (xa_is_err(old_entry)) {
+		kfree(new_entry);
+		return xa_err(old_entry);
+	}
+	kfree(old_entry);
+	return 0;
+}
+
+void mlx5_esw_vport_vhca_id_clear(struct mlx5_eswitch *esw, u16 vport_num)
+{
+	XA_STATE(xas, &esw->offloads.vhca_map, 0);
+	struct mlx5_vhca_map_entry *entry;
+	u16 vhca_id;
+	int err;
+
+	err = mlx5_esw_query_vport_vhca_id(esw, vport_num, &vhca_id);
+	if (err) {
+		esw_debug(esw->dev, "Getting vhca_id for vport failed (vport=%hu,err=%d)\n",
+			  vport_num, err);
+
+		xas_for_each(&xas, entry, USHRT_MAX) {
+			if (entry->vport_num == vport_num)
+				vhca_id = entry->vhca_id;
+		}
+	}
+
+	entry = xa_erase(&esw->offloads.vhca_map, vhca_id);
+	kfree(entry);
+}
+
+int mlx5_eswitch_vhca_id_to_vport(struct mlx5_eswitch *esw, u16 vhca_id, u16 *vport_num)
+{
+	struct mlx5_vhca_map_entry *entry;
+
+	entry = xa_load(&esw->offloads.vhca_map, vhca_id);
+
+	if (!entry)
+		return -ENOENT;
+
+	*vport_num = entry->vport_num;
+	return 0;
+}
+
 u32 mlx5_eswitch_get_vport_metadata_for_set(struct mlx5_eswitch *esw,
 					    u16 vport_num)
 {
@@ -4546,48 +4487,79 @@ u32 mlx5_eswitch_get_vport_metadata_for_set(struct mlx5_eswitch *esw,
 }
 EXPORT_SYMBOL(mlx5_eswitch_get_vport_metadata_for_set);
 
-struct mlx5_core_dev *mlx5_eswitch_get_core_dev(struct mlx5_eswitch *esw)
+static bool
+is_port_function_supported(struct mlx5_eswitch *esw, u16 vport_num)
 {
-       return esw->dev;
+	return vport_num == MLX5_VPORT_PF ||
+	       mlx5_eswitch_is_vf_vport(esw, vport_num) ||
+	       mlx5_esw_is_sf_vport(esw, vport_num);
 }
-EXPORT_SYMBOL(mlx5_eswitch_get_core_dev);
 
-int mlx5_esw_offloads_sf_vport_enable(struct mlx5_eswitch *esw, struct devlink_port *dl_port,
-				      u16 vport_num, u32 controller, u32 sfnum)
+#ifdef HAVE_PORT_FUNCTION_HW_ADDR_GET_GET_4_PARAM
+int mlx5_devlink_port_function_hw_addr_get(
+#else
+int mlx5_devlink_port_function_hw_addr_get(struct devlink *devlink,
+#endif
+ 					   struct devlink_port *port,
+ 					   u8 *hw_addr, int *hw_addr_len,
+ 					   struct netlink_ext_ack *extack)
 {
-	int err;
+	struct mlx5_eswitch *esw;
+	struct mlx5_vport *vport;
+	u16 vport_num;
 
-	err = mlx5_eswitch_enable_vport(esw, vport_num, MLX5_VPORT_UC_ADDR_CHANGE);
-	if (err)
-		return err;
+#ifdef HAVE_PORT_FUNCTION_HW_ADDR_GET_GET_4_PARAM
+	esw = mlx5_devlink_eswitch_get(port->devlink);
+#else
+	esw = mlx5_devlink_eswitch_get(devlink);
+#endif
+	if (IS_ERR(esw))
+		return PTR_ERR(esw);
 
-	err = mlx5_flow_vport_enable(esw->dev, vport_num);
-	if (err) {
-		esw_warn(esw->dev, "Failed to enable SF flow vport 0x%x", vport_num);
-		goto vport_err;
+	vport_num = mlx5_esw_devlink_port_index_to_vport_num(port->index);
+	if (!is_port_function_supported(esw, vport_num))
+		return -EOPNOTSUPP;
+
+	vport = mlx5_eswitch_get_vport(esw, vport_num);
+	if (IS_ERR(vport)) {
+		NL_SET_ERR_MSG_MOD(extack, "Invalid port");
+		return PTR_ERR(vport);
 	}
 
-	err = mlx5_esw_devlink_sf_port_register(esw, dl_port, vport_num, controller, sfnum);
-	if (err)
-		goto devlink_err;
-
-	err = mlx5_esw_offloads_rep_load(esw, vport_num);
-	if (err)
-		goto rep_err;
+	mutex_lock(&esw->state_lock);
+	ether_addr_copy(hw_addr, vport->info.mac);
+	*hw_addr_len = ETH_ALEN;
+	mutex_unlock(&esw->state_lock);
 	return 0;
-
-rep_err:
-	mlx5_esw_devlink_sf_port_unregister(esw, vport_num);
-devlink_err:
-	mlx5_flow_vport_disable(esw->dev, vport_num);
-vport_err:
-	mlx5_eswitch_disable_vport(esw, vport_num);
-	return err;
 }
 
-void mlx5_esw_offloads_sf_vport_disable(struct mlx5_eswitch *esw, u16 vport_num)
+#ifdef HAVE_PORT_FUNCTION_HW_ADDR_GET_GET_4_PARAM
+int mlx5_devlink_port_function_hw_addr_set(
+#else
+int mlx5_devlink_port_function_hw_addr_set(struct devlink *devlink,
+#endif
+ 					   struct devlink_port *port,
+ 					   const u8 *hw_addr, int hw_addr_len,
+ 					   struct netlink_ext_ack *extack)
 {
-	mlx5_esw_offloads_rep_unload(esw, vport_num);
-	mlx5_esw_devlink_sf_port_unregister(esw, vport_num);
-	mlx5_eswitch_disable_vport(esw, vport_num);
+	struct mlx5_eswitch *esw;
+	u16 vport_num;
+
+#ifdef HAVE_PORT_FUNCTION_HW_ADDR_GET_GET_4_PARAM
+	esw = mlx5_devlink_eswitch_get(port->devlink);
+#else
+	esw = mlx5_devlink_eswitch_get(devlink);
+#endif
+	if (IS_ERR(esw)) {
+		NL_SET_ERR_MSG_MOD(extack, "Eswitch doesn't support set hw_addr");
+		return PTR_ERR(esw);
+	}
+
+	vport_num = mlx5_esw_devlink_port_index_to_vport_num(port->index);
+	if (!is_port_function_supported(esw, vport_num)) {
+		NL_SET_ERR_MSG_MOD(extack, "Port doesn't support set hw_addr");
+		return -EINVAL;
+	}
+
+	return mlx5_eswitch_set_vport_mac(esw, vport_num, hw_addr);
 }

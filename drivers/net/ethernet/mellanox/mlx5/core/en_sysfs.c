@@ -34,9 +34,10 @@
 #include <linux/netdevice.h>
 #include <linux/dcbnl.h>
 #include "en.h"
-#include "en_ecn.h"
+#include "en/port.h"
 #include "en_tc.h"
 #include "eswitch.h"
+#include "en_ecn.h"
 #ifdef CONFIG_MLX5_CORE_EN_DCB
 #include "en/port_buffer.h"
 #endif
@@ -45,15 +46,6 @@
 #define MLX5E_GBPS_TO_KBPS 1000000
 #define MLX5E_100MBPS_TO_KBPS 100000
 #define set_kobj_mode(mdev) mlx5_core_is_pf(mdev) ? S_IWUSR | S_IRUGO : S_IRUGO
-
-#ifdef CONFIG_MLX5_EN_SPECIAL_SQ
-struct netdev_queue_attribute {
-        struct attribute attr;
-        ssize_t (*show)(struct netdev_queue *queue, char *buf);
-        ssize_t (*store)(struct netdev_queue *queue,
-                         const char *buf, size_t len);
-};
-#endif
 
 static ssize_t mlx5e_show_tc_num(struct device *device,
 				 struct device_attribute *attr,
@@ -74,7 +66,11 @@ static ssize_t mlx5e_store_tc_num(struct device *device,
 	struct mlx5e_priv *priv = netdev_priv(to_net_dev(device));
 	struct net_device *netdev = priv->netdev;
 #if defined(HAVE_NDO_SETUP_TC_TAKES_TC_SETUP_TYPE) || defined(HAVE_NDO_SETUP_TC_RH_EXTENDED)
+#ifdef HAVE_TC_MQPRIO_QOPT_OFFLOAD
+	struct tc_mqprio_qopt_offload mqprio = {{ 0 }};
+#else
 	struct tc_mqprio_qopt mqprio = { 0 };
+#endif
 #endif
 	int tc_num;
 	int err = 0;
@@ -89,9 +85,13 @@ static ssize_t mlx5e_store_tc_num(struct device *device,
 
 	rtnl_lock();
 #if defined(HAVE_NDO_SETUP_TC_TAKES_TC_SETUP_TYPE) || defined(HAVE_NDO_SETUP_TC_RH_EXTENDED)
-       netdev_set_num_tc(netdev, tc_num);
-       mqprio.num_tc = tc_num;
-       mlx5e_setup_tc_mqprio(priv, &mqprio);
+	netdev_set_num_tc(netdev, tc_num);
+#ifdef HAVE_TC_MQPRIO_QOPT_OFFLOAD
+	mqprio.qopt.num_tc = tc_num;
+#else
+	mqprio.num_tc = tc_num;
+#endif
+	mlx5e_setup_tc_mqprio(priv, &mqprio);
 #else
 	mlx5e_setup_tc(netdev, tc_num);
 #endif
@@ -219,7 +219,7 @@ static ssize_t mlx5e_show_lro_timeout(struct device *device,
 
 	rtnl_lock();
 	len += sprintf(buf + len, "Actual timeout: %d\n",
-		       priv->channels.params.lro_timeout);
+		       priv->channels.params.packet_merge.timeout);
 
 	len += sprintf(buf + len, "Supported timeout:");
 
@@ -259,13 +259,13 @@ static ssize_t mlx5e_store_lro_timeout(struct device *device,
 
 	mutex_lock(&priv->state_lock);
 
-	if (priv->channels.params.lro_timeout == lro_timeout) {
+	if (priv->channels.params.packet_merge.timeout == lro_timeout) {
 		err = 0;
 		goto unlock;
 	}
 
-	priv->channels.params.lro_timeout = lro_timeout;
-	err = mlx5e_modify_tirs_lro(priv);
+	priv->channels.params.packet_merge.timeout = lro_timeout;
+	err = mlx5e_modify_tirs_packet_merge(priv);
 
 unlock:
 	mutex_unlock(&priv->state_lock);
@@ -299,20 +299,25 @@ static ssize_t mlx5e_show_hfunc(struct device *device,
 				char *buf)
 {
 	struct mlx5e_priv *priv = netdev_priv(to_net_dev(device));
-	struct mlx5e_rss_params *rss = &priv->rss_params;
-	int len = 0;
+	u8 hfunc;
+	int err, len = 0;
 
 	rtnl_lock();
+	mutex_lock(&priv->state_lock);
+	err = mlx5e_rx_res_rss_get_rxfh(priv->rx_res, 0, NULL, NULL, &hfunc);
+	mutex_unlock(&priv->state_lock);
+	if (err)
+		goto out;
 
 	len += sprintf(buf + len, "Operational hfunc: %s\n",
-		       rss->hfunc == MLX5E_HFUNC_XOR ?
+		       hfunc == MLX5E_HFUNC_XOR ?
 		       "xor" : "toeplitz");
-
 	len += sprintf(buf + len, "Supported hfuncs: xor toeplitz\n");
 
+out:
 	rtnl_unlock();
 
-	return len;
+	return err ? err : len;
 }
 
 static ssize_t mlx5e_store_hfunc(struct device *device,
@@ -320,8 +325,6 @@ static ssize_t mlx5e_store_hfunc(struct device *device,
 				 const char *buf, size_t count)
 {
 	struct mlx5e_priv *priv = netdev_priv(to_net_dev(device));
-	struct mlx5e_rss_params *rss = &priv->rss_params;
-	u32 in[MLX5_ST_SZ_DW(modify_tir_in)] = {0};
 	struct net_device *netdev = priv->netdev;
 	char hfunc[ETH_GSTRING_LEN];
 	u8 ethtool_hfunc;
@@ -341,16 +344,13 @@ static ssize_t mlx5e_store_hfunc(struct device *device,
 
 	rtnl_lock();
 	mutex_lock(&priv->state_lock);
-
-	if (rss->hfunc == ethtool_hfunc)
-		goto unlock;
-
-	rss->hfunc = ethtool_hfunc;
-	mlx5e_sysfs_modify_tirs_hash(priv, in);
-
-unlock:
+	err = mlx5e_rx_res_rss_set_rxfh(priv->rx_res, 0, NULL, NULL,
+					&ethtool_hfunc);
 	mutex_unlock(&priv->state_lock);
 	rtnl_unlock();
+
+	if (err)
+		return err;
 
 	return count;
 
@@ -366,17 +366,14 @@ static ssize_t mlx5e_show_link_down_reason(struct device *device,
 					    struct device_attribute *attr,
 					    char *buf)
 {
-	u8 status_message[MLX5_FLD_SZ_BYTES(pddr_troubleshooting_page,
+	char status_message[MLX5_FLD_SZ_BYTES(pddr_troubleshooting_page,
 					    status_message)];
 	struct mlx5e_priv *priv = netdev_priv(to_net_dev(device));
-	u16 monitor_opcode;
+	u16 monitor_opcode = 0;
 	int len = 0;
-	int err;
 
-	err = mlx5_query_pddr_troubleshooting_info(priv->mdev, &monitor_opcode,
-						   status_message);
-	if (err)
-		return err;
+	if (mlx5_query_port_status(priv->mdev, NULL, &monitor_opcode, status_message))
+		return -ENODATA;
 
 	len += sprintf(buf + len, "monitor_opcode: %#x\n", monitor_opcode);
 	len += sprintf(buf + len, "status_message: %s\n", status_message);
@@ -708,11 +705,18 @@ static ssize_t mlx5e_show_vf_roce(struct device *device,
 	struct mlx5_eswitch *esw = mdev->priv.eswitch;
 	struct mlx5_vport *vport;
 	int len = 0;
+	int num_vfs;
 	bool mode;
 	int err = 0;
 	unsigned long i;
 
-	mlx5_esw_for_each_vf_vport(esw, i, vport, esw->esw_funcs.num_vfs) {
+	/* This is a workaround for RM 2769801 */
+	if (mlx5_core_is_ecpf_esw_manager(esw->dev))
+		num_vfs = esw->esw_funcs.num_vfs;
+	else
+		num_vfs = pci_num_vf(mdev->pdev);
+
+	mlx5_esw_for_each_vf_vport(esw, i, vport, num_vfs) {
 		err = mlx5_eswitch_vport_get_other_hca_cap_roce(esw, vport, &mode);
 		if (err)
 			break;
@@ -1260,10 +1264,17 @@ static struct attribute *prio_hp_attrs[] = {
 	&prio_hp_attr_rate.attr,
 	NULL
 };
+#ifdef HAVE_KOBJ_TYPE_DEFAULT_GROUPS
+ATTRIBUTE_GROUPS(prio_hp);
+#endif
 
 static struct kobj_type prio_hp_sysfs = {
 	.sysfs_ops     = &prio_hp_ops,
+#ifdef HAVE_KOBJ_TYPE_DEFAULT_GROUPS
+	.default_groups = prio_hp_groups
+#else
 	.default_attrs = prio_hp_attrs
+#endif
 };
 
 int create_prio_hp_sysfs(struct mlx5e_priv *priv, int prio)
@@ -1347,6 +1358,82 @@ static ssize_t prio_hp_num_show(struct device *device, struct device_attribute *
 	return result;
 }
 
+static ssize_t hp_oob_cnt_mode_store(struct device *device, struct device_attribute *attr,
+				     const char *buf, size_t count)
+{
+	struct mlx5e_priv *priv = netdev_priv(to_net_dev(device));
+	struct mlx5e_tc_table *tc = &priv->fs.tc;
+	struct net_device *peer_dev;
+	char ifname[IFNAMSIZ];
+	char mode[5];
+	int err;
+
+	err = sscanf(buf, "%s %15s", mode, ifname);
+	if (err != 2)
+		return -EINVAL;
+
+	if (strcmp(mode, "on") && strcmp(mode, "off"))
+		return -EINVAL;
+
+	rtnl_lock();
+	mutex_lock(&priv->state_lock);
+
+	peer_dev = __dev_get_by_name(dev_net(priv->netdev), ifname);
+	if (!peer_dev)
+		return -EINVAL;
+
+	if (!strcmp(mode, "on") && !tc->hp_oob) {
+		err = mlx5e_hairpin_oob_cnt_enable(priv, peer_dev);
+		if (err)
+			goto err_config;
+	} else if (!strcmp(mode, "off") && tc->hp_oob) {
+		err = mlx5e_hairpin_oob_cnt_disable(priv);
+		if (err)
+			goto err_config;
+	} else {
+		err = -EINVAL;
+		goto err_config;
+	}
+
+	mutex_unlock(&priv->state_lock);
+	rtnl_unlock();
+
+	return count;
+
+err_config:
+	mutex_unlock(&priv->state_lock);
+	rtnl_unlock();
+	return err;
+}
+
+static ssize_t hp_oob_cnt_mode_show(struct device *device, struct device_attribute *attr,
+				    char *buf)
+{
+	struct mlx5e_priv *priv = netdev_priv(to_net_dev(device));
+	struct mlx5e_tc_table *tc = &priv->fs.tc;
+	ssize_t result;
+
+	mutex_lock(&priv->state_lock);
+	result = sprintf(buf, "%s\n", tc->hp_oob ? "on" : "off");
+	mutex_unlock(&priv->state_lock);
+
+	return result;
+}
+
+static ssize_t hp_oob_cnt_show(struct device *device, struct device_attribute *attr,
+			       char *buf)
+{
+	struct mlx5e_priv *priv = netdev_priv(to_net_dev(device));
+	ssize_t result;
+	u64 oob_cnt;
+
+	mutex_lock(&priv->state_lock);
+	mlx5e_hairpin_oob_cnt_get(priv, &oob_cnt);
+	result = sprintf(buf, "%llu\n", oob_cnt);
+	mutex_unlock(&priv->state_lock);
+
+	return result;
+}
 
 /* Limiting max packet pacing burst size configuration using
  * a typical 1514 Byte MTU size.
@@ -1402,10 +1489,15 @@ static DEVICE_ATTR(num_prio_hp, S_IRUGO | S_IWUSR,
 		   prio_hp_num_show, prio_hp_num_store);
 static DEVICE_ATTR(hp_pp_burst_size, S_IRUGO | S_IWUSR,
 		   pp_burst_size_show, pp_burst_size_store);
+static DEVICE_ATTR(hp_oob_cnt_mode, S_IRUGO | S_IWUSR,
+		   hp_oob_cnt_mode_show, hp_oob_cnt_mode_store);
+static DEVICE_ATTR_RO(hp_oob_cnt);
 
 static struct device_attribute *mlx5_class_attributes[] = {
 	&dev_attr_num_prio_hp,
 	&dev_attr_hp_pp_burst_size,
+	&dev_attr_hp_oob_cnt_mode,
+	&dev_attr_hp_oob_cnt,
 };
 
 int hp_sysfs_init(struct mlx5e_priv *priv)
@@ -1477,12 +1569,10 @@ int mlx5e_sysfs_create(struct net_device *dev)
 		goto remove_qos_group;
 
 	err = sysfs_create_group(&dev->dev.kobj, &debug_group);
-
 	if (err)
 		goto remove_qos_group;
 
 	err = sysfs_create_group(&dev->dev.kobj, &phy_stat_group);
-
 	if (err)
 		goto remove_debug_group;
 
@@ -1550,159 +1640,3 @@ void mlx5e_sysfs_remove(struct net_device *dev)
 	kobject_put(res->compat.ecn_root_kobj);
 	res->compat.ecn_root_kobj = NULL;
 }
-
-#if defined(CONFIG_MLX5_EN_SPECIAL_SQ) && (defined(HAVE_NDO_SET_TX_MAXRATE) || defined(HAVE_NDO_SET_TX_MAXRATE_EXTENDED))
-enum {
-	ATTR_DST_IP,
-	ATTR_DST_PORT,
-};
-
-static ssize_t mlx5e_flow_param_show(struct netdev_queue *queue,
-				     char *buf, int type)
-{
-	struct net_device *netdev = queue->dev;
-	struct mlx5e_priv *priv = netdev_priv(netdev);
-	struct mlx5e_txqsq *sq = priv->txq2sq[queue - netdev->_tx];
-	int len;
-
-	switch (type) {
-	case ATTR_DST_IP:
-		len = sprintf(buf, "0x%8x\n", ntohl(sq->flow_map.dst_ip));
-		break;
-	case ATTR_DST_PORT:
-		len = sprintf(buf, "%d\n", ntohs(sq->flow_map.dst_port));
-		break;
-	default:
-		return -EINVAL;
-	}
-
-	return len;
-}
-
-static ssize_t mlx5e_flow_param_store(struct netdev_queue *queue,
-				      const char *buf, size_t len, int type)
-{
-	struct net_device *netdev = queue->dev;
-	struct mlx5e_priv *priv = netdev_priv(netdev);
-	unsigned int queue_index = queue - netdev->_tx;
-	struct mlx5e_txqsq *sq = priv->txq2sq[queue_index];
-	int err = 0;
-	u32 key;
-
-	switch (type) {
-	case ATTR_DST_IP:
-		err  = kstrtou32(buf, 16, &sq->flow_map.dst_ip);
-		if (err < 0)
-			return err;
-		sq->flow_map.dst_ip = htonl(sq->flow_map.dst_ip);
-		break;
-	case ATTR_DST_PORT:
-		err  = kstrtou16(buf, 0, &sq->flow_map.dst_port);
-		if (err < 0)
-			return err;
-		sq->flow_map.dst_port = htons(sq->flow_map.dst_port);
-		break;
-	default:
-		return -EINVAL;
-	}
-
-	/* Each queue can only apear once in the hash table */
-	hash_del_rcu(&sq->flow_map.hlist);
-	sq->flow_map.queue_index = queue_index;
-
-	if (sq->flow_map.dst_ip != 0 || sq->flow_map.dst_port != 0) {
-		/* hash and add to hash table */
-		key = sq->flow_map.dst_ip ^ sq->flow_map.dst_port;
-		hash_add_rcu(priv->flow_map_hash, &sq->flow_map.hlist, key);
-	}
-
-	return len;
-}
-
-static ssize_t mlx5e_dst_port_store(struct netdev_queue *queue,
-				    const char *buf, size_t len)
-{
-	return mlx5e_flow_param_store(queue, buf, len, ATTR_DST_PORT);
-}
-
-static ssize_t mlx5e_dst_port_show(struct netdev_queue *queue,
-				   char *buf)
-{
-	return mlx5e_flow_param_show(queue, buf, ATTR_DST_PORT);
-}
-
-static ssize_t mlx5e_dst_ip_store(struct netdev_queue *queue,
-				  const char *buf, size_t len)
-{
-	return mlx5e_flow_param_store(queue, buf, len, ATTR_DST_IP);
-}
-
-static ssize_t mlx5e_dst_ip_show(struct netdev_queue *queue,
-				 char *buf)
-{
-	return mlx5e_flow_param_show(queue, buf, ATTR_DST_IP);
-}
-
-static struct netdev_queue_attribute dst_port = {
-	.attr  = {.name = "dst_port",
-		  .mode = (S_IWUSR | S_IRUGO) },
-	.show  = mlx5e_dst_port_show,
-	.store = mlx5e_dst_port_store,
-};
-
-static struct netdev_queue_attribute dst_ip = {
-	.attr  = {.name = "dst_ip",
-		  .mode = (S_IWUSR | S_IRUGO) },
-	.show  = mlx5e_dst_ip_show,
-	.store = mlx5e_dst_ip_store,
-};
-
-static struct attribute *mlx5e_txmap_attrs[] = {
-	&dst_port.attr,
-	&dst_ip.attr,
-	NULL
-};
-
-static struct attribute_group mlx5e_txmap_attr = {
-	.name = "flow_map",
-	.attrs = mlx5e_txmap_attrs
-};
-
-int mlx5e_rl_init_sysfs(struct net_device *netdev, struct mlx5e_params params)
-{
-	struct netdev_queue *txq;
-	int q_ix;
-	int err;
-	int i;
-
-	for (i = 0; i < params.num_rl_txqs; i++) {
-		q_ix = i + params.num_channels * params.num_tc;
-		txq = netdev_get_tx_queue(netdev, q_ix);
-		err = sysfs_create_group(&txq->kobj, &mlx5e_txmap_attr);
-		if (err)
-			goto err;
-	}
-	return 0;
-err:
-	for (--i; i >= 0; i--) {
-		q_ix = i + params.num_channels * params.num_tc;
-		txq = netdev_get_tx_queue(netdev, q_ix);
-		sysfs_remove_group(&txq->kobj, &mlx5e_txmap_attr);
-	}
-	return err;
-}
-
-void mlx5e_rl_remove_sysfs(struct mlx5e_priv *priv)
-{
-	struct netdev_queue *txq;
-	int q_ix;
-	int i;
-
-	for (i = 0; i < priv->channels.params.num_rl_txqs; i++) {
-		q_ix = i + priv->channels.params.num_channels *
-					priv->channels.params.num_tc;
-		txq = netdev_get_tx_queue(priv->netdev, q_ix);
-		sysfs_remove_group(&txq->kobj, &mlx5e_txmap_attr);
-	}
-}
-#endif /*CONFIG_MLX5_EN_SPECIAL_SQ*/

@@ -7,7 +7,8 @@
 #include "mlx5_esw_devm.h"
 
 int mlx5_devm_sf_port_register(struct mlx5_core_dev *dev, u16 vport_num,
-			       u32 controller, u32 sfnum)
+			       u32 controller, u32 sfnum,
+			       struct devlink_port *dl_port)
 {
 	struct mlx5_devm_device *devm_dev;
 	struct mlxdevm_port_attrs attrs;
@@ -22,7 +23,7 @@ int mlx5_devm_sf_port_register(struct mlx5_core_dev *dev, u16 vport_num,
 	port = kzalloc(sizeof(*port), GFP_KERNEL);
 	if (!port)
 		return -ENOMEM;
-	pfnum = PCI_FUNC(dev->pdev->devfn);
+	pfnum = mlx5_get_dev_index(dev);
 	dl_port_index = mlx5_esw_vport_to_devlink_port_index(dev, vport_num);
 	port->sfnum = sfnum;
 	port->port_index = dl_port_index;
@@ -38,6 +39,7 @@ int mlx5_devm_sf_port_register(struct mlx5_core_dev *dev, u16 vport_num,
 	if (ret)
 		goto port_err;
 
+	port->port.dl_port = dl_port;
 	down_write(&devm_dev->port_list_rwsem);
 	list_add_tail(&port->list, &devm_dev->port_list);
 	up_write(&devm_dev->port_list_rwsem);
@@ -71,7 +73,7 @@ void mlx5_devm_sf_port_unregister(struct mlx5_core_dev *dev, u16 vport_num)
 	up_write(&devm_dev->port_list_rwsem);
 
 	WARN_ON(!found);
-	mlxdevm_port_unregister(&devm_dev->device, &port->port);
+	mlxdevm_port_unregister(&port->port);
 	kfree(port);
 }
 

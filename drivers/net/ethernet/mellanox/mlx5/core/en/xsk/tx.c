@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0 OR Linux-OpenIB
 /* Copyright (c) 2019 Mellanox Technologies. */
 
-#ifdef HAVE_XSK_SUPPORT
-
+#ifdef HAVE_XSK_ZERO_COPY_SUPPORT
 #include "tx.h"
-#include "umem.h"
+#include "pool.h"
 #include "en/xdp.h"
 #include "en/params.h"
 #ifdef HAVE_XDP_SOCK_DRV_H
@@ -13,7 +12,11 @@
 #include <net/xdp_sock.h>
 #endif
 
-int mlx5e_xsk_wakeup(struct net_device *dev, u32 qid, u32 flags)
+int mlx5e_xsk_wakeup(struct net_device *dev, u32 qid
+#ifdef HAVE_NDO_XSK_WAKEUP
+		     , u32 flags
+#endif
+		     )
 {
 	struct mlx5e_priv *priv = netdev_priv(dev);
 	struct mlx5e_params *params = &priv->channels.params;
@@ -72,7 +75,11 @@ static void mlx5e_xsk_tx_post_err(struct mlx5e_xdpsq *sq,
 
 bool mlx5e_xsk_tx(struct mlx5e_xdpsq *sq, unsigned int budget)
 {
-	struct xdp_umem *umem = sq->umem;
+#ifdef HAVE_NETDEV_BPF_XSK_BUFF_POOL
+	struct xsk_buff_pool *pool = sq->xsk_pool;
+#else
+	struct xdp_umem *pool = sq->umem;
+#endif
 	struct mlx5e_xmit_data xdptxd;
 	struct mlx5e_xdp_info xdpi;
 	bool work_done = true;
@@ -92,8 +99,11 @@ bool mlx5e_xsk_tx(struct mlx5e_xdpsq *sq, unsigned int budget)
 			work_done = false;
 			break;
 		}
-
-		if (!xsk_umem_consume_tx(umem, &desc)) {
+#ifdef HAVE_NETDEV_BPF_XSK_BUFF_POOL
+		if (!xsk_tx_peek_desc(pool, &desc)) {
+#else
+		if (!xsk_umem_consume_tx(pool, &desc)) {
+#endif
 			/* TX will get stuck until something wakes it up by
 			 * triggering NAPI. Currently it's expected that the
 			 * application calls sendto() if there are consumed, but
@@ -103,19 +113,20 @@ bool mlx5e_xsk_tx(struct mlx5e_xdpsq *sq, unsigned int budget)
 		}
 
 #ifdef HAVE_XSK_BUFF_ALLOC
-		xdptxd.dma_addr = xsk_buff_raw_get_dma(umem, desc.addr);
-		xdptxd.data = xsk_buff_raw_get_data(umem, desc.addr);
+		xdptxd.dma_addr = xsk_buff_raw_get_dma(pool, desc.addr);
+		xdptxd.data = xsk_buff_raw_get_data(pool, desc.addr);
 #else
-		xdptxd.dma_addr = xdp_umem_get_dma(umem, desc.addr);
-		xdptxd.data = xdp_umem_get_data(umem, desc.addr);
+		xdptxd.dma_addr = xdp_umem_get_dma(pool, desc.addr);
+		xdptxd.data = xdp_umem_get_data(pool, desc.addr);
 #endif
 		xdptxd.len = desc.len;
 
 #ifdef HAVE_XSK_BUFF_ALLOC
-		xsk_buff_raw_dma_sync_for_device(umem, xdptxd.dma_addr, xdptxd.len);
+		xsk_buff_raw_dma_sync_for_device(pool, xdptxd.dma_addr, xdptxd.len);
 #else
 		dma_sync_single_for_device(sq->pdev, xdptxd.dma_addr,
 					   xdptxd.len, DMA_BIDIRECTIONAL);
+
 #endif
 
 		ret = INDIRECT_CALL_2(sq->xmit_xdp_frame, mlx5e_xmit_xdp_frame_mpwqe,
@@ -135,10 +146,13 @@ bool mlx5e_xsk_tx(struct mlx5e_xdpsq *sq, unsigned int budget)
 			mlx5e_xdp_mpwqe_complete(sq);
 		mlx5e_xmit_xdp_doorbell(sq);
 
-		xsk_umem_consume_tx_done(umem);
+#ifdef HAVE_NETDEV_BPF_XSK_BUFF_POOL
+		xsk_tx_release(pool);
+#else
+		xsk_umem_consume_tx_done(pool);
+#endif
 	}
 
 	return !(budget && work_done);
 }
-
-#endif /* HAVE_XSK_SUPPORT */
+#endif /* HAVE_XSK_ZERO_COPY_SUPPORT */

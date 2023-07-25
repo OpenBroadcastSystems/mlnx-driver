@@ -59,7 +59,7 @@ if [ -f $WDIR/../dkms.conf ];then
 	options=
 	while read line; do
 		if [[ $line =~ BUILT_MODULE_NAME ]];then
-			name=$(echo $line | sed -e 's/BUILT_MODULE_NAME\[[0-9]*\]=//g')
+			name=$(echo $line | sed -e 's/BUILT_MODULE_NAME\[[0-9$i]*\]=//g')
 			flag=`module_to_flag $name`
 			dashFlag=$(echo $flag | sed -e 's/-/\\\-/g')
 			if ! (echo $options 2> /dev/null | grep "$dashFlag" >/dev/null 2>&1); then
@@ -175,10 +175,6 @@ get-modules()
 			modules="$modules \
 				drivers/net/ethernet/mellanox/mlxfw/mlxfw"
 			;;
-			--with-mlxdevm-mod )
-			modules="$modules \
-				net/mlxdevm/mlxdevm"
-			;;
 			*)
 			;;
 		esac
@@ -187,6 +183,14 @@ get-modules()
 	# >= 5.11.0 (see generate_dkms_conf)
 	modules="$modules \
 		drivers/base/auxiliary"
+
+	# The mlxdev module is used starting from kernel >= 4.15 (see generate_dkms_conf)
+	modules="$modules \
+		net/mlxdevm/mlxdevm"
+
+	# Add it in case it is set in the config of the kernel we build
+	modules="$modules \
+		drivers/infiniband/hw/irdma/irdma"
 
 	echo $modules
 }

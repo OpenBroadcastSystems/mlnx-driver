@@ -61,7 +61,7 @@ static void mlx5e_aso_dereg_mr(struct mlx5e_priv *priv, struct mlx5e_aso *aso)
 	if (!aso->ctx)
 		return;
 
-	mlx5_core_destroy_mkey(priv->mdev, &aso->mkey);
+	mlx5_core_destroy_mkey(priv->mdev, aso->mkey);
 	dma_unmap_single(&priv->mdev->pdev->dev, aso->dma_addr, aso->size, DMA_BIDIRECTIONAL);
 	kfree(aso->ctx);
 	aso->ctx = NULL;
@@ -84,7 +84,7 @@ void mlx5e_build_aso_wqe(struct mlx5e_aso *aso, struct mlx5e_asosq *sq,
 	if (aso->dma_addr) {
 		aso_ctrl->va_l  = cpu_to_be32(aso->dma_addr | ASO_CTRL_READ_EN);
 		aso_ctrl->va_h  = cpu_to_be32(aso->dma_addr >> 32);
-		aso_ctrl->l_key = cpu_to_be32(aso->mkey.key);
+		aso_ctrl->l_key = cpu_to_be32(aso->mkey);
 	}
 
 	if (param) {
@@ -105,6 +105,7 @@ int mlx5e_poll_aso_cq(struct mlx5e_cq *cq)
 {
 	struct mlx5e_asosq *sq = container_of(cq, struct mlx5e_asosq, cq);
 	struct mlx5_cqe64 *cqe;
+	unsigned long expires;
 	int i, err;
 	u16 sqcc;
 
@@ -120,8 +121,11 @@ int mlx5e_poll_aso_cq(struct mlx5e_cq *cq)
 		 * We measure the total time in FW from doorbell ring until cqe update is 980us.
 		 * So put 2us is sufficient.
 		 */
-		usleep_range(20, 50); /* WA for RM 2323775 */
-		cqe = mlx5_cqwq_get_cqe(&cq->wq);
+		expires = jiffies + msecs_to_jiffies(10);
+		while (!cqe && time_is_after_jiffies(expires)) {
+			usleep_range(20, 50); /* WA for RM 2323775 */
+			cqe = mlx5_cqwq_get_cqe(&cq->wq);
+		}
 		if (!cqe) {
 			mlx5_core_err(cq->mdev, "No ASO completion\n");
 			return -EIO;
@@ -203,17 +207,6 @@ void mlx5e_fill_asosq_frag_edge(struct mlx5e_asosq *sq,  struct mlx5_wq_cyc *wq,
 	}
 }
 
-static void mlx5e_aso_build_cq_param(struct mlx5e_priv *priv,
-				     struct mlx5e_cq_param *param)
-{
-	void *cqc = param->cqc;
-
-	MLX5_SET(cqc, cqc, log_cq_size, 1);
-
-	mlx5e_build_common_cq_param(priv, param);
-	param->cq_period_mode = DIM_CQ_PERIOD_MODE_START_FROM_EQE;
-}
-
 static void mlx5e_build_sq_param_common_aso(struct mlx5e_priv *priv,
 					    struct mlx5e_aso *aso,
 					    struct mlx5e_sq_param *param)
@@ -236,14 +229,6 @@ static void mlx5e_build_asosq_param(struct mlx5e_priv *priv,
 
 	mlx5e_build_sq_param_common_aso(priv, aso, param);
 	MLX5_SET(wq, wq, log_wq_sz, MLX5E_PARAMS_MINIMUM_LOG_SQ_SIZE);
-}
-
-static void mlx5e_aso_build_param(struct mlx5e_priv *priv, struct mlx5e_aso *aso)
-{
-	mlx5e_aso_build_cq_param(priv, &aso->cq_param);
-
-	aso->cpu = cpumask_first(mlx5_comp_irq_get_affinity_mask(priv->mdev, 0));
-	mlx5e_build_asosq_param(priv, aso, &aso->sq_param);
 }
 
 static int mlx5e_alloc_asosq_db(struct mlx5e_asosq *sq, int numa)
@@ -309,7 +294,7 @@ static int mlx5e_open_asosq(struct mlx5e_priv *priv, struct mlx5e_aso *aso)
 	csp.cqn             = sq->cq.mcq.cqn;
 	csp.wq_ctrl         = &sq->wq_ctrl;
 	csp.min_inline_mode = MLX5_INLINE_MODE_NONE;
-	err = mlx5e_create_sq_rdy(priv->mdev, param, &csp, &sq->sqn);
+	err = mlx5e_create_sq_rdy(priv->mdev, param, &csp, 0, &sq->sqn);
 	if (err) {
 		mlx5_core_err(priv->mdev, "fail to open aso sq err=%d\n", err);
 		goto err_free_asosq;
@@ -326,12 +311,12 @@ err_free_asosq:
 	return err;
 }
 
-static void mlx5e_close_asosq(struct mlx5e_priv *priv, struct mlx5e_aso *aso)
+static void mlx5e_close_asosq(struct mlx5e_aso *aso)
 {
 	struct mlx5e_asosq *sq = &aso->sq;
 
 	clear_bit(MLX5E_SQ_STATE_ENABLED, &sq->state);
-	mlx5e_destroy_sq(priv->mdev, sq->sqn);
+	mlx5e_destroy_sq(aso->priv->mdev, sq->sqn);
 	mlx5e_free_asosq(sq);
 }
 
@@ -358,19 +343,18 @@ int mlx5e_aso_open_cq(struct mlx5e_priv *priv,
 		      struct mlx5e_cq_param *param,
 		      struct mlx5e_cq *cq, int cpu)
 {
-	struct mlx5_core_dev *mdev = priv->mdev;
 	int err;
 
 	err = mlx5e_aso_alloc_cq(priv, param, cq, cpu);
 	if (err) {
-		mlx5_core_err(mdev, "fail to allocate aso cq err=%d\n", err);
+		mlx5_core_err(priv->mdev, "fail to allocate aso cq err=%d\n", err);
 		return err;
 	}
 
 	cq->no_arm = true;
 	err = mlx5e_create_cq(cq, param);
 	if (err) {
-		mlx5_core_err(mdev, "fail to create aso cq err=%d\n", err);
+		mlx5_core_err(priv->mdev, "fail to create aso cq err=%d\n", err);
 		goto err_free_cq;
 	}
 
@@ -379,6 +363,15 @@ int mlx5e_aso_open_cq(struct mlx5e_priv *priv,
 err_free_cq:
 	mlx5e_free_cq(cq);
 	return err;
+}
+
+static void mlx5e_aso_build_param(struct mlx5e_priv *priv, struct mlx5e_aso *aso)
+{
+	mlx5e_build_aso_cq_param(priv->mdev, &aso->cq_param);
+
+	aso->cpu = cpumask_first(mlx5_comp_irq_get_affinity_mask(priv->mdev, 0));
+	aso->sq_param.pdn = aso->pdn;
+	mlx5e_build_asosq_param(priv, aso, &aso->sq_param);
 }
 
 struct mlx5e_aso *
@@ -405,6 +398,8 @@ mlx5e_aso_setup(struct mlx5e_priv *priv, int size)
 	if (err)
 		goto err_sq;
 
+	aso->priv = priv;
+
 	return aso;
 
 err_sq:
@@ -421,8 +416,34 @@ void mlx5e_aso_cleanup(struct mlx5e_priv *priv, struct mlx5e_aso *aso)
 	if (!aso)
 		return;
 
-	mlx5e_close_asosq(priv, aso);
+	mlx5e_close_asosq(aso);
 	mlx5e_close_cq(&aso->sq.cq);
 	mlx5e_aso_dereg_mr(priv, aso);
 	kfree(aso);
+}
+
+struct mlx5e_aso *
+mlx5e_aso_get(struct mlx5e_priv *priv)
+{
+	mutex_lock(&priv->aso_lock);
+	if (!priv->aso)
+		priv->aso = mlx5e_aso_setup(priv, 0);
+	if (priv->aso)
+		priv->aso->refcnt++;
+	mutex_unlock(&priv->aso_lock);
+
+	return priv->aso;
+}
+
+void mlx5e_aso_put(struct mlx5e_priv *priv)
+{
+	mutex_lock(&priv->aso_lock);
+	if (priv->aso && --priv->aso->refcnt == 0) {
+		mlx5e_close_asosq(priv->aso);
+		mlx5e_close_cq(&priv->aso->sq.cq);
+		mlx5_core_dealloc_pd(priv->mdev, priv->aso->pdn);
+		kfree(priv->aso);
+		priv->aso = NULL;
+	}
+	mutex_unlock(&priv->aso_lock);
 }

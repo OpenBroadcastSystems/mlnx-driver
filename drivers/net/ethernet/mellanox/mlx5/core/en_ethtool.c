@@ -33,9 +33,10 @@
 #include "en.h"
 #include "en/port.h"
 #include "en/params.h"
-#include "en/xsk/umem.h"
+#include "en/xsk/pool.h"
+#include "en/ptp.h"
+#include "en/rx_res.h"
 #include "lib/clock.h"
-#include "en_rep.h"
 
 void mlx5e_ethtool_get_drvinfo(struct mlx5e_priv *priv,
 			       struct ethtool_drvinfo *drvinfo)
@@ -537,43 +538,7 @@ static u32 deprecated_mlx5e_ethtool2ptys_speed_link(bool ext, u32 speed)
 	return speed_links;
 }
 
-static int deprecated_ptys2connector_type[MLX5E_CONNECTOR_TYPE_NUMBER] = {
-		[MLX5E_PORT_UNKNOWN]            = PORT_OTHER,
-		[MLX5E_PORT_NONE]               = PORT_NONE,
-		[MLX5E_PORT_TP]                 = PORT_TP,
-		[MLX5E_PORT_AUI]                = PORT_AUI,
-		[MLX5E_PORT_BNC]                = PORT_BNC,
-		[MLX5E_PORT_MII]                = PORT_MII,
-		[MLX5E_PORT_FIBRE]              = PORT_FIBRE,
-		[MLX5E_PORT_DA]                 = PORT_DA,
-		[MLX5E_PORT_OTHER]              = PORT_OTHER,
-};
-
-static u8 deprecated_get_connector_port(u32 eth_proto, u8 connector_type)
-{
-	if (connector_type && connector_type < MLX5E_CONNECTOR_TYPE_NUMBER)
-		return deprecated_ptys2connector_type[connector_type];
-
-	if (eth_proto & (MLX5E_PROT_MASK(MLX5E_10GBASE_SR)
-			 | MLX5E_PROT_MASK(MLX5E_40GBASE_SR4)
-			 | MLX5E_PROT_MASK(MLX5E_100GBASE_SR4)
-			 | MLX5E_PROT_MASK(MLX5E_1000BASE_CX_SGMII))) {
-			return PORT_FIBRE;
-	}
-	if (eth_proto & (MLX5E_PROT_MASK(MLX5E_40GBASE_CR4)
-			 | MLX5E_PROT_MASK(MLX5E_10GBASE_CR)
-			 | MLX5E_PROT_MASK(MLX5E_100GBASE_CR4))) {
-			return PORT_DA;
-	}
-	if (eth_proto & (MLX5E_PROT_MASK(MLX5E_10GBASE_KX4)
-			 | MLX5E_PROT_MASK(MLX5E_10GBASE_KR)
-			 | MLX5E_PROT_MASK(MLX5E_40GBASE_KR4)
-			 | MLX5E_PROT_MASK(MLX5E_100GBASE_KR4))) {
-			return PORT_NONE;
-	}
-
-	return PORT_OTHER;
-}
+static u8 get_connector_port(struct mlx5_core_dev *mdev, u32 eth_proto, u8 connector_type);
 
 int mlx5e_get_settings(struct net_device *netdev,
 		       struct ethtool_cmd *cmd)
@@ -616,7 +581,9 @@ int mlx5e_get_settings(struct net_device *netdev,
 
 	eth_proto_oper = eth_proto_oper ? eth_proto_oper : eth_proto_cap;
 
-	cmd->port = deprecated_get_connector_port(eth_proto_oper, connector_type);
+	connector_type = connector_type < MLX5E_CONNECTOR_TYPE_NUMBER ?
+			 connector_type : MLX5E_PORT_UNKNOWN;
+	cmd->port = get_connector_port(mdev, eth_proto_oper, connector_type);
 	deprecated_get_lp_advertising(eth_proto_lp, &cmd->lp_advertising);
 
 	cmd->lp_advertising |= an_status == MLX5_AN_COMPLETE ?
@@ -705,7 +672,8 @@ int mlx5e_set_settings(struct net_device *netdev,
 out:
 	return err;
 }
-#endif
+#endif /* HAVE_ETHTOOL_GET_SET_SETTINGS */
+
 #ifndef HAVE_GET_SET_LINK_KSETTINGS
 int mlx5e_get_max_linkspeed(struct mlx5_core_dev *mdev, u32 *speed)
 {
@@ -750,8 +718,6 @@ int mlx5e_ethtool_get_sset_count(struct mlx5e_priv *priv, int sset)
 		return MLX5E_NUM_PFLAGS;
 	case ETH_SS_TEST:
 		return mlx5e_self_test_num(priv);
-		fallthrough;
-
 	default:
 		return -EOPNOTSUPP;
 	}
@@ -774,10 +740,9 @@ void mlx5e_ethtool_get_strings(struct mlx5e_priv *priv, u32 stringset, u8 *data)
 			strcpy(data + i * ETH_GSTRING_LEN,
 			       mlx5e_priv_flags[i].name);
 		break;
+
 	case ETH_SS_TEST:
-		for (i = 0; i < mlx5e_self_test_num(priv); i++)
-			strcpy(data + i * ETH_GSTRING_LEN,
-			       mlx5e_self_tests[i]);
+		mlx5e_self_test_fill_strings(priv, data);
 		break;
 
 	case ETH_SS_STATS:
@@ -829,7 +794,14 @@ void mlx5e_ethtool_get_ringparam(struct mlx5e_priv *priv,
 }
 
 static void mlx5e_get_ringparam(struct net_device *dev,
+#ifdef HAVE_GET_RINGPARAM_GET_4_PARAMS
+				struct ethtool_ringparam *param,
+				struct kernel_ethtool_ringparam *kernel_param,
+				struct netlink_ext_ack *extack)
+#else
 				struct ethtool_ringparam *param)
+#endif
+
 {
 	struct mlx5e_priv *priv = netdev_priv(dev);
 
@@ -839,7 +811,7 @@ static void mlx5e_get_ringparam(struct net_device *dev,
 int mlx5e_ethtool_set_ringparam(struct mlx5e_priv *priv,
 				struct ethtool_ringparam *param)
 {
-	struct mlx5e_channels new_channels = {};
+	struct mlx5e_params new_params;
 	u8 log_rq_size;
 	u8 log_sq_size;
 	int err = 0;
@@ -891,20 +863,15 @@ int mlx5e_ethtool_set_ringparam(struct mlx5e_priv *priv,
 
 	mutex_lock(&priv->state_lock);
 
-	new_channels.params = priv->channels.params;
-	new_channels.params.log_rq_mtu_frames = log_rq_size;
-	new_channels.params.log_sq_size = log_sq_size;
+	new_params = priv->channels.params;
+	new_params.log_rq_mtu_frames = log_rq_size;
+	new_params.log_sq_size = log_sq_size;
 
-	err = mlx5e_validate_params(priv, &new_channels.params);
+	err = mlx5e_validate_params(priv->mdev, &new_params);
 	if (err)
 		goto unlock;
 
-	if (!test_bit(MLX5E_STATE_OPENED, &priv->state)) {
-		priv->channels.params = new_channels.params;
-		goto unlock;
-	}
-
-	err = mlx5e_safe_switch_channels(priv, &new_channels, NULL, NULL);
+	err = mlx5e_safe_switch_params(priv, &new_params, NULL, NULL, true);
 
 unlock:
 	mutex_unlock(&priv->state_lock);
@@ -913,7 +880,14 @@ unlock:
 }
 
 static int mlx5e_set_ringparam(struct net_device *dev,
+#ifdef HAVE_GET_RINGPARAM_GET_4_PARAMS
+                               struct ethtool_ringparam *param,
+                               struct kernel_ethtool_ringparam *kernel_param,
+                               struct netlink_ext_ack *extack)
+#else
 			       struct ethtool_ringparam *param)
+#endif
+
 {
 	struct mlx5e_priv *priv = netdev_priv(dev);
 
@@ -927,16 +901,13 @@ void mlx5e_ethtool_get_channels(struct mlx5e_priv *priv,
 
 	ch->max_combined   = priv->max_nch;
 	ch->combined_count = priv->channels.params.num_channels;
-#ifdef CONFIG_MLX5_EN_SPECIAL_SQ
-	if (!mlx5e_eswitch_vf_rep(priv->netdev))
-		ch->max_other      = priv->mdev->mlx5e_res.max_rl_queues;
-	ch->other_count    = priv->channels.params.num_rl_txqs;
-#endif
+#ifdef HAVE_XSK_ZERO_COPY_SUPPORT
 	if (priv->xsk.refcnt) {
 		/* The upper half are XSK queues. */
 		ch->max_combined *= 2;
 		ch->combined_count *= 2;
 	}
+#endif
 
 	mutex_unlock(&priv->state_lock);
 }
@@ -955,8 +926,10 @@ int mlx5e_ethtool_set_channels(struct mlx5e_priv *priv,
 	struct mlx5e_params *cur_params = &priv->channels.params;
 	int ncv = mlx5e_get_max_num_channels(priv->mdev);
 	unsigned int count = ch->combined_count;
-	struct mlx5e_channels new_channels = {};
+	struct mlx5e_params new_params;
 	bool arfs_enabled;
+	int rss_cnt;
+	bool opened;
 	int err = 0;
 
 	if (!count) {
@@ -964,7 +937,7 @@ int mlx5e_ethtool_set_channels(struct mlx5e_priv *priv,
 			    __func__);
 		return -EINVAL;
 	}
- 
+
 	if (ch->rx_count || ch->tx_count) {
 		netdev_info(priv->netdev, "%s: separate rx/tx count not supported\n",
 			    __func__);
@@ -977,23 +950,7 @@ int mlx5e_ethtool_set_channels(struct mlx5e_priv *priv,
 		return -EINVAL;
 	}
 
-#ifdef CONFIG_MLX5_EN_SPECIAL_SQ
-	if (ch->other_count && mlx5e_eswitch_vf_rep(priv->netdev))
-		return -EINVAL;
-
-	if (ch->other_count > priv->mdev->mlx5e_res.max_rl_queues) {
-		netdev_info(priv->netdev, "%s: other_count (%d) > max (%d)\n",
-			    __func__, ch->other_count,
-			    priv->mdev->mlx5e_res.max_rl_queues);
-		return -EINVAL;
-	}
-
-	if (priv->channels.params.num_channels == count &&
-	    priv->channels.params.num_rl_txqs == ch->other_count)
-#else
-
 	if (cur_params->num_channels == count)
-#endif
 		return 0;
 
 	mutex_lock(&priv->state_lock);
@@ -1001,38 +958,62 @@ int mlx5e_ethtool_set_channels(struct mlx5e_priv *priv,
 	/* Don't allow changing the number of channels if there is an active
 	 * XSK, because the numeration of the XSK and regular RQs will change.
 	 */
+#ifdef HAVE_XSK_ZERO_COPY_SUPPORT
 	if (priv->xsk.refcnt) {
 		err = -EINVAL;
 		netdev_err(priv->netdev, "%s: AF_XDP is active, cannot change the number of channels\n",
 			   __func__);
 		goto out;
 	}
-
-	new_channels.params = *cur_params;
-	new_channels.params.num_channels = count;
-#ifdef CONFIG_MLX5_EN_SPECIAL_SQ
-	new_channels.params.num_rl_txqs = ch->other_count;
 #endif
 
-	if (!test_bit(MLX5E_STATE_OPENED, &priv->state)) {
-		struct mlx5e_params old_params;
-
-		old_params = *cur_params;
-		*cur_params = new_channels.params;
-		err = mlx5e_num_channels_changed(priv);
-		if (err)
-			*cur_params = old_params;
-
+	/* Don't allow changing the number of channels if HTB offload is active,
+	 * because the numeration of the QoS SQs will change, while per-queue
+	 * qdiscs are attached.
+	 */
+	if (priv->htb.maj_id) {
+		err = -EINVAL;
+		netdev_err(priv->netdev, "%s: HTB offload is active, cannot change the number of channels\n",
+			   __func__);
 		goto out;
 	}
 
-	arfs_enabled = priv->netdev->features & NETIF_F_NTUPLE;
+	if (!priv->shared_rq) {
+		/* Don't allow changing the number of channels if non-default RSS contexts exist,
+		 * the kernel doesn't protect against set_channels operations that break them.
+		 */
+		rss_cnt = mlx5e_rx_res_rss_cnt(priv->rx_res) - 1;
+		if (rss_cnt) {
+			err = -EINVAL;
+			netdev_err(priv->netdev, "%s: Non-default RSS contexts exist (%d), cannot change the number of channels\n",
+				   __func__, rss_cnt);
+			goto out;
+		}
+	}
+
+#ifdef HAVE_TC_MQPRIO_QOPT_OFFLOAD
+	/* Don't allow changing the number of channels if MQPRIO mode channel offload is active,
+	 * because it defines a partition over the channels queues.
+	 */
+	if (cur_params->mqprio.mode == TC_MQPRIO_MODE_CHANNEL) {
+		err = -EINVAL;
+		netdev_err(priv->netdev, "%s: MQPRIO mode channel offload is active, cannot change the number of channels\n",
+			   __func__);
+		goto out;
+	}
+#endif
+	new_params = *cur_params;
+	new_params.num_channels = count;
+
+	opened = test_bit(MLX5E_STATE_OPENED, &priv->state);
+
+	arfs_enabled = opened && (priv->netdev->features & NETIF_F_NTUPLE);
 	if (arfs_enabled)
 		mlx5e_arfs_disable(priv);
 
 	/* Switch to new channels, set new parameters and close old ones */
-	err = mlx5e_safe_switch_channels(priv, &new_channels,
-					 mlx5e_num_channels_changed_ctx, NULL);
+	err = mlx5e_safe_switch_params(priv, &new_params,
+				       mlx5e_num_channels_changed_ctx, NULL, true);
 
 	if (arfs_enabled) {
 		int err2 = mlx5e_arfs_enable(priv);
@@ -1057,7 +1038,12 @@ static int mlx5e_set_channels(struct net_device *dev,
 }
 
 int mlx5e_ethtool_get_coalesce(struct mlx5e_priv *priv,
+#ifdef HAVE_NDO_GET_COALESCE_GET_4_PARAMS //forwardport
+			       struct ethtool_coalesce *coal,
+			       struct kernel_ethtool_coalesce *kernel_coal)
+#else
 			       struct ethtool_coalesce *coal)
+#endif
 {
 	struct dim_cq_moder *rx_moder, *tx_moder;
 
@@ -1080,22 +1066,40 @@ int mlx5e_ethtool_get_coalesce(struct mlx5e_priv *priv,
 	coal->tx_max_coalesced_frames	= tx_moder->pkts;
 	coal->use_adaptive_tx_coalesce	= priv->channels.params.tx_dim_enabled;
 
+#ifdef HAVE_NDO_GET_COALESCE_GET_4_PARAMS
+	kernel_coal->use_cqe_mode_rx =
+		MLX5E_GET_PFLAG(&priv->channels.params, MLX5E_PFLAG_RX_CQE_BASED_MODER);
+	kernel_coal->use_cqe_mode_tx =
+		MLX5E_GET_PFLAG(&priv->channels.params, MLX5E_PFLAG_TX_CQE_BASED_MODER);
+#endif
+
 	return 0;
 }
 
 static int mlx5e_get_coalesce(struct net_device *netdev,
+#ifdef HAVE_NDO_GET_COALESCE_GET_4_PARAMS
+			      struct ethtool_coalesce *coal,
+			      struct kernel_ethtool_coalesce *kernel_coal,
+			      struct netlink_ext_ack *extack)
+#else
 			      struct ethtool_coalesce *coal)
+#endif
 {
 	struct mlx5e_priv *priv = netdev_priv(netdev);
 
-	return mlx5e_ethtool_get_coalesce(priv, coal);
+	return mlx5e_ethtool_get_coalesce(priv,
+#ifdef HAVE_NDO_GET_COALESCE_GET_4_PARAMS 
+					  coal , kernel_coal);
+#else
+					  coal);
+#endif
 }
 
 #define MLX5E_MAX_COAL_TIME		MLX5_MAX_CQ_PERIOD
 #define MLX5E_MAX_COAL_FRAMES		MLX5_MAX_CQ_COUNT
 
 static void
-mlx5e_set_priv_channels_coalesce(struct mlx5e_priv *priv, struct ethtool_coalesce *coal)
+mlx5e_set_priv_channels_tx_coalesce(struct mlx5e_priv *priv, struct ethtool_coalesce *coal)
 {
 	struct mlx5_core_dev *mdev = priv->mdev;
 	int tc;
@@ -1110,6 +1114,17 @@ mlx5e_set_priv_channels_coalesce(struct mlx5e_priv *priv, struct ethtool_coalesc
 						coal->tx_coalesce_usecs,
 						coal->tx_max_coalesced_frames);
 		}
+	}
+}
+
+static void
+mlx5e_set_priv_channels_rx_coalesce(struct mlx5e_priv *priv, struct ethtool_coalesce *coal)
+{
+	struct mlx5_core_dev *mdev = priv->mdev;
+	int i;
+
+	for (i = 0; i < priv->channels.num; ++i) {
+		struct mlx5e_channel *c = priv->channels.c[i];
 
 		if (priv->shared_rq)
 			continue;
@@ -1120,13 +1135,32 @@ mlx5e_set_priv_channels_coalesce(struct mlx5e_priv *priv, struct ethtool_coalesc
 	}
 }
 
+/* convert a boolean value of cq_mode to mlx5 period mode
+ * true  : MLX5_CQ_PERIOD_MODE_START_FROM_CQE
+ * false : MLX5_CQ_PERIOD_MODE_START_FROM_EQE
+ */
+static int cqe_mode_to_period_mode(bool val)
+{
+	return val ? MLX5_CQ_PERIOD_MODE_START_FROM_CQE : MLX5_CQ_PERIOD_MODE_START_FROM_EQE;
+}
+
 int mlx5e_ethtool_set_coalesce(struct mlx5e_priv *priv,
+#ifdef HAVE_NDO_GET_COALESCE_GET_4_PARAMS
+			       struct ethtool_coalesce *coal,
+			       struct kernel_ethtool_coalesce *kernel_coal,
+			       struct netlink_ext_ack *extack)
+#else
 			       struct ethtool_coalesce *coal)
+#endif
 {
 	struct dim_cq_moder *rx_moder, *tx_moder;
 	struct mlx5_core_dev *mdev = priv->mdev;
-	struct mlx5e_channels new_channels = {};
+	struct mlx5e_params new_params;
 	bool reset_rx, reset_tx;
+	bool reset = true;
+#ifdef HAVE_NDO_GET_COALESCE_GET_4_PARAMS
+	u8 cq_period_mode;
+#endif
 	int err = 0;
 
 	if (!MLX5_CAP_GEN(mdev, cq_moderation))
@@ -1146,10 +1180,18 @@ int mlx5e_ethtool_set_coalesce(struct mlx5e_priv *priv,
 		return -ERANGE;
 	}
 
-	mutex_lock(&priv->state_lock);
-	new_channels.params = priv->channels.params;
+#ifdef HAVE_NDO_GET_COALESCE_GET_4_PARAMS
+	if ((kernel_coal->use_cqe_mode_rx || kernel_coal->use_cqe_mode_tx) &&
+	    !MLX5_CAP_GEN(priv->mdev, cq_period_start_from_cqe)) {
+		NL_SET_ERR_MSG_MOD(extack, "cqe_mode_rx/tx is not supported on this device");
+		return -EOPNOTSUPP;
+	}
+#endif
 
-	rx_moder          = &new_channels.params.rx_cq_moderation;
+	mutex_lock(&priv->state_lock);
+	new_params = priv->channels.params;
+
+	rx_moder          = &new_params.rx_cq_moderation;
 	if (priv->shared_rq) {
 		if (coal->rx_coalesce_usecs ||
 		    coal->rx_max_coalesced_frames ||
@@ -1161,54 +1203,77 @@ int mlx5e_ethtool_set_coalesce(struct mlx5e_priv *priv,
 
 	rx_moder->usec    = coal->rx_coalesce_usecs;
 	rx_moder->pkts    = coal->rx_max_coalesced_frames;
-	new_channels.params.rx_dim_enabled = !!coal->use_adaptive_rx_coalesce;
+	new_params.rx_dim_enabled = !!coal->use_adaptive_rx_coalesce;
 
-	tx_moder          = &new_channels.params.tx_cq_moderation;
+	tx_moder          = &new_params.tx_cq_moderation;
 	tx_moder->usec    = coal->tx_coalesce_usecs;
 	tx_moder->pkts    = coal->tx_max_coalesced_frames;
-	new_channels.params.tx_dim_enabled = !!coal->use_adaptive_tx_coalesce;
-
-	if (!test_bit(MLX5E_STATE_OPENED, &priv->state)) {
-		priv->channels.params = new_channels.params;
-		goto out;
-	}
-	/* we are opened */
+	new_params.tx_dim_enabled = !!coal->use_adaptive_tx_coalesce;
 
 	reset_rx = !!coal->use_adaptive_rx_coalesce != priv->channels.params.rx_dim_enabled;
 	reset_tx = !!coal->use_adaptive_tx_coalesce != priv->channels.params.tx_dim_enabled;
 
-	if (!reset_rx && !reset_tx) {
-		mlx5e_set_priv_channels_coalesce(priv, coal);
-		priv->channels.params = new_channels.params;
-		goto out;
+#ifdef HAVE_NDO_GET_COALESCE_GET_4_PARAMS
+	cq_period_mode = cqe_mode_to_period_mode(kernel_coal->use_cqe_mode_rx);
+	if (cq_period_mode != rx_moder->cq_period_mode) {
+		mlx5e_set_rx_cq_mode_params(&new_params, cq_period_mode);
+		reset_rx = true;
 	}
+
+	cq_period_mode = cqe_mode_to_period_mode(kernel_coal->use_cqe_mode_tx);
+	if (cq_period_mode != tx_moder->cq_period_mode) {
+		mlx5e_set_tx_cq_mode_params(&new_params, cq_period_mode);
+		reset_tx = true;
+	}
+#endif
 
 	if (reset_rx) {
-		u8 mode = MLX5E_GET_PFLAG(&new_channels.params,
+		u8 mode = MLX5E_GET_PFLAG(&new_params,
 					  MLX5E_PFLAG_RX_CQE_BASED_MODER);
 
-		mlx5e_reset_rx_moderation(&new_channels.params, mode);
+		mlx5e_reset_rx_moderation(&new_params, mode);
 	}
 	if (reset_tx) {
-		u8 mode = MLX5E_GET_PFLAG(&new_channels.params,
+		u8 mode = MLX5E_GET_PFLAG(&new_params,
 					  MLX5E_PFLAG_TX_CQE_BASED_MODER);
 
-		mlx5e_reset_tx_moderation(&new_channels.params, mode);
+		mlx5e_reset_tx_moderation(&new_params, mode);
 	}
 
-	err = mlx5e_safe_switch_channels(priv, &new_channels, NULL, NULL);
+	/* If DIM state hasn't changed, it's possible to modify interrupt
+	 * moderation parameters on the fly, even if the channels are open.
+	 */
+	if (!reset_rx && !reset_tx && test_bit(MLX5E_STATE_OPENED, &priv->state)) {
+		if (!coal->use_adaptive_rx_coalesce)
+			mlx5e_set_priv_channels_rx_coalesce(priv, coal);
+		if (!coal->use_adaptive_tx_coalesce)
+			mlx5e_set_priv_channels_tx_coalesce(priv, coal);
+		reset = false;
+	}
 
+	err = mlx5e_safe_switch_params(priv, &new_params, NULL, NULL, reset);
 out:
 	mutex_unlock(&priv->state_lock);
 	return err;
 }
 
 static int mlx5e_set_coalesce(struct net_device *netdev,
+#ifdef HAVE_NDO_GET_COALESCE_GET_4_PARAMS
+			      struct ethtool_coalesce *coal,
+			      struct kernel_ethtool_coalesce *kernel_coal,
+			      struct netlink_ext_ack *extack)
+#else
 			      struct ethtool_coalesce *coal)
+#endif
 {
-	struct mlx5e_priv *priv    = netdev_priv(netdev);
+	struct mlx5e_priv *priv = netdev_priv(netdev);
 
-	return mlx5e_ethtool_set_coalesce(priv, coal);
+	return mlx5e_ethtool_set_coalesce(priv,
+#ifdef HAVE_NDO_GET_COALESCE_GET_4_PARAMS
+					  coal, kernel_coal, extack);
+#else
+					  coal);
+#endif
 }
 
 #ifdef HAVE_GET_SET_LINK_KSETTINGS
@@ -1318,7 +1383,7 @@ static int get_fec_supported_advertised(struct mlx5_core_dev *dev,
 	return 0;
 }
 #endif
- 
+
 #ifdef HAVE_GET_SET_LINK_KSETTINGS
 static void ptys2ethtool_supported_advertised_port(struct mlx5_core_dev *mdev,
 						   struct ethtool_link_ksettings *link_ksettings,
@@ -1447,6 +1512,7 @@ static void get_advertising(u32 eth_proto_cap, u8 tx_pause, u8 rx_pause,
 	if (tx_pause ^ rx_pause)
 		ethtool_link_ksettings_add_link_mode(link_ksettings, advertising, Asym_Pause);
 }
+#endif /* HAVE_GET_SET_LINK_KSETTINGS */
 
 static int ptys2connector_type[MLX5E_CONNECTOR_TYPE_NUMBER] = {
 		[MLX5E_PORT_UNKNOWN]            = PORT_OTHER,
@@ -1491,6 +1557,7 @@ static u8 get_connector_port(struct mlx5_core_dev *mdev, u32 eth_proto, u8 conne
 	return PORT_OTHER;
 }
 
+#ifdef HAVE_GET_SET_LINK_KSETTINGS
 static void get_lp_advertising(struct mlx5_core_dev *mdev, u32 eth_proto_lp,
 			       struct ethtool_link_ksettings *link_ksettings)
 {
@@ -1764,13 +1831,11 @@ int mlx5e_set_link_ksettings(struct net_device *netdev,
 
 	return mlx5e_ethtool_set_link_ksettings(priv, link_ksettings);
 }
-
 #endif /* HAVE_GET_SET_LINK_KSETTINGS */
 
-#ifdef HAVE_GET_SET_RXFH
 u32 mlx5e_ethtool_get_rxfh_key_size(struct mlx5e_priv *priv)
 {
-	return sizeof(priv->rss_params.toeplitz_hash_key);
+	return sizeof_field(struct mlx5e_rss_params_hash, toeplitz_hash_key);
 }
 
 static u32 mlx5e_get_rxfh_key_size(struct net_device *netdev)
@@ -1779,7 +1844,6 @@ static u32 mlx5e_get_rxfh_key_size(struct net_device *netdev)
 
 	return mlx5e_ethtool_get_rxfh_key_size(priv);
 }
-#endif
 
 u32 mlx5e_ethtool_get_rxfh_indir_size(struct mlx5e_priv *priv)
 {
@@ -1793,130 +1857,67 @@ static u32 mlx5e_get_rxfh_indir_size(struct net_device *netdev)
 	return mlx5e_ethtool_get_rxfh_indir_size(priv);
 }
 
-#ifdef HAVE_GET_SET_RXFH
-#ifdef HAVE_ETH_SS_RSS_HASH_FUNCS
-int mlx5e_get_rxfh(struct net_device *netdev, u32 *indir, u8 *key,
-			  u8 *hfunc)
-#else
-int mlx5e_get_rxfh(struct net_device *netdev, u32 *indir, u8 *key)
-#endif
-#elif defined(HAVE_GET_SET_RXFH_INDIR)
-int mlx5e_get_rxfh_indir(struct net_device *netdev, u32 *indir)
-#endif
-#if defined(HAVE_GET_SET_RXFH) || defined(HAVE_GET_SET_RXFH_INDIR)
-{
-	struct mlx5e_priv *priv = netdev_priv(netdev);
-	struct mlx5e_rss_params *rss = &priv->rss_params;
-
-	if (indir)
-		memcpy(indir, rss->indirection_rqt,
-		       sizeof(rss->indirection_rqt));
-
-#ifdef HAVE_GET_SET_RXFH
-	if (key)
-		memcpy(key, rss->toeplitz_hash_key,
-		       sizeof(rss->toeplitz_hash_key));
-
-#ifdef HAVE_ETH_SS_RSS_HASH_FUNCS
-	if (hfunc)
-		*hfunc = rss->hfunc;
-#endif
-#endif
-
-	return 0;
-}
-#endif
-
-void mlx5e_sysfs_modify_tirs_hash(struct mlx5e_priv *priv, void *in)
-{
-	mlx5e_modify_tirs_hash(priv, in);
-}
-
-#ifdef HAVE_GET_SET_RXFH
-int mlx5e_set_rxfh(struct net_device *dev, const u32 *indir,
-#ifdef HAVE_ETH_SS_RSS_HASH_FUNCS
-		   const u8 *key, const u8 hfunc)
-#else
-		   const u8 *key)
-#endif
-#elif defined(HAVE_GET_SET_RXFH_INDIR)
-int mlx5e_set_rxfh_indir(struct net_device *dev, const u32 *indir)
-#endif
-#if defined(HAVE_GET_SET_RXFH) || defined(HAVE_GET_SET_RXFH_INDIR)
+static int mlx5e_get_rxfh_context(struct net_device *dev, u32 *indir,
+				  u8 *key, u8 *hfunc, u32 rss_context)
 {
 	struct mlx5e_priv *priv = netdev_priv(dev);
-	struct mlx5e_rss_params *rss = &priv->rss_params;
-	int inlen = MLX5_ST_SZ_BYTES(modify_tir_in);
-#if defined(HAVE_GET_SET_RXFH) && defined(HAVE_ETH_SS_RSS_HASH_FUNCS)
-	bool refresh_tirs = false;
-#endif
-	bool refresh_rqt = false;
-	void *in;
-
-#if defined(HAVE_GET_SET_RXFH) && defined(HAVE_ETH_SS_RSS_HASH_FUNCS)
-	if ((hfunc != ETH_RSS_HASH_NO_CHANGE) &&
-	    (hfunc != ETH_RSS_HASH_XOR) &&
-	    (hfunc != ETH_RSS_HASH_TOP))
-		return -EINVAL;
-#endif
-
-	in = kvzalloc(inlen, GFP_KERNEL);
-	if (!in)
-		return -ENOMEM;
+	int err;
 
 	mutex_lock(&priv->state_lock);
-
-#if defined(HAVE_GET_SET_RXFH) && defined(HAVE_ETH_SS_RSS_HASH_FUNCS)
-	if (hfunc != ETH_RSS_HASH_NO_CHANGE && hfunc != rss->hfunc) {
-		rss->hfunc = hfunc;
-		refresh_rqt = true;
-		refresh_tirs = true;
-	}
-#endif
-
-	if (indir) {
-		memcpy(rss->indirection_rqt, indir,
-		       sizeof(rss->indirection_rqt));
-		refresh_rqt = true;
-	}
-
-#ifdef HAVE_GET_SET_RXFH
-	if (key) {
-		memcpy(rss->toeplitz_hash_key, key,
-		       sizeof(rss->toeplitz_hash_key));
-#ifdef HAVE_ETH_SS_RSS_HASH_FUNCS
-		refresh_tirs = refresh_tirs || rss->hfunc == ETH_RSS_HASH_TOP;
-#endif
-	}
-#endif
-
-	if (refresh_rqt && test_bit(MLX5E_STATE_OPENED, &priv->state)) {
-		struct mlx5e_redirect_rqt_param rrp = {
-			.is_rss = true,
-			{
-				.rss = {
-					.hfunc = rss->hfunc,
-					.channels  = &priv->channels,
-				},
-			},
-		};
-		u32 rqtn = priv->indir_rqt.rqtn;
-
-		mlx5e_redirect_rqt(priv, rqtn, MLX5E_INDIR_RQT_SIZE, rrp);
-	}
-
-#if defined(HAVE_GET_SET_RXFH) && defined(HAVE_ETH_SS_RSS_HASH_FUNCS)
-	if (refresh_tirs)
-		mlx5e_modify_tirs_hash(priv, in);
-#endif
-
+	err = mlx5e_rx_res_rss_get_rxfh(priv->rx_res, rss_context, indir, key, hfunc);
 	mutex_unlock(&priv->state_lock);
+	return err;
+}
 
-	kvfree(in);
+#ifdef HAVE_ETHTOOL_GET_RXFH_CONTEXT
+static int mlx5e_set_rxfh_context(struct net_device *dev, const u32 *indir,
+				  const u8 *key, const u8 hfunc,
+				  u32 *rss_context, bool delete)
+{
+	struct mlx5e_priv *priv = netdev_priv(dev);
+	int err;
 
-	return 0;
+	mutex_lock(&priv->state_lock);
+	if (delete) {
+		err = mlx5e_rx_res_rss_destroy(priv->rx_res, *rss_context);
+		goto unlock;
+	}
+
+	if (*rss_context == ETH_RXFH_CONTEXT_ALLOC) {
+		unsigned int count = priv->channels.params.num_channels;
+
+		err = mlx5e_rx_res_rss_init(priv->rx_res, rss_context, count);
+		if (err)
+			goto unlock;
+	}
+
+	err = mlx5e_rx_res_rss_set_rxfh(priv->rx_res, *rss_context, indir, key,
+					hfunc == ETH_RSS_HASH_NO_CHANGE ? NULL : &hfunc);
+
+unlock:
+	mutex_unlock(&priv->state_lock);
+	return err;
 }
 #endif
+
+int mlx5e_get_rxfh(struct net_device *netdev, u32 *indir, u8 *key,
+		   u8 *hfunc)
+{
+	return mlx5e_get_rxfh_context(netdev, indir, key, hfunc, 0);
+}
+
+int mlx5e_set_rxfh(struct net_device *dev, const u32 *indir,
+		   const u8 *key, const u8 hfunc)
+{
+	struct mlx5e_priv *priv = netdev_priv(dev);
+	int err;
+
+	mutex_lock(&priv->state_lock);
+	err = mlx5e_rx_res_rss_set_rxfh(priv->rx_res, 0, indir, key,
+					hfunc == ETH_RSS_HASH_NO_CHANGE ? NULL : &hfunc);
+	mutex_unlock(&priv->state_lock);
+	return err;
+}
 
 #define MLX5E_PFC_PREVEN_AUTO_TOUT_MSEC		100
 #define MLX5E_PFC_PREVEN_TOUT_MAX_MSEC		8000
@@ -2012,7 +2013,15 @@ static int mlx5e_set_tunable(struct net_device *dev,
 	return err;
 }
 #endif
+#ifdef HAVE_GET_PAUSE_STATS
+static void mlx5e_get_pause_stats(struct net_device *netdev,
+				  struct ethtool_pause_stats *pause_stats)
+{
+	struct mlx5e_priv *priv = netdev_priv(netdev);
 
+	mlx5e_stats_pause_get(priv, pause_stats);
+}
+#endif
 void mlx5e_ethtool_get_pauseparam(struct mlx5e_priv *priv,
 				  struct ethtool_pauseparam *pauseparam)
 {
@@ -2219,6 +2228,15 @@ static int mlx5e_set_wol(struct net_device *netdev, struct ethtool_wolinfo *wol)
 
 	return mlx5_set_port_wol(mdev, mlx5_wol_mode);
 }
+#ifdef HAVE_NDO_GET_FEC_STATS
+static void mlx5e_get_fec_stats(struct net_device *netdev,
+				struct ethtool_fec_stats *fec_stats)
+{
+	struct mlx5e_priv *priv = netdev_priv(netdev);
+
+	mlx5e_stats_fec_get(priv, fec_stats);
+}
+#endif
 #ifdef HAVE_GET_SET_FECPARAM
 static int mlx5e_get_fecparam(struct net_device *netdev,
 			      struct ethtool_fecparam *fecparam)
@@ -2251,12 +2269,13 @@ static int mlx5e_set_fecparam(struct net_device *netdev,
 {
 	struct mlx5e_priv *priv = netdev_priv(netdev);
 	struct mlx5_core_dev *mdev = priv->mdev;
+	unsigned long fec_bitmap;
 	u16 fec_policy = 0;
 	int mode;
 	int err;
 
-	if (bitmap_weight((unsigned long *)&fecparam->fec,
-			  ETHTOOL_FEC_LLRS_BIT + 1) > 1)
+	bitmap_from_arr32(&fec_bitmap, &fecparam->fec, sizeof(fecparam->fec) * BITS_PER_BYTE);
+	if (bitmap_weight(&fec_bitmap, ETHTOOL_FEC_LLRS_BIT + 1) > 1)
 		return -EOPNOTSUPP;
 
 	for (mode = 0; mode < ARRAY_SIZE(pplm_fec_2_ethtool); mode++) {
@@ -2378,7 +2397,7 @@ static int mlx5e_get_module_eeprom(struct net_device *netdev,
 		if (size_read < 0) {
 			netdev_err(priv->netdev, "%s: mlx5_query_eeprom failed:0x%x\n",
 				   __func__, size_read);
-			return 0;
+			return size_read;
 		}
 
 		i += size_read;
@@ -2387,6 +2406,51 @@ static int mlx5e_get_module_eeprom(struct net_device *netdev,
 
 	return 0;
 }
+
+#ifdef HAVE_GET_MODULE_EEPROM_BY_PAGE
+static int mlx5e_get_module_eeprom_by_page(struct net_device *netdev,
+					   const struct ethtool_module_eeprom *page_data,
+					   struct netlink_ext_ack *extack)
+{
+	struct mlx5e_priv *priv = netdev_priv(netdev);
+	struct mlx5_module_eeprom_query_params query;
+	struct mlx5_core_dev *mdev = priv->mdev;
+	u8 *data = page_data->data;
+	int size_read;
+	int i = 0;
+
+	if (!page_data->length)
+		return -EINVAL;
+
+	memset(data, 0, page_data->length);
+
+	query.offset = page_data->offset;
+	query.i2c_address = page_data->i2c_address;
+	query.bank = page_data->bank;
+	query.page = page_data->page;
+	while (i < page_data->length) {
+		query.size = page_data->length - i;
+		size_read = mlx5_query_module_eeprom_by_page(mdev, &query, data + i);
+
+		/* Done reading, return how many bytes was read */
+		if (!size_read)
+			return i;
+
+		if (size_read == -EINVAL)
+			return -EINVAL;
+		if (size_read < 0) {
+			netdev_err(priv->netdev, "%s: mlx5_query_module_eeprom_by_page failed:0x%x\n",
+				   __func__, size_read);
+			return i;
+		}
+
+		i += size_read;
+		query.offset += size_read;
+	}
+
+	return i;
+}
+#endif
 
 int mlx5e_ethtool_flash_device(struct mlx5e_priv *priv,
 			       struct ethtool_flash *flash)
@@ -2430,38 +2494,28 @@ static int set_pflag_cqe_based_moder(struct net_device *netdev, bool enable,
 				     bool is_rx_cq)
 {
 	struct mlx5e_priv *priv = netdev_priv(netdev);
-	struct mlx5_core_dev *mdev = priv->mdev;
-	struct mlx5e_channels new_channels = {};
-	bool mode_changed;
 	u8 cq_period_mode, current_cq_period_mode;
+	struct mlx5e_params new_params;
 
-	cq_period_mode = enable ?
-		MLX5_CQ_PERIOD_MODE_START_FROM_CQE :
-		MLX5_CQ_PERIOD_MODE_START_FROM_EQE;
+	if (enable && !MLX5_CAP_GEN(priv->mdev, cq_period_start_from_cqe))
+		return -EOPNOTSUPP;
+
+	cq_period_mode = cqe_mode_to_period_mode(enable);
+
 	current_cq_period_mode = is_rx_cq ?
 		priv->channels.params.rx_cq_moderation.cq_period_mode :
 		priv->channels.params.tx_cq_moderation.cq_period_mode;
-	mode_changed = cq_period_mode != current_cq_period_mode;
 
-	if (cq_period_mode == MLX5_CQ_PERIOD_MODE_START_FROM_CQE &&
-	    !MLX5_CAP_GEN(mdev, cq_period_start_from_cqe))
-		return -EOPNOTSUPP;
-
-	if (!mode_changed)
+	if (cq_period_mode == current_cq_period_mode)
 		return 0;
 
-	new_channels.params = priv->channels.params;
+	new_params = priv->channels.params;
 	if (is_rx_cq)
-		mlx5e_set_rx_cq_mode_params(&new_channels.params, cq_period_mode);
+		mlx5e_set_rx_cq_mode_params(&new_params, cq_period_mode);
 	else
-		mlx5e_set_tx_cq_mode_params(&new_channels.params, cq_period_mode);
+		mlx5e_set_tx_cq_mode_params(&new_params, cq_period_mode);
 
-	if (!test_bit(MLX5E_STATE_OPENED, &priv->state)) {
-		priv->channels.params = new_channels.params;
-		return 0;
-	}
-
-	return mlx5e_safe_switch_channels(priv, &new_channels, NULL, NULL);
+	return mlx5e_safe_switch_params(priv, &new_params, NULL, NULL, true);
 }
 
 static int set_pflag_tx_cqe_based_moder(struct net_device *netdev, bool enable)
@@ -2474,10 +2528,10 @@ static int set_pflag_rx_cqe_based_moder(struct net_device *netdev, bool enable)
 	return set_pflag_cqe_based_moder(netdev, enable, true);
 }
 
-int mlx5e_modify_rx_cqe_compression_locked(struct mlx5e_priv *priv, bool new_val)
+int mlx5e_modify_rx_cqe_compression_locked(struct mlx5e_priv *priv, bool new_val, bool rx_filter)
 {
 	bool curr_val = MLX5E_GET_PFLAG(&priv->channels.params, MLX5E_PFLAG_RX_CQE_COMPRESS);
-	struct mlx5e_channels new_channels = {};
+	struct mlx5e_params new_params;
 	int err = 0;
 
 	if (!MLX5_CAP_GEN(priv->mdev, cqe_compression))
@@ -2486,15 +2540,27 @@ int mlx5e_modify_rx_cqe_compression_locked(struct mlx5e_priv *priv, bool new_val
 	if (curr_val == new_val)
 		return 0;
 
-	new_channels.params = priv->channels.params;
-	MLX5E_SET_PFLAG(&new_channels.params, MLX5E_PFLAG_RX_CQE_COMPRESS, new_val);
-
-	if (!test_bit(MLX5E_STATE_OPENED, &priv->state)) {
-		priv->channels.params = new_channels.params;
-		return 0;
+	if (new_val && !mlx5e_profile_feature_cap(priv->profile, PTP_RX) && rx_filter) {
+		netdev_err(priv->netdev,
+			   "Profile doesn't support enabling of CQE compression while hardware time-stamping is enabled.\n");
+		return -EINVAL;
 	}
 
-	err = mlx5e_safe_switch_channels(priv, &new_channels, NULL, NULL);
+	if (priv->channels.params.packet_merge.type == MLX5E_PACKET_MERGE_SHAMPO) {
+		netdev_warn(priv->netdev, "Can't set CQE compression with HW-GRO, disable it first.\n");
+		return -EINVAL;
+	}
+
+	new_params = priv->channels.params;
+	MLX5E_SET_PFLAG(&new_params, MLX5E_PFLAG_RX_CQE_COMPRESS, new_val);
+	if (rx_filter)
+		new_params.ptp_rx = new_val;
+
+	if (new_params.ptp_rx == priv->channels.params.ptp_rx)
+		err = mlx5e_safe_switch_params(priv, &new_params, NULL, NULL, true);
+	else
+		err = mlx5e_safe_switch_params(priv, &new_params, mlx5e_ptp_rx_manage_fs_ctx,
+					       &new_params.ptp_rx, true);
 	if (err)
 		return err;
 
@@ -2508,7 +2574,7 @@ int mlx5e_modify_rx_cqe_compression_locked(struct mlx5e_priv *priv, bool new_val
 int mlx5e_modify_tx_cqe_compression_locked(struct mlx5e_priv *priv, bool new_val)
 {
 	bool curr_val = MLX5E_GET_PFLAG(&priv->channels.params, MLX5E_PFLAG_TX_CQE_COMPRESS);
-	struct mlx5e_channels new_channels = {};
+	struct mlx5e_params new_params;
 	int err = 0;
 
 	if (!MLX5_CAP_GEN(priv->mdev, cqe_compression))
@@ -2517,15 +2583,15 @@ int mlx5e_modify_tx_cqe_compression_locked(struct mlx5e_priv *priv, bool new_val
 	if (curr_val == new_val)
 		return 0;
 
-	new_channels.params = priv->channels.params;
-	MLX5E_SET_PFLAG(&new_channels.params, MLX5E_PFLAG_TX_CQE_COMPRESS, new_val);
+	new_params = priv->channels.params;
+	MLX5E_SET_PFLAG(&new_params, MLX5E_PFLAG_TX_CQE_COMPRESS, new_val);
 
 	if (!test_bit(MLX5E_STATE_OPENED, &priv->state)) {
-		priv->channels.params = new_channels.params;
+		priv->channels.params = new_params;
 		return 0;
 	}
 
-	err = mlx5e_safe_switch_channels(priv, &new_channels, NULL ,NULL);
+	err = mlx5e_safe_switch_params(priv, &new_params, NULL ,NULL, true);
 	if (err)
 		return err;
 
@@ -2541,17 +2607,14 @@ static int set_pflag_rx_cqe_compress(struct net_device *netdev,
 {
 	struct mlx5e_priv *priv = netdev_priv(netdev);
 	struct mlx5_core_dev *mdev = priv->mdev;
+	bool rx_filter;
 	int err;
 
 	if (!MLX5_CAP_GEN(mdev, cqe_compression))
 		return -EOPNOTSUPP;
 
-	if (enable && priv->tstamp.rx_filter != HWTSTAMP_FILTER_NONE) {
-		netdev_err(netdev, "Can't enable cqe compression while timestamping is enabled.\n");
-		return -EINVAL;
-	}
-
-	err = mlx5e_modify_rx_cqe_compression_locked(priv, enable);
+	rx_filter = priv->tstamp.rx_filter != HWTSTAMP_FILTER_NONE;
+	err = mlx5e_modify_rx_cqe_compression_locked(priv, enable, rx_filter);
 	if (err)
 		return err;
 
@@ -2577,40 +2640,39 @@ static int set_pflag_rx_striding_rq(struct net_device *netdev, bool enable)
 {
 	struct mlx5e_priv *priv = netdev_priv(netdev);
 	struct mlx5_core_dev *mdev = priv->mdev;
-	struct mlx5e_channels new_channels = {};
+	struct mlx5e_params new_params;
 
 	if (enable) {
-		if (!mlx5e_check_fragmented_striding_rq_cap(mdev))
-			return -EOPNOTSUPP;
-		if (!mlx5e_striding_rq_possible(mdev, &priv->channels.params))
-			return -EINVAL;
+		/* Checking the regular RQ here; mlx5e_validate_xsk_param called
+		 * from mlx5e_open_xsk will check for each XSK queue, and
+		 * mlx5e_safe_switch_params will be reverted if any check fails.
+		 */
+		int err = mlx5e_mpwrq_validate_regular(mdev, &priv->channels.params);
+
+		if (err)
+			return err;
 #ifndef CONFIG_COMPAT_LRO_ENABLED_IPOIB
-	} else if (priv->channels.params.lro_en) {
+	} else if (priv->channels.params.packet_merge.type != MLX5E_PACKET_MERGE_NONE) {
 #else
 	} else if (IS_HW_LRO(&priv->channels.params)) {
 #endif
-		netdev_warn(netdev, "Can't set legacy RQ with LRO, disable LRO first\n");
+		netdev_warn(netdev, "Can't set legacy RQ with HW-GRO/LRO, disable them first\n");
 		return -EINVAL;
 	}
 
-	new_channels.params = priv->channels.params;
+	new_params = priv->channels.params;
 
-	MLX5E_SET_PFLAG(&new_channels.params, MLX5E_PFLAG_RX_STRIDING_RQ, enable);
-	mlx5e_set_rq_type(mdev, &new_channels.params);
+	MLX5E_SET_PFLAG(&new_params, MLX5E_PFLAG_RX_STRIDING_RQ, enable);
+	mlx5e_set_rq_type(mdev, &new_params);
 
-	if (!test_bit(MLX5E_STATE_OPENED, &priv->state)) {
-		priv->channels.params = new_channels.params;
-		return 0;
-	}
-
-	return mlx5e_safe_switch_channels(priv, &new_channels, NULL, NULL);
+	return mlx5e_safe_switch_params(priv, &new_params, NULL, NULL, true);
 }
 
 #ifdef CONFIG_COMPAT_LRO_ENABLED_IPOIB
 static int set_pflag_hwlro(struct net_device *netdev, bool enable)
 {
 	struct mlx5e_priv *priv = netdev_priv(netdev);
-	struct mlx5e_channels new_channels = {};
+	struct mlx5e_params new_params;
 	int err = 0;
 	bool reset;
 
@@ -2621,19 +2683,19 @@ static int set_pflag_hwlro(struct net_device *netdev, bool enable)
 		return -EINVAL;
 	}
 
-	new_channels.params = priv->channels.params;
-	MLX5E_SET_PFLAG(&new_channels.params, MLX5E_PFLAG_HWLRO, enable);
+	new_params = priv->channels.params;
+	MLX5E_SET_PFLAG(&new_params, MLX5E_PFLAG_HWLRO, enable);
 	reset = test_bit(MLX5E_STATE_OPENED, &priv->state) &&
-		new_channels.params.lro_en;
+		(new_params.packet_merge.type != MLX5E_PACKET_MERGE_NONE);
 
 	if (!reset) {
-		priv->channels.params = new_channels.params;
-		err = mlx5e_modify_tirs_lro(priv);
+		priv->channels.params = new_params;
+		err = mlx5e_modify_tirs_packet_merge(priv);
 		goto out;
 	}
 
-	err = mlx5e_safe_switch_channels(priv, &new_channels,
-			mlx5e_modify_tirs_lro_ctx, NULL);
+	err = mlx5e_safe_switch_params(priv, &new_params,
+			mlx5e_modify_tirs_packet_merge_ctx, NULL, true);
 out:
 	return err;
 }
@@ -2647,7 +2709,7 @@ static int set_pflag_rx_no_csum_complete(struct net_device *netdev, bool enable)
 	int i;
 
 	if (!test_bit(MLX5E_STATE_OPENED, &priv->state) ||
-#ifdef HAVE_XDP_BUFF
+#ifdef HAVE_XDP_SUPPORT
 	    priv->channels.params.xdp_prog)
 #else
 	    false)
@@ -2665,6 +2727,22 @@ static int set_pflag_rx_no_csum_complete(struct net_device *netdev, bool enable)
 	return 0;
 }
 
+static int set_pflag_tx_mpwqe_common(struct net_device *netdev, u32 flag, bool enable)
+{
+	struct mlx5e_priv *priv = netdev_priv(netdev);
+	struct mlx5_core_dev *mdev = priv->mdev;
+	struct mlx5e_params new_params;
+
+	if (enable && !mlx5e_tx_mpwqe_supported(mdev))
+		return -EOPNOTSUPP;
+
+	new_params = priv->channels.params;
+
+	MLX5E_SET_PFLAG(&new_params, flag, enable);
+
+	return mlx5e_safe_switch_params(priv, &new_params, NULL, NULL, true);
+}
+
 static int set_pflag_per_channel_stats(struct net_device *netdev, bool enable)
 {
 	/* This is empty on purpose. The per_channel_stats feature affects the
@@ -2672,30 +2750,7 @@ static int set_pflag_per_channel_stats(struct net_device *netdev, bool enable)
 	return 0;
 }
 
-static int set_pflag_tx_mpwqe_common(struct net_device *netdev, u32 flag, bool enable)
-{
-	struct mlx5e_priv *priv = netdev_priv(netdev);
-	struct mlx5_core_dev *mdev = priv->mdev;
-	struct mlx5e_channels new_channels = {};
-	int err;
-
-	if (enable && !MLX5_CAP_ETH(mdev, enhanced_multi_pkt_send_wqe))
-		return -EOPNOTSUPP;
-
-	new_channels.params = priv->channels.params;
-
-	MLX5E_SET_PFLAG(&new_channels.params, flag, enable);
-
-	if (!test_bit(MLX5E_STATE_OPENED, &priv->state)) {
-		priv->channels.params = new_channels.params;
-		return 0;
-	}
-
-	err = mlx5e_safe_switch_channels(priv, &new_channels, NULL, NULL);
-	return err;
-}
-
-#ifdef HAVE_XDP_BUFF
+#ifdef HAVE_XDP_SUPPORT
 static int set_pflag_xdp_tx_mpwqe(struct net_device *netdev, bool enable)
 {
 	return set_pflag_tx_mpwqe_common(netdev, MLX5E_PFLAG_XDP_TX_MPWQE, enable);
@@ -2707,13 +2762,62 @@ static int set_pflag_skb_tx_mpwqe(struct net_device *netdev, bool enable)
 	return set_pflag_tx_mpwqe_common(netdev, MLX5E_PFLAG_SKB_TX_MPWQE, enable);
 }
 
+static int set_pflag_tx_port_ts(struct net_device *netdev, bool enable)
+{
+	struct mlx5e_priv *priv = netdev_priv(netdev);
+	struct mlx5_core_dev *mdev = priv->mdev;
+	struct mlx5e_params new_params;
+	int err;
+
+	if (!MLX5_CAP_GEN(mdev, ts_cqe_to_dest_cqn))
+		return -EOPNOTSUPP;
+
+	/* Don't allow changing the PTP state if HTB offload is active, because
+	 * the numeration of the QoS SQs will change, while per-queue qdiscs are
+	 * attached.
+	 */
+	if (priv->htb.maj_id) {
+		netdev_err(priv->netdev, "%s: HTB offload is active, cannot change the PTP state\n",
+			   __func__);
+		return -EINVAL;
+	}
+
+	new_params = priv->channels.params;
+
+	/* Don't allow enabling TX-port-TS if MQPRIO mode channel  offload is
+	 * active, since it defines explicitly which TC accepts the packet.
+	 * This conflicts with TX-port-TS hijacking the PTP traffic to a specific
+	 * HW TX-queue.
+	 */
+#ifdef HAVE_TC_MQPRIO_QOPT_OFFLOAD
+	if (enable && new_params.mqprio.mode == TC_MQPRIO_MODE_CHANNEL) {
+		netdev_err(priv->netdev,
+			   "%s: MQPRIO mode channel offload is active, cannot set the TX-port-TS\n",
+			   __func__);
+		return -EINVAL;
+	}
+#endif
+	MLX5E_SET_PFLAG(&new_params, MLX5E_PFLAG_TX_PORT_TS, enable);
+	/* No need to verify SQ stop room as
+	 * ptpsq.txqsq.stop_room <= generic_sq->stop_room, and both
+	 * has the same log_sq_size.
+	 */
+
+	err = mlx5e_safe_switch_params(priv, &new_params,
+				       mlx5e_num_channels_changed_ctx, NULL, true);
+	if (!err)
+		priv->tx_ptp_opened = true;
+
+	return err;
+}
+
 static int set_pflag_dropless_rq(struct net_device *netdev,
 				 bool new_val)
 {
 	struct mlx5e_priv *priv = netdev_priv(netdev);
 	bool curr_val = MLX5E_GET_PFLAG(&priv->channels.params, MLX5E_PFLAG_DROPLESS_RQ);
 	struct mlx5_core_dev *mdev = priv->mdev;
-	struct mlx5e_channels new_channels = {};
+	struct mlx5e_params new_params;
 	int err = 0;
 
 	if (!mlx5e_dropless_rq_supported(mdev))
@@ -2722,20 +2826,20 @@ static int set_pflag_dropless_rq(struct net_device *netdev,
 	if (curr_val == new_val)
 		return 0;
 
-	new_channels.params = priv->channels.params;
+	new_params = priv->channels.params;
 
-	MLX5E_SET_PFLAG(&new_channels.params, MLX5E_PFLAG_DROPLESS_RQ, new_val);
+	MLX5E_SET_PFLAG(&new_params, MLX5E_PFLAG_DROPLESS_RQ, new_val);
 
-	mlx5e_set_rq_type(priv->mdev, &new_channels.params);
-	mlx5e_init_rq_type_params(priv->mdev, &new_channels.params);
+	mlx5e_set_rq_type(priv->mdev, &new_params);
+	mlx5e_init_rq_type_params(priv->mdev, &new_params);
 
 
 	if (!test_bit(MLX5E_STATE_OPENED, &priv->state)) {
-		priv->channels.params = new_channels.params;
+		priv->channels.params = new_params;
 		return 0;
 	}
 
-	err = mlx5e_safe_switch_channels(priv, &new_channels, NULL, NULL);
+	err = mlx5e_safe_switch_params(priv, &new_params, NULL, NULL, true);
 
 	return err;
 }
@@ -2745,21 +2849,21 @@ static int set_pflag_tx_xdp_hw_checksum(struct net_device *netdev, bool new_val)
 	struct mlx5e_priv *priv = netdev_priv(netdev);
 	bool curr_val = MLX5E_GET_PFLAG(&priv->channels.params,
 					MLX5E_PFLAG_TX_XDP_CSUM);
-	struct mlx5e_channels new_channels = {};
+	struct mlx5e_params new_params;
 	int err = 0;
 
 	if (curr_val == new_val)
 		return 0;
 
-	new_channels.params = priv->channels.params;
-	MLX5E_SET_PFLAG(&new_channels.params, MLX5E_PFLAG_TX_XDP_CSUM, new_val);
+	new_params = priv->channels.params;
+	MLX5E_SET_PFLAG(&new_params, MLX5E_PFLAG_TX_XDP_CSUM, new_val);
 
 	if (!test_bit(MLX5E_STATE_OPENED, &priv->state)) {
-		priv->channels.params = new_channels.params;
+		priv->channels.params = new_params;
 		return 0;
 	}
 
-	err = mlx5e_safe_switch_channels(priv, &new_channels, NULL, NULL);
+	err = mlx5e_safe_switch_params(priv, &new_params, NULL, NULL, true);
 	mlx5e_dbg(DRV, priv, "MLX5E: tx_xdp_hw_checksum was turned %s err=%d\n",
 		  MLX5E_GET_PFLAG(&priv->channels.params,
 				  MLX5E_PFLAG_TX_XDP_CSUM) ? "ON" : "OFF",
@@ -2771,56 +2875,19 @@ static int set_pflag_tx_xdp_hw_checksum(struct net_device *netdev, bool new_val)
 static int set_pflag_skb_xmit_more(struct net_device *netdev, bool enable)
 {
 	struct mlx5e_priv *priv = netdev_priv(netdev);
-	struct mlx5e_channels new_channels = {};
+	struct mlx5e_params new_params;
 	int err;
 
-	new_channels.params = priv->channels.params;
+	new_params = priv->channels.params;
 
-	MLX5E_SET_PFLAG(&new_channels.params, MLX5E_PFLAG_SKB_XMIT_MORE, enable);
+	MLX5E_SET_PFLAG(&new_params, MLX5E_PFLAG_SKB_XMIT_MORE, enable);
 
 	if (!test_bit(MLX5E_STATE_OPENED, &priv->state)) {
-		priv->channels.params = new_channels.params;
+		priv->channels.params = new_params;
 		return 0;
 	}
 
-	err = mlx5e_safe_switch_channels(priv, &new_channels, NULL, NULL);
-	return err;
-}
-
-static int set_pflag_tx_port_ts(struct net_device *netdev, bool enable)
-{
-	struct mlx5e_priv *priv = netdev_priv(netdev);
-	struct mlx5_core_dev *mdev = priv->mdev;
-	struct mlx5e_channels new_channels = {};
-	int err;
-
-	if (!MLX5_CAP_GEN(mdev, ts_cqe_to_dest_cqn))
-		return -EOPNOTSUPP;
-
-	new_channels.params = priv->channels.params;
-	MLX5E_SET_PFLAG(&new_channels.params, MLX5E_PFLAG_TX_PORT_TS, enable);
-	/* No need to verify SQ stop room as
-	 * ptpsq.txqsq.stop_room <= generic_sq->stop_room, and both
-	 * has the same log_sq_size.
-	 */
-
-	if (!test_bit(MLX5E_STATE_OPENED, &priv->state)) {
-		struct mlx5e_params old_params;
-
-		old_params = priv->channels.params;
-		priv->channels.params = new_channels.params;
-		err = mlx5e_num_channels_changed(priv);
-		if (err)
-			priv->channels.params = old_params;
-		goto out;
-	}
-
-	err = mlx5e_safe_switch_channels(priv, &new_channels,
-					 mlx5e_num_channels_changed_ctx, NULL);
-out:
-	if (!err)
-		priv->port_ptp_opened = true;
-
+	err = mlx5e_safe_switch_params(priv, &new_params, NULL, NULL, true);
 	return err;
 }
 
@@ -2831,10 +2898,11 @@ static const struct pflag_desc mlx5e_priv_flags[MLX5E_NUM_PFLAGS] = {
 	{ "tx_cqe_compress",     set_pflag_tx_cqe_compress },
 	{ "rx_striding_rq",      set_pflag_rx_striding_rq },
 	{ "rx_no_csum_complete", set_pflag_rx_no_csum_complete },
-#ifdef HAVE_XDP_BUFF
+#ifdef HAVE_XDP_SUPPORT
 	{ "xdp_tx_mpwqe",        set_pflag_xdp_tx_mpwqe },
 #endif
 	{ "skb_tx_mpwqe",        set_pflag_skb_tx_mpwqe },
+	{ "tx_port_ts",          set_pflag_tx_port_ts },
 	{ "dropless_rq",	 set_pflag_dropless_rq},
 	{ "per_channel_stats",	 set_pflag_per_channel_stats},
 #ifdef CONFIG_COMPAT_LRO_ENABLED_IPOIB
@@ -2842,7 +2910,6 @@ static const struct pflag_desc mlx5e_priv_flags[MLX5E_NUM_PFLAGS] = {
 #endif
 	{ "tx_xdp_hw_checksum",  set_pflag_tx_xdp_hw_checksum},
 	{ "skb_xmit_more",       set_pflag_skb_xmit_more},
-	{ "tx_port_ts",          set_pflag_tx_port_ts },
 };
 
 static int mlx5e_handle_pflag(struct net_device *netdev,
@@ -2911,16 +2978,18 @@ int mlx5e_get_rxnfc(struct net_device *dev, struct ethtool_rxnfc *info,
 		return 0;
 	}
 
-	return mlx5e_ethtool_get_rxnfc(dev, info, rule_locs);
+	return mlx5e_ethtool_get_rxnfc(priv, info, rule_locs);
 }
 
 int mlx5e_set_rxnfc(struct net_device *dev, struct ethtool_rxnfc *cmd)
 {
-	return mlx5e_ethtool_set_rxnfc(dev, cmd);
+	struct mlx5e_priv *priv = netdev_priv(dev);
+
+	return mlx5e_ethtool_set_rxnfc(priv, cmd);
 }
 
-#ifdef HAVE_GET_LINK_EXT_STATE 
-static int query_port_status_opcode(struct mlx5_core_dev *mdev, u32 *status_opcode)
+int mlx5_query_port_status(struct mlx5_core_dev *mdev, u32 *status_opcode,
+			   u16 *monitor_opcode, char *status_message)
 {
 	struct mlx5_ifc_pddr_troubleshooting_page_bits *pddr_troubleshooting_page;
 	u32 in[MLX5_ST_SZ_DW(pddr_reg)] = {};
@@ -2940,11 +3009,22 @@ static int query_port_status_opcode(struct mlx5_core_dev *mdev, u32 *status_opco
 		return err;
 
 	pddr_troubleshooting_page = MLX5_ADDR_OF(pddr_reg, out, page_data);
-	*status_opcode = MLX5_GET(pddr_troubleshooting_page, pddr_troubleshooting_page,
-				  status_opcode);
+	if (status_opcode)
+		*status_opcode = MLX5_GET(pddr_troubleshooting_page, pddr_troubleshooting_page,
+					  status_opcode);
+	if (monitor_opcode)
+		*monitor_opcode = MLX5_GET(pddr_troubleshooting_page, pddr_troubleshooting_page,
+					   status_opcode.pddr_monitor_opcode);
+	if (status_message)
+		strncpy(status_message,
+			MLX5_ADDR_OF(pddr_troubleshooting_page, pddr_troubleshooting_page,
+				     status_message),
+			MLX5_FLD_SZ_BYTES(pddr_troubleshooting_page, status_message));
+
 	return 0;
 }
 
+#ifdef HAVE_GET_LINK_EXT_STATE
 struct mlx5e_ethtool_link_ext_state_opcode_mapping {
 	u32 status_opcode;
 	enum ethtool_link_ext_state link_ext_state;
@@ -3074,7 +3154,7 @@ mlx5e_get_link_ext_state(struct net_device *dev,
 	if (netif_carrier_ok(dev))
 		return -ENODATA;
 
-	if (query_port_status_opcode(priv->mdev, &status_opcode) ||
+	if (mlx5_query_port_status(priv->mdev, &status_opcode, NULL, NULL) ||
 	    !status_opcode)
 		return -ENODATA;
 
@@ -3090,12 +3170,51 @@ mlx5e_get_link_ext_state(struct net_device *dev,
 	return -ENODATA;
 }
 #endif //HAVE_GET_LINK_EXT_STATE
+#ifdef HAVE_NDO_ETH_PHY_STATS
+static void mlx5e_get_eth_phy_stats(struct net_device *netdev,
+				    struct ethtool_eth_phy_stats *phy_stats)
+{
+	struct mlx5e_priv *priv = netdev_priv(netdev);
+
+	mlx5e_stats_eth_phy_get(priv, phy_stats);
+}
+
+static void mlx5e_get_eth_mac_stats(struct net_device *netdev,
+				    struct ethtool_eth_mac_stats *mac_stats)
+{
+	struct mlx5e_priv *priv = netdev_priv(netdev);
+
+	mlx5e_stats_eth_mac_get(priv, mac_stats);
+}
+
+static void mlx5e_get_eth_ctrl_stats(struct net_device *netdev,
+				     struct ethtool_eth_ctrl_stats *ctrl_stats)
+{
+	struct mlx5e_priv *priv = netdev_priv(netdev);
+
+	mlx5e_stats_eth_ctrl_get(priv, ctrl_stats);
+}
+
+static void mlx5e_get_rmon_stats(struct net_device *netdev,
+				 struct ethtool_rmon_stats *rmon_stats,
+				 const struct ethtool_rmon_hist_range **ranges)
+{
+	struct mlx5e_priv *priv = netdev_priv(netdev);
+
+	mlx5e_stats_rmon_get(priv, rmon_stats, ranges);
+}
+#endif
 
 const struct ethtool_ops mlx5e_ethtool_ops = {
 #ifdef HAVE_SUPPORTED_COALESCE_PARAM
 	.supported_coalesce_params = ETHTOOL_COALESCE_USECS |
 				     ETHTOOL_COALESCE_MAX_FRAMES |
+#ifdef HAVE_NDO_GET_COALESCE_GET_4_PARAMS //forwardport
+				     ETHTOOL_COALESCE_USE_ADAPTIVE |
+				     ETHTOOL_COALESCE_USE_CQE,
+#else
 				     ETHTOOL_COALESCE_USE_ADAPTIVE,
+#endif
 #endif
 	.get_drvinfo       = mlx5e_get_drvinfo,
 	.get_link          = ethtool_op_get_link,
@@ -3119,22 +3238,22 @@ const struct ethtool_ops mlx5e_ethtool_ops = {
 	.get_settings  = mlx5e_get_settings,
 	.set_settings  = mlx5e_set_settings,
 #endif
-#ifdef HAVE_GET_SET_RXFH
 	.get_rxfh_key_size   = mlx5e_get_rxfh_key_size,
-#endif
 	.get_rxfh_indir_size = mlx5e_get_rxfh_indir_size,
-#ifdef HAVE_GET_SET_RXFH
 	.get_rxfh          = mlx5e_get_rxfh,
 	.set_rxfh          = mlx5e_set_rxfh,
-#elif defined(HAVE_GET_SET_RXFH_INDIR)
-	.get_rxfh_indir    = mlx5e_get_rxfh_indir,
-	.set_rxfh_indir    = mlx5e_set_rxfh_indir,
+#ifdef HAVE_ETHTOOL_GET_RXFH_CONTEXT
+	.get_rxfh_context  = mlx5e_get_rxfh_context,
+	.set_rxfh_context  = mlx5e_set_rxfh_context,
 #endif
 	.get_rxnfc         = mlx5e_get_rxnfc,
 	.set_rxnfc         = mlx5e_set_rxnfc,
 #ifdef HAVE_GET_SET_TUNABLE
 	.get_tunable       = mlx5e_get_tunable,
 	.set_tunable       = mlx5e_set_tunable,
+#endif
+#ifdef HAVE_GET_PAUSE_STATS
+	.get_pause_stats   = mlx5e_get_pause_stats,
 #endif
 	.get_pauseparam    = mlx5e_get_pauseparam,
 	.set_pauseparam    = mlx5e_set_pauseparam,
@@ -3144,14 +3263,18 @@ const struct ethtool_ops mlx5e_ethtool_ops = {
 	.set_wol	   = mlx5e_set_wol,
 	.get_module_info   = mlx5e_get_module_info,
 	.get_module_eeprom = mlx5e_get_module_eeprom,
+#ifdef HAVE_GET_MODULE_EEPROM_BY_PAGE
+	.get_module_eeprom_by_page = mlx5e_get_module_eeprom_by_page,
+#endif
 	.flash_device      = mlx5e_flash_device,
 	.get_priv_flags    = mlx5e_get_priv_flags,
 	.set_priv_flags    = mlx5e_set_priv_flags,
-#ifdef LEGACY_ETHTOOL_OPS
-#endif
 	.self_test         = mlx5e_self_test,
 	.get_msglevel      = mlx5e_get_msglevel,
 	.set_msglevel      = mlx5e_set_msglevel,
+#ifdef HAVE_NDO_GET_FEC_STATS
+	.get_fec_stats     = mlx5e_get_fec_stats,
+#endif
 	.set_priv_flags    = mlx5e_set_priv_flags,
 	.get_dump_flag     = mlx5e_get_dump_flag,
 	.get_dump_data     = mlx5e_get_dump_data,
@@ -3160,5 +3283,10 @@ const struct ethtool_ops mlx5e_ethtool_ops = {
 	.get_fecparam      = mlx5e_get_fecparam,
 	.set_fecparam      = mlx5e_set_fecparam,
 #endif
+#ifdef HAVE_NDO_ETH_PHY_STATS
+	.get_eth_phy_stats = mlx5e_get_eth_phy_stats,
+	.get_eth_mac_stats = mlx5e_get_eth_mac_stats,
+	.get_eth_ctrl_stats = mlx5e_get_eth_ctrl_stats,
+	.get_rmon_stats    = mlx5e_get_rmon_stats,
+#endif
 };
-

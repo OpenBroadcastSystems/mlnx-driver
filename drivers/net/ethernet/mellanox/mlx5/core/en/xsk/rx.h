@@ -4,7 +4,7 @@
 #ifndef __MLX5_EN_XSK_RX_H__
 #define __MLX5_EN_XSK_RX_H__
 
-#ifdef HAVE_XSK_SUPPORT
+#ifdef HAVE_XSK_ZERO_COPY_SUPPORT
 
 #include "en.h"
 #ifdef HAVE_NDO_XSK_WAKEUP
@@ -19,8 +19,6 @@
 
 #ifndef HAVE_XSK_BUFF_ALLOC
 bool mlx5e_xsk_pages_enough_umem(struct mlx5e_rq *rq, int count);
-int mlx5e_xsk_page_alloc_umem(struct mlx5e_rq *rq,
-			      struct mlx5e_dma_info *dma_info);
 void mlx5e_xsk_page_release(struct mlx5e_rq *rq,
 			    struct mlx5e_dma_info *dma_info);
 void mlx5e_xsk_zca_free(struct zero_copy_allocator *zca, unsigned long handle);
@@ -36,10 +34,15 @@ struct sk_buff *mlx5e_xsk_skb_from_cqe_linear(struct mlx5e_rq *rq,
 					      u32 cqe_bcnt);
 
 #ifdef HAVE_XSK_BUFF_ALLOC
-static inline int mlx5e_xsk_page_alloc_umem(struct mlx5e_rq *rq,
+static inline int mlx5e_xsk_page_alloc_pool(struct mlx5e_rq *rq,
 					    struct mlx5e_dma_info *dma_info)
 {
+#ifdef HAVE_NETDEV_BPF_XSK_BUFF_POOL
+	dma_info->xsk = xsk_buff_alloc(rq->xsk_pool);
+#else
 	dma_info->xsk = xsk_buff_alloc(rq->umem);
+#endif
+
 	if (!dma_info->xsk)
 		return -ENOMEM;
 
@@ -52,22 +55,33 @@ static inline int mlx5e_xsk_page_alloc_umem(struct mlx5e_rq *rq,
 
 	return 0;
 }
-#endif
+#else
+int mlx5e_xsk_page_alloc_pool(struct mlx5e_rq *rq,
+			      struct mlx5e_dma_info *dma_info);
+#endif /* HAVE_XSK_BUFF_ALLOC */
 
 #ifdef HAVE_NDO_XSK_WAKEUP
 static inline bool mlx5e_xsk_update_rx_wakeup(struct mlx5e_rq *rq, bool alloc_err)
 {
-	if (!xsk_umem_uses_need_wakeup(rq->umem))
+#ifdef HAVE_NETDEV_BPF_XSK_BUFF_POOL
+	struct xsk_buff_pool *xsk_pool = rq->xsk_pool;
+
+	if (!xsk_uses_need_wakeup(xsk_pool))
+#else
+	struct xdp_umem *xsk_pool = rq->umem;
+
+	if (!xsk_umem_uses_need_wakeup(xsk_pool))
+#endif
 		return alloc_err;
 
 	if (unlikely(alloc_err))
-		xsk_set_rx_need_wakeup(rq->umem);
+		xsk_set_rx_need_wakeup(xsk_pool);
 	else
-		xsk_clear_rx_need_wakeup(rq->umem);
+		xsk_clear_rx_need_wakeup(xsk_pool);
 
 	return false;
 }
 #endif
 
-#endif /* HAVE_XSK_SUPPORT */
+#endif /* HAVE_XSK_ZERO_COPY_SUPPORT */
 #endif /* __MLX5_EN_XSK_RX_H__ */

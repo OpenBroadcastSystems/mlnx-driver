@@ -696,10 +696,23 @@ if (test ! -f "$HASH_TYPES" -a ! -f "$HASH_TYPES2"); then
 	fi
 fi
 
+if (grep -q "^int hmm_range_fault" ${KLIB_BUILD}/include/linux/hmm.h > /dev/null 2>&1 || grep -q "^int hmm_range_fault" ${KSRC}/include/linux/hmm.h > /dev/null 2>&1); then
+	set_config CONFIG_COMPAT_HMM_RANGE_FAULT_RETURNS_INT y
+fi
+
 function look_exists() {
     local word="$1"
     local path="$2"
     if (grep -qw "$word" ${KLIB_BUILD}/$path &>/dev/null || grep -qw "$word" ${KSRC}/$path &>/dev/null); then
+        return 0
+    fi
+    return 1
+}
+
+function look_exists_reg() {
+    local word="$1"
+    local path="$2"
+    if (grep -qE "$word" ${KLIB_BUILD}/$path &>/dev/null || grep -qE "$word" ${KSRC}/$path &>/dev/null); then
         return 0
     fi
     return 1
@@ -750,6 +763,27 @@ if (look_exists "flow_rule_match_ct" include/net/flow_offload.h); then
     fi
 fi
 
+# try to detect supported kernel 4.19 ST CT kernel
+# and disable TC CT as it is not supported by advanced OFED
+KERNEL4_19_ST_CT=$(echo ${KVERSION} | grep ^4\.19)
+if [ -n "$KERNEL4_19_ST_CT" ]; then
+    if (look_exists "tc_setup_cb_egdev_all_call_fast" net/sched/act_api.c); then
+            tc_ct=0
+    fi
+fi
+
 if [ "$tc_ct" != 1 ]; then
     set_config CONFIG_MLX5_TC_CT n
+fi
+
+if (look_exists "void auxiliary_bus_init(void)" drivers/base/base.h); then
+	set_config  CONFIG_COMPAT_AUXILIARY_EXTERNAL_INIT  y
+fi
+
+if (look_exists_reg "define.*GENMASK\(.*U32" include/linux/bitops.h); then
+	set_config  CONFIG_COMPAT_GENMASK_32_BIT  y
+fi
+
+if (look_exists "vfio_notify_iova_map" include/linux/vfio.h); then
+	set_config CONFIG_COMPAT_NVME_SNAP_VFIO_PCI m
 fi

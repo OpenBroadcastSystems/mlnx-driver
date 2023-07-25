@@ -42,16 +42,7 @@
 #include <linux/mlx5/fs.h>
 #include <linux/mlx5/driver.h>
 
-#include "fs_core.h"
-
-#define DRIVER_VERSION	"5.4-1.0.3"
-
-/* Number of EQs reserved for non-completion purposes */
-#ifdef CONFIG_INFINIBAND_ON_DEMAND_PAGING
-#define MLX5_MAX_ASYNC_EQS 4
-#else
-#define MLX5_MAX_ASYNC_EQS 3
-#endif
+#define DRIVER_VERSION	"5.8-3.0.7"
 
 extern uint mlx5_core_debug_mask;
 
@@ -221,6 +212,10 @@ struct mlx5_mcion_reg {
 
 int mlx5_query_hca_caps(struct mlx5_core_dev *dev);
 int mlx5_query_board_id(struct mlx5_core_dev *dev);
+int mlx5_cmd_init(struct mlx5_core_dev *dev);
+void mlx5_cmd_cleanup(struct mlx5_core_dev *dev);
+void mlx5_cmd_set_state(struct mlx5_core_dev *dev,
+			enum mlx5_cmdif_state cmdif_state);
 int mlx5_cmd_init_hca(struct mlx5_core_dev *dev, uint32_t *sw_owner_id);
 int mlx5_cmd_teardown_hca(struct mlx5_core_dev *dev);
 int mlx5_cmd_force_teardown_hca(struct mlx5_core_dev *dev);
@@ -231,7 +226,7 @@ void mlx5_error_sw_reset(struct mlx5_core_dev *dev);
 u32 mlx5_health_check_fatal_sensors(struct mlx5_core_dev *dev);
 int mlx5_health_wait_pci_up(struct mlx5_core_dev *dev);
 void mlx5_disable_device(struct mlx5_core_dev *dev);
-void mlx5_recover_device(struct mlx5_core_dev *dev);
+int mlx5_recover_device(struct mlx5_core_dev *dev);
 void mlx5_rename_comp_eq(struct mlx5_core_dev *dev, unsigned int eq_ix,
 			 char *name);
 int mlx5_sriov_init(struct mlx5_core_dev *dev);
@@ -239,6 +234,7 @@ void mlx5_sriov_cleanup(struct mlx5_core_dev *dev);
 int mlx5_sriov_attach(struct mlx5_core_dev *dev);
 void mlx5_sriov_detach(struct mlx5_core_dev *dev);
 int mlx5_core_sriov_configure(struct pci_dev *dev, int num_vfs);
+int mlx5_core_sriov_set_msix_vec_count(struct pci_dev *vf, int msix_vec_count);
 int mlx5_core_enable_hca(struct mlx5_core_dev *dev, u16 func_id);
 int mlx5_sriov_sysfs_init(struct mlx5_core_dev *dev);
 void mlx5_sriov_sysfs_cleanup(struct mlx5_core_dev *dev);
@@ -271,18 +267,16 @@ int mlx5_query_mcam_reg(struct mlx5_core_dev *dev, u32 *mcap, u8 feature_group,
 			u8 access_reg_group);
 int mlx5_query_qcam_reg(struct mlx5_core_dev *mdev, u32 *qcam,
 			u8 feature_group, u8 access_reg_group);
-
 int mlx5_query_pddr_troubleshooting_info(struct mlx5_core_dev *mdev,
 					 u16 *monitor_opcode,
 					 u8 *status_message);
 
-void mlx5_lag_remove_mdev(struct mlx5_core_dev *dev);
+void mlx5_lag_add_netdev(struct mlx5_core_dev *dev, struct net_device *netdev);
+void mlx5_lag_remove_netdev(struct mlx5_core_dev *dev, struct net_device *netdev);
 void mlx5_lag_add_mdev(struct mlx5_core_dev *dev);
-void mlx5_lag_add(struct mlx5_core_dev *dev,
-		  struct net_device *netdev,
-		  bool intf_mutex_held);
-void mlx5_lag_remove(struct mlx5_core_dev *dev,
-		     bool intf_mutex_held);
+void mlx5_lag_remove_mdev(struct mlx5_core_dev *dev);
+void mlx5_lag_disable_change(struct mlx5_core_dev *dev);
+void mlx5_lag_enable_change(struct mlx5_core_dev *dev);
 
 int mlx5_events_init(struct mlx5_core_dev *dev);
 void mlx5_events_cleanup(struct mlx5_core_dev *dev);
@@ -294,22 +288,22 @@ void mlx5_adev_idx_free(int idx);
 void mlx5_adev_cleanup(struct mlx5_core_dev *dev);
 int mlx5_adev_init(struct mlx5_core_dev *dev);
 
-void mlx5_lag_enable(struct mlx5_core_dev *dev, struct mlx5_lag *ldev);
-struct mlx5_lag *mlx5_lag_disable(struct mlx5_core_dev *dev);
-
-struct mlx5_vport *mlx5_eswitch_get_vport(struct mlx5_eswitch *esw,
-					  u16 vport_num);
-struct mlx5_flow_root_namespace *find_root(struct fs_node *node);
-
 int mlx5_attach_device(struct mlx5_core_dev *dev);
+void mlx5_attach_device_by_protocol(struct mlx5_core_dev *dev, int protocol);
 void mlx5_detach_device(struct mlx5_core_dev *dev);
 int mlx5_register_device(struct mlx5_core_dev *dev);
 void mlx5_unregister_device(struct mlx5_core_dev *dev);
 struct mlx5_core_dev *mlx5_get_next_phys_dev(struct mlx5_core_dev *dev);
+struct mlx5_core_dev *mlx5_get_next_phys_dev_lag(struct mlx5_core_dev *dev);
 void mlx5_dev_list_lock(void);
 void mlx5_dev_list_unlock(void);
 int mlx5_dev_list_trylock(void);
 
+int mlx5_eswitch_offloads_config_single_fdb(struct mlx5_eswitch *master_esw,
+					    struct mlx5_eswitch *slave_esw);
+void mlx5_eswitch_offloads_destroy_single_fdb(struct mlx5_eswitch *master_esw,
+					      struct mlx5_eswitch *slave_esw);
+int mlx5_eswitch_reload_reps(struct mlx5_eswitch *esw);
 
 int mlx5_query_mtpps(struct mlx5_core_dev *dev, u32 *mtpps, u32 mtpps_size);
 int mlx5_set_mtpps(struct mlx5_core_dev *mdev, u32 *mtpps, u32 mtpps_size);
@@ -328,7 +322,7 @@ int mlx5_firmware_flash(struct mlx5_core_dev *dev, const struct firmware *fw
 #ifdef HAVE_NETLINK_EXT_ACK
 			, struct netlink_ext_ack *extack
 #endif
-);
+			);
 int mlx5_fw_version_query(struct mlx5_core_dev *dev,
 			  u32 *running_ver, u32 *stored_ver);
 
@@ -360,8 +354,13 @@ int mlx5_icmd_access_register(struct mlx5_core_dev *dev,
 			      void *io_buff,
 			      u32 io_buff_dw_sz);
 
+#ifdef CONFIG_MLX5_CORE_EN
 int mlx5e_init(void);
 void mlx5e_cleanup(void);
+#else
+static inline int mlx5e_init(void){ return 0; }
+static inline void mlx5e_cleanup(void){}
+#endif
 
 int mlx5_modify_other_hca_cap_roce(struct mlx5_core_dev *mdev,
 				   u16 function_id, bool value);
@@ -388,11 +387,6 @@ int mlx5_cr_protected_capture(struct mlx5_core_dev *dev);
 #define MLX5_CORE_PROC "driver/mlx5_core"
 #define MLX5_CORE_PROC_CRDUMP "crdump"
 extern struct proc_dir_entry *mlx5_crdump_dir;
-#define MLX5_CORE_PROC_SMFS_DUMP "smfs_dump"
-extern struct proc_dir_entry *mlx5_smfs_dump_dir;
-#define MLX5_CORE_PROC_SMFS_FDB_DUMP "fdb"
-extern struct proc_dir_entry *mlx5_smfs_fdb_dump_dir;
-
 int mlx5_crdump_init(struct mlx5_core_dev *dev);
 void mlx5_crdump_cleanup(struct mlx5_core_dev *dev);
 int mlx5_fill_cr_dump(struct mlx5_core_dev *dev);
@@ -429,29 +423,11 @@ enum {
 	MLX5_NIC_IFC_SW_RESET		= 7
 };
 
-#ifdef CONFIG_MLX5_ESWITCH
-int esw_offloads_reload_reps(struct mlx5_eswitch *esw);
-int esw_offloads_config_single_fdb(struct mlx5_eswitch *master_esw,
-				   struct mlx5_eswitch *slave_esw);
-void esw_offloads_destroy_single_fdb(struct mlx5_eswitch *master_esw,
-				     struct mlx5_eswitch *slave_esw);
-#else
-static inline int esw_offloads_reload_reps(struct mlx5_eswitch *esw) { return 0; }
-static inline int esw_offloads_config_single_fdb(struct mlx5_eswitch *master_esw,
-				    		 struct mlx5_eswitch *slave_esw) { return 0; }
-static inline void esw_offloads_destroy_single_fdb(struct mlx5_eswitch *master_esw,
-                                		   struct mlx5_eswitch *slave_esw) { return;  }
-
-#endif
-
 u8 mlx5_get_nic_state(struct mlx5_core_dev *dev);
 void mlx5_set_nic_state(struct mlx5_core_dev *dev, u8 state);
 
 int mlx5_mdev_init(struct mlx5_core_dev *dev, int profile_idx);
 void mlx5_mdev_uninit(struct mlx5_core_dev *dev);
-
-void mlx5_pcie_print_link_status(struct mlx5_core_dev *dev);
-int mlx5_vport_get_other_func_cap(struct mlx5_core_dev *dev, u16 function_id, void *out);
 
 static inline bool mlx5_core_is_sf(const struct mlx5_core_dev *dev)
 {
@@ -460,12 +436,31 @@ static inline bool mlx5_core_is_sf(const struct mlx5_core_dev *dev)
 
 int mlx5_mdev_init(struct mlx5_core_dev *dev, int profile_idx);
 void mlx5_mdev_uninit(struct mlx5_core_dev *dev);
-void mlx5_unload_one(struct mlx5_core_dev *dev, bool cleanup);
-int mlx5_load_one(struct mlx5_core_dev *dev, bool boot);
+int mlx5_init_one(struct mlx5_core_dev *dev);
+void mlx5_uninit_one(struct mlx5_core_dev *dev);
+void mlx5_pcie_print_link_status(struct mlx5_core_dev *dev);
+void mlx5_unload_one(struct mlx5_core_dev *dev);
+int mlx5_load_one(struct mlx5_core_dev *dev, bool recovery);
+#ifdef HAVE_DEVL_TRAP_GROUPS_REGISTER //forward port
+void mlx5_unload_one_devl_locked(struct mlx5_core_dev *dev);
+int mlx5_load_one_devl_locked(struct mlx5_core_dev *dev, bool recovery);
+#endif
+
+int mlx5_vport_get_other_func_cap(struct mlx5_core_dev *dev, u16 function_id, void *out);
+
 void mlx5_events_work_enqueue(struct mlx5_core_dev *dev, struct work_struct *work);
-int set_tunneled_operation(struct mlx5_core_dev *mdev,
-			   u16 asn_match_mask, u16 asn_match_value,
-			   u32 *log_response_bar_size,
-			   u64 *response_bar_address);
+static inline u32 mlx5_sriov_get_vf_total_msix(struct pci_dev *pdev)
+{
+	struct mlx5_core_dev *dev = pci_get_drvdata(pdev);
+
+	return MLX5_CAP_GEN_MAX(dev, num_total_dynamic_vf_msix);
+}
+
+bool mlx5_eth_supported(struct mlx5_core_dev *dev);
+bool mlx5_rdma_supported(struct mlx5_core_dev *dev);
+bool mlx5_vnet_supported(struct mlx5_core_dev *dev);
+bool mlx5_same_hw_devs(struct mlx5_core_dev *dev, struct mlx5_core_dev *peer_dev);
+
+void mlx5_core_affinity_get(struct mlx5_core_dev *dev, struct cpumask *dev_mask);
 
 #endif /* __MLX5_CORE_H__ */

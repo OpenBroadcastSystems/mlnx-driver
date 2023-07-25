@@ -31,7 +31,9 @@
  */
 
 #include <linux/mlx5/driver.h>
+#include <linux/mlx5/vport.h>
 #include <linux/mlx5/eswitch.h>
+#include <linux/mlx5/mlx5_ifc_vdpa.h>
 #include <linux/mlx5/vport.h>
 #include "mlx5_core.h"
 
@@ -53,9 +55,12 @@ static bool is_eth_rep_supported(struct mlx5_core_dev *dev)
 	return true;
 }
 
-static bool is_eth_supported(struct mlx5_core_dev *dev)
+bool mlx5_eth_supported(struct mlx5_core_dev *dev)
 {
 	if (!IS_ENABLED(CONFIG_MLX5_CORE_EN))
+		return false;
+
+	if (mlx5_core_is_management_pf(dev))
 		return false;
 
 	if (MLX5_CAP_GEN(dev, port_type) != MLX5_CAP_PORT_TYPE_ETH)
@@ -101,12 +106,75 @@ static bool is_eth_supported(struct mlx5_core_dev *dev)
 		mlx5_core_warn(dev, "Self loop back prevention is not supported\n");
 	if (!MLX5_CAP_GEN(dev, cq_moderation))
 		mlx5_core_warn(dev, "CQ moderation is not supported\n");
-
 	if (dev->disable_en)
 		return false;
 
 	return true;
 }
+
+#ifdef HAVE_DEVLINK_PARAM_GENERIC_ID_ENABLE_ETH
+static bool is_eth_enabled(struct mlx5_core_dev *dev)
+{
+#if defined(HAVE_DEVLINK_PARAM_REGISTER) || defined(HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET)
+	union devlink_param_value val;
+	int err;
+
+#ifdef HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET
+	err = devl_param_driverinit_value_get(priv_to_devlink(dev),
+#else
+	err = devlink_param_driverinit_value_get(priv_to_devlink(dev),
+#endif
+						 DEVLINK_PARAM_GENERIC_ID_ENABLE_ETH,
+						 &val);
+	return err ? false : val.vbool;
+#else
+	return true;
+#endif
+}
+#endif
+
+bool mlx5_vnet_supported(struct mlx5_core_dev *dev)
+{
+	if (!IS_ENABLED(CONFIG_MLX5_VDPA_NET))
+		return false;
+
+	if (mlx5_core_is_pf(dev))
+		return false;
+
+	if (!(MLX5_CAP_GEN_64(dev, general_obj_types) &
+	      MLX5_GENERAL_OBJ_TYPES_CAP_VIRTIO_NET_Q))
+		return false;
+
+	if (!(MLX5_CAP_DEV_VDPA_EMULATION(dev, event_mode) &
+	      MLX5_VIRTIO_Q_EVENT_MODE_QP_MODE))
+		return false;
+
+	if (!MLX5_CAP_DEV_VDPA_EMULATION(dev, eth_frame_offload_type))
+		return false;
+
+	return true;
+}
+
+#ifdef HAVE_DEVLINK_PARAM_GENERIC_ID_ENABLE_ETH
+static bool is_vnet_enabled(struct mlx5_core_dev *dev)
+{
+#if defined(HAVE_DEVLINK_PARAM_REGISTER) || defined(HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET)
+	union devlink_param_value val;
+	int err;
+
+#ifdef HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET
+	err = devl_param_driverinit_value_get(priv_to_devlink(dev),
+#else
+	err = devlink_param_driverinit_value_get(priv_to_devlink(dev),
+#endif
+						 DEVLINK_PARAM_GENERIC_ID_ENABLE_VNET,
+						 &val);
+	return err ? false : val.vbool;
+#else
+	return true;
+#endif
+}
+#endif
 
 static bool is_ib_rep_supported(struct mlx5_core_dev *dev)
 {
@@ -151,9 +219,12 @@ static bool is_mp_supported(struct mlx5_core_dev *dev)
 	return true;
 }
 
-static bool is_ib_supported(struct mlx5_core_dev *dev)
+bool mlx5_rdma_supported(struct mlx5_core_dev *dev)
 {
 	if (!IS_ENABLED(CONFIG_MLX5_INFINIBAND))
+		return false;
+
+	if (mlx5_core_is_management_pf(dev))
 		return false;
 
 	if (dev->priv.flags & MLX5_PRIV_FLAGS_DISABLE_IB_ADEV)
@@ -168,6 +239,27 @@ static bool is_ib_supported(struct mlx5_core_dev *dev)
 	return true;
 }
 
+#ifdef HAVE_DEVLINK_PARAM_GENERIC_ID_ENABLE_ETH
+static bool is_ib_enabled(struct mlx5_core_dev *dev)
+{
+#if defined(HAVE_DEVLINK_PARAM_REGISTER) || defined(HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET)
+        union devlink_param_value val;
+        int err;
+
+#ifdef HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET
+	err = devl_param_driverinit_value_get(priv_to_devlink(dev),
+#else
+	err = devlink_param_driverinit_value_get(priv_to_devlink(dev),
+#endif
+                                                 DEVLINK_PARAM_GENERIC_ID_ENABLE_RDMA,
+                                                 &val);
+        return err ? false : val.vbool;
+#else
+        return true;
+#endif
+}
+#endif
+
 enum {
 	MLX5_INTERFACE_PROTOCOL_ETH,
 	MLX5_INTERFACE_PROTOCOL_ETH_REP,
@@ -175,16 +267,33 @@ enum {
 	MLX5_INTERFACE_PROTOCOL_IB,
 	MLX5_INTERFACE_PROTOCOL_IB_REP,
 	MLX5_INTERFACE_PROTOCOL_MPIB,
+
+	MLX5_INTERFACE_PROTOCOL_VNET,
 };
 
 static const struct mlx5_adev_device {
 	const char *suffix;
 	bool (*is_supported)(struct mlx5_core_dev *dev);
+	bool (*is_enabled)(struct mlx5_core_dev *dev);
 } mlx5_adev_devices[] = {
+	[MLX5_INTERFACE_PROTOCOL_VNET] = { .suffix = "vnet",
+					   .is_supported = &mlx5_vnet_supported,
+#ifdef HAVE_DEVLINK_PARAM_GENERIC_ID_ENABLE_ETH
+					   .is_enabled = &is_vnet_enabled
+#endif
+					 },
 	[MLX5_INTERFACE_PROTOCOL_IB] = { .suffix = "rdma",
-					 .is_supported = &is_ib_supported },
+					 .is_supported = &mlx5_rdma_supported,
+#ifdef HAVE_DEVLINK_PARAM_GENERIC_ID_ENABLE_ETH
+					 .is_enabled = &is_ib_enabled
+#endif
+				       },
 	[MLX5_INTERFACE_PROTOCOL_ETH] = { .suffix = "eth",
-					  .is_supported = &is_eth_supported },
+					  .is_supported = &mlx5_eth_supported,
+#ifdef HAVE_DEVLINK_PARAM_GENERIC_ID_ENABLE_ETH
+					  .is_enabled = &is_eth_enabled
+#endif
+					},
 	[MLX5_INTERFACE_PROTOCOL_ETH_REP] = { .suffix = "eth-rep",
 					   .is_supported = &is_eth_rep_supported },
 	[MLX5_INTERFACE_PROTOCOL_IB_REP] = { .suffix = "rdma-rep",
@@ -282,16 +391,38 @@ static void del_adev(struct auxiliary_device *adev)
 
 int mlx5_attach_device(struct mlx5_core_dev *dev)
 {
+#if defined(HAVE_DEVL_PORT_REGISTER) && \
+	!defined(HAVE_DEVL_TRAP_GROUPS_REGISTER) //forward port
+	struct devlink *devlink = priv_to_devlink(dev);
+#endif
 	struct mlx5_priv *priv = &dev->priv;
 	struct auxiliary_device *adev;
 	struct auxiliary_driver *adrv;
 	int ret = 0, i;
 
+#ifdef HAVE_DEVL_PORT_REGISTER //forward port
+#ifdef HAVE_DEVL_TRAP_GROUPS_REGISTER //forward port
+	devl_assert_locked(priv_to_devlink(dev));
+#else
+	devl_lock(devlink);
+#endif /* HAVE_DEVL_TRAP_GROUPS_REGISTER*/
+#endif /* HAVE_DEVL_PORT_REGISTER */
 	mutex_lock(&mlx5_intf_mutex);
 	priv->flags &= ~MLX5_PRIV_FLAGS_DETACH;
+#ifdef HAVE_DEVL_PORT_REGISTER //forward port
+	priv->flags |= MLX5_PRIV_FLAGS_MLX5E_LOCKED_FLOW;
+#endif
 	for (i = 0; i < ARRAY_SIZE(mlx5_adev_devices); i++) {
 		if (!priv->adev[i]) {
 			bool is_supported = false;
+
+			if (mlx5_adev_devices[i].is_enabled) {
+				bool enabled;
+
+				enabled = mlx5_adev_devices[i].is_enabled(dev);
+				if (!enabled)
+					continue;
+			}
 
 			if (mlx5_adev_devices[i].is_supported)
 				is_supported = mlx5_adev_devices[i].is_supported(dev);
@@ -328,23 +459,51 @@ int mlx5_attach_device(struct mlx5_core_dev *dev)
 			break;
 		}
 	}
-
+#ifdef HAVE_DEVL_PORT_REGISTER //forward port
+	priv->flags &= ~MLX5_PRIV_FLAGS_MLX5E_LOCKED_FLOW;
+#endif
 	mutex_unlock(&mlx5_intf_mutex);
+#if defined(HAVE_DEVL_PORT_REGISTER) && \
+	!defined(HAVE_DEVL_TRAP_GROUPS_REGISTER) //forward port
+	devl_unlock(devlink);
+#endif
 	return ret;
 }
 
 void mlx5_detach_device(struct mlx5_core_dev *dev)
 {
+#if defined(HAVE_DEVL_PORT_REGISTER) && \
+	!defined(HAVE_DEVL_TRAP_GROUPS_REGISTER) //forward port
+	struct devlink *devlink = priv_to_devlink(dev);
+#endif
 	struct mlx5_priv *priv = &dev->priv;
 	struct auxiliary_device *adev;
 	struct auxiliary_driver *adrv;
 	pm_message_t pm = {};
 	int i;
 
+#ifdef HAVE_DEVL_PORT_REGISTER //forward port
+#ifdef HAVE_DEVL_TRAP_GROUPS_REGISTER //forward port
+	devl_assert_locked(priv_to_devlink(dev));
+#else
+	devl_lock(devlink);
+#endif /* HAVE_DEVL_TRAP_GROUPS_REGISTER */
+#endif /* HAVE_DEVL_PORT_REGISTER */
 	mutex_lock(&mlx5_intf_mutex);
+#ifdef HAVE_DEVL_PORT_REGISTER //forward port
+	priv->flags |= MLX5_PRIV_FLAGS_MLX5E_LOCKED_FLOW;
+#endif
 	for (i = ARRAY_SIZE(mlx5_adev_devices) - 1; i >= 0; i--) {
 		if (!priv->adev[i])
 			continue;
+
+		if (mlx5_adev_devices[i].is_enabled) {
+			bool enabled;
+
+			enabled = mlx5_adev_devices[i].is_enabled(dev);
+			if (!enabled)
+				goto skip_suspend;
+		}
 
 		adev = &priv->adev[i]->adev;
 		/* Auxiliary driver was unbind manually through sysfs */
@@ -362,18 +521,41 @@ skip_suspend:
 		del_adev(&priv->adev[i]->adev);
 		priv->adev[i] = NULL;
 	}
+#ifdef HAVE_DEVL_PORT_REGISTER //forward port
+	priv->flags &= ~MLX5_PRIV_FLAGS_MLX5E_LOCKED_FLOW;
+#endif
 	priv->flags |= MLX5_PRIV_FLAGS_DETACH;
 	mutex_unlock(&mlx5_intf_mutex);
+#if defined(HAVE_DEVL_PORT_REGISTER) && \
+	!defined(HAVE_DEVL_TRAP_GROUPS_REGISTER) //forward port
+	devl_unlock(devlink);
+#endif
 }
 
 int mlx5_register_device(struct mlx5_core_dev *dev)
 {
+#if defined(HAVE_DEVL_PORT_REGISTER) && \
+	!defined(HAVE_DEVL_TRAP_GROUPS_REGISTER) //forward port
+	struct devlink *devlink;
+#endif
 	int ret;
 
+#ifdef HAVE_DEVL_PORT_REGISTER //forward port
+#ifdef HAVE_DEVL_TRAP_GROUPS_REGISTER //forward port
+	devl_assert_locked(priv_to_devlink(dev));
+#else
+	devlink = priv_to_devlink(dev);
+	devl_lock(devlink);
+#endif /* HAVE_DEVL_TRAP_GROUPS_REGISTER */
+#endif /* HAVE_DEVL_PORT_REGISTER */
 	mutex_lock(&mlx5_intf_mutex);
 	dev->priv.flags &= ~MLX5_PRIV_FLAGS_DISABLE_ALL_ADEV;
 	ret = mlx5_rescan_drivers_locked(dev);
 	mutex_unlock(&mlx5_intf_mutex);
+#if defined(HAVE_DEVL_PORT_REGISTER) && \
+	!defined(HAVE_DEVL_TRAP_GROUPS_REGISTER) //forward port
+	devl_unlock(devlink);
+#endif
 	if (ret)
 		mlx5_unregister_device(dev);
 
@@ -382,12 +564,25 @@ int mlx5_register_device(struct mlx5_core_dev *dev)
 
 void mlx5_unregister_device(struct mlx5_core_dev *dev)
 {
-	mutex_lock(&mlx5_intf_mutex);
+#ifdef HAVE_DEVL_PORT_REGISTER //forward port
+#ifdef HAVE_DEVL_TRAP_GROUPS_REGISTER
+	devl_assert_locked(priv_to_devlink(dev));
+#else
+	struct devlink *devlink;
 
-	dev->priv.flags |= MLX5_PRIV_FLAGS_DISABLE_ALL_ADEV;
+	devlink = priv_to_devlink(dev);
+	devl_lock(devlink);
+#endif /* HAVE_DEVL_TRAP_GROUPS_REGISTER */
+#endif /* HAVE_DEVL_PORT_REGISTER */
+	mutex_lock(&mlx5_intf_mutex);
+	dev->priv.flags = MLX5_PRIV_FLAGS_DISABLE_ALL_ADEV;
 	dev->priv.flags &= ~MLX5_PRIV_FLAGS_DETACH;
 	mlx5_rescan_drivers_locked(dev);
 	mutex_unlock(&mlx5_intf_mutex);
+#if defined(HAVE_DEVL_PORT_REGISTER) && \
+	!defined(HAVE_DEVL_TRAP_GROUPS_REGISTER) //forward port
+	devl_unlock(devlink);
+#endif
 }
 
 static int add_drivers(struct mlx5_core_dev *dev)
@@ -435,12 +630,21 @@ static void delete_drivers(struct mlx5_core_dev *dev)
 		if (!priv->adev[i])
 			continue;
 
+		if (mlx5_adev_devices[i].is_enabled) {
+			bool enabled;
+
+			enabled = mlx5_adev_devices[i].is_enabled(dev);
+			if (!enabled)
+				goto del_adev;
+		}
+
 		if (mlx5_adev_devices[i].is_supported && !delete_all)
 			is_supported = mlx5_adev_devices[i].is_supported(dev);
 
 		if (is_supported)
 			continue;
 
+del_adev:
 		del_adev(&priv->adev[i]->adev);
 		priv->adev[i] = NULL;
 	}
@@ -451,23 +655,32 @@ static void delete_drivers(struct mlx5_core_dev *dev)
 int mlx5_rescan_drivers_locked(struct mlx5_core_dev *dev)
 {
 	struct mlx5_priv *priv = &dev->priv;
+#ifdef HAVE_DEVL_PORT_REGISTER //forward port
+	int err = 0;
+#endif
 
 	lockdep_assert_held(&mlx5_intf_mutex);
 	if (priv->flags & MLX5_PRIV_FLAGS_DETACH)
 		return 0;
 
+#ifdef HAVE_DEVL_PORT_REGISTER //forward port
+	priv->flags |= MLX5_PRIV_FLAGS_MLX5E_LOCKED_FLOW;
+#endif
 	delete_drivers(dev);
 	if (priv->flags & MLX5_PRIV_FLAGS_DISABLE_ALL_ADEV)
+#ifdef HAVE_DEVL_PORT_REGISTER //forward port
+		goto out;
+
+	err = add_drivers(dev);
+
+out:
+	priv->flags &= ~MLX5_PRIV_FLAGS_MLX5E_LOCKED_FLOW;
+	return err;
+#else
 		return 0;
 
 	return add_drivers(dev);
-}
-
-static u32 mlx5_gen_pci_id(const struct mlx5_core_dev *dev)
-{
-	return (u32)((pci_domain_nr(dev->pdev->bus) << 16) |
-		     (dev->pdev->bus->number << 8) |
-		     PCI_SLOT(dev->pdev->devfn));
+#endif
 }
 
 bool mlx5_same_hw_devs(struct mlx5_core_dev *dev, struct mlx5_core_dev *peer_dev)
@@ -477,54 +690,125 @@ bool mlx5_same_hw_devs(struct mlx5_core_dev *dev, struct mlx5_core_dev *peer_dev
 	fsystem_guid = mlx5_query_nic_system_image_guid(dev);
 	psystem_guid = mlx5_query_nic_system_image_guid(peer_dev);
 
-	return (fsystem_guid == psystem_guid);
+	return (fsystem_guid && psystem_guid && fsystem_guid == psystem_guid);
 }
 
-#ifdef HAVE_BUS_FIND_DEVICE_GET_CONST
-static int next_phys_dev(struct device *dev, const void *data)
-#else
-static int next_phys_dev(struct device *dev, void *data)
-#endif
+static u32 mlx5_gen_pci_id(const struct mlx5_core_dev *dev)
 {
-	struct mlx5_adev *madev = container_of(dev, struct mlx5_adev, adev.dev);
-	struct mlx5_core_dev *mdev = madev->mdev;
-	const struct mlx5_core_dev *curr = data;
+	return (u32)((pci_domain_nr(dev->pdev->bus) << 16) |
+		     (dev->pdev->bus->number << 8) |
+		     PCI_SLOT(dev->pdev->devfn));
+}
 
+static int _next_phys_dev(struct mlx5_core_dev *mdev,
+			  const struct mlx5_core_dev *curr)
+{
 	if (!mlx5_core_is_pf(mdev))
 		return 0;
 
 	if (mdev == curr)
 		return 0;
 
-	if (mlx5_gen_pci_id(mdev) != mlx5_gen_pci_id(curr))
+	if (!mlx5_same_hw_devs(mdev, (struct mlx5_core_dev *)curr) &&
+	    mlx5_gen_pci_id(mdev) != mlx5_gen_pci_id(curr))
 		return 0;
 
 	return 1;
 }
 
-/* Must be called with intf_mutex held */
-struct mlx5_core_dev *mlx5_get_next_phys_dev(struct mlx5_core_dev *dev)
+static struct mlx5_core_dev *is_mlx5_core_dev(struct device *dev, struct mlx5_core_dev *curr)
 {
-	struct auxiliary_device *adev;
-	struct mlx5_adev *madev;
+	struct pci_dev *pdev = to_pci_dev(dev);
 
+	if (dev->driver != curr->device->driver)
+		return NULL;
+
+	return (struct mlx5_core_dev *)pci_get_drvdata(pdev);
+}
+
+#if defined(HAVE_LINUX_DEVICE_BUS_H) || defined(HAVE_BUS_FIND_DEVICE_GET_CONST)
+static int next_phys_dev(struct device *dev, const void *data)
+#else
+static int next_phys_dev(struct device *dev, void *data)
+#endif /* HAVE_BUS_FIND_DEVICE_GET_CONST || HAVE_LINUX_DEVICE_BUS_H */
+{
+	struct mlx5_core_dev *mdev = is_mlx5_core_dev(dev, (struct mlx5_core_dev *)data);
+
+	if (!mdev)
+		return 0;
+
+	return _next_phys_dev(mdev, data);
+}
+
+#if defined(HAVE_LINUX_DEVICE_BUS_H) || defined(HAVE_BUS_FIND_DEVICE_GET_CONST)
+static int next_phys_dev_lag(struct device *dev, const void *data)
+#else
+static int next_phys_dev_lag(struct device *dev, void *data)
+#endif /* HAVE_BUS_FIND_DEVICE_GET_CONST || HAVE_LINUX_DEVICE_BUS_H */
+{
+	struct mlx5_core_dev *mdev = is_mlx5_core_dev(dev, (struct mlx5_core_dev *)data);
+
+	if (!mdev)
+		return 0;
+
+	if (!MLX5_CAP_GEN(mdev, vport_group_manager) ||
+	    !MLX5_CAP_GEN(mdev, lag_master) ||
+	    (MLX5_CAP_GEN(mdev, num_lag_ports) > MLX5_MAX_PORTS ||
+	     MLX5_CAP_GEN(mdev, num_lag_ports) <= 1))
+		return 0;
+
+	return _next_phys_dev(mdev, data);
+}
+
+#if defined(HAVE_LINUX_DEVICE_BUS_H) || defined(HAVE_BUS_FIND_DEVICE_GET_CONST)
+static struct device *pci_find_dev(void *data,
+				   int (*match)(struct device *dev, const void *data))
+#else
+static struct device *pci_find_dev(void *data,
+				   int (*match)(struct device *dev, void *data))
+#endif /* HAVE_BUS_FIND_DEVICE_GET_CONST || HAVE_LINUX_DEVICE_BUS_H */
+{
+	return bus_find_device(&pci_bus_type, NULL, data, match);
+}
+
+#if defined(HAVE_LINUX_DEVICE_BUS_H) || defined(HAVE_BUS_FIND_DEVICE_GET_CONST)
+struct mlx5_core_dev *mlx5_get_next_dev(struct mlx5_core_dev *dev,
+ 					int (*match)(struct device *dev, const void *data))
+#else
+struct mlx5_core_dev *mlx5_get_next_dev(struct mlx5_core_dev *dev,
+					int (*match)(struct device *dev, void *data))
+#endif /* HAVE_BUS_FIND_DEVICE_GET_CONST || HAVE_LINUX_DEVICE_BUS_H */
+{
+	struct device *next;
 	if (!mlx5_core_is_pf(dev))
 		return NULL;
 
-	adev = auxiliary_find_device(NULL, dev, &next_phys_dev);
-	if (!adev)
+	next = pci_find_dev(dev, match);
+	if (!next)
 		return NULL;
 
-	madev = container_of(adev, struct mlx5_adev, adev);
-	put_device(&adev->dev);
-	return madev->mdev;
+	put_device(next);
+	return (struct mlx5_core_dev *)pci_get_drvdata(to_pci_dev(next));
+}
+
+/* Must be called with intf_mutex held */
+struct mlx5_core_dev *mlx5_get_next_phys_dev(struct mlx5_core_dev *dev)
+{
+	lockdep_assert_held(&mlx5_intf_mutex);
+	return mlx5_get_next_dev(dev, &next_phys_dev);
+}
+
+/* Must be called with intf_mutex held */
+struct mlx5_core_dev *mlx5_get_next_phys_dev_lag(struct mlx5_core_dev *dev)
+{
+	lockdep_assert_held(&mlx5_intf_mutex);
+	return mlx5_get_next_dev(dev, &next_phys_dev_lag);
 }
 
 void mlx5_dev_list_lock(void)
 {
 	mutex_lock(&mlx5_intf_mutex);
 }
-
 void mlx5_dev_list_unlock(void)
 {
 	mutex_unlock(&mlx5_intf_mutex);

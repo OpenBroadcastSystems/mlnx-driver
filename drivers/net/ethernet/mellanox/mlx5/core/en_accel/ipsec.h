@@ -155,6 +155,8 @@ struct xfrm_state *mlx5e_ipsec_sadb_rx_lookup(struct mlx5e_ipsec *dev,
 					      unsigned int handle);
 int mlx5e_ipsec_sadb_rx_lookup_rev(struct mlx5e_ipsec *ipsec,
 				   struct ethtool_rx_flow_spec *fs, u32 *handle);
+struct xfrm_state *mlx5e_ipsec_sadb_rx_lookup_state(struct mlx5e_ipsec *ipsec,
+						    struct sk_buff *skb, u8 ip_ver);
 int mlx5e_ipsec_async_event(struct mlx5e_priv *priv, u32 obj_id);
 void mlx5e_ipsec_ul_cleanup(struct mlx5e_priv *priv);
 #else

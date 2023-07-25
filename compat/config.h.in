@@ -1,25 +1,10 @@
 /* config.h.in.  Generated from configure.ac by autoheader.  */
 
-/* if configfs_item_operations drop_link returns int */
-#undef CONFIGFS_DROP_LINK_RETURNS_INT
-
-/* argument 3 of config_group_init_type_name should const */
-#undef CONFIG_GROUP_INIT_TYPE_NAME_PARAM_3_IS_CONST
-
-/* dev_open has 2 parameters */
-#undef DEV_OPEN_HAS_2_PARAMS
-
-/* __alloc_pages_node is defined */
-#undef HAS_ALLOC_PAGES_NODE
-
-/* gfpflags_allow_blocking is defined */
-#undef HAS_GFPFLAGES_ALLOW_BLOCKING
-
-/* __GFP_DIRECT_RECLAIM is defined */
-#undef HAS_GFP_DIRECT_RECLAIM
-
 /* access_ok has 3 parameters */
 #undef HAVE_ACCESS_OK_HAS_3_PARAMS
+
+/* acpi_storage_d3 exist */
+#undef HAVE_ACPI_STORAGE_D3
 
 /* addrconf_addr_eui48 is defined */
 #undef HAVE_ADDRCONF_ADDR_EUI48
@@ -42,8 +27,14 @@
 /* atomic_pinned_vm is defined */
 #undef HAVE_ATOMIC_PINNED_VM
 
-/* linux/compiler.h barrier_data is defined */
-#undef HAVE_BARRIER_DATA
+/* bdev_nr_bytes exist */
+#undef HAVE_BDEV_NR_BYTES
+
+/* genhd.h has bdev_nr_sectors */
+#undef HAVE_BDEV_NR_SECTORS
+
+/* blkdev.h has bdev_nr_zones */
+#undef HAVE_BDEV_NR_ZONES
 
 /* bdev_write_zeroes_sectors is defined */
 #undef HAVE_BDEV_WRITE_ZEROES_SECTORS
@@ -54,8 +45,17 @@
 /* genhd.h has bd_set_size */
 #undef HAVE_BD_SET_SIZE
 
+/* bio.h has bio_add_zone_append_page */
+#undef HAVE_BIO_ADD_ZONE_APPEND_PAGE
+
 /* linux/bio.h has bip_get_seed */
 #undef HAVE_BIO_BIP_GET_SEED
+
+/* struct bio has member bi_bdev */
+#undef HAVE_BIO_BI_BDEV
+
+/* struct bio has member bi_cookie */
+#undef HAVE_BIO_BI_COOKIE
 
 /* struct bio has member bi_disk */
 #undef HAVE_BIO_BI_DISK
@@ -63,14 +63,29 @@
 /* linux/bio.h bio_endio has 1 parameter */
 #undef HAVE_BIO_ENDIO_1_PARAM
 
+/* bio_for_each_bvec is defined in bio.h */
+#undef HAVE_BIO_FOR_EACH_BVEC
+
 /* bio.h bio_init has 3 parameters */
 #undef HAVE_BIO_INIT_3_PARAMS
+
+/* bio.h bio_init has 5 parameters */
+#undef HAVE_BIO_INIT_5_PARAMS
 
 /* bio_integrity_payload has members bip_iter */
 #undef HAVE_BIO_INTEGRITY_PYLD_BIP_ITER
 
 /* if bio.h has bio_max_segs */
 #undef HAVE_BIO_MAX_SEGS
+
+/* if bio.h has BIO_MAX_VECS */
+#undef HAVE_BIO_MAX_VECS
+
+/* blkdev.h has bio_split_to_limits */
+#undef HAVE_BIO_SPLIT_TO_LIMITS
+
+/* bitfield.h exist */
+#undef HAVE_BITFIELD_H
 
 /* bitmap_free is defined */
 #undef HAVE_BITMAP_FREE
@@ -80,6 +95,9 @@
 
 /* bitmap_kzalloc is defined */
 #undef HAVE_BITMAP_KZALLOC
+
+/* bitmap_zalloc_node is defined */
+#undef HAVE_BITMAP_ZALLOC_NODE
 
 /* include/linux/bits.h exists */
 #undef HAVE_BITS_H
@@ -114,17 +132,35 @@
 /* blkdev.h blk_add_request_payload has 4 parameters */
 #undef HAVE_BLK_ADD_REQUEST_PAYLOAD_HAS_4_PARAMS
 
+/* genhd.h has blk_alloc_disk */
+#undef HAVE_BLK_ALLOC_DISK
+
 /* blk_alloc_queue_node has 3 args */
 #undef HAVE_BLK_ALLOC_QUEUE_NODE_3_ARGS
 
 /* linux/blkdev.h has blk_alloc_queue_rh */
 #undef HAVE_BLK_ALLOC_QUEUE_RH
 
+/* blk_cleanup_disk() is defined */
+#undef HAVE_BLK_CLEANUP_DISK
+
 /* BLK_EH_DONE is defined */
 #undef HAVE_BLK_EH_DONE
 
+/* blk_execute_rq has 2 params */
+#undef HAVE_BLK_EXECUTE_RQ_2_PARAM
+
+/* blk_execute_rq has 3 params */
+#undef HAVE_BLK_EXECUTE_RQ_3_PARAM
+
 /* blk_execute_rq has 4 params */
 #undef HAVE_BLK_EXECUTE_RQ_4_PARAM
+
+/* blk_execute_rq_nowait has 2 params */
+#undef HAVE_BLK_EXECUTE_RQ_NOWAIT_2_PARAM
+
+/* blk_execute_rq_nowait has 3 params */
+#undef HAVE_BLK_EXECUTE_RQ_NOWAIT_3_PARAM
 
 /* blk_execute_rq_nowait has 5 params */
 #undef HAVE_BLK_EXECUTE_RQ_NOWAIT_5_PARAM
@@ -138,11 +174,20 @@
 /* BLK_INTEGRITY_DEVICE_CAPABLE is defined */
 #undef HAVE_BLK_INTEGRITY_DEVICE_CAPABLE
 
+/* linux/blk-integrity.h exists */
+#undef HAVE_BLK_INTEGRITY_H
+
 /* struct blk_integrity has sector_size */
 #undef HAVE_BLK_INTEGRITY_SECTOR_SIZE
 
+/* blk_mark_disk_dead exist */
+#undef HAVE_BLK_MARK_DISK_DEAD
+
 /* BLK_MAX_WRITE_HINTS is defined */
 #undef HAVE_BLK_MAX_WRITE_HINTS
+
+/* blk_mq_alloc_disk is defined */
+#undef HAVE_BLK_MQ_ALLOC_DISK
 
 /* linux/blk-mq.h blk_mq_alloc_request has 3 parameters */
 #undef HAVE_BLK_MQ_ALLOC_REQUEST_HAS_3_PARAMS
@@ -153,8 +198,14 @@
 /* blk_mq_all_tag_busy_iter is defined */
 #undef HAVE_BLK_MQ_ALL_TAG_BUSY_ITER
 
+/* blk_types.h has BLK_STS_ZONE_ACTIVE_RESOURCE */
+#undef HAVE_BLK_MQ_BLK_STS_ZONE_ACTIVE_RESOURCE
+
 /* linux/blk-mq.h has busy_tag_iter_fn return bool */
-#undef HAVE_BLK_MQ_BUSY_TAG_ITER_FN_BOOL
+#undef HAVE_BLK_MQ_BUSY_TAG_ITER_FN_BOOL_2_PARAMS
+
+/* linux/blk-mq.h has busy_tag_iter_fn return bool */
+#undef HAVE_BLK_MQ_BUSY_TAG_ITER_FN_BOOL_3_PARAMS
 
 /* linux/blk-mq.h blk_mq_complete_request has 2 parameters */
 #undef HAVE_BLK_MQ_COMPLETE_REQUEST_HAS_2_PARAMS
@@ -168,6 +219,9 @@
 /* blk_mq_delay_kick_requeue_list is defined */
 #undef HAVE_BLK_MQ_DELAY_KICK_REQUEUE_LIST
 
+/* blk_mq_destroy_queue is defined */
+#undef HAVE_BLK_MQ_DESTROY_QUEUE
+
 /* blk_mq_end_request accepts blk_status_t as second parameter */
 #undef HAVE_BLK_MQ_END_REQUEST_TAKES_BLK_STATUS_T
 
@@ -179,6 +233,9 @@
 
 /* BLK_MQ_F_NO_SCHED is defined */
 #undef HAVE_BLK_MQ_F_NO_SCHED
+
+/* blk-mq.h has blk_mq_hctx_set_fq_lock_class */
+#undef HAVE_BLK_MQ_HCTX_SET_FQ_LOCK_CLASS
 
 /* blk-mq.h has enum hctx_type */
 #undef HAVE_BLK_MQ_HCTX_TYPE
@@ -201,11 +258,23 @@
 /* struct blk_mq_ops has map_queues */
 #undef HAVE_BLK_MQ_OPS_MAP_QUEUES
 
+/* function map_queues returns int */
+#undef HAVE_BLK_MQ_OPS_MAP_QUEUES_RETURN_INT
+
 /* struct blk_mq_ops has poll */
 #undef HAVE_BLK_MQ_OPS_POLL
 
 /* struct blk_mq_ops has poll 1 arg */
 #undef HAVE_BLK_MQ_OPS_POLL_1_ARG
+
+/* struct blk_mq_ops has poll 2 args */
+#undef HAVE_BLK_MQ_OPS_POLL_2_ARG
+
+/* struct blk_mq_ops has queue_rqs */
+#undef HAVE_BLK_MQ_OPS_QUEUE_RQS
+
+/* timeout from struct blk_mq_ops has 1 param */
+#undef HAVE_BLK_MQ_OPS_TIMEOUT_1_PARAM
 
 /* include/linux/blk-mq-pci.h exists */
 #undef HAVE_BLK_MQ_PCI_H
@@ -246,14 +315,20 @@
 /* blk_mq_tag_set has member map */
 #undef HAVE_BLK_MQ_TAG_SET_HAS_MAP
 
-/* blk_mq_unique_tag exist */
-#undef HAVE_BLK_MQ_UNIQUE_TAG
-
 /* blk_mq_unquiesce_queue is defined */
 #undef HAVE_BLK_MQ_UNQUIESCE_QUEUE
 
 /* blk_mq_update_nr_hw_queues is defined */
 #undef HAVE_BLK_MQ_UPDATE_NR_HW_QUEUES
+
+/* blk_mq_wait_quiesce_done is defined */
+#undef HAVE_BLK_MQ_WAIT_QUIESCE_DONE
+
+/* blk_mq_wait_quiesce_done with tagset param is defined */
+#undef HAVE_BLK_MQ_WAIT_QUIESCE_DONE_TAGSET
+
+/* bio.h blk_next_bio has 3 parameters */
+#undef HAVE_BLK_NEXT_BIO_3_PARAMS
 
 /* blk_path_error is defined */
 #undef HAVE_BLK_PATH_ERROR
@@ -273,14 +348,26 @@
 /* blk_queue_split has 1 param */
 #undef HAVE_BLK_QUEUE_SPLIT_1_PARAM
 
+/* blk_queue_update_readahead is defined in blkdev.h */
+#undef HAVE_BLK_QUEUE_UPDATE_READAHEAD
+
 /* blk_queue_virt_boundary exist */
 #undef HAVE_BLK_QUEUE_VIRT_BOUNDARY
 
 /* blkdev.h has blk_queue_write_cache */
 #undef HAVE_BLK_QUEUE_WRITE_CACHE
 
+/* blkdev.h has blk_queue_zone_sectors */
+#undef HAVE_BLK_QUEUE_ZONE_SECTORS
+
 /* blk_rq_append_bio is defined */
 #undef HAVE_BLK_RQ_APPEND_BIO
+
+/* blk_rq_append_bio is defined with struct *bio */
+#undef HAVE_BLK_RQ_APPEND_BIO_POINTER
+
+/* if blk-mq.h has blk_rq_bio_prep */
+#undef HAVE_BLK_RQ_BIO_PREP
 
 /* blk_rq_is_passthrough is defined */
 #undef HAVE_BLK_RQ_IS_PASSTHROUGH
@@ -309,11 +396,11 @@
 /* REQ_INTEGRITY is defined */
 #undef HAVE_BLK_TYPES_REQ_INTEGRITY
 
+/* enum req_opf is defined */
+#undef HAVE_BLK_TYPES_REQ_OPF
+
 /* REQ_OP_DISCARD is defined */
 #undef HAVE_BLK_TYPES_REQ_OP_DISCARD
-
-/* REQ_OP_DRV_OUT is defined */
-#undef HAVE_BLK_TYPES_REQ_OP_DRV_OUT
 
 /* REQ_OP_FLUSH is defined */
 #undef HAVE_BLK_TYPES_REQ_OP_FLUSH
@@ -324,14 +411,8 @@
 /* struct block_device_operations has submit_bio */
 #undef HAVE_BLOCK_DEVICE_OPERATIONS_SUBMIT_BIO
 
-/* include/net/bonding.h exists */
-#undef HAVE_BONDING_H
-
 /* bpf_prog_add\bfs_prog_inc functions return struct */
 #undef HAVE_BPF_PROG_ADD_RET_STRUCT
-
-/* bpf_prog_aux has feild id */
-#undef HAVE_BPF_PROG_AUX_FEILD_ID
 
 /* bpf_prog_inc is exported by the kernel */
 #undef HAVE_BPF_PROG_INC_EXPORTED
@@ -339,14 +420,29 @@
 /* bpf_prog_sub is defined */
 #undef HAVE_BPF_PROG_SUB
 
+/* filter.h has bpf_warn_invalid_xdp_action get 3 params */
+#undef HAVE_BPF_WARN_IVALID_XDP_ACTION_GET_3_PARAMS
+
 /* include/linux/build_bug.h exists */
 #undef HAVE_BUILD_BUG_H
 
 /* bus_find_device get const */
 #undef HAVE_BUS_FIND_DEVICE_GET_CONST
 
+/* bus_type remove function return void */
+#undef HAVE_BUS_TYPE_REMOVE_RETURN_VOID
+
+/* linux/bvec.h has bvec_virt */
+#undef HAVE_BVEC_VIRT
+
+/* call_switchdev_notifiers is defined with 4 params */
+#undef HAVE_CALL_SWITCHDEV_NOTIFIERS_4_PARAMS
+
 /* linux/cdev.h has cdev_set_parent */
 #undef HAVE_CDEV_SET_PARENT
+
+/* __cgroup_bpf_run_filter_sysctl have 7 parameters */
+#undef HAVE_CGROUP_BPF_RUN_FILTER_SYSCTL_7_PARAMETERS
 
 /* linux/cgroup_rdma exists */
 #undef HAVE_CGROUP_RDMA_H
@@ -366,20 +462,38 @@
 /* default_groups is list_head */
 #undef HAVE_CONFIGFS_DEFAULT_GROUPS_LIST
 
+/* if configfs_item_operations drop_link returns int */
+#undef HAVE_CONFIGFS_DROP_LINK_RETURNS_INT
+
+/* configfs.h has configfs_register_group */
+#undef HAVE_CONFIGFS_REGISTER_GROUP
+
 /* const __read_once_size exist */
 #undef HAVE_CONST_READ_ONCE_SIZE
-
-/* cyclecounter_cyc2ns has 4 parameters */
-#undef HAVE_CYCLECOUNTER_CYC2NS_4_PARAMS
 
 /* struct dcbnl_rtnl_ops has dcbnl_get/set buffer */
 #undef HAVE_DCBNL_GETBUFFER
 
+/* debugfs_create_file_unsafe is exported by the kernel */
+#undef HAVE_DEBUGFS_CREATE_FILE_UNSAFE
+
+/* debugfs.h debugfs_lookup defined */
+#undef HAVE_DEBUGFS_LOOKUP
+
+/* DEFINE_SHOW_ATTRIBUTE is defined */
+#undef HAVE_DEFINE_SHOW_ATTRIBUTE
+
 /* genhd.h has device_add_disk */
 #undef HAVE_DEVICE_ADD_DISK
 
+/* genhd.h has device_add_disk 3 args and must_check */
+#undef HAVE_DEVICE_ADD_DISK_3_ARGS_AND_RETURN
+
 /* genhd.h has device_add_disk */
-#undef HAVE_DEVICE_ADD_DISK_3_ARGS
+#undef HAVE_DEVICE_ADD_DISK_3_ARGS_NO_RETURN
+
+/* genhd.h has device_add_disk retrun */
+#undef HAVE_DEVICE_ADD_DISK_RETURN
 
 /* struct device has dma_ops */
 #undef HAVE_DEVICE_DMA_OPS
@@ -387,14 +501,17 @@
 /* device.h has device_remove_file_self */
 #undef HAVE_DEVICE_REMOVE_FILE_SELF
 
+/* devlink.h has devlink_alloc get 3 params */
+#undef HAVE_DEVLINK_ALLOC_GET_3_PARAMS
+
 /* devlink_param_driverinit_value_get exist */
 #undef HAVE_DEVLINK_DRIVERINIT_VAL
 
 /* struct devlink_ops.eswitch_mode_set has extack */
 #undef HAVE_DEVLINK_ESWITCH_MODE_SET_EXTACK
 
-/* devlink_flash_update_begin_notify is exported by the kernel */
-#undef HAVE_DEVLINK_FLASH_UPDATE_BEGIN_NOTIFY_EXPORTED
+/* devlink_flash_update_end_notify */
+#undef HAVE_DEVLINK_FLASH_UPDATE_END_NOTIFY
 
 /* devlink_flash_update_params has struct firmware fw */
 #undef HAVE_DEVLINK_FLASH_UPDATE_PARAMS_HAS_STRUCT_FW
@@ -435,6 +552,12 @@
 /* port_function_hw_addr_get/set is defined */
 #undef HAVE_DEVLINK_HAS_PORT_FUNCTION_HW_ADDR_GET
 
+/* port_function_state_get/set is defined */
+#undef HAVE_DEVLINK_HAS_PORT_FUNCTION_STATE_GET
+
+/* rate functions are defined */
+#undef HAVE_DEVLINK_HAS_RATE_FUNCTIONS
+
 /* reload is defined */
 #undef HAVE_DEVLINK_HAS_RELOAD
 
@@ -453,6 +576,9 @@
 /* structs devlink_health_reporter & devlink_fmsg exist */
 #undef HAVE_DEVLINK_HEALTH_REPORT_BASE_SUPPORT
 
+/* devlink.h has devlink_info_driver_name_put */
+#undef HAVE_DEVLINK_INFO_DRIVER_NAME_PUT
+
 /* devlink_info_version_fixed_put exist */
 #undef HAVE_DEVLINK_INFO_VERSION_FIXED_PUT
 
@@ -468,11 +594,23 @@
 /* enum devlink_param_cmode exists */
 #undef HAVE_DEVLINK_PARAM_CMODE
 
+/* devlink enum has HAVE_DEVLINK_PARAM_GENERIC_ID_ENABLE_ETH */
+#undef HAVE_DEVLINK_PARAM_GENERIC_ID_ENABLE_ETH
+
 /* struct devlink_param exist */
 #undef HAVE_DEVLINK_PARAM_GENERIC_ID_ENABLE_ROCE
 
+/* devlink enum has DEVLINK_PARAM_GENERIC_ID_IO_EQ_SIZE */
+#undef HAVE_DEVLINK_PARAM_GENERIC_ID_IO_EQ_SIZE
+
 /* devlink enum has HAVE_DEVLINK_PARAM_GENERIC_ID_MAX */
 #undef HAVE_DEVLINK_PARAM_GENERIC_ID_MAX
+
+/* devlink_param_publish is exported by the kernel */
+#undef HAVE_DEVLINK_PARAM_PUBLISH
+
+/* devlink.h devlink_param_register defined */
+#undef HAVE_DEVLINK_PARAM_REGISTER
 
 /* devlink_port_attrs_set has 2 parameters */
 #undef HAVE_DEVLINK_PORT_ATRRS_SET_GET_2_PARAMS
@@ -495,6 +633,12 @@
 /* devlink.h devlink_port_attrs_pci_pf_set get 2 params */
 #undef HAVE_DEVLINK_PORT_ATTRS_PCI_PF_SET_GET_2_PARAMS
 
+/* devlink.h has devlink_port_attrs_pci_sf_set get 4 params */
+#undef HAVE_DEVLINK_PORT_ATTRS_PCI_SF_SET_GET_4_PARAMS
+
+/* devlink.h has devlink_port_attrs_pci_sf_set get 5 params */
+#undef HAVE_DEVLINK_PORT_ATTRS_PCI_SF_SET_GET_5_PARAMS
+
 /* devlink.h devlink_port_attrs_pci_vf_set get 3 params */
 #undef HAVE_DEVLINK_PORT_ATTRS_PCI_VF_SET_GET_3_PARAMS
 
@@ -503,9 +647,6 @@
 
 /* devlink_port_attrs_pci_vf_set has 5 params and controller num */
 #undef HAVE_DEVLINK_PORT_ATTRS_PCI_VF_SET_GET_CONTROLLER_NUM
-
-/* devlink.h has devlink_port_attrs_pci_sf_set */
-#undef HAVE_DEVLINK_PORT_ATTRS_PC_SF_SET
 
 /* enum devlink_port_flavour exist */
 #undef HAVE_DEVLINK_PORT_FLAVOUR
@@ -525,6 +666,9 @@
 /* devlink_health_reporter_create is defined */
 #undef HAVE_DEVLINK_PORT_HEALTH_REPORTER_CREATE
 
+/* devlink_port_health_reporter_destroy is defined */
+#undef HAVE_DEVLINK_PORT_HEALTH_REPORTER_DESTROY
+
 /* devlink struct devlink_port_new_attrs exist */
 #undef HAVE_DEVLINK_PORT_NEW_ATTRS_STRUCT
 
@@ -533,6 +677,12 @@
 
 /* devlink_port_type_eth_set exist */
 #undef HAVE_DEVLINK_PORT_TYPE_ETH_SET
+
+/* devlink_port_type_eth_set get 1 param */
+#undef HAVE_DEVLINK_PORT_TYPE_ETH_SET_GET_1_PARAM
+
+/* devlink.h has devlink_register get 1 params */
+#undef HAVE_DEVLINK_REGISTER_GET_1_PARAMS
 
 /* devlink_reload_disable exist */
 #undef HAVE_DEVLINK_RELOAD_DISABLE
@@ -545,6 +695,12 @@
 
 /* devlink_reload_enable exist */
 #undef HAVE_DEVLINK_RELOAD_ENABLE
+
+/* devlink.h has devlink_set_features */
+#undef HAVE_DEVLINK_SET_FEATURES
+
+/* devlink.h has devlink_to_dev */
+#undef HAVE_DEVLINK_TO_DEV
 
 /* devlink_ops.trap_action_set has 4 args */
 #undef HAVE_DEVLINK_TRAP_ACTION_SET_4_ARGS
@@ -564,14 +720,29 @@
 /* devlink struct devlink_trap exists */
 #undef HAVE_DEVLINK_TRAP_SUPPORT
 
-/* dev_alloc_page is defined */
-#undef HAVE_DEV_ALLOC_PAGE
+/* devlink.h has devl_param_driverinit_value_get */
+#undef HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET
 
-/* dev_alloc_pages is defined */
-#undef HAVE_DEV_ALLOC_PAGES
+/* devlink.h devl_port_register defined */
+#undef HAVE_DEVL_PORT_REGISTER
+
+/* devl_rate_leaf_create 3 param */
+#undef HAVE_DEVL_RATE_LEAF_CREATE_GET_3_PARAMS
+
+/* devlink.h devl_trap_groups_register defined */
+#undef HAVE_DEVL_TRAP_GROUPS_REGISTER
+
+/* devnode get const struct device */
+#undef HAVE_DEVNODE_GET_CONST_DEVICE
+
+/* function dev_addr_mod exists */
+#undef HAVE_DEV_ADDR_MOD
 
 /* dev_change_flags has 3 parameters */
 #undef HAVE_DEV_CHANGE_FLAGS_HAS_3_PARAMS
+
+/* dev_page_is_reusable is defined */
+#undef HAVE_DEV_PAGE_IS_REUSABLE
 
 /* pm_domain.h has dev_pm_domain_attach */
 #undef HAVE_DEV_PM_DOMAIN_ATTACH
@@ -579,14 +750,17 @@
 /* set_latency_tolerance is defined */
 #undef HAVE_DEV_PM_INFO_SET_LATENCY_TOLERANCE
 
-/* DEV_PM_QOS_LATENCY_TOLERANCE is defined */
-#undef HAVE_DEV_PM_QOS_LATENCY_TOLERANCE
-
 /* DEV_PM_QOS_RESUME_LATENCY is defined */
 #undef HAVE_DEV_PM_QOS_RESUME_LATENCY
 
 /* dev_xdp_prog_id is defined */
 #undef HAVE_DEV_XDP_PROG_ID
+
+/* disk_uevent exist */
+#undef HAVE_DISK_UEVENT
+
+/* disk_update_readahead exists */
+#undef HAVE_DISK_UPDATE_READAHEAD
 
 /* dma-attrs.h has struct dma_attrs */
 #undef HAVE_DMA_ATTRS
@@ -594,14 +768,38 @@
 /* DMA_ATTR_NO_WARN is defined */
 #undef HAVE_DMA_ATTR_NO_WARN
 
+/* struct dma_buf_attach_ops has allow_peer2peer */
+#undef HAVE_DMA_BUF_ATTACH_OPS_ALLOW_PEER2PEER
+
+/* dma_buf_dynamic_attach get 4 params */
+#undef HAVE_DMA_BUF_DYNAMIC_ATTACH_GET_4_PARAMS
+
+/* linux/dma-map-ops.h has DMA_F_PCI_P2PDMA_SUPPORTED */
+#undef HAVE_DMA_F_PCI_P2PDMA_SUPPORTED
+
+/* dma-mapping.h has dma_map_sgtable */
+#undef HAVE_DMA_MAP_SGTABLE
+
 /* linux/dma-mapping.h has dma_max_mapping_size */
 #undef HAVE_DMA_MAX_MAPPING_SIZE
 
 /* dma_pool_zalloc is defined */
 #undef HAVE_DMA_POOL_ZALLOC
 
+/* linux/dma-resv.h has dma_resv_excl_fence */
+#undef HAVE_DMA_RESV_EXCL_FENCE
+
+/* linux/dma-resv.h exists */
+#undef HAVE_DMA_RESV_H
+
+/* linux/dma-resv.h has dma_resv_wait_timeout */
+#undef HAVE_DMA_RESV_WAIT_TIMEOUT
+
 /* dma_alloc_attrs takes unsigned long attrs */
 #undef HAVE_DMA_SET_ATTR_TAKES_UNSIGNED_LONG_ATTRS
+
+/* dma_set_min_align_mask is defined in dma-mapping */
+#undef HAVE_DMA_SET_MIN_ALIGN_MASK
 
 /* dma-mapping.h has dma_zalloc_coherent function */
 #undef HAVE_DMA_ZALLOC_COHERENT
@@ -612,14 +810,17 @@
 /* struct enum has member BIO_REMAPPED */
 #undef HAVE_ENUM_BIO_REMAPPED
 
+/* enum flow_block_binder_type exists */
+#undef HAVE_ENUM_FLOW_BLOCK_BINDER_TYPE
+
 /* enum scsi_scan_mode is defined */
 #undef HAVE_ENUM_SCSI_SCAN_MODE
 
+/* enum tc_htb_command is defined */
+#undef HAVE_ENUM_TC_HTB_COMMAND
+
 /* esp_output_fill_trailer is defined */
 #undef HAVE_ESP_OUTPUT_FILL_TRAILER
-
-/* ether_addr_copy is defined */
-#undef HAVE_ETHER_ADDR_COPY
 
 /* ethtool supprts 25G,50G,100G link speeds */
 #undef HAVE_ETHTOOL_25G_50G_100G_SPEEDS
@@ -627,8 +828,17 @@
 /* ethtool supprts 50G-pre-lane link modes */
 #undef HAVE_ETHTOOL_50G_PER_LANE_LINK_MODES
 
+/* get/set_rxfh_context is defined */
+#undef HAVE_ETHTOOL_GET_RXFH_CONTEXT
+
 /* get/set_settings is defined */
 #undef HAVE_ETHTOOL_GET_SET_SETTINGS
+
+/* ethtool_pause_stats is defined */
+#undef HAVE_ETHTOOL_PAUSE_STATS
+
+/* ethtool_rmon_hist_range is defined */
+#undef HAVE_ETHTOOL_RMON_HIST_RANGE
 
 /* eth_get_headlen is defined with 2 params */
 #undef HAVE_ETH_GET_HEADLEN_2_PARAMS
@@ -642,8 +852,17 @@
 /* ETH_MIN_MTU exists */
 #undef HAVE_ETH_MIN_MTU
 
-/* ETH_SS_RSS_HASH_FUNCS is defined */
-#undef HAVE_ETH_SS_RSS_HASH_FUNCS
+/* FC_APPID_LEN is defined */
+#undef HAVE_FC_APPID_LEN
+
+/* struct fib6_entry_notifier_info exists */
+#undef HAVE_FIB6_ENTRY_NOTIFIER_INFO
+
+/* struct fib6_entry_notifier_info has member struct fib6_info */
+#undef HAVE_FIB6_INFO_IN_FIB6_ENTRY_NOTIFIER_INFO
+
+/* function fib6_info_nh_dev exists */
+#undef HAVE_FIB6_INFO_NH_DEV
 
 /* function fib_info_nh exists */
 #undef HAVE_FIB_INFO_NH
@@ -660,6 +879,9 @@
 /* fib_nh_notifier_info is defined */
 #undef HAVE_FIB_NH_NOTIFIER_INFO
 
+/* has net/fib_notifier.h */
+#undef HAVE_FIB_NOTIFIER_HEADER_FILE
+
 /* struct fib_notifier_info has member family */
 #undef HAVE_FIB_NOTIFIER_INFO_HAS_FAMILY
 
@@ -672,17 +894,38 @@
 /* FLOW_ACTION_CT exists */
 #undef HAVE_FLOW_ACTION_CT
 
+/* FLOW_ACTION_CT_METADATA exists */
+#undef HAVE_FLOW_ACTION_CT_METADATA
+
 /* struct flow_action_entry has ct_metadata.orig_dir */
 #undef HAVE_FLOW_ACTION_CT_METADATA_ORIG_DIR
+
+/* struct flow_action_entry has hw_index */
+#undef HAVE_FLOW_ACTION_HW_INDEX
 
 /* flow_action_hw_stats_check exists */
 #undef HAVE_FLOW_ACTION_HW_STATS_CHECK
 
+/* struct flow_action_entry has mpls */
+#undef HAVE_FLOW_ACTION_MPLS
+
 /* FLOW_ACTION_POLICE exists */
 #undef HAVE_FLOW_ACTION_POLICE
 
+/* struct flow_action_entry has police.index */
+#undef HAVE_FLOW_ACTION_POLICE_INDEX
+
+/* struct flow_action_entry has police.rate_pkt_ps */
+#undef HAVE_FLOW_ACTION_POLICE_RATE_PKT_PS
+
 /* FLOW_ACTION_PRIORITY exists */
 #undef HAVE_FLOW_ACTION_PRIORITY
+
+/* struct flow_action_entry has ptype */
+#undef HAVE_FLOW_ACTION_PTYPE
+
+/* FLOW_ACTION_REDIRECT_INGRESS exists */
+#undef HAVE_FLOW_ACTION_REDIRECT_INGRESS
 
 /* struct flow_block_cb exist */
 #undef HAVE_FLOW_BLOCK_CB
@@ -702,11 +945,17 @@
 /* flow_cls_offload_flow_rule is defined */
 #undef HAVE_FLOW_CLS_OFFLOAD_FLOW_RULE
 
+/* FLOW_DISSECTOR_F_STOP_BEFORE_ENCAP is defined */
+#undef HAVE_FLOW_DISSECTOR_F_STOP_BEFORE_ENCAP
+
 /* flow_dissector.h exist */
 #undef HAVE_FLOW_DISSECTOR_H
 
 /* FLOW_DISSECTOR_KEY_CVLAN is defined */
 #undef HAVE_FLOW_DISSECTOR_KEY_CVLAN
+
+/* flow_dissector.h has FLOW_DISSECTOR_KEY_ENC_CONTROL */
+#undef HAVE_FLOW_DISSECTOR_KEY_ENC_CONTROL
 
 /* FLOW_DISSECTOR_KEY_ENC_IP is defined */
 #undef HAVE_FLOW_DISSECTOR_KEY_ENC_IP
@@ -753,6 +1002,15 @@
 /* flow_indr_dev_unregister receive flow_setup_cb_t parameter */
 #undef HAVE_FLOW_INDR_DEV_UNREGISTER_FLOW_SETUP_CB_T
 
+/* HAVE_FLOW_OFFLOAD_ACTION exists */
+#undef HAVE_FLOW_OFFLOAD_ACTION
+
+/* flow_offload_has_one_action exists */
+#undef HAVE_FLOW_OFFLOAD_HAS_ONE_ACTION
+
+/* uapi ethtool has FLOW_RSS */
+#undef HAVE_FLOW_RSS
+
 /* flow_rule_match_cvlan is exported by the kernel */
 #undef HAVE_FLOW_RULE_MATCH_CVLAN
 
@@ -768,6 +1026,9 @@
 /* flow_stats_update has 6 parameters */
 #undef HAVE_FLOW_STATS_UPDATE_6_PARAMS
 
+/* fs.h has FMODE_NOWAIT */
+#undef HAVE_FMODE_NOWAIT
+
 /* FOLL_LONGTERM is defined */
 #undef HAVE_FOLL_LONGTERM
 
@@ -777,8 +1038,29 @@
 /* struct kiocb is defined in linux/fs.h */
 #undef HAVE_FS_HAS_KIOCB
 
+/* linux/fs.h has struct kiocb ki_complete 2 args */
+#undef HAVE_FS_KIOCB_KI_COMPLETE_2_ARG
+
+/* net/macsec.c has function macsec_get_real_dev */
+#undef HAVE_FUNC_MACSEC_GET_REAL_DEV
+
+/* net/macsec.c has function netdev_macsec_is_offloaded */
+#undef HAVE_FUNC_NETDEV_MACSEC_IS_OFFLOADED
+
+/* struct gendisk has conv_zones_bitmap */
+#undef HAVE_GENDISK_CONV_ZONES_BITMAP
+
+/* genhd.h has GENHD_FL_EXT_DEVT */
+#undef HAVE_GENHD_FL_EXT_DEVT
+
+/* genhd.h has GENHD_FL_UP */
+#undef HAVE_GENHD_FL_UP
+
 /* struct genl_family has member policy */
 #undef HAVE_GENL_FAMILY_POLICY
+
+/* struct genl_family has member resv_start_op */
+#undef HAVE_GENL_FAMILY_RESV_START_OP
 
 /* struct genl_ops has member validate */
 #undef HAVE_GENL_OPS_VALIDATE
@@ -789,23 +1071,26 @@
 /* .get_link_ext_state is defined */
 #undef HAVE_GET_LINK_EXT_STATE
 
-/* get_net_ns_by_fd is exported by the kernel */
-#undef HAVE_GET_NET_NS_BY_FD_EXPORTED
+/* ethtool_ops has get_module_eeprom_by_page */
+#undef HAVE_GET_MODULE_EEPROM_BY_PAGE
+
+/* get_pause_stats is defined */
+#undef HAVE_GET_PAUSE_STATS
 
 /* get_pid_task is exported by the kernel */
 #undef HAVE_GET_PID_TASK_EXPORTED
+
+/* get_random_u32 defined */
+#undef HAVE_GET_RANDOM_U32
+
+/* ndo_get_ringparam get 4 parameters */
+#undef HAVE_GET_RINGPARAM_GET_4_PARAMS
 
 /* get/set_fecparam is defined */
 #undef HAVE_GET_SET_FECPARAM
 
 /* get/set_link_ksettings is defined */
 #undef HAVE_GET_SET_LINK_KSETTINGS
-
-/* get/set_rxfh is defined */
-#undef HAVE_GET_SET_RXFH
-
-/* get/set_rxfh_indir is defined */
-#undef HAVE_GET_SET_RXFH_INDIR
 
 /* get/set_tunable is defined */
 #undef HAVE_GET_SET_TUNABLE
@@ -816,14 +1101,14 @@
 /* get_task_pid is exported by the kernel */
 #undef HAVE_GET_TASK_PID_EXPORTED
 
+/* get_user_pages has 5 params */
+#undef HAVE_GET_USER_PAGES_5_PARAMS
+
 /* get_user_pages has 7 params */
 #undef HAVE_GET_USER_PAGES_7_PARAMS
 
 /* get_user_pages has 8 params */
 #undef HAVE_GET_USER_PAGES_8_PARAMS
-
-/* NESTED: get_user_pages has 7 params */
-#undef HAVE_GET_USER_PAGES_GUP_FLAGS
 
 /* get_user_pages_longterm is defined */
 #undef HAVE_GET_USER_PAGES_LONGTERM
@@ -844,8 +1129,23 @@
 /* guid_parse is defined */
 #undef HAVE_GUID_PARSE
 
+/* gfpflags_allow_blocking is defined */
+#undef HAVE_HAS_GFPFLAGES_ALLOW_BLOCKING
+
+/* __GFP_DIRECT_RECLAIM is defined */
+#undef HAVE_HAS_GFP_DIRECT_RECLAIM
+
 /* devlink_health_reporter_ops.recover has extack */
 #undef HAVE_HEALTH_REPORTER_RECOVER_HAS_EXTACK
+
+/* have hmm_pfn_to_map_order */
+#undef HAVE_HMM_PFN_TO_MAP_ORDER
+
+/* hmm_range_fault has one param */
+#undef HAVE_HMM_RANGE_FAULT_HAS_ONE_PARAM
+
+/* hmm_range has hmm_pfns */
+#undef HAVE_HMM_RANGE_HAS_HMM_PFNS
 
 /* HWTSTAMP_FILTER_NTP_ALL is defined */
 #undef HAVE_HWTSTAMP_FILTER_NTP_ALL
@@ -907,6 +1207,9 @@
 /* inet_pton_with_scope is defined */
 #undef HAVE_INET_PTON_WITH_SCOPE
 
+/* netdev_lag_upper_info has hash_type */
+#undef HAVE_INFO_HASH_TYPE
+
 /* fs.h has inode_lock */
 #undef HAVE_INODE_LOCK
 
@@ -919,6 +1222,9 @@
 /* Define to 1 if you have the <inttypes.h> header file. */
 #undef HAVE_INTTYPES_H
 
+/* int_pow defined */
+#undef HAVE_INT_POW
+
 /* invalidate_page defined */
 #undef HAVE_INVALIDATE_PAGE
 
@@ -930,6 +1236,9 @@
 
 /* iov_iter_is_bvec is defined */
 #undef HAVE_IOV_ITER_IS_BVEC_SET
+
+/* can include linux/io-64-nonatomic-hi-lo.h */
+#undef HAVE_IO_64_NONATOMIC_HI_LO_H
 
 /* linux/io-64-nonatomic-lo-hi.h exists */
 #undef HAVE_IO_64_NONATOMIC_LO_HI_H
@@ -945,6 +1254,9 @@
 
 /* if ipv6_stub has ipv6_dst_lookup_flow */
 #undef HAVE_IPV6_DST_LOOKUP_FLOW
+
+/* if ipv6_stub has ipv6_dst_lookup_flow in addrconf.h */
+#undef HAVE_IPV6_DST_LOOKUP_FLOW_ADDR_CONF
 
 /* ipv6_dst_lookup takes net */
 #undef HAVE_IPV6_DST_LOOKUP_TAKES_NET
@@ -979,17 +1291,29 @@
 /* irq_get_affinity_mask is defined */
 #undef HAVE_IRQ_GET_AFFINITY_MASK
 
+/* irq_get_effective_affinity_mask is defined */
+#undef HAVE_IRQ_GET_EFFECTIVE_AFFINITY_MASK
+
 /* include/linux/irq_poll.h exists */
 #undef HAVE_IRQ_POLL_H
 
-/* iscsit_find_cmd_from_itt is defined */
-#undef HAVE_ISCSIT_FIND_CMD_FROM_ITT
+/* irq_set_affinity_and_hint is defined */
+#undef HAVE_IRQ_UPDATE_AFFINITY_HINT
+
+/* iscsi_target_core.h has struct iscsit_cmd */
+#undef HAVE_ISCSIT_CMD
+
+/* iscsi_target_core.h has struct iscsit_conn */
+#undef HAVE_ISCSIT_CONN
+
+/* iscsit_conn has members local_sockaddr */
+#undef HAVE_ISCSIT_CONN_LOCAL_SOCKADDR
+
+/* iscsit_conn has member login_sockaddr */
+#undef HAVE_ISCSIT_CONN_LOGIN_SOCKADDR
 
 /* iscsit_set_unsolicited_dataout is defined */
 #undef HAVE_ISCSIT_SET_UNSOLICITED_DATAOUT
-
-/* iscsit_transport has member iscsit_get_sup_prot_ops */
-#undef HAVE_ISCSIT_TRANSPORT_HAS_GET_SUP_PROT_OPS
 
 /* iscsit_get_rx_pdu is defined */
 #undef HAVE_ISCSIT_TRANSPORT_ISCSIT_GET_RX_PDU
@@ -1003,20 +1327,23 @@
 /* iscsi_conn has member login_sockaddr */
 #undef HAVE_ISCSI_CONN_LOGIN_SOCKADDR
 
+/* iscsi_conn_unbind is defined */
+#undef HAVE_ISCSI_CONN_UNBIND
+
 /* iscsi_eh_cmd_timed_out is defined */
 #undef HAVE_ISCSI_EH_CMD_TIMED_OUT
 
-/* iscsi_np has member enabled */
-#undef HAVE_ISCSI_NP_ENABLED
+/* libiscsi.h iscsi_host_remove has 2 parameters */
+#undef HAVE_ISCSI_HOST_REMOVE_2_PARAMS
 
-/* iscsi_target_core.h and iscsi_target_stat.h are under include/ */
-#undef HAVE_ISCSI_TARGET_CORE_ISCSI_TARGET_STAT_H
-
-/* check_protection is defined */
-#undef HAVE_ISCSI_TRANSPORT_CHECK_PROTECTION
+/* iscsi_put_endpoint is defined */
+#undef HAVE_ISCSI_PUT_ENDPOINT
 
 /* is_pci_p2pdma_page is defined */
-#undef HAVE_IS_PCI_P2PDMA_PAGE
+#undef HAVE_IS_PCI_P2PDMA_PAGE_IN_MEMREMAP_H
+
+/* is_pci_p2pdma_page is defined */
+#undef HAVE_IS_PCI_P2PDMA_PAGE_IN_MM_H
 
 /* is_tcf_csum is defined */
 #undef HAVE_IS_TCF_CSUM
@@ -1087,6 +1414,9 @@
 /* kobj_ns_grab_current is exported by the kernel */
 #undef HAVE_KOBJ_NS_GRAB_CURRENT_EXPORTED
 
+/* linux/kobject.h kobj_type has default_groups member */
+#undef HAVE_KOBJ_TYPE_DEFAULT_GROUPS
+
 /* kref_read is defined */
 #undef HAVE_KREF_READ
 
@@ -1095,9 +1425,6 @@
 
 /* ktime_get_ns defined */
 #undef HAVE_KTIME_GET_NS
-
-/* ktime_get_real_ns is defined */
-#undef HAVE_KTIME_GET_REAL_NS
 
 /* ktime is union and has tv64 */
 #undef HAVE_KTIME_UNION_TV64
@@ -1108,8 +1435,8 @@
 /* kvcalloc is defined */
 #undef HAVE_KVCALLOC
 
-/* kvfree is defined */
-#undef HAVE_KVFREE
+/* function kvfree_call_rcu is defined */
+#undef HAVE_KVFREE_CALL_RCU
 
 /* kvmalloc is defined */
 #undef HAVE_KVMALLOC
@@ -1138,6 +1465,9 @@
 /* linux/bpf_trace exists */
 #undef HAVE_LINUX_BPF_TRACE_H
 
+/* include/linux/count_zeros.h exists */
+#undef HAVE_LINUX_COUNT_ZEROS_H
+
 /* linux/device/bus.h exists */
 #undef HAVE_LINUX_DEVICE_BUS_H
 
@@ -1150,11 +1480,17 @@
 /* linux/sed-opal.h exists */
 #undef HAVE_LINUX_SED_OPAL_H
 
+/* linux/lockdep.h has lockdep_unregister_key */
+#undef HAVE_LOCKDEP_UNREGISTER_KEY
+
 /* linux/lockdep.h has lockdep_assert_held_exclusive */
 #undef HAVE_LOCKUP_ASSERT_HELD_EXCLUSIVE
 
 /* linux/lockdep.h has lockdep_assert_held_write */
 #undef HAVE_LOCKUP_ASSERT_HELD_WRITE
+
+/* linux/kern_levels.h has LOGLEVEL_DEFAULT */
+#undef HAVE_LOGLEVEL_DEFAULT
 
 /* memalloc_noio_save is defined */
 #undef HAVE_MEMALLOC_NOIO_SAVE
@@ -1168,29 +1504,17 @@
 /* Define to 1 if you have the <memory.h> header file. */
 #undef HAVE_MEMORY_H
 
-/* linux/string.h memzero_explicit is defined */
-#undef HAVE_MEMZERO_EXPLICIT
-
 /* map_lock has mmap_read_lock */
 #undef HAVE_MMAP_READ_LOCK
 
 /* mmget is defined */
 #undef HAVE_MMGET
 
-/* NESTED: mmget_not_zero is defined */
-#undef HAVE_MMGET_NOT_ZERO
-
-/* mmget_still_valid is defined */
-#undef HAVE_MMGET_STILL_VALID
-
-/* mmget_still_valid is defined in linux/mm.h */
-#undef HAVE_MMGET_STILL_VALID_IN_MM_H
-
-/* mmget_still_valid is defined in linux/sched.h */
-#undef HAVE_MMGET_STILL_VALID_IN_SCHED_H
-
 /* mmgrab is defined */
 #undef HAVE_MMGRAB
+
+/* mmput_async is exported by the kernel */
+#undef HAVE_MMPUT_ASYNC_EXPORTED
 
 /* mmu interval notifier defined */
 #undef HAVE_MMU_INTERVAL_NOTIFIER
@@ -1219,17 +1543,8 @@
 /* mq_rq_state is defined */
 #undef HAVE_MQ_RQ_STATE
 
-/* napi_alloc_skb is defined */
-#undef HAVE_NAPI_ALLOC_SKB
-
-/* napi_complete_done is defined */
-#undef HAVE_NAPI_COMPLETE_DONE
-
 /* napi_consume_skb is defined */
 #undef HAVE_NAPI_CONSUME_SKB
-
-/* napi_schedule_irqoff is defined */
-#undef HAVE_NAPI_SCHEDULE_IRQOFF
 
 /* NAPI_STATE_MISSED is defined */
 #undef HAVE_NAPI_STATE_MISSED
@@ -1256,9 +1571,6 @@
 #undef HAVE_NDO_CHANGE_MTU_RH74
 
 /* ndo_dflt_bridge_getlink is defined */
-#undef HAVE_NDO_DFLT_BRIDGE_GETLINK
-
-/* ndo_dflt_bridge_getlink is defined */
 #undef HAVE_NDO_DFLT_BRIDGE_GETLINK_FLAG_MASK
 
 /* ndo_dflt_bridge_getlink is defined */
@@ -1267,8 +1579,20 @@
 /* ndo_dflt_bridge_getlink is defined */
 #undef HAVE_NDO_DFLT_BRIDGE_GETLINK_FLAG_MASK_NFLAGS_FILTER
 
-/* ndo_get_iflink is defined */
-#undef HAVE_NDO_GET_IFLINK
+/* net_device_ops has ndo_eth_ioctl is defined */
+#undef HAVE_NDO_ETH_IOCTL
+
+/* eth_phy_stats is defined */
+#undef HAVE_NDO_ETH_PHY_STATS
+
+/* ndo_get_coalesce get 4 parameters */
+#undef HAVE_NDO_GET_COALESCE_GET_4_PARAMS
+
+/* ndo_get_devlink_port is defined */
+#undef HAVE_NDO_GET_DEVLINK_PORT
+
+/* get_fec_stats is defined */
+#undef HAVE_NDO_GET_FEC_STATS
 
 /* ndo_get_offload_stats is defined */
 #undef HAVE_NDO_GET_OFFLOAD_STATS
@@ -1297,11 +1621,14 @@
 /* ndo_get_vf_stats is defined */
 #undef HAVE_NDO_GET_VF_STATS
 
-/* ndo_gso_check is defined */
-#undef HAVE_NDO_GSO_CHECK
-
 /* ndo_has_offload_stats gets net_device */
 #undef HAVE_NDO_HAS_OFFLOAD_STATS_EXTENDED
+
+/* ndo_has_offload_stats gets net_device */
+#undef HAVE_NDO_HAS_OFFLOAD_STATS_GETS_NET_DEVICE
+
+/* ndo_select_queue has 3 params with no fallback */
+#undef HAVE_NDO_SELECT_QUEUE_HAS_3_PARMS_NO_FALLBACK
 
 /* ndo_setup_tc is defined */
 #undef HAVE_NDO_SETUP_TC
@@ -1357,8 +1684,8 @@
 /* ndo_xsk_wakeup is defined */
 #undef HAVE_NDO_XSK_WAKEUP
 
-/* netdev_features_t is defined */
-#undef HAVE_NETDEV_FEATURES_T
+/* netdev_bpf struct has pool member */
+#undef HAVE_NETDEV_BPF_XSK_BUFF_POOL
 
 /* netdev_master_upper_dev_get_rcu is defined */
 #undef HAVE_NETDEV_FOR_EACH_ALL_UPPER_DEV_RCU
@@ -1375,6 +1702,15 @@
 /* IFF_RXFH_CONFIGURED is defined */
 #undef HAVE_NETDEV_IFF_RXFH_CONFIGURED
 
+/* netdev_lag_hash has NETDEV_LAG_HASH_VLAN_SRCMAC */
+#undef HAVE_NETDEV_LAG_HASH_VLAN_SRCMAC
+
+/* netdev_master_upper_dev_link gets 4 parameters */
+#undef HAVE_NETDEV_MASTER_UPPER_DEV_LINK_4_PARAMS
+
+/* netdev_master_upper_dev_link gets 5 parameters */
+#undef HAVE_NETDEV_MASTER_UPPER_DEV_LINK_5_PARAMS
+
 /* netdevice.h has struct netdev_nested_priv */
 #undef HAVE_NETDEV_NESTED_PRIV_STRUCT
 
@@ -1389,6 +1725,9 @@
 
 /* struct netdev_notifier_info is defined */
 #undef HAVE_NETDEV_NOTIFIER_INFO
+
+/* struct netdev_notifier_info has extack */
+#undef HAVE_NETDEV_NOTIFIER_INFO_EXTACK
 
 /* netdev_notifier_info_to_dev is defined */
 #undef HAVE_NETDEV_NOTIFIER_INFO_TO_DEV
@@ -1408,9 +1747,6 @@
 /* netdev_reg_state is defined */
 #undef HAVE_NETDEV_REG_STATE
 
-/* netdev_rss_key_fill is defined */
-#undef HAVE_NETDEV_RSS_KEY_FILL
-
 /* netdev_walk_all_lower_dev_rcu is defined */
 #undef HAVE_NETDEV_WALK_ALL_LOWER_DEV_RCU
 
@@ -1422,6 +1758,12 @@
 
 /* netdev_xmit_more is defined */
 #undef HAVE_NETDEV_XMIT_MORE
+
+/* netif_carrier_event exists */
+#undef HAVE_NETIF_CARRIER_EVENT
+
+/* netif_device_present get const */
+#undef HAVE_NETIF_DEVICE_PRESENT_GET_CONST
 
 /* NETIF_F_GRO_HW is defined in netdev_features.h */
 #undef HAVE_NETIF_F_GRO_HW
@@ -1437,6 +1779,9 @@
 
 /* NETIF_F_HW_TLS_RX is defined in netdev_features.h */
 #undef HAVE_NETIF_F_HW_TLS_RX
+
+/* netif_is_bareudp is defined */
+#undef HAVE_NETIF_IS_BAREDUDP
 
 /* netif_is_bareudp is defined */
 #undef HAVE_NETIF_IS_BAREUDP
@@ -1459,8 +1804,11 @@
 /* netif_is_vxlan is defined */
 #undef HAVE_NETIF_IS_VXLAN
 
-/* netif_keep_dst is defined */
-#undef HAVE_NETIF_KEEP_DST
+/* netif_napi_add get 3 params */
+#undef HAVE_NETIF_NAPI_ADD_GET_3_PARAMS
+
+/* netdevice.h has netif_napi_add_weight */
+#undef HAVE_NETIF_NAPI_ADD_WEIGHT
 
 /* netif_trans_update is defined */
 #undef HAVE_NETIF_TRANS_UPDATE
@@ -1468,17 +1816,11 @@
 /* struct netlink_callback has member extack */
 #undef HAVE_NETLINK_CALLBACK_EXTACK
 
-/* netlink_capable is defined */
-#undef HAVE_NETLINK_CAPABLE
-
 /* struct netlink_ext_ack exists */
 #undef HAVE_NETLINK_EXTACK
 
 /* struct netlink_ext_ack is defined */
 #undef HAVE_NETLINK_EXT_ACK
-
-/* netlink_ns_capable is defined */
-#undef HAVE_NETLINK_NS_CAPABLE
 
 /* struct netns_frags has rhashtable */
 #undef HAVE_NETNS_FRAGS_RHASHTABLE
@@ -1489,14 +1831,17 @@
 /* net/bareudp.h is exists */
 #undef HAVE_NET_BAREUDP_H
 
-/* dev_port is defined */
-#undef HAVE_NET_DEVICE_DEV_PORT
-
 /* net_device close_list is defined */
 #undef HAVE_NET_DEVICE_HAS_CLOSE_LIST
 
+/* struct net_device has devlink_port */
+#undef HAVE_NET_DEVICE_HAS_DEVLINK_PORT
+
 /* lower_level is defined */
 #undef HAVE_NET_DEVICE_HAS_LOWER_LEVEL
+
+/* struct net_device has lower_level */
+#undef HAVE_NET_DEVICE_LOWER_LEVEL
 
 /* net_device min/max is defined */
 #undef HAVE_NET_DEVICE_MIN_MAX_MTU
@@ -1516,14 +1861,17 @@
 /* net/flow_keys.h exists */
 #undef HAVE_NET_FLOW_KEYS_H
 
-/* net/geneve.h is defined */
-#undef HAVE_NET_GENEVE_H
+/* net/gro.h is defined */
+#undef HAVE_NET_GRO_H
 
 /* net/lag.h exists */
 #undef HAVE_NET_LAG_H
 
 /* net/lag.h exists */
 #undef HAVE_NET_LAG_PORT_DEV_TXABLE
+
+/* net/bareudp.h is exists */
+#undef HAVE_NET_MEMREMAP_H
 
 /* net/page_pool.h is defined */
 #undef HAVE_NET_PAGE_POOL_H
@@ -1546,9 +1894,11 @@
 /* net/tls.h exists */
 #undef HAVE_NET_TLS_H
 
-/* NESTED: net/xdp.h is defined workaround for 5.4.17-2011.1.2.el8uek.x86_64
-   */
-#undef HAVE_NET_XDP_H
+/* net/xdp.h is defined */
+#undef HAVE_NET_XDP_HEADER
+
+/* net/xdp.h is defined workaround for 5.4.17-2011.1.2.el8uek.x86_64 */
+#undef HAVE_NET_XDP_HEADER_UEK_KABI
 
 /* nla_nest_start_noflag exist */
 #undef HAVE_NLA_NEST_START_NOFLAG
@@ -1565,8 +1915,8 @@
 /* nla_put_u64_64bit is defined */
 #undef HAVE_NLA_PUT_U64_64BIT
 
-/* nla_strlcpy exist */
-#undef HAVE_NLA_STRLCPY
+/* nla_strscpy exist */
+#undef HAVE_NLA_STRSCPY
 
 /* nlmsg_parse_deprecated exist */
 #undef HAVE_NLMSG_PARSE_DEPRECATED
@@ -1579,9 +1929,6 @@
 
 /* NUM_FLOW_ACTIONS exists */
 #undef HAVE_NUM_FLOW_ACTIONS
-
-/* nvm_alloc_dev is exported by the kernel */
-#undef HAVE_NVM_ALLOC_DEV_EXPORTED
 
 /* struct nvm_user_vio is defined */
 #undef HAVE_NVM_USER_VIO
@@ -1613,6 +1960,9 @@
 /* param_ops_ullong is defined */
 #undef HAVE_PARAM_OPS_ULLONG
 
+/* linux/moduleparam.h has param_set_uint_minmax */
+#undef HAVE_PARAM_SET_UINT_MINMAX
+
 /* part_stat.h exists */
 #undef HAVE_PART_STAT_H
 
@@ -1640,9 +1990,6 @@
 /* pci_enable_atomic_ops_to_root is defined */
 #undef HAVE_PCI_ENABLE_ATOMIC_OPS_TO_ROOT
 
-/* pci_enable_msix_range is defined */
-#undef HAVE_PCI_ENABLE_MSIX_RANGE
-
 /* pci.h struct pci_error_handlers has reset_done */
 #undef HAVE_PCI_ERROR_HANDLERS_RESET_DONE
 
@@ -1654,6 +2001,9 @@
 
 /* linux/pci.h has pci_free_irq */
 #undef HAVE_PCI_FREE_IRQ
+
+/* PCI_VENDOR_ID_AMAZON is defined in pci_ids */
+#undef HAVE_PCI_IDS_PCI_VENDOR_ID_AMAZON
 
 /* linux/pci.h has pci_irq_vector, pci_free_irq_vectors, pci_alloc_irq_vectors
    */
@@ -1667,6 +2017,9 @@
 
 /* linux/pci-p2pdma.h exists */
 #undef HAVE_PCI_P2PDMA_H
+
+/* pci_p2pdma_map_sg defined */
+#undef HAVE_PCI_P2PDMA_MAP_SG
 
 /* pci_p2pdma_map_sg_attrs defined */
 #undef HAVE_PCI_P2PDMA_MAP_SG_ATTRS
@@ -1683,11 +2036,14 @@
 /* pci_request_mem_regions is defined */
 #undef HAVE_PCI_REQUEST_MEM_REGIONS
 
+/* PCI_VENDOR_ID_REDHAT is defined */
+#undef HAVE_PCI_VENDOR_ID_REDHAT
+
+/* linux/proc_fs.h has pde_data */
+#undef HAVE_PDE_DATA
+
 /* pinned_vm is defined */
 #undef HAVE_PINNED_VM
-
-/* PM_QOS_LATENCY_TOLERANCE_NO_CONSTRAINT is defined */
-#undef HAVE_PM_QOS_LATENCY_TOLERANCE_NO_CONSTRAINT
 
 /* dev_pm_qos_update_user_latency_tolerance is exported by the kernel */
 #undef HAVE_PM_QOS_UPDATE_USER_LATENCY_TOLERANCE_EXPORTED
@@ -1695,14 +2051,14 @@
 /* linux/suspend.h has pm_suspend_via_firmware */
 #undef HAVE_PM_SUSPEND_VIA_FIRMWARE
 
-/* pnv-pci.h has pnv_pci_enable_tunnel */
-#undef HAVE_PNV_PCI_AS_NOTIFY
-
 /* pnv-pci.h has pnv_pci_set_p2p */
 #undef HAVE_PNV_PCI_SET_P2P
 
-/* possible_net_t is defined */
-#undef HAVE_POSSIBLE_NET_T
+/* port_function_hw_addr_get has 4 params */
+#undef HAVE_PORT_FUNCTION_HW_ADDR_GET_GET_4_PARAM
+
+/* port_function_state_get has 4 params */
+#undef HAVE_PORT_FUNCTION_STATE_GET_4_PARAM
 
 /* struct proc_ops is defined */
 #undef HAVE_PROC_OPS_STRUCT
@@ -1716,17 +2072,20 @@
 /* gettime 32bit is defined */
 #undef HAVE_PTP_CLOCK_INFO_GETTIME_32BIT
 
-/* n_pins is defined */
-#undef HAVE_PTP_CLOCK_INFO_N_PINS
-
 /* ptp_find_pin_unlocked is defined */
 #undef HAVE_PTP_FIND_PIN_UNLOCK
+
+/* PTP_PEROUT_DUTY_CYCLE is defined */
+#undef HAVE_PTP_PEROUT_DUTY_CYCLE
 
 /* __put_task_struct is exported by the kernel */
 #undef HAVE_PUT_TASK_STRUCT_EXPORTED
 
 /* put_unaligned_le24 existing */
 #undef HAVE_PUT_UNALIGNED_LE24
+
+/* put_unaligned_le24 existing in asm-generic/unaligned.h */
+#undef HAVE_PUT_UNALIGNED_LE24_ASM_GENERIC
 
 /* put_user_pages_dirty_lock has 2 parameters */
 #undef HAVE_PUT_USER_PAGES_DIRTY_LOCK_2_PARAMS
@@ -1736,6 +2095,9 @@
 
 /* struct Qdisc_ops has ingress_block_set */
 #undef HAVE_QDISC_SUPPORTS_BLOCK_SHARING
+
+/* QUEUE_FLAG_DISCARD is defined */
+#undef HAVE_QUEUE_FLAG_DISCARD
 
 /* QUEUE_FLAG_PCI_P2PDMA is defined */
 #undef HAVE_QUEUE_FLAG_PCI_P2PDMA
@@ -1758,17 +2120,14 @@
 /* radix_tree_iter_lookup is defined */
 #undef HAVE_RADIX_TREE_ITER_LOOKUP
 
-/* struct radix_tree_node is defined */
-#undef HAVE_RADIX_TREE_NODE
-
 /* struct rb_root_cached is defined */
 #undef HAVE_RB_ROOT_CACHED
 
-/* reciprocal_scale is defined */
-#undef HAVE_RECIPROCAL_SCALE
-
 /* refcount.h exists */
 #undef HAVE_REFCOUNT
+
+/* refcount.h has refcount_dec_if_one */
+#undef HAVE_REFCOUNT_DEC_IF_ONE
 
 /* linux/security.h has register_blocking_lsm_notifier */
 #undef HAVE_REGISTER_BLOCKING_LSM_NOTIFIER
@@ -1818,6 +2177,15 @@
 /* req_op exist */
 #undef HAVE_REQ_OP
 
+/* enum req_opf has REQ_OP_DRV_OUT */
+#undef HAVE_REQ_OPF_REQ_OP_DRV_OUT
+
+/* enum req_op has REQ_OP_DRV_OUT */
+#undef HAVE_REQ_OP_REQ_OP_DRV_OUT
+
+/* blkdev.h struct request has rq_disk */
+#undef HAVE_REQ_RQ_DISK
+
 /* genhd.h has revalidate_disk_size */
 #undef HAVE_REVALIDATE_DISK_SIZE
 
@@ -1863,6 +2231,12 @@
 /* struct rpc_xprt has 'recv_lock' field */
 #undef HAVE_RPC_XPRT_RECV_LOCK
 
+/* struct rpc_xprt has 'xprt_class' field */
+#undef HAVE_RPC_XPRT_XPRT_CLASS
+
+/* if file rq_end_io_ret exists */
+#undef HAVE_RQ_END_IO_RET
+
 /* rt6_lookup takes 6 params */
 #undef HAVE_RT6_LOOKUP_TAKES_6_PARAMS
 
@@ -1881,11 +2255,14 @@
 /* rt_uses_gateway is defined */
 #undef HAVE_RT_USES_GATEWAY
 
-/* mmget_not_zero is defined */
+/* sched_mmget_not_zero is defined */
 #undef HAVE_SCHED_MMGET_NOT_ZERO
 
 /* linux/sched/mm.h exists */
 #undef HAVE_SCHED_MM_H
+
+/* mmget_not_zero is defined */
+#undef HAVE_SCHED_MM_MMGET_NOT_ZERO
 
 /* linux/sched/signal.h exists */
 #undef HAVE_SCHED_SIGNAL_H
@@ -1896,14 +2273,29 @@
 /* scsi_change_queue_depth exist */
 #undef HAVE_SCSI_CHANGE_QUEUE_DEPTH
 
+/* scsi_cmd_to_rq is defined */
+#undef HAVE_SCSI_CMD_TO_RQ
+
 /* scsi_cmnd has members prot_flags */
 #undef HAVE_SCSI_CMND_PROT_FLAGS
+
+/* scsi_device.h struct scsi_device has member budget_map */
+#undef HAVE_SCSI_DEVICE_BUDGET_MAP
 
 /* scsi_device.h has function scsi_internal_device_block */
 #undef HAVE_SCSI_DEVICE_SCSI_INTERNAL_DEVICE_BLOCK
 
 /* scsi_device.h struct scsi_device has member state_mutex */
 #undef HAVE_SCSI_DEVICE_STATE_MUTEX
+
+/* scsi_done is defined */
+#undef HAVE_SCSI_DONE
+
+/* scsi_get_sector is defined */
+#undef HAVE_SCSI_GET_SECTOR
+
+/* scsi_host.h scsi_host_busy_iter fn has 2 args */
+#undef HAVE_SCSI_HOST_BUSY_ITER_FN_2_ARGS
 
 /* Scsi_Host has members max_segment_size */
 #undef HAVE_SCSI_HOST_MAX_SEGMENT_SIZE
@@ -1913,6 +2305,12 @@
 
 /* scsi_host_template has members change_queue_type */
 #undef HAVE_SCSI_HOST_TEMPLATE_CHANGE_QUEUE_TYPE
+
+/* scsi_host_template has member init_cmd_priv */
+#undef HAVE_SCSI_HOST_TEMPLATE_INIT_CMD_PRIV
+
+/* scsi_host_template has members shost_groups */
+#undef HAVE_SCSI_HOST_TEMPLATE_SHOST_GROUPS
 
 /* scsi_host_template has members track_queue_depth */
 #undef HAVE_SCSI_HOST_TEMPLATE_TRACK_QUEUE_DEPTH
@@ -1929,11 +2327,20 @@
 /* SCSI_MAX_SG_SEGMENTS is defined */
 #undef HAVE_SCSI_MAX_SG_SEGMENTS
 
+/* QUEUE_FULL is defined */
+#undef HAVE_SCSI_QUEUE_FULL
+
+/* scsi_host.h has enum scsi_timeout_action */
+#undef HAVE_SCSI_TIMEOUT_ACTION
+
 /* scsi_transfer_length is defined */
 #undef HAVE_SCSI_TRANSFER_LENGTH
 
 /* scsi/scsi_transport_fc.h has FC_PORT_ROLE_NVME_TARGET */
 #undef HAVE_SCSI_TRANSPORT_FC_FC_PORT_ROLE_NVME_TARGET
+
+/* if secpath_set returns struct sec_path * */
+#undef HAVE_SECPATH_SET_RETURN_POINTER
 
 /* select_queue_fallback_t is defined */
 #undef HAVE_SELECT_QUEUE_FALLBACK_T
@@ -1949,9 +2356,6 @@
 
 /* genhd.h has set_capacity_revalidate_and_notify */
 #undef HAVE_SET_CAPACITY_REVALIDATE_AND_NOTIFY
-
-/* struct se_cmd has member prot_checks */
-#undef HAVE_SE_CMD_HAS_PROT_CHECKS
 
 /* struct se_cmd has member sense_info */
 #undef HAVE_SE_CMD_HAS_SENSE_INFO
@@ -1977,20 +2381,17 @@
 /* sg_alloc_table_chained has nents_first_chunk parameter */
 #undef HAVE_SG_ALLOC_TABLE_CHAINED_NENTS_FIRST_CHUNK_PARAM
 
-/* __sg_alloc_table_from_pages is defined */
-#undef HAVE_SG_ALLOC_TABLE_FROM_PAGES
+/* __sg_alloc_table_from_pages has 9 params */
+#undef HAVE_SG_ALLOC_TABLE_FROM_PAGES_GET_9_PARAMS
+
+/* linux/scatterlist.h has sg_append_table */
+#undef HAVE_SG_APPEND_TABLE
 
 /* SG_MAX_SEGMENTS is defined */
 #undef HAVE_SG_MAX_SEGMENTS
 
 /* sg_zero_buffer is defined */
 #undef HAVE_SG_ZERO_BUFFER
-
-/* SIOCGHWTSTAMP is defined */
-#undef HAVE_SIOCGHWTSTAMP
-
-/* skb_clear_hash is defined */
-#undef HAVE_SKB_CLEAR_HASH
 
 /* skb_dst_update_pmtu is defined */
 #undef HAVE_SKB_DST_UPDATE_PMTU
@@ -2013,20 +2414,11 @@
 /* skb_inner_transport_offset is defined */
 #undef HAVE_SKB_INNER_TRANSPORT_OFFSET
 
-/* sk_buff has member l4_rxhash */
-#undef HAVE_SKB_L4_RXHASH
-
 /* skb_put_zero is defined */
 #undef HAVE_SKB_PUT_ZERO
 
 /* linux/skbuff.h has skb_queue_empty_lockless */
 #undef HAVE_SKB_QUEUE_EMPTY_LOCKLESS
-
-/* sk_buff has member rxhash */
-#undef HAVE_SKB_RXHASH
-
-/* skb_set_hash is defined */
-#undef HAVE_SKB_SET_HASH
 
 /* skb_set_redirected is defined */
 #undef HAVE_SKB_SET_REDIRECTED
@@ -2034,14 +2426,8 @@
 /* sk_buff has member sw_hash */
 #undef HAVE_SKB_SWHASH
 
-/* skb_vlan_pop is defined */
-#undef HAVE_SKB_VLAN_POP
-
 /* skwq_has_sleeper is defined */
 #undef HAVE_SKWQ_HAS_SLEEPER
-
-/* csum_level is defined */
-#undef HAVE_SK_BUFF_CSUM_LEVEL
 
 /* decrypted is defined */
 #undef HAVE_SK_BUFF_DECRYPTED
@@ -2055,14 +2441,14 @@
 /* sk_wait_data has 3 params */
 #undef HAVE_SK_WAIT_DATA_3_PARAMS
 
-/* smp_load_acquire is defined */
-#undef HAVE_SMP_LOAD_ACQUIRE
-
 /* sock_create_kern has 5 params is defined */
 #undef HAVE_SOCK_CREATE_KERN_5_PARAMS
 
 /* net/sock.h has sock_no_linger */
 #undef HAVE_SOCK_NO_LINGER
+
+/* net/sock.h has sock_setsockopt sockptr_t */
+#undef HAVE_SOCK_SETOPTVAL_SOCKPTR_T
 
 /* net/sock.h has sock_set_priority */
 #undef HAVE_SOCK_SET_PRIORITY
@@ -2072,6 +2458,10 @@
 
 /* split_page is exported by the kernel */
 #undef HAVE_SPLIT_PAGE_EXPORTED
+
+/* struct pci_driver has member
+   sriov_get_vf_total_msix/sriov_set_msix_vec_count */
+#undef HAVE_SRIOV_GET_SET_MSIX_VEC_COUNT
 
 /* build_bug.h has static_assert */
 #undef HAVE_STATIC_ASSERT
@@ -2106,11 +2496,29 @@
 /* struct dma_attrs is defined */
 #undef HAVE_STRUCT_DMA_ATTRS
 
+/* net/ipv6.h has struct hop_jumbo_hdr */
+#undef HAVE_STRUCT_HOP_JUMBO_HDR
+
 /* ieee_qcn is defined */
 #undef HAVE_STRUCT_IEEE_QCN
 
 /* struct ifla_vf_stats has memebers rx_dropped and tx_dropped */
 #undef HAVE_STRUCT_IFLA_VF_STATS_RX_TX_DROPPED
+
+/* struct rtnl_link_ops has netns_refund */
+#undef HAVE_STRUCT_LINK_OPS_IPOIB_LINK_OPS_HAS_NETNS_REFUND
+
+/* net/dst_metadata.h has struct macsec_info */
+#undef HAVE_STRUCT_MACSEC_INFO_METADATA
+
+/* net/psample.h has struct psample_metadata */
+#undef HAVE_STRUCT_PSAMPLE_METADATA
+
+/* struct switchdev_brport_flags exist */
+#undef HAVE_STRUCT_SWITCHDEV_BRPORT_FLAGS
+
+/* struct switchdev_obj_port_vlan has vid */
+#undef HAVE_STRUCT_SWITCHDEV_OBJ_PORT_VLAN_VID
 
 /* linux/bio.h submit_bio has 1 parameter */
 #undef HAVE_SUBMIT_BIO_1_PARAM
@@ -2121,8 +2529,20 @@
 /* supported_coalesce_params is defined */
 #undef HAVE_SUPPORTED_COALESCE_PARAM
 
-/* svc.h has svc_fill_write_vector */
-#undef HAVE_SVC_FILL_WRITE_VECTOR
+/* struct svcxprt_rdma has 'sc_pending_recvs' field */
+#undef HAVE_SVCXPRT_RDMA_SC_PENDING_RECVS
+
+/* svc_fill_write_vector getting 2 params */
+#undef HAVE_SVC_FILL_WRITE_VECTOR_2_PARAMS
+
+/* svc_fill_write_vector getting 3 params */
+#undef HAVE_SVC_FILL_WRITE_VECTOR_3_PARAMS
+
+/* svc_fill_write_vector getting 4 params */
+#undef HAVE_SVC_FILL_WRITE_VECTOR_4_PARAMS
+
+/* struct svc_rdma_pcl exists */
+#undef HAVE_SVC_RDMA_PCL
 
 /* struct svc_rdma_recv_ctxt has 'rc_stream' field */
 #undef HAVE_SVC_RDMA_RECV_CTXT_RC_STREAM
@@ -2130,15 +2550,30 @@
 /* svc_rdma_release_rqst has externed */
 #undef HAVE_SVC_RDMA_RELEASE_RQST
 
+/* struct svc_rqst has rq_xprt_hlen */
+#undef HAVE_SVC_RQST_RQ_XPRT_HLEN
+
 /* 'struct svc_xprt_ops *xcl_ops' field is const inside 'struct
    svc_xprt_class' */
 #undef HAVE_SVC_XPRT_CLASS_XCL_OPS_CONST
 
+/* svc_xprt_close is exported by the sunrpc core */
+#undef HAVE_SVC_XPRT_CLOSE
+
+/* svc_xprt_deferred_close is exported by the sunrpc core */
+#undef HAVE_SVC_XPRT_DEFERRED_CLOSE
+
 /* svc_xprt_is_dead has defined */
 #undef HAVE_SVC_XPRT_IS_DEAD
 
+/* svc_xprt_received is exported by the sunrpc core */
+#undef HAVE_SVC_XPRT_RECEIVED
+
 /* struct svc_xprt_ops 'xpo_prep_reply_hdr' field */
 #undef HAVE_SVC_XPRT_XPO_PREP_REPLY_HDR
+
+/* struct svc_xprt_ops 'xpo_secure_port' field */
+#undef HAVE_SVC_XPRT_XPO_SECURE_PORT
 
 /* struct svc_xprt has 'xpt_remotebuf' field */
 #undef HAVE_SVC_XPRT_XPT_REMOTEBUF
@@ -2149,11 +2584,17 @@
 /* HAVE_SWITCHDEV_OPS is defined */
 #undef HAVE_SWITCHDEV_OPS
 
+/* SWITCHDEV_PORT_ATTR_SET is defined */
+#undef HAVE_SWITCHDEV_PORT_ATTR_SET
+
 /* switchdev_port_same_parent_id is defined */
 #undef HAVE_SWITCHDEV_PORT_SAME_PARENT_ID
 
 /* linux/sysctl.h has SYSCTL_ZERO defined */
 #undef HAVE_SYSCTL_ZERO_ENABLED
+
+/* sysfs_emit is defined */
+#undef HAVE_SYSFS_EMIT
 
 /* Define to 1 if you have the <sys/stat.h> header file. */
 #undef HAVE_SYS_STAT_H
@@ -2178,6 +2619,9 @@
 
 /* target_stop_session is defined */
 #undef HAVE_TARGET_STOP_SESSION
+
+/* interrupt.h has tasklet_setup */
+#undef HAVE_TASKLET_SETUP
 
 /* TCA_FLOWER_KEY_CVLAN_ID is defined */
 #undef HAVE_TCA_FLOWER_KEY_CVLAN_ID
@@ -2239,6 +2683,9 @@
 /* tcf_pedit_nkeys is defined */
 #undef HAVE_TCF_PEDIT_NKEYS
 
+/* struct tcf_pedit_parms has member tcfp_keys_ex */
+#undef HAVE_TCF_PEDIT_PARMS_TCFP_KEYS_EX
+
 /* struct tcf_pedit has member tcfp_keys_ex */
 #undef HAVE_TCF_PEDIT_TCFP_KEYS_EX
 
@@ -2293,11 +2740,17 @@
 /* struct tc_cls_flower_offload is defined */
 #undef HAVE_TC_FLOWER_OFFLOAD
 
+/* struct tc_htb_command has moved_qid */
+#undef HAVE_TC_HTB_COMMAND_HAS_MOVED_QID
+
+/* tc_mqprio_qopt_offload is defined */
+#undef HAVE_TC_MQPRIO_QOPT_OFFLOAD
+
 /* tc_setup_cb_egdev_register is defined */
 #undef HAVE_TC_SETUP_CB_EGDEV_REGISTER
 
 /* tc_setup_flow_action is defined */
-#undef HAVE_TC_SETUP_FLOW_ACTION
+#undef HAVE_TC_SETUP_FLOW_ACTION_FUNC
 
 /* tc_setup_flow_action has rtnl_held */
 #undef HAVE_TC_SETUP_FLOW_ACTION_WITH_RTNL_HELD
@@ -2305,11 +2758,20 @@
 /* TC_TC_SETUP_FT is defined */
 #undef HAVE_TC_SETUP_FT
 
+/* tc_setup_offload_action is defined */
+#undef HAVE_TC_SETUP_OFFLOAD_ACTION_FUNC
+
+/* tc_setup_offload_action is defined and get 3 param */
+#undef HAVE_TC_SETUP_OFFLOAD_ACTION_FUNC_HAS_3_PARAM
+
 /* TC_SETUP_QDISC_MQPRIO is defined */
 #undef HAVE_TC_SETUP_QDISC_MQPRIO
 
 /* TC_SETUP_TYPE is defined */
 #undef HAVE_TC_SETUP_TYPE
+
+/* tc_skb_ext_alloc is defined */
+#undef HAVE_TC_SKB_EXT_ALLOC
 
 /* struct tc_to_netdev has egress_dev */
 #undef HAVE_TC_TO_NETDEV_EGRESS_DEV
@@ -2317,14 +2779,8 @@
 /* struct tc_to_netdev has tc */
 #undef HAVE_TC_TO_NETDEV_TC
 
-/* linux/time64.h exists */
-#undef HAVE_TIME64_H
-
-/* timecounter_adjtime is defined */
-#undef HAVE_TIMECOUNTER_ADJTIME
-
-/* linux/timecounter.h exists */
-#undef HAVE_TIMECOUNTER_H
+/* struct timerqueue_head has struct rb_root_cached */
+#undef HAVE_TIMERQUEUE_HEAD_RB_ROOT_CACHED
 
 /* timer_setup is defined */
 #undef HAVE_TIMER_SETUP
@@ -2371,14 +2827,14 @@
 /* rpcrdma.h exists */
 #undef HAVE_TRACE_RPCRDMA_H
 
-/* trace_seq_buffer_ptr is defined */
-#undef HAVE_TRACE_SEQ_BUFFER_PTR
-
 /* trace_xdp_exception is defined */
 #undef HAVE_TRACE_XDP_EXCEPTION
 
 /* type cycle_t is defined in linux/types.h */
 #undef HAVE_TYPE_CYCLE_T
+
+/* type rcu_callback_t is defined */
+#undef HAVE_TYPE_RCU_CALLBACK_T
 
 /* type __poll_t is defined */
 #undef HAVE_TYPE___POLL_T
@@ -2401,6 +2857,9 @@
 /* udp_tunnel.h has struct udp_tunnel_nic_info is defined */
 #undef HAVE_UDP_TUNNEL_NIC_INFO
 
+/* udp_tunnel.h has udp_tunnel_drop_rx_port is defined */
+#undef HAVE_UDP_TUNNEL_RX_INFO
+
 /* ib_umem_notifier_invalidate_range_start has parameter blockable */
 #undef HAVE_UMEM_NOTIFIER_PARAM_BLOCKABLE
 
@@ -2415,6 +2874,9 @@
 
 /* unpin_user_pages_dirty_lock is exported by the kernel */
 #undef HAVE_UNPIN_USER_PAGES_DIRTY_LOCK_EXPORTED
+
+/* unpin_user_page_range_dirty_lock is exported by the kernel */
+#undef HAVE_UNPIN_USER_PAGE_RANGE_DIRTY_LOCK_EXPORTED
 
 /* unregister_netdevice_notifier_net is defined */
 #undef HAVE_UNREGISTER_NETDEVICE_NOTIFIER_NET
@@ -2434,35 +2896,32 @@
 /* uuid_is_null is defined */
 #undef HAVE_UUID_IS_NULL
 
+/* linux/vfio_pci_core.h exists */
+#undef HAVE_VFIO_PCI_CORE_H
+
+/* vfs_getattr has 4 params */
+#undef HAVE_VFS_GETATTR_HAS_4_PARAMS
+
 /* trust is defined */
 #undef HAVE_VF_INFO_TRUST
-
-/* min_tx_rate is defined */
-#undef HAVE_VF_TX_RATE_LIMITS
 
 /* vlan_proto is defined */
 #undef HAVE_VF_VLAN_PROTO
 
-/* vlan_features_check is defined */
-#undef HAVE_VLAN_FEATURES_CHECK
+/* struct vlan_ethhdr has addrs member */
+#undef HAVE_VLAN_ETHHDR_HAS_ADDRS
 
 /* vlan_get_encap_level is defined */
 #undef HAVE_VLAN_GET_ENCAP_LEVEL
 
-/* __vlan_get_protocol defined */
-#undef HAVE_VLAN_GET_PROTOCOL
+/* linux/vmalloc.h has __vmalloc 3 params */
+#undef HAVE_VMALLOC_3_PARAM
 
 /* vm_fault_t is defined */
 #undef HAVE_VM_FAULT_T
 
 /* vm_operations_struct has .fault */
 #undef HAVE_VM_OPERATIONS_STRUCT_HAS_FAULT
-
-/* vxlan_features_check is defined */
-#undef HAVE_VXLAN_FEATURES_CHECK
-
-/* vxlan_gso_check is defined */
-#undef HAVE_VXLAN_GSO_CHECK
 
 /* vxlan_vni_field is defined */
 #undef HAVE_VXLAN_VNI_FIELD
@@ -2482,8 +2941,8 @@
 /* struct xfrmdev_ops has member xdo_dev_state_advance_esn */
 #undef HAVE_XDO_DEV_STATE_ADVANCE_ESN
 
-/* xdp is defined */
-#undef HAVE_XDP_BUFF
+/* struct xfrmdev_ops has member xdo_dev_state_add get extack */
+#undef HAVE_XDO_XFRM_ADD_STATE_GET_EXTACK
 
 /* xdp_buff data_hard_start is defined */
 #undef HAVE_XDP_BUFF_DATA_HARD_START
@@ -2494,22 +2953,43 @@
 /* net/xdp.h has xdp_convert_buff_to_frame */
 #undef HAVE_XDP_CONVERT_BUFF_TO_FRAME
 
-/* NESTED: net/xdp.h has convert_to_xdp_frame workaround for
-   5.4.17-2011.1.2.el8uek.x86_64 */
-#undef HAVE_XDP_CONVERT_TO_XDP_FRAME
+/* net/xdp.h has convert_to_xdp_frame */
+#undef HAVE_XDP_CONVERT_TO_XDP_FRAME_IN_NET_XDP
 
-/* NESTED: struct xdp_frame is defined in 5.4.17-2011.1.2.el8uek.x86_64 */
-#undef HAVE_XDP_FRAME
+/* net/xdp.h has convert_to_xdp_frame workaround for
+   5.4.17-2011.1.2.el8uek.x86_64 */
+#undef HAVE_XDP_CONVERT_TO_XDP_FRAME_IN_UEK_KABI
+
+/* net/xdp.h struct xdp_frame_bulk exists */
+#undef HAVE_XDP_FRAME_BULK
+
+/* struct xdp_frame is defined */
+#undef HAVE_XDP_FRAME_IN_NET_XDP
+
+/* struct xdp_frame is defined in 5.4.17-2011.1.2.el8uek.x86_64 */
+#undef HAVE_XDP_FRAME_IN_UEK_KABI
+
+/* net/xdp.h has xdp_init_buff */
+#undef HAVE_XDP_INIT_BUFF
 
 /* XDP_REDIRECT is defined */
 #undef HAVE_XDP_REDIRECT
 
-/* xdp_rxq_info_reg get 4 params */
-#undef HAVE_XDP_RXQ_INFO_REG_GET_4_PARAMS
+/* net/xdp.h has struct xdp_rxq_info */
+#undef HAVE_XDP_RXQ_INFO_IN_NET_XDP
 
-/* NESTED: net/xdp.h has xdp_rxq_info_reg_mem_model workaround for
+/* net/xdp.h has struct xdp_rxq_info WA for 5.4.17-2011.1.2.el8uek.x86_64 */
+#undef HAVE_XDP_RXQ_INFO_IN_UEK_KABI
+
+/* net/xdp.h has xdp_rxq_info_reg get 4 params */
+#undef HAVE_XDP_RXQ_INFO_REG_4_PARAMS
+
+/* net/xdp.h has xdp_rxq_info_reg_mem_model */
+#undef HAVE_XDP_RXQ_INFO_REG_MEM_MODEL_IN_NET_XDP
+
+/* net/xdp.h has xdp_rxq_info_reg_mem_model workaround for
    5.4.17-2011.1.2.el8uek.x86_64 */
-#undef HAVE_XDP_RXQ_INFO_REG_MEM_MODEL
+#undef HAVE_XDP_RXQ_INFO_REG_MEM_MODEL_IN_UEK_KABI
 
 /* xdp_set_data_meta_invalid is defined */
 #undef HAVE_XDP_SET_DATA_META_INVALID
@@ -2519,6 +2999,9 @@
 
 /* XDRBUF_SPARSE_PAGES has defined in linux/sunrpc/xdr.h */
 #undef HAVE_XDRBUF_SPARSE_PAGES
+
+/* xdr_buf_subsegment get const */
+#undef HAVE_XDR_BUF_SUBSEGMENT_CONST
 
 /* xdr_decode_rdma_segment has defined */
 #undef HAVE_XDR_DECODE_RDMA_SEGMENT
@@ -2541,8 +3024,17 @@
 /* xdr_stream_remaining as defined */
 #undef HAVE_XDR_STREAM_REMAINING
 
+/* XFRM_OFFLOAD_FULL is defined */
+#undef HAVE_XFRM_OFFLOAD_FULL
+
+/* struct xfrm_offload has inner_ipproto */
+#undef HAVE_XFRM_OFFLOAD_INNER_IPPROTO
+
 /* xfrm_state_expire is defined */
 #undef HAVE_XFRM_STATE_EXPIRE
+
+/* xfrm_state_offload exists */
+#undef HAVE_XFRM_STATE_OFFLOAD
 
 /* struct svc_xprt_ops has 'xpo_read_payload' field */
 #undef HAVE_XPO_READ_PAYLOAD
@@ -2553,8 +3045,14 @@
 /* xpo_secure_port is defined and returns void */
 #undef HAVE_XPO_SECURE_PORT_NO_RETURN
 
+/* xprt_add_backlog is exported by the sunrpc core */
+#undef HAVE_XPRT_ADD_BACKLOG
+
 /* struct xprt_class has 'netid' field */
 #undef HAVE_XPRT_CLASS_NETID
+
+/* xprt_lock_connect is exported by the sunrpc core */
+#undef HAVE_XPRT_LOCK_CONNECT
 
 /* *send_request has 'struct rpc_rqst *req' as a param */
 #undef HAVE_XPRT_OPS_SEND_REQUEST_RQST_ARG
@@ -2577,14 +3075,17 @@
 /* xsk_buff_alloc is defined */
 #undef HAVE_XSK_BUFF_ALLOC
 
-/* net/xdp_sock_drv.h xsk_buff_alloc get xsk_buff_pool */
-#undef HAVE_XSK_BUFF_ALLOC_GET_XSK_BUFF_POOL
+/* xsk_buff_dma_sync_for_cpu get 2 params */
+#undef HAVE_XSK_BUFF_DMA_SYNC_FOR_CPU_2_PARAMS
 
 /* xsk_umem_adjust_offset is defined */
 #undef HAVE_XSK_UMEM_ADJUST_OFFSET
 
-/* NESTED: net/xdp_sock.h has xsk_umem_consume_tx get 2 params */
-#undef HAVE_XSK_UMEM_CONSUME_TX_GET_2_PARAMS
+/* net/xdp_sock.h has xsk_umem_consume_tx get 2 params */
+#undef HAVE_XSK_UMEM_CONSUME_TX_GET_2_PARAMS_IN_SOCK
+
+/* net/xdp_soc_drv.h has xsk_umem_consume_tx get 2 params */
+#undef HAVE_XSK_UMEM_CONSUME_TX_GET_2_PARAMS_IN_SOCK_DRV
 
 /* xsk_umem_release_addr_rq is defined */
 #undef HAVE_XSK_UMEM_RELEASE_ADDR_RQ
@@ -2594,6 +3095,9 @@
 
 /* __blkdev_issue_discard is defined */
 #undef HAVE___BLKDEV_ISSUE_DISCARD
+
+/* __blkdev_issue_discard has 5 params */
+#undef HAVE___BLKDEV_ISSUE_DISCARD_5_PARAM
 
 /* __cancel_delayed_work is defined */
 #undef HAVE___CANCEL_DELAYED_WORK
@@ -2613,44 +3117,14 @@
 /* HAVE___IP_DEV_FIND is exported by the kernel */
 #undef HAVE___IP_DEV_FIND
 
+/* __ip_tun_set_dst has 7 params */
+#undef HAVE___IP_TUN_SET_DST_7_PARAMS
+
 /* netdevice.h has __netdev_tx_sent_queue */
 #undef HAVE___NETDEV_TX_SENT_QUEUE
 
 /* __tc_indr_block_cb_register is defined */
 #undef HAVE___TC_INDR_BLOCK_CB_REGISTER
-
-/* argument 2 of iscsit_allocate_cmd is gfp_t */
-#undef ISCSIT_ALLOCATE_CMD_ARG_2_IS_GFP_T
-
-/* napi_gro_flush has 2 parameters */
-#undef NAPI_GRO_FLUSH_2_PARAMS
-
-/* ndo_add_slave has 3 parameters */
-#undef NDO_ADD_SLAVE_3_PARAMS
-
-/* if getapp returns int */
-#undef NDO_GETAPP_RETURNS_INT
-
-/* if getnumtcs returns int */
-#undef NDO_GETNUMTCS_RETURNS_INT
-
-/* ndo_has_offload_stats gets net_device */
-#undef NDO_HAS_OFFLOAD_STATS_GETS_NET_DEVICE
-
-/* ndo_select_queue has 3 params with no fallback */
-#undef NDO_SELECT_QUEUE_HAS_3_PARMS_NO_FALLBACK
-
-/* ndo_select_queue has accel_priv */
-#undef NDO_SELECT_QUEUE_HAS_ACCEL_PRIV
-
-/* if setapp returns int */
-#undef NDO_SETAPP_RETURNS_INT
-
-/* netdev_master_upper_dev_link gets 4 parameters */
-#undef NETDEV_MASTER_UPPER_DEV_LINK_4_PARAMS
-
-/* netdev_master_upper_dev_link gets 5 parameters */
-#undef NETDEV_MASTER_UPPER_DEV_LINK_5_PARAMS
 
 /* Name of package */
 #undef PACKAGE
@@ -2673,9 +3147,6 @@
 /* Define to the version of this package. */
 #undef PACKAGE_VERSION
 
-/* if secpath_set returns struct sec_path * */
-#undef SECPATH_SET_RETURN_POINTER
-
 /* The size of `unsigned long long', as computed by sizeof. */
 #undef SIZEOF_UNSIGNED_LONG_LONG
 
@@ -2684,6 +3155,3 @@
 
 /* Version number of package */
 #undef VERSION
-
-/* vfs_getattr has 4 params */
-#undef VFS_GETATTR_HAS_4_PARAMS

@@ -38,6 +38,7 @@
 #include "en/xsk/rx.h"
 #endif
 #include "en/xsk/tx.h"
+#include "en_accel/ktls_txrx.h"
 #include "en/txrx.h"
 
 static inline bool mlx5e_channel_no_affinity_change(struct mlx5e_channel *c)
@@ -90,7 +91,8 @@ void mlx5e_trigger_irq(struct mlx5e_icosq *sq)
 	nopwqe = mlx5e_post_nop(wq, sq->sqn, &sq->pc);
 	mlx5e_notify_hw(wq, sq->pc, sq->uar_map, &nopwqe->ctrl);
 }
-#ifdef HAVE_XSK_SUPPORT
+
+#ifdef HAVE_XSK_ZERO_COPY_SUPPORT
 static bool mlx5e_napi_xsk_post(struct mlx5e_xdpsq *xsksq, struct mlx5e_rq *xskrq)
 {
 #ifdef HAVE_NDO_XSK_WAKEUP
@@ -114,7 +116,6 @@ static bool mlx5e_napi_xsk_post(struct mlx5e_xdpsq *xsksq, struct mlx5e_rq *xskr
 					   mlx5e_post_rx_wqes,
 					   xskrq);
 	busy_xsk |= mlx5e_xsk_update_rx_wakeup(xskrq, xsk_rx_alloc_err);
-
 #else
 	bool busy_xsk = false;
 
@@ -131,25 +132,29 @@ int mlx5e_napi_poll(struct napi_struct *napi, int budget)
 	struct mlx5e_channel *c = container_of(napi, struct mlx5e_channel,
 					       napi);
 	struct mlx5e_ch_stats *ch_stats = c->stats;
-#ifdef HAVE_XSK_SUPPORT
-	struct mlx5e_xdpsq *xsksq = &c->xsksq;
-	struct mlx5e_rq *xskrq = &c->xskrq;
+#ifdef HAVE_XSK_ZERO_COPY_SUPPORT
+       struct mlx5e_xdpsq *xsksq = &c->xsksq;
+       struct mlx5e_rq *xskrq = &c->xskrq;
 #endif
+	struct mlx5e_txqsq __rcu **qos_sqs;
 	struct mlx5e_rq *rq = &c->rq;
-#ifdef HAVE_XSK_SUPPORT
+#ifdef HAVE_XSK_ZERO_COPY_SUPPORT
 	bool aff_change = false;
 	bool busy_xsk = false;
 #endif
 	bool busy = false;
 	int work_done = 0;
-#ifdef HAVE_XSK_SUPPORT
+	u16 qos_sqs_size = 0;
+#ifdef HAVE_XSK_ZERO_COPY_SUPPORT
 	bool xsk_open;
 #endif
 	int i;
 
 	rcu_read_lock();
 
-#ifdef HAVE_XSK_SUPPORT
+	qos_sqs = rcu_dereference(c->qos_sqs);
+
+#ifdef HAVE_XSK_ZERO_COPY_SUPPORT
 	xsk_open = test_bit(MLX5E_CHANNEL_STATE_XSK, c->state);
 #endif
 
@@ -161,22 +166,27 @@ int mlx5e_napi_poll(struct napi_struct *napi, int budget)
 	for (i = 0; i < c->num_tc; i++)
 		busy |= mlx5e_poll_tx_cq(&c->sq[i].cq, budget);
 
-#ifdef CONFIG_MLX5_EN_SPECIAL_SQ
-	for (i = 0; i < c->num_special_sq; i++)
-		busy |= mlx5e_poll_tx_cq(&c->special_sq[i].cq, budget);
-#endif
+	if (unlikely(qos_sqs)) {
+		smp_rmb(); /* Pairs with mlx5e_qos_alloc_queues. */
+		qos_sqs_size = READ_ONCE(c->qos_sqs_size);
 
-#ifdef HAVE_XDP_REDIRECT
+		for (i = 0; i < qos_sqs_size; i++) {
+			struct mlx5e_txqsq *sq = rcu_dereference(qos_sqs[i]);
+
+			if (sq)
+				busy |= mlx5e_poll_tx_cq(&sq->cq, budget);
+		}
+	}
+
+#ifdef HAVE_XDP_SUPPORT
 	busy |= mlx5e_poll_xdpsq_cq(&c->xdpsq.cq);
-#endif
 
-#ifdef HAVE_XDP_BUFF
 	if (c->xdp)
 		busy |= mlx5e_poll_xdpsq_cq(&c->rq_xdpsq.cq);
 #endif
 
 	if (likely(budget)) { /* budget=0 means: don't poll rx rings */
-#ifdef HAVE_XSK_SUPPORT
+#ifdef HAVE_XSK_ZERO_COPY_SUPPORT
 		if (xsk_open)
 			work_done = mlx5e_poll_rx_cq(&xskrq->cq, budget);
 #endif
@@ -188,19 +198,21 @@ int mlx5e_napi_poll(struct napi_struct *napi, int budget)
 	}
 
 	mlx5e_poll_ico_cq(&c->icosq.cq);
-#if defined HAVE_XSK_SUPPORT || defined HAVE_KTLS_RX_SUPPORT
 	if (mlx5e_poll_ico_cq(&c->async_icosq.cq))
 		/* Don't clear the flag if nothing was polled to prevent
 		 * queueing more WQEs and overflowing the async ICOSQ.
 		 */
 		clear_bit(MLX5E_SQ_STATE_PENDING_XSK_TX, &c->async_icosq.state);
-#endif
+
+	/* Keep after async ICOSQ CQ poll */
+	if (unlikely(mlx5e_ktls_rx_pending_resync_list(c, budget)))
+		busy |= mlx5e_ktls_rx_handle_resync_list(c, budget);
 
 	busy |= INDIRECT_CALL_2(rq->post_wqes,
 				mlx5e_post_rx_mpwqes,
 				mlx5e_post_rx_wqes,
 				rq);
-#ifdef HAVE_XSK_SUPPORT
+#ifdef HAVE_XSK_ZERO_COPY_SUPPORT
 	if (xsk_open) {
 		busy |= mlx5e_poll_xdpsq_cq(&xsksq->cq);
 		busy_xsk |= mlx5e_napi_xsk_post(xsksq, xskrq);
@@ -215,7 +227,7 @@ int mlx5e_napi_poll(struct napi_struct *napi, int budget)
 			goto out;
 		}
 		ch_stats->aff_change++;
-#ifdef HAVE_XSK_SUPPORT
+#ifdef HAVE_XSK_ZERO_COPY_SUPPORT
 		aff_change = true;
 #endif
 		if (budget && work_done == budget)
@@ -241,22 +253,25 @@ int mlx5e_napi_poll(struct napi_struct *napi, int budget)
 		mlx5e_handle_tx_dim(&c->sq[i]);
 		mlx5e_cq_arm(&c->sq[i].cq);
 	}
+	if (unlikely(qos_sqs)) {
+		for (i = 0; i < qos_sqs_size; i++) {
+			struct mlx5e_txqsq *sq = rcu_dereference(qos_sqs[i]);
 
-#ifdef CONFIG_MLX5_EN_SPECIAL_SQ
-	for (i = 0; i < c->num_special_sq; i++)
-		mlx5e_cq_arm(&c->special_sq[i].cq);
-#endif
+			if (sq) {
+				mlx5e_handle_tx_dim(sq);
+				mlx5e_cq_arm(&sq->cq);
+			}
+		}
+	}
 
 	mlx5e_rx_dim_cq_rearm(c->priv, rq);
 	mlx5e_cq_arm(&c->icosq.cq);
-#if defined HAVE_XSK_SUPPORT || defined HAVE_KTLS_RX_SUPPORT
 	mlx5e_cq_arm(&c->async_icosq.cq);
-#endif
-#ifdef HAVE_XDP_REDIRECT
+#ifdef HAVE_XDP_SUPPORT
 	mlx5e_cq_arm(&c->xdpsq.cq);
 #endif
 
-#ifdef HAVE_XSK_SUPPORT
+#ifdef HAVE_XSK_ZERO_COPY_SUPPORT
 	if (xsk_open) {
 		mlx5e_rx_dim_cq_rearm(c->priv, xskrq);
 		mlx5e_cq_arm(&xsksq->cq);

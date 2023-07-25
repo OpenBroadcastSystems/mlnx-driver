@@ -37,11 +37,12 @@
 #include <linux/mlx5/vport.h>
 #include <linux/mlx5/port.h>
 #include "mlx5_core.h"
-#ifdef CONFIG_MLX5_ESWITCH
 #include "eswitch.h"
+#ifdef CONFIG_MLX5_ESWITCH
 #include "esw/vf_meter.h"
-#include "esw/legacy.h"
+#include "esw/qos.h"
 #endif
+#include "esw/legacy.h"
 
 struct vf_attributes {
 	struct attribute attr;
@@ -78,12 +79,38 @@ static ssize_t vf_attr_store(struct kobject *kobj,
 	return ga->store(g, ga, buf, size);
 }
 
-#ifdef CONFIG_MLX5_ESWITCH
+static ssize_t vf_paging_attr_show(struct kobject *kobj,
+				   struct attribute *attr, char *buf)
+{
+	struct vf_attributes *ga =
+		container_of(attr, struct vf_attributes, attr);
+	struct mlx5_sriov_vf *g = container_of(kobj, struct mlx5_sriov_vf, page_kobj);
+
+	if (!ga->show)
+		return -EIO;
+
+	return ga->show(g, ga, buf);
+}
+
+static ssize_t vf_paging_attr_store(struct kobject *kobj,
+				    struct attribute *attr,
+				    const char *buf, size_t size)
+{
+	struct vf_attributes *ga =
+		container_of(attr, struct vf_attributes, attr);
+	struct mlx5_sriov_vf *g = container_of(kobj, struct mlx5_sriov_vf, page_kobj);
+
+	if (!ga->store)
+		return -EIO;
+
+	return ga->store(g, ga, buf, size);
+}
+
 struct vf_group_attributes {
 	struct attribute attr;
-	ssize_t (*show)(struct mlx5_vgroup *, struct vf_group_attributes *,
+	ssize_t (*show)(struct mlx5_esw_rate_group *, struct vf_group_attributes *,
 			char *buf);
-	ssize_t (*store)(struct mlx5_vgroup *, struct vf_group_attributes *,
+	ssize_t (*store)(struct mlx5_esw_rate_group *, struct vf_group_attributes *,
 			 const char *buf, size_t count);
 };
 
@@ -92,7 +119,7 @@ static ssize_t vf_group_attr_show(struct kobject *kobj,
 {
 	struct vf_group_attributes *ga =
 		container_of(attr, struct vf_group_attributes, attr);
-	struct mlx5_vgroup *g = container_of(kobj, struct mlx5_vgroup, kobj);
+	struct mlx5_esw_rate_group *g = container_of(kobj, struct mlx5_esw_rate_group, kobj);
 
 	if (!ga->show)
 		return -EIO;
@@ -106,7 +133,7 @@ static ssize_t vf_group_attr_store(struct kobject *kobj,
 {
 	struct vf_group_attributes *ga =
 		container_of(attr, struct vf_group_attributes, attr);
-	struct mlx5_vgroup *g = container_of(kobj, struct mlx5_vgroup, kobj);
+	struct mlx5_esw_rate_group *g = container_of(kobj, struct mlx5_esw_rate_group, kobj);
 
 	if (!ga->store)
 		return -EIO;
@@ -114,7 +141,7 @@ static ssize_t vf_group_attr_store(struct kobject *kobj,
 	return ga->store(g, ga, buf, size);
 }
 
-static ssize_t max_tx_rate_group_show(struct mlx5_vgroup *g,
+static ssize_t max_tx_rate_group_show(struct mlx5_esw_rate_group *g,
 				      struct vf_group_attributes *oa,
 				      char *buf)
 {
@@ -122,7 +149,7 @@ static ssize_t max_tx_rate_group_show(struct mlx5_vgroup *g,
 		       "usage: write <Rate (Mbit/s)> to set VF group max rate\n");
 }
 
-static ssize_t max_tx_rate_group_store(struct mlx5_vgroup *g,
+static ssize_t max_tx_rate_group_store(struct mlx5_esw_rate_group *g,
 				       struct vf_group_attributes *oa,
 				       const char *buf, size_t count)
 {
@@ -135,12 +162,12 @@ static ssize_t max_tx_rate_group_store(struct mlx5_vgroup *g,
 	if (err != 1)
 		return -EINVAL;
 
-	err = mlx5_eswitch_set_vgroup_max_rate(esw, g->group_id, NULL, max_rate);
+	err = mlx5_esw_qos_set_sysfs_group_max_rate(esw, g, max_rate);
 
 	return err ? err : count;
 }
 
-static ssize_t min_tx_rate_group_show(struct mlx5_vgroup *g,
+static ssize_t min_tx_rate_group_show(struct mlx5_esw_rate_group *g,
 				      struct vf_group_attributes *oa,
 				      char *buf)
 {
@@ -148,7 +175,7 @@ static ssize_t min_tx_rate_group_show(struct mlx5_vgroup *g,
 		       "usage: write <Rate (Mbit/s)> to set VF group min rate\n");
 }
 
-static ssize_t min_tx_rate_group_store(struct mlx5_vgroup *g,
+static ssize_t min_tx_rate_group_store(struct mlx5_esw_rate_group *g,
 				       struct vf_group_attributes *oa,
 				       const char *buf, size_t count)
 {
@@ -161,11 +188,11 @@ static ssize_t min_tx_rate_group_store(struct mlx5_vgroup *g,
 	if (err != 1)
 		return -EINVAL;
 
-	err = mlx5_eswitch_set_vgroup_min_rate(esw, g->group_id, NULL, min_rate);
+	err = mlx5_esw_qos_set_sysfs_group_min_rate(esw, g, min_rate);
 
 	return err ? err : count;
 }
-#endif
+
 static ssize_t port_show(struct mlx5_sriov_vf *g, struct vf_attributes *oa,
 			 char *buf)
 {
@@ -469,7 +496,7 @@ static ssize_t vlan_show(struct mlx5_sriov_vf *g, struct vf_attributes *oa,
 }
 
 static ssize_t vlan_store(struct mlx5_sriov_vf *g, struct vf_attributes *oa,
-			  const char *buf, size_t count)
+		const char *buf, size_t count)
 {
 	struct mlx5_core_dev *dev = g->dev;
 	char vproto_ext[5] = {'\0'};
@@ -481,10 +508,10 @@ static ssize_t vlan_store(struct mlx5_sriov_vf *g, struct vf_attributes *oa,
 	err = sscanf(buf, "%hu:%hhu:802.%4s", &vlan_id, &qos, vproto_ext);
 	if (err == 3) {
 		if ((strcmp(vproto_ext, "1AD") == 0) ||
-		    (strcmp(vproto_ext, "1ad") == 0))
+				(strcmp(vproto_ext, "1ad") == 0))
 			vlan_proto = htons(ETH_P_8021AD);
 		else if ((strcmp(vproto_ext, "1Q") == 0) ||
-			 (strcmp(vproto_ext, "1q") == 0))
+				(strcmp(vproto_ext, "1q") == 0))
 			vlan_proto = htons(ETH_P_8021Q);
 		else
 			return -EINVAL;
@@ -496,7 +523,7 @@ static ssize_t vlan_store(struct mlx5_sriov_vf *g, struct vf_attributes *oa,
 	}
 
 	err = mlx5_eswitch_set_vport_vlan(dev->priv.eswitch, g->vf + 1,
-					  vlan_id, qos, vlan_proto);
+			vlan_id, qos, vlan_proto);
 	return err ? err : count;
 }
 
@@ -631,7 +658,8 @@ static ssize_t group_show(struct mlx5_sriov_vf *g,
 			  char *buf)
 {
 	return sprintf(buf,
-		       "usage: write <Group 0-255> to set VF vport group\n");
+		       "usage: write <Group 0-%d> to set VF vport group\n",
+		       MLX5_ESW_QOS_SYSFS_GROUP_MAX_ID);
 }
 
 static ssize_t group_store(struct mlx5_sriov_vf *g,
@@ -647,10 +675,10 @@ static ssize_t group_store(struct mlx5_sriov_vf *g,
 	if (err != 1)
 		return -EINVAL;
 
-	if (group_id > 255)
+	if (group_id > MLX5_ESW_QOS_SYSFS_GROUP_MAX_ID)
 		return -EINVAL;
 
-	err = mlx5_eswitch_vport_update_group(esw, g->vf + 1, group_id, NULL);
+	err = mlx5_esw_qos_vport_update_sysfs_group(esw, g->vf + 1, group_id);
 
 	return err ? err : count;
 }
@@ -737,7 +765,7 @@ static ssize_t trunk_show(struct mlx5_sriov_vf *g,
 	if (!!bitmap_weight(evport->info.vlan_trunk_8021q_bitmap, VLAN_N_VID)) {
 		ret += _sprintf(ret, buf, "Allowed 802.1Q VLANs:");
 		for_each_set_bit(vlan_id, evport->info.vlan_trunk_8021q_bitmap,
-				 VLAN_N_VID)
+				VLAN_N_VID)
 			ret += _sprintf(ret, buf, " %d", vlan_id);
 		ret += _sprintf(ret, buf, "\n");
 	}
@@ -779,10 +807,9 @@ static ssize_t config_show(struct mlx5_sriov_vf *g, struct vf_attributes *oa,
 {
 	struct mlx5_core_dev *dev = g->dev;
 	struct mlx5_eswitch *esw = dev->priv.eswitch;
-	struct mlx5_vport_info *ivi;
 	struct mlx5_vport *evport = mlx5_eswitch_get_vport(esw, g->vf + 1);
+	struct mlx5_vport_info *ivi;
 	char *p = buf;
-	u32 group_id;
 
 	if (!esw && MLX5_CAP_GEN(esw->dev, vport_group_manager) && mlx5_core_is_pf(esw->dev))
 		return -EPERM;
@@ -801,17 +828,23 @@ static ssize_t config_show(struct mlx5_sriov_vf *g, struct vf_attributes *oa,
 	p += _sprintf(p, buf, "SpoofCheck : %s\n", ivi->spoofchk ? "ON" : "OFF");
 	p += _sprintf(p, buf, "Trust      : %s\n", ivi->trusted ? "ON" : "OFF");
 	p += _sprintf(p, buf, "LinkState  : %s",   policy_str(ivi->link_state));
-	p += _sprintf(p, buf, "MinTxRate  : %d\n", evport->qos.min_rate);
-	p += _sprintf(p, buf, "MaxTxRate  : %d\n", evport->qos.max_rate);
 
-	group_id = 0;
-	if (evport->qos.group)
-		group_id = evport->qos.group->group_id;
-	p += _sprintf(p, buf, "RateGroup  : %d\n", group_id);
+	if (evport->qos.enabled) {
+		p += _sprintf(p, buf, "MinTxRate  : %d\n", evport->qos.min_rate);
+		p += _sprintf(p, buf, "MaxTxRate  : %d\n", evport->qos.max_rate);
+		if (evport->qos.group)
+			p += _sprintf(p, buf, "RateGroup  : %d\n",
+				      evport->qos.group->group_id);
+		else
+			p += _sprintf(p, buf, "RateGroup  : 0\n");
+	} else {
+		p += _sprintf(p, buf, "MinTxRate  : 0\nMaxTxRate  : 0\nRateGroup  : 0\n");
+	}
 
 	p += _sprintf(p, buf, "VGT+       : %s\n",
 		      !!bitmap_weight(ivi->vlan_trunk_8021q_bitmap,
 				      VLAN_N_VID) ? "ON" : "OFF");
+	p += _sprintf(p, buf, "RateGroup  : %d\n", ivi->group);
 	mutex_unlock(&esw->state_lock);
 
 	return (ssize_t)(p - buf);
@@ -824,7 +857,7 @@ static ssize_t config_store(struct mlx5_sriov_vf *g,
 	return -ENOTSUPP;
 }
 
-static ssize_t config_group_show(struct mlx5_vgroup *g,
+static ssize_t config_group_show(struct mlx5_esw_rate_group *g,
 				 struct vf_group_attributes *oa,
 				 char *buf)
 {
@@ -846,7 +879,7 @@ static ssize_t config_group_show(struct mlx5_vgroup *g,
 	return (ssize_t)(p - buf);
 }
 
-static ssize_t config_group_store(struct mlx5_vgroup *g,
+static ssize_t config_group_store(struct mlx5_esw_rate_group *g,
 				  struct vf_group_attributes *oa,
 				  const char *buf, size_t count)
 {
@@ -871,6 +904,7 @@ static ssize_t stats_show(struct mlx5_sriov_vf *g, struct vf_attributes *oa,
 	err = mlx5_eswitch_get_vport_stats_backport(dev->priv.eswitch, g->vf + 1, &ifi_backport);
 	if (err)
 		return -EINVAL;
+
 	err = mlx5_esw_query_vport_drop_stats(dev, vport, &stats);
 	if (err)
 		return -EINVAL;
@@ -984,6 +1018,59 @@ static ssize_t packets_dropped_store(struct mlx5_sriov_vf *g, struct vf_attribut
 {
 	return -EOPNOTSUPP;
 }
+
+static ssize_t page_limit_show(struct mlx5_sriov_vf *g, struct vf_attributes *oa,
+			       char *buf)
+{
+	struct mlx5_eswitch *esw = g->dev->priv.eswitch;
+	struct mlx5_vport *evport;
+	u32 page_limit;
+
+	evport = mlx5_eswitch_get_vport(esw, g->vf + 1);
+	spin_lock(&evport->pg_counters_lock);
+	page_limit = evport->page_limit;
+	spin_unlock(&evport->pg_counters_lock);
+	return sprintf(buf, "%u\n", page_limit);
+}
+
+static ssize_t page_limit_store(struct mlx5_sriov_vf *g, struct vf_attributes *oa,
+				const char *buf, size_t count)
+{
+	struct mlx5_eswitch *esw = g->dev->priv.eswitch;
+	struct mlx5_vport *evport;
+	u32 limit;
+	int err;
+
+	evport = mlx5_eswitch_get_vport(esw, g->vf + 1);
+	err = sscanf(buf, "%u", &limit);
+	if (err != 1)
+		return -EINVAL;
+	spin_lock(&evport->pg_counters_lock);
+	evport->page_limit = limit;
+	spin_unlock(&evport->pg_counters_lock);
+	return count;
+}
+
+static ssize_t num_pages_show(struct mlx5_sriov_vf *g, struct vf_attributes *oa,
+			      char *buf)
+{
+	struct mlx5_eswitch *esw = g->dev->priv.eswitch;
+	struct mlx5_vport *evport;
+	u32 fw_pages;
+
+	evport = mlx5_eswitch_get_vport(esw, g->vf + 1);
+	spin_lock(&evport->pg_counters_lock);
+	fw_pages = evport->fw_pages;
+	spin_unlock(&evport->pg_counters_lock);
+	return sprintf(buf, "%u\n", fw_pages);
+}
+
+static ssize_t num_pages_store(struct mlx5_sriov_vf *g, struct vf_attributes *oa,
+			       const char *buf, size_t count)
+{
+	return -EOPNOTSUPP;
+}
+
 #endif /* CONFIG_MLX5_ESWITCH */
 
 static ssize_t num_vf_store(struct device *device, struct device_attribute *attr,
@@ -1016,25 +1103,20 @@ static ssize_t num_vf_show(struct device *device, struct device_attribute *attr,
 
 static DEVICE_ATTR(mlx5_num_vfs, 0600, num_vf_show, num_vf_store);
 
-#ifdef CONFIG_COMPAT_IS_CONST_KOBJECT_SYSFS_OPS
 static const struct sysfs_ops vf_sysfs_ops = {
-#else
-static struct sysfs_ops vf_sysfs_ops = {
-#endif
 	.show = vf_attr_show,
 	.store = vf_attr_store,
 };
 
-#ifdef CONFIG_MLX5_ESWITCH
-#ifdef CONFIG_COMPAT_IS_CONST_KOBJECT_SYSFS_OPS
+static const struct sysfs_ops vf_paging_ops = {
+	.show = vf_paging_attr_show,
+	.store = vf_paging_attr_store,
+};
+
 static const struct sysfs_ops vf_group_sysfs_ops = {
-#else
-static struct sysfs_ops vf_group_sysfs_ops = {
-#endif
 	.show = vf_group_attr_show,
 	.store = vf_group_attr_store,
 };
-#endif
 
 #define VF_RATE_GROUP_ATTR(_name) struct vf_group_attributes vf_group_attr_##_name = \
 	__ATTR(_name, 0644, _name##_group_show, _name##_group_store)
@@ -1051,14 +1133,16 @@ VF_ATTR(vlan);
 VF_ATTR(link_state);
 VF_ATTR(spoofcheck);
 VF_ATTR(trust);
+VF_ATTR(page_limit);
+VF_ATTR(num_pages);
 VF_ATTR(max_tx_rate);
 VF_ATTR(min_tx_rate);
 VF_ATTR(config);
 VF_ATTR(trunk);
 VF_ATTR(stats);
 VF_ATTR(group);
-VF_RATE_GROUP_ATTR(max_tx_rate);
 VF_RATE_GROUP_ATTR(min_tx_rate);
+VF_RATE_GROUP_ATTR(max_tx_rate);
 VF_RATE_GROUP_ATTR(config);
 
 static struct attribute *vf_eth_attrs[] = {
@@ -1076,6 +1160,9 @@ static struct attribute *vf_eth_attrs[] = {
 	&vf_attr_group.attr,
 	NULL
 };
+#ifdef HAVE_KOBJ_TYPE_DEFAULT_GROUPS
+ATTRIBUTE_GROUPS(vf_eth);
+#endif
 
 static struct attribute *vf_group_attrs[] = {
 	&vf_group_attr_max_tx_rate.attr,
@@ -1083,15 +1170,44 @@ static struct attribute *vf_group_attrs[] = {
 	&vf_group_attr_config.attr,
 	NULL
 };
+#ifdef HAVE_KOBJ_TYPE_DEFAULT_GROUPS
+ATTRIBUTE_GROUPS(vf_group);
+#endif
+
+static struct attribute *vf_paging_attrs[] = {
+	&vf_attr_page_limit.attr,
+	&vf_attr_num_pages.attr,
+	NULL
+};
+#ifdef HAVE_KOBJ_TYPE_DEFAULT_GROUPS
+ATTRIBUTE_GROUPS(vf_paging);
+#endif
 
 static struct kobj_type vf_type_eth = {
 	.sysfs_ops     = &vf_sysfs_ops,
+#ifdef HAVE_KOBJ_TYPE_DEFAULT_GROUPS
+	.default_groups = vf_eth_groups
+#else
 	.default_attrs = vf_eth_attrs
+#endif
+};
+
+static struct kobj_type vf_paging = {
+	.sysfs_ops     = &vf_paging_ops,
+#ifdef HAVE_KOBJ_TYPE_DEFAULT_GROUPS
+	.default_groups = vf_paging_groups
+#else
+	.default_attrs = vf_paging_attrs
+#endif
 };
 
 static struct kobj_type vf_group = {
 	.sysfs_ops     = &vf_group_sysfs_ops,
+#ifdef HAVE_KOBJ_TYPE_DEFAULT_GROUPS
+	.default_groups = vf_group_groups
+#else
 	.default_attrs = vf_group_attrs
+#endif
 };
 
 static struct vf_attributes pf_attr_min_pf_tx_rate = \
@@ -1101,10 +1217,17 @@ static struct attribute *pf_eth_attrs[] = {
 	&pf_attr_min_pf_tx_rate.attr,
 	NULL,
 };
+#ifdef HAVE_KOBJ_TYPE_DEFAULT_GROUPS
+ATTRIBUTE_GROUPS(pf_eth);
+#endif
 
 static struct kobj_type pf_type_eth = {
 	.sysfs_ops     = &vf_sysfs_ops,
+#ifdef HAVE_KOBJ_TYPE_DEFAULT_GROUPS
+	.default_groups = pf_eth_groups
+#else
 	.default_attrs = pf_eth_attrs
+#endif
 };
 
 VF_ATTR(rate);
@@ -1119,10 +1242,17 @@ static struct attribute *vf_meters_eth_attrs[] = {
 	&vf_attr_packets_dropped.attr,
 	NULL
 };
+#ifdef HAVE_KOBJ_TYPE_DEFAULT_GROUPS
+ATTRIBUTE_GROUPS(vf_meters_eth);
+#endif
 
 static struct kobj_type vf_meters_type_eth = {
 	.sysfs_ops     = &vf_sysfs_ops,
+#ifdef HAVE_KOBJ_TYPE_DEFAULT_GROUPS
+	.default_groups = vf_meters_eth_groups
+#else
 	.default_attrs = vf_meters_eth_attrs
+#endif
 };
 #endif /* CONFIG_MLX5_ESWITCH */
 
@@ -1132,10 +1262,17 @@ static struct attribute *vf_ib_attrs[] = {
 	&vf_attr_policy.attr,
 	NULL
 };
+#ifdef HAVE_KOBJ_TYPE_DEFAULT_GROUPS
+ATTRIBUTE_GROUPS(vf_ib);
+#endif
 
 static struct kobj_type vf_type_ib = {
 	.sysfs_ops     = &vf_sysfs_ops,
+#ifdef HAVE_KOBJ_TYPE_DEFAULT_GROUPS
+	.default_groups = vf_ib_groups
+#else
 	.default_attrs = vf_ib_attrs
+#endif
 };
 
 static struct device_attribute *mlx5_class_attributes[] = {
@@ -1178,9 +1315,7 @@ err_attr:
 		sriov->groups_config = NULL;
 	}
 
-#ifdef CONFIG_MLX5_ESWITCH
 err_groups:
-#endif
 	kobject_put(sriov->config);
 	sriov->config = NULL;
 	return err;
@@ -1204,10 +1339,10 @@ void mlx5_sriov_sysfs_cleanup(struct mlx5_core_dev *dev)
 int mlx5_create_vf_group_sysfs(struct mlx5_core_dev *dev,
 			       u32 group_id, struct kobject *group_kobj)
 {
-#ifdef CONFIG_MLX5_ESWITCH
 	struct mlx5_core_sriov *sriov = &dev->priv.sriov;
 	int err;
 
+#ifdef CONFIG_MLX5_ESWITCH
 	err = kobject_init_and_add(group_kobj, &vf_group, sriov->groups_config,
 				   "%d", group_id);
 	if (err)
@@ -1226,6 +1361,7 @@ void mlx5_destroy_vf_group_sysfs(struct mlx5_core_dev *dev,
 	kobject_put(group_kobj);
 #endif
 }
+
 
 #ifdef CONFIG_MLX5_ESWITCH
 static void mlx5_destroy_vfs_sysfs_meters(struct mlx5_core_dev *dev, int num_vfs)
@@ -1431,6 +1567,21 @@ int mlx5_create_vfs_sysfs(struct mlx5_core_dev *dev, int num_vfs)
 	}
 #endif
 
+#ifdef CONFIG_MLX5_ESWITCH
+	if (MLX5_CAP_GEN(dev, port_type) != MLX5_CAP_PORT_TYPE_ETH)
+		return 0;
+
+	for (vf = 0; vf < num_vfs; vf++) {
+		tmp = &sriov->vfs[vf];
+		err = kobject_init_and_add(&tmp->page_kobj, &vf_paging, &tmp->kobj,
+					   "paging_control");
+		if (err)
+			goto err_vf;
+
+		kobject_uevent(&tmp->page_kobj, KOBJ_ADD);
+	}
+#endif
+
 	return 0;
 
 err_vf:
@@ -1449,6 +1600,15 @@ void mlx5_destroy_vfs_sysfs(struct mlx5_core_dev *dev, int num_vfs)
 	struct mlx5_core_sriov *sriov = &dev->priv.sriov;
 	struct mlx5_sriov_vf *tmp;
 	int vf;
+
+#ifdef CONFIG_MLX5_ESWITCH
+	if (MLX5_CAP_GEN(dev, port_type) == MLX5_CAP_PORT_TYPE_ETH) {
+		for (vf = 0; vf < num_vfs; vf++) {
+			tmp = &sriov->vfs[vf];
+			kobject_put(&tmp->page_kobj);
+		}
+	}
+#endif
 
 #ifdef CONFIG_MLX5_ESWITCH
 	mlx5_destroy_vfs_sysfs_meters(dev, num_vfs);

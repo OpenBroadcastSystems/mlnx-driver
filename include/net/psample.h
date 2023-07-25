@@ -4,6 +4,8 @@
 #include "../../compat/config.h"
 
 #ifdef HAVE_NET_PSAMPLE_H
+struct sk_buff;
+
 #include_next <net/psample.h>
 #else
 struct psample_group {

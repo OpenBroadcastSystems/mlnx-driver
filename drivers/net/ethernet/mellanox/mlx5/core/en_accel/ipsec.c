@@ -42,12 +42,17 @@
 #include "en_accel/ipsec_rxtx.h"
 #include "en_accel/ipsec_fs.h"
 #include "eswitch.h"
+#include "esw/ipsec.h"
+#include <linux/ip.h>
+#include <linux/ipv6.h>
 #include "en/ipsec_aso.h"
 #include "../esw/ipsec.h"
 
+#ifdef HAVE_XFRM_STATE_OFFLOAD
 #ifndef XFRM_OFFLOAD_FULL
 #define XFRM_OFFLOAD_FULL 4
 #endif
+#endif /* HAVE_XFRM_STATE_OFFLOAD */
 
 struct mlx5e_ipsec_async_work {
 	struct delayed_work dwork;
@@ -70,6 +75,52 @@ static struct mlx5e_ipsec_sa_entry *to_ipsec_sa_entry(struct xfrm_state *x)
 
 	WARN_ON(sa->x != x);
 	return sa;
+}
+
+#define ipv6_equal(a, b) (memcmp(&(a), &(b), sizeof(a)) == 0)
+struct xfrm_state *mlx5e_ipsec_sadb_rx_lookup_state(struct mlx5e_ipsec *ipsec,
+						    struct sk_buff *skb, u8 ip_ver)
+{
+	struct mlx5e_ipsec_sa_entry *sa_entry, *sa;
+	struct ipv6hdr *v6_hdr;
+	struct iphdr *v4_hdr;
+	unsigned int temp;
+	u16 family;
+
+	sa = NULL;
+	if (ip_ver == 4) {
+		v4_hdr = (struct iphdr *)(skb->data + ETH_HLEN);;
+		family = AF_INET;
+	} else {
+		v6_hdr = (struct ipv6hdr *)(skb->data + ETH_HLEN);
+		family = AF_INET6;
+	}
+
+	hash_for_each_rcu(ipsec->sadb_rx, temp, sa_entry, hlist) {
+		if (sa_entry->x->props.family != family)
+			continue;
+
+		if (ip_ver == 4) {
+			if ((sa_entry->x->props.saddr.a4 == v4_hdr->saddr) &&
+			    (sa_entry->x->id.daddr.a4 == v4_hdr->daddr)) {
+				sa = sa_entry;
+				break;
+			}
+		} else {
+			if (ipv6_equal(sa_entry->x->id.daddr.a6, v6_hdr->daddr.in6_u.u6_addr32) &&
+			    ipv6_equal(sa_entry->x->props.saddr.a6, v6_hdr->saddr.in6_u.u6_addr32)) {
+				sa = sa_entry;
+				break;
+			}
+		}
+	}
+
+	if (sa) {
+		xfrm_state_hold(sa->x);
+		return sa->x;
+	}
+
+	return NULL;
 }
 
 struct xfrm_state *mlx5e_ipsec_sadb_rx_lookup(struct mlx5e_ipsec *ipsec,
@@ -276,7 +327,11 @@ initialize_lifetime_limit(struct mlx5e_ipsec_sa_entry *sa_entry,
 	hard_limit = x->lft.hard_packet_limit;
 	soft_limit = (x->lft.soft_packet_limit == IPSEC_NO_LIMIT)
 			? 0 : x->lft.soft_packet_limit;
+#ifdef HAVE_XFRM_STATE_OFFLOAD
 	if (!(x->xso.flags & XFRM_OFFLOAD_FULL) ||
+#else
+	if (
+#endif
 	    (hard_limit <= soft_limit) ||
 	    (hard_limit == IPSEC_NO_LIMIT)) {
 		attrs->soft_packet_limit = IPSEC_NO_LIMIT;
@@ -333,11 +388,11 @@ static void
 mlx5e_ipsec_build_accel_xfrm_attrs(struct mlx5e_ipsec_sa_entry *sa_entry,
 				   struct mlx5_accel_esp_xfrm_attrs *attrs)
 {
-	struct aes_gcm_keymat *aes_gcm = &attrs->keymat.aes_gcm;
-	unsigned int crypto_data_len, key_len;
 	struct xfrm_state *x = sa_entry->x;
+	struct aes_gcm_keymat *aes_gcm = &attrs->keymat.aes_gcm;
 	struct aead_geniv_ctx *geniv_ctx;
 	struct crypto_aead *aead;
+	unsigned int crypto_data_len, key_len;
 	int ivsize;
 
 	memset(attrs, 0, sizeof(*attrs));
@@ -376,7 +431,11 @@ mlx5e_ipsec_build_accel_xfrm_attrs(struct mlx5e_ipsec_sa_entry *sa_entry,
 	attrs->keymat_type = MLX5_ACCEL_ESP_KEYMAT_AES_GCM;
 
 	/* action */
+#ifndef HAVE_XFRM_STATE_OFFLOAD
+	attrs->action = (!(x->xso.dir == XFRM_DEV_OFFLOAD_IN)) ?
+#else
 	attrs->action = (!(x->xso.flags & XFRM_OFFLOAD_INBOUND)) ?
+#endif
 			MLX5_ACCEL_ESP_ACTION_ENCRYPT :
 			MLX5_ACCEL_ESP_ACTION_DECRYPT;
 	/* flags */
@@ -384,8 +443,12 @@ mlx5e_ipsec_build_accel_xfrm_attrs(struct mlx5e_ipsec_sa_entry *sa_entry,
 			MLX5_ACCEL_ESP_FLAGS_TRANSPORT :
 			MLX5_ACCEL_ESP_FLAGS_TUNNEL;
 
+/* Valid till stack changes accepted */
+#ifdef HAVE_XFRM_STATE_OFFLOAD
+#define XFRM_OFFLOAD_FULL 4
 	if (x->xso.flags & XFRM_OFFLOAD_FULL)
 		attrs->flags |= MLX5_ACCEL_ESP_FLAGS_FULL_OFFLOAD;
+#endif
 
 	/* spi */
 	attrs->spi = x->id.spi;
@@ -413,7 +476,9 @@ static inline int mlx5e_xfrm_validate_state(struct xfrm_state *x)
 	struct net_device *netdev = x->xso.dev;
 #endif
 	struct mlx5_core_dev *mdev;
+#ifdef CONFIG_MLX5_ESWITCH
 	struct mlx5_eswitch *esw;
+#endif
 	struct mlx5e_priv *priv;
 
 	priv = netdev_priv(netdev);
@@ -486,11 +551,23 @@ static inline int mlx5e_xfrm_validate_state(struct xfrm_state *x)
 		netdev_info(netdev, "IPv6 xfrm state offload is not supported by this device\n");
 		return -EINVAL;
 	}
+
+#ifdef HAVE_XFRM_STATE_OFFLOAD
 	if (x->xso.flags & XFRM_OFFLOAD_FULL) {
+#else
+/* For XFRM_OFFLOAD_INBOUND it can be replaced using “xso->dir ==  XFRM_DEV_OFFLOAD_IN“,
+ * And for XFRM_OFFLOAD_FULL, these can be replaced with if (0) (as if not supported) as this flag exists anyway only in BlueField
+ * kernel.
+ */
+	if ( 0 ) {
+#endif
 		if (!(mlx5_accel_ipsec_device_caps(mdev) & MLX5_ACCEL_IPSEC_CAP_FULL_OFFLOAD)) {
 			netdev_info(netdev, "IPsec full offload is not supported by this device.\n");
 			return -EINVAL;
 		}
+#ifndef CONFIG_MLX5_ESWITCH
+			return -EINVAL;
+#else
 		esw = mdev->priv.eswitch;
 		if (!esw || esw->mode != MLX5_ESWITCH_OFFLOADS) {
 			netdev_info(netdev, "IPsec full offload allowed only in switchdev mode.\n");
@@ -508,8 +585,10 @@ static inline int mlx5e_xfrm_validate_state(struct xfrm_state *x)
 				    "IPsec crypto only offload is not allowed when devlink ipsec mode is full.\n");
 			return -EINVAL;
 		}
+#endif
 	}
 
+#ifdef HAVE_XFRM_STATE_OFFLOAD
 	if ((x->xso.flags & XFRM_OFFLOAD_FULL) &&
 	    ((x->lft.hard_byte_limit != XFRM_INF) ||
 	     (x->lft.soft_byte_limit != XFRM_INF))) {
@@ -520,6 +599,7 @@ static inline int mlx5e_xfrm_validate_state(struct xfrm_state *x)
 				x->lft.soft_byte_limit);
 		return -EINVAL;
 	}
+#endif
 
 	return 0;
 }
@@ -545,7 +625,12 @@ static void mlx5e_xfrm_fs_del_rule(struct mlx5e_priv *priv,
 				      &sa_entry->ipsec_rule);
 }
 
+#ifdef HAVE_XDO_XFRM_ADD_STATE_GET_EXTACK
+static int mlx5e_xfrm_add_state(struct xfrm_state *x,
+		struct netlink_ext_ack *extack)
+#else
 static int mlx5e_xfrm_add_state(struct xfrm_state *x)
+#endif
 {
 	struct mlx5e_ipsec_sa_entry *sa_entry = NULL;
 #ifdef HAVE_NET_DEVICE_REAL_DEV
@@ -556,7 +641,7 @@ static int mlx5e_xfrm_add_state(struct xfrm_state *x)
 	struct mlx5_accel_esp_xfrm_attrs attrs;
 	struct mlx5e_priv *priv;
 	unsigned int sa_handle;
-	u32 pdn;
+	int pdn;
 	int err;
 
 	priv = netdev_priv(netdev);
@@ -604,7 +689,11 @@ static int mlx5e_xfrm_add_state(struct xfrm_state *x)
 	if (err)
 		goto err_hw_ctx;
 
+#ifndef HAVE_XFRM_STATE_OFFLOAD
+	if (x->xso.dir == XFRM_DEV_OFFLOAD_IN) {
+#else
 	if (x->xso.flags & XFRM_OFFLOAD_INBOUND) {
+#endif
 		err = mlx5e_ipsec_sadb_rx_add(sa_entry, sa_handle);
 		if (err)
 			goto err_add_rule;
@@ -639,7 +728,11 @@ static void mlx5e_xfrm_del_state(struct xfrm_state *x)
 	if (!sa_entry || sa_entry->is_removed)
 		return;
 
+#ifndef HAVE_XFRM_STATE_OFFLOAD
+	if (x->xso.dir == XFRM_DEV_OFFLOAD_IN)
+#else
 	if (x->xso.flags & XFRM_OFFLOAD_INBOUND)
+#endif
 		mlx5e_ipsec_sadb_rx_del(sa_entry);
 	else
 		mlx5e_ipsec_sadb_tx_del(sa_entry);
@@ -701,7 +794,6 @@ void mlx5e_ipsec_ul_cleanup(struct mlx5e_priv *priv)
 int mlx5e_ipsec_init(struct mlx5e_priv *priv)
 {
 	struct mlx5e_ipsec *ipsec = NULL;
-	int err;
 
 	if (!MLX5_IPSEC_DEV(priv->mdev)) {
 		netdev_dbg(priv->netdev, "Not an IPSec offload device\n");
@@ -714,36 +806,26 @@ int mlx5e_ipsec_init(struct mlx5e_priv *priv)
 
 	hash_init(ipsec->sadb_rx);
 	spin_lock_init(&ipsec->sadb_rx_lock);
+	ida_init(&ipsec->halloc);
 	hash_init(ipsec->sadb_tx);
 	spin_lock_init(&ipsec->sadb_tx_lock);
-	ida_init(&ipsec->halloc);
 	ipsec->en_priv = priv;
-	ipsec->en_priv->ipsec = ipsec;
 	ipsec->no_trailer = !!(mlx5_accel_ipsec_device_caps(priv->mdev) &
 			       MLX5_ACCEL_IPSEC_CAP_RX_NO_TRAILER);
 	ipsec->wq = alloc_ordered_workqueue("mlx5e_ipsec: %s", 0,
 					    priv->netdev->name);
 	if (!ipsec->wq) {
-		err = -ENOMEM;
-		goto out_wq;
+		kfree(ipsec);
+		return -ENOMEM;
 	}
 
-	err = mlx5e_accel_ipsec_fs_init(priv);
-	if (err)
-		goto out_fs;
-
+	priv->ipsec = ipsec;
 	if (mlx5_is_ipsec_full_offload(priv))
 		priv->ipsec->aso = mlx5e_aso_setup(priv, MLX5_ST_SZ_BYTES(ipsec_aso));
-
+	else
+		mlx5e_accel_ipsec_fs_init(priv);
 	netdev_dbg(priv->netdev, "IPSec attached to netdevice\n");
 	return 0;
-
-out_fs:
-	destroy_workqueue(ipsec->wq);
-out_wq:
-	ida_destroy(&ipsec->halloc);
-	kfree(ipsec);
-	return err;
 }
 
 void mlx5e_ipsec_cleanup(struct mlx5e_priv *priv)
@@ -944,7 +1026,7 @@ static void _mlx5e_ipsec_async_event(struct work_struct *work)
 	/* Life time event */
 	if (!hard_cnt) { /* Notify hard lifetime to xfrm stack */
 #ifdef HAVE_XFRM_STATE_EXPIRE
- 		xfrm_state_expire(xs, 1);
+		xfrm_state_expire(xs, 1);
 #endif
 		goto out_xs_state;
 	}
@@ -954,10 +1036,9 @@ static void _mlx5e_ipsec_async_event(struct work_struct *work)
 	 */
 	if (lft->round_soft) {
 		lft->round_soft--;
-
 #ifdef HAVE_XFRM_STATE_EXPIRE
- 		if (!lft->round_soft)
- 			xfrm_state_expire(xs, 0);
+		if (!lft->round_soft)
+			xfrm_state_expire(xs, 0);
 #endif
 	}
 

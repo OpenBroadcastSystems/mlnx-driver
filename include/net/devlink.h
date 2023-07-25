@@ -6,6 +6,10 @@
 #ifdef HAVE_DEVLINK_H
 #include_next <net/devlink.h>
 
+#ifndef DEVLINK_INFO_VERSION_GENERIC_FW
+#define DEVLINK_INFO_VERSION_GENERIC_FW         "fw"
+#endif
+
 #ifndef HAVE_DEVLINK_PARAM_GENERIC_ID_MAX
 enum devlink_param_generic_id {
 	DEVLINK_PARAM_GENERIC_ID_ENABLE_ROCE,
@@ -107,7 +111,7 @@ static inline struct net *devlink_net(const struct devlink *devlink)
 }
 #endif
 
-#ifndef HAVE_DEVLINK_DRIVERINIT_VAL
+#if !defined(HAVE_DEVLINK_DRIVERINIT_VAL) && !defined(HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET)
 #define __DEVLINK_PARAM_MAX_STRING_VALUE 32
 enum devlink_param_type {
 	DEVLINK_PARAM_TYPE_U8,

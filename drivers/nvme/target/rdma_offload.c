@@ -34,6 +34,8 @@ static int nvmet_rdma_fill_srq_nvmf_attrs(struct ib_srq_init_attr *srq_attr,
 	unsigned int sqe_inline_size = __nvmet_rdma_peer_to_peer_sqe_inline_size(nvmf_caps, xrq->port);
 
 	srq_attr->ext.nvmf.type = IB_NVMF_READ_WRITE_FLUSH_OFFLOAD;
+	if (xrq->port->offload_passthrough_sqe_rw)
+		srq_attr->ext.nvmf.passthrough_sqe_rw_service_en = 1;
 	srq_attr->ext.nvmf.log_max_namespace = ilog2(nvmf_caps->max_namespace);
 	srq_attr->ext.nvmf.cmd_size = (sizeof(struct nvme_command) + sqe_inline_size) / 16;
 	srq_attr->ext.nvmf.data_offset = 0;
@@ -373,13 +375,17 @@ static void nvmet_rdma_free_be_ctrl(struct nvmet_rdma_backend_ctrl *be_ctrl)
 	lockdep_assert_held(&be_ctrl->xrq->be_mutex);
 	list_del_init(&be_ctrl->entry);
 	be_ctrl->xrq->nr_be_ctrls--;
+	ida_simple_remove(&nvmet_rdma_bectrl_ida, be_ctrl->offload_ctx.id);
+	nvmet_offload_ctx_configfs_del(&be_ctrl->offload_ctx);
 
 	if (be_ctrl->ibns)
 		ib_detach_nvmf_ns(be_ctrl->ibns);
 	if (be_ctrl->ofl)
-		nvme_peer_put_resource(be_ctrl->ofl, be_ctrl->restart);
+		nvme_peer_flush_resource(be_ctrl->ofl, be_ctrl->restart);
 	if (be_ctrl->ibctrl)
 		ib_destroy_nvmf_backend_ctrl(be_ctrl->ibctrl);
+	if (be_ctrl->ofl)
+		nvme_peer_put_resource(be_ctrl->ofl, be_ctrl->restart);
 	kref_put(&be_ctrl->xrq->ref, nvmet_rdma_destroy_xrq);
 	kfree(be_ctrl);
 }
@@ -398,7 +404,8 @@ static void nvmet_rdma_stop_master_peer(void *priv)
 {
 	struct nvmet_rdma_backend_ctrl *be_ctrl = priv;
 
-	pr_info("Stopping master peer (be_ctrl %p)\n", be_ctrl);
+	dev_info(&be_ctrl->pdev->dev,
+		 "Stopping master peer (be_ctrl %p)\n", be_ctrl);
 
 	be_ctrl->restart = false;
 	nvmet_rdma_release_be_ctrl(be_ctrl);
@@ -420,8 +427,11 @@ static void nvmet_rdma_backend_ctrl_event(struct ib_event *event, void *priv)
 	default:
 		break;
 	}
-	pr_err("received IB Backend ctrl event: %s (%d)\n",
-	       ib_event_msg(event->event), event->event);
+
+	dev_err(&be_ctrl->pdev->dev,
+		"received IB Backend ctrl event: %s (%d) be_ctrl %p id %d\n",
+		ib_event_msg(event->event), event->event, be_ctrl,
+		be_ctrl->offload_ctx.id);
 }
 
 static int nvmet_rdma_init_be_ctrl_attr(struct ib_nvmf_backend_ctrl_init_attr *attr,
@@ -565,8 +575,9 @@ nvmet_rdma_create_be_ctrl(struct nvmet_rdma_xrq *xrq,
 			NVME_PEER_MEM_LOG_PG_SZ,
 			nvmet_rdma_stop_master_peer, be_ctrl);
 	if (!be_ctrl->ofl) {
-		pr_err("Failed to get peer resource xrq=%p be_ctrl=%p\n",
-		       xrq, be_ctrl);
+		dev_err(&ns->pdev->dev,
+			"Failed to get peer resource xrq=%p be_ctrl=%p\n",
+			xrq, be_ctrl);
 		err = -ENODEV;
 		goto out_free_be_ctrl;
 	}
@@ -581,7 +592,8 @@ nvmet_rdma_create_be_ctrl(struct nvmet_rdma_xrq *xrq,
 
 	be_ctrl->ibctrl = ib_create_nvmf_backend_ctrl(xrq->ofl_srq->srq, &init_attr);
 	if (IS_ERR(be_ctrl->ibctrl)) {
-		pr_err("Failed to create nvmf backend ctrl xrq=%p\n", xrq);
+		dev_err(&ns->pdev->dev,
+			"Failed to create nvmf backend ctrl xrq=%p\n", xrq);
 		err = PTR_ERR(be_ctrl->ibctrl);
 		goto out_put_resource;
 	}
@@ -592,15 +604,31 @@ nvmet_rdma_create_be_ctrl(struct nvmet_rdma_xrq *xrq,
 		goto out_destroy_be_ctrl;
 	}
 
-	nvmet_rdma_init_ns_attr(&ns_init_attr, ns->nsid, be_nsid, 0,
+	nvmet_rdma_init_ns_attr(&ns_init_attr, ns->nsid, be_nsid,
+				max_t(u16, 1 << ns->blksize_shift, 512),
 				be_ctrl->ibctrl->id);
 	be_ctrl->ibns = ib_attach_nvmf_ns(be_ctrl->ibctrl, &ns_init_attr);
 	if (IS_ERR(be_ctrl->ibns)) {
-		pr_err("Failed to attach nvmf ns xrq=%p be_ctrl=%p\n",
-		       xrq, be_ctrl);
+		dev_err(&ns->pdev->dev,
+			"Failed to attach nvmf ns xrq=%p be_ctrl=%p\n",
+			xrq, be_ctrl);
 		err = PTR_ERR(be_ctrl->ibns);
 		goto out_destroy_be_ctrl;
 	}
+
+	be_ctrl->offload_ctx.ctx = be_ctrl;
+	be_ctrl->offload_ctx.port = xrq->port;
+	be_ctrl->offload_ctx.ns = ns;
+	be_ctrl->offload_ctx.id = ida_simple_get(&nvmet_rdma_bectrl_ida, 0, 0,
+						 GFP_KERNEL);
+	if (be_ctrl->offload_ctx.id < 0) {
+		err = -ENOMEM;
+		goto out_detach_ns;
+	}
+
+	err = nvmet_offload_ctx_configfs_create(&be_ctrl->offload_ctx);
+	if (err)
+		goto out_ida_remove;
 
 	mutex_lock(&xrq->be_mutex);
 	list_add_tail(&be_ctrl->entry, &xrq->be_ctrls_list);
@@ -609,9 +637,18 @@ nvmet_rdma_create_be_ctrl(struct nvmet_rdma_xrq *xrq,
 
 	return be_ctrl;
 
+out_ida_remove:
+	ida_simple_remove(&nvmet_rdma_bectrl_ida, be_ctrl->offload_ctx.id);
+out_detach_ns:
+	ib_detach_nvmf_ns(be_ctrl->ibns);
 out_destroy_be_ctrl:
 	ib_destroy_nvmf_backend_ctrl(be_ctrl->ibctrl);
 out_put_resource:
+	/*
+	 * Flush the resource after destoying the backend controller is safe
+	 * here, since there is no traffic on it.
+	 */
+	nvme_peer_flush_resource(be_ctrl->ofl, true);
 	nvme_peer_put_resource(be_ctrl->ofl, true);
 out_free_be_ctrl:
 	kref_put(&xrq->ref, nvmet_rdma_destroy_xrq);
@@ -838,6 +875,40 @@ nvmet_rdma_offload_subsys_unknown_ns_cmds(struct nvmet_subsys *subsys)
 	return unknown_cmds;
 }
 
+static void
+nvmet_rdma_update_counters(struct ib_nvmf_ns_attr *attr,
+			   struct nvmet_ns_counters *counters)
+{
+	counters->num_read_cmd = attr->num_read_cmd;
+	counters->num_read_blocks = attr->num_read_blocks;
+	counters->num_write_cmd = attr->num_write_cmd;
+	counters->num_write_blocks = attr->num_write_blocks;
+	counters->num_write_inline_cmd = attr->num_write_inline_cmd;
+	counters->num_flush_cmd = attr->num_flush_cmd;
+	counters->num_error_cmd = attr->num_error_cmd;
+	counters->num_backend_error_cmd = attr->num_backend_error_cmd;
+	counters->last_read_latency = attr->last_read_latency;
+	counters->last_write_latency = attr->last_write_latency;
+	counters->queue_depth = attr->queue_depth;
+}
+
+static void
+nvmet_rdma_offload_query_counters(void *ctx, struct nvmet_ns_counters *counters)
+{
+	struct nvmet_rdma_backend_ctrl *be_ctrl = ctx;
+	struct ib_nvmf_ns_attr attr;
+	int ret;
+
+	memset(counters, 0, sizeof(*counters));
+	memset(&attr, 0, sizeof(attr));
+	ret = ib_query_nvmf_ns(be_ctrl->ibns, &attr);
+	if (ret) {
+		pr_err("Failed to query counters");
+		return;
+	}
+	nvmet_rdma_update_counters(&attr, counters);
+}
+
 static u64
 nvmet_rdma_query_ns_counter(struct nvmet_ns *ns,
 			    enum nvmet_rdma_offload_ns_counter counter)
@@ -974,8 +1045,20 @@ static bool nvmet_rdma_peer_to_peer_capable(struct nvmet_port *nport)
 {
 	struct nvmet_rdma_port *port = nport->priv;
 	struct rdma_cm_id *cm_id = port->cm_id;
+	struct ib_nvmf_caps *nvmf_caps = &cm_id->device->attrs.nvmf_caps;
 
-	return cm_id->device->attrs.device_cap_flags & IB_DEVICE_NVMF_TARGET_OFFLOAD;
+	if (!(cm_id->device->attrs.device_cap_flags &
+	      IB_DEVICE_NVMF_TARGET_OFFLOAD))
+		return false;
+
+	if (!nvmf_caps->passthrough_sqe_rw_service &&
+	    nport->offload_passthrough_sqe_rw) {
+		pr_err("Offload passthrough is not supported by device %s\n",
+		       cm_id->device->name);
+		return false;
+	}
+
+	return true;
 }
 
 static bool nvmet_rdma_check_subsys_match_offload_port(struct nvmet_port *nport,

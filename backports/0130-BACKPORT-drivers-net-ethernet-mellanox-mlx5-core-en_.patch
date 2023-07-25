@@ -1,23 +1,40 @@
-From: Alaa Hleihel <alaa@mellanox.com>
-Subject: [PATCH] BACKPORT: drivers/net/ethernet/mellanox/mlx5/core/en_diag.c
+From: Valentine Fatiev <valentinef@nvidia.com>
+Subject: [PATCH] BACKPORT:
+ drivers/net/ethernet/mellanox/mlx5/core/en_accel/ipsec_fs.h
 
-Change-Id: I1273f788cb9291a86d1e273faa0d42405b09f94c
+Change-Id: I3a04ae2dd1d9b94e4474874eae7d3fbdca1e5917
 ---
- drivers/net/ethernet/mellanox/mlx5/core/en_diag.c | 2 ++
- 1 file changed, 2 insertions(+)
+ .../ethernet/mellanox/mlx5/core/en_accel/ipsec_fs.h   | 11 +++++++++--
+ 1 file changed, 9 insertions(+), 2 deletions(-)
 
---- a/drivers/net/ethernet/mellanox/mlx5/core/en_diag.c
-+++ b/drivers/net/ethernet/mellanox/mlx5/core/en_diag.c
-@@ -39,6 +39,7 @@
- #define DIAG_GET_NEXT_BLK(dump_hdr) \
- 	((struct mlx5_diag_blk *)(dump_hdr->dump + dump_hdr->total_length))
+--- a/drivers/net/ethernet/mellanox/mlx5/core/en_accel/ipsec_fs.h
++++ b/drivers/net/ethernet/mellanox/mlx5/core/en_accel/ipsec_fs.h
+@@ -3,13 +3,13 @@
  
-+#ifdef HAVE_GET_SET_DUMP
- static int mlx5e_diag_fill_device_name(struct mlx5e_priv *priv, void *buff)
- {
- 	struct mlx5_core_dev *mdev = priv->mdev;
-@@ -302,3 +303,4 @@ int mlx5e_get_dump_data(struct net_devic
+ #ifndef __MLX5_IPSEC_STEERING_H__
+ #define __MLX5_IPSEC_STEERING_H__
+-
+ #include "en.h"
+ #include "ipsec.h"
+ #include "accel/ipsec_offload.h"
+ #include "en/fs.h"
  
- 	return 0;
- }
-+#endif
+-#ifdef CONFIG_MLX5_EN_IPSEC
++
++#if defined(CONFIG_MLX5_EN_IPSEC) && defined(CONFIG_MLX5_ESWITCH)
+ void mlx5e_accel_ipsec_fs_cleanup(struct mlx5e_priv *priv);
+ int mlx5e_accel_ipsec_fs_init(struct mlx5e_priv *priv);
+ int mlx5e_accel_ipsec_fs_add_rule(struct mlx5e_priv *priv,
+@@ -22,5 +22,12 @@ void mlx5e_accel_ipsec_fs_del_rule(struc
+ #else
+ static inline void mlx5e_accel_ipsec_fs_cleanup(struct mlx5e_priv *priv) {}
+ static inline int mlx5e_accel_ipsec_fs_init(struct mlx5e_priv *priv) { return 0; }
++static inline int mlx5e_accel_ipsec_fs_add_rule(struct mlx5e_priv *priv,
++		struct mlx5_accel_esp_xfrm_attrs *attrs,
++		u32 ipsec_obj_id,
++		struct mlx5e_ipsec_rule *ipsec_rule)	   { return 0; }
++static inline void mlx5e_accel_ipsec_fs_del_rule(struct mlx5e_priv *priv,
++				   struct mlx5_accel_esp_xfrm_attrs *attrs,
++				   struct mlx5e_ipsec_rule *ipsec_rule) {}
+ #endif
+ #endif /* __MLX5_IPSEC_STEERING_H__ */

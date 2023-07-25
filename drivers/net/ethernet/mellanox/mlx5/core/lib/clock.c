@@ -46,7 +46,6 @@ enum {
 	MLX5_CYCLES_SHIFT	= 23
 };
 
-#ifdef HAVE_PTP_CLOCK_INFO_N_PINS
 enum {
 	MLX5_PIN_MODE_IN		= 0x0,
 	MLX5_PIN_MODE_OUT		= 0x1,
@@ -70,11 +69,20 @@ enum {
 	MLX5_MTPPS_FS_TIME_STAMP		= BIT(0x4),
 	MLX5_MTPPS_FS_OUT_PULSE_DURATION	= BIT(0x5),
 	MLX5_MTPPS_FS_ENH_OUT_PER_ADJ		= BIT(0x7),
+	MLX5_MTPPS_FS_NPPS_PERIOD               = BIT(0x9),
+	MLX5_MTPPS_FS_OUT_PULSE_DURATION_NS     = BIT(0xa),
 };
-#endif
+
 static bool mlx5_real_time_mode(struct mlx5_core_dev *mdev)
 {
 	return (mlx5_is_real_time_rq(mdev) || mlx5_is_real_time_sq(mdev));
+}
+
+static bool mlx5_npps_real_time_supported(struct mlx5_core_dev *mdev)
+{
+	return (mlx5_real_time_mode(mdev) &&
+		MLX5_CAP_MCAM_FEATURE(mdev, npps_period) &&
+		MLX5_CAP_MCAM_FEATURE(mdev, out_pulse_duration_ns));
 }
 
 static bool mlx5_modify_mtutc_allowed(struct mlx5_core_dev *mdev)
@@ -146,38 +154,24 @@ static void mlx5_update_clock_info_page(struct mlx5_core_dev *mdev)
 	struct mlx5_ib_clock_info *clock_info = mdev->clock_info;
 	struct mlx5_clock *clock = &mdev->clock;
 	struct mlx5_timer *timer;
-#ifdef HAVE_SMP_LOAD_ACQUIRE
 	u32 sign;
-#endif
 	if (!clock_info)
 		return;
 
-#ifdef HAVE_SMP_LOAD_ACQUIRE
 	sign = smp_load_acquire(&clock_info->sign);
 	smp_store_mb(clock_info->sign,
 		     sign | MLX5_IB_CLOCK_INFO_KERNEL_UPDATING);
-#else
-	++clock_info->sign;
-	smp_wmb(); /* make sure signature change visible to user space */
-#endif
 	timer = &clock->timer;
 	clock_info->cycles = timer->tc.cycle_last;
 	clock_info->mult   = timer->cycles.mult;
 	clock_info->nsec   = timer->tc.nsec;
-#ifdef HAVE_CYCLECOUNTER_CYC2NS_4_PARAMS
 	clock_info->frac   = timer->tc.frac;
-#endif
 
-#ifdef HAVE_SMP_LOAD_ACQUIRE
 	smp_store_release(&clock_info->sign,
 			  sign + MLX5_IB_CLOCK_INFO_KERNEL_UPDATING * 2);
-#else
-	smp_wmb(); /* sync all clock_info with userspace */
-	++clock_info->sign;
-#endif
 }
 
-#if defined (HAVE_PTP_CLOCK_INFO_N_PINS) && (defined (CONFIG_PTP_1588_CLOCK) || defined(CONFIG_PTP_1588_CLOCK_MODULE))
+#if defined (CONFIG_PTP_1588_CLOCK) || defined(CONFIG_PTP_1588_CLOCK_MODULE)
 static void mlx5_pps_out(struct work_struct *work)
 {
 	struct mlx5_pps *pps_info = container_of(work, struct mlx5_pps,
@@ -479,7 +473,6 @@ static int mlx5_ptp_adjfreq(struct ptp_clock_info *ptp, s32 delta)
 	return 0;
 }
 
-#ifdef HAVE_PTP_CLOCK_INFO_N_PINS
 #ifndef PTP_STRICT_FLAGS
 #define PTP_STRICT_FLAGS   (1<<3)
 #endif
@@ -594,18 +587,16 @@ static u64 find_target_cycles(struct mlx5_core_dev *mdev, s64 target_ns)
 	return cycles_now + cycles_delta;
 }
 
-static u64 perout_conf_internal_timer(struct mlx5_core_dev *mdev,
-				      s64 sec, u32 nsec)
+static u64 perout_conf_internal_timer(struct mlx5_core_dev *mdev, s64 sec)
 {
 #ifndef HAVE_PTP_CLOCK_INFO_GETTIME_32BIT
-	struct timespec64 ts;
+	struct timespec64 ts = {};
 #else
-	struct timespec ts;
+	struct timespec ts = {};
 #endif
 	s64 target_ns;
 
 	ts.tv_sec = sec;
-	ts.tv_nsec = nsec;
 #ifndef HAVE_PTP_CLOCK_INFO_GETTIME_32BIT
 	target_ns = timespec64_to_ns(&ts);
 #else
@@ -620,6 +611,127 @@ static u64 perout_conf_real_time(s64 sec, u32 nsec)
 	return (u64)nsec | (u64)sec << 32;
 }
 
+static int perout_conf_1pps(struct mlx5_core_dev *mdev, struct ptp_clock_request *rq,
+			    u64 *time_stamp, bool real_time)
+{
+#ifndef HAVE_PTP_CLOCK_INFO_GETTIME_32BIT
+ 	struct timespec64 ts;
+#else
+	struct timespec ts;
+#endif
+	s64 ns;
+
+	ts.tv_nsec = rq->perout.period.nsec;
+	ts.tv_sec = rq->perout.period.sec;
+#ifndef HAVE_PTP_CLOCK_INFO_GETTIME_32BIT
+	ns = timespec64_to_ns(&ts);
+#else
+	ns = timespec_to_ns(&ts);
+#endif
+	if ((ns >> 1) != 500000000LL)
+		return -EINVAL;
+
+	*time_stamp = real_time ? perout_conf_real_time(rq->perout.start.sec, 0) :
+		      perout_conf_internal_timer(mdev, rq->perout.start.sec);
+
+	return 0;
+}
+
+#define MLX5_MAX_PULSE_DURATION (BIT(__mlx5_bit_sz(mtpps_reg, out_pulse_duration_ns)) - 1)
+static int mlx5_perout_conf_out_pulse_duration(struct mlx5_core_dev *mdev,
+					       struct ptp_clock_request *rq,
+					       u32 *out_pulse_duration_ns)
+{
+	struct mlx5_pps *pps_info = &mdev->clock.pps_info;
+	u32 out_pulse_duration;
+#ifndef HAVE_PTP_CLOCK_INFO_GETTIME_32BIT
+ 	struct timespec64 ts;
+#else
+	struct timespec ts;
+#endif
+
+#ifdef HAVE_PTP_PEROUT_DUTY_CYCLE
+	if (rq->perout.flags & PTP_PEROUT_DUTY_CYCLE) {
+		ts.tv_sec = rq->perout.on.sec;
+		ts.tv_nsec = rq->perout.on.nsec;
+#ifndef HAVE_PTP_CLOCK_INFO_GETTIME_32BIT
+		out_pulse_duration = (u32)timespec64_to_ns(&ts);
+#else
+		out_pulse_duration = (u32)timespec_to_ns(&ts);
+#endif
+	} else {
+#endif
+		/* out_pulse_duration_ns should be up to 50% of the
+		 * pulse period as default
+		 */
+		ts.tv_sec = rq->perout.period.sec;
+		ts.tv_nsec = rq->perout.period.nsec;
+#ifndef HAVE_PTP_CLOCK_INFO_GETTIME_32BIT
+		out_pulse_duration = (u32)timespec64_to_ns(&ts) >> 1;
+#else
+		out_pulse_duration = (u32)timespec_to_ns(&ts) >> 1;
+#endif
+#ifdef HAVE_PTP_PEROUT_DUTY_CYCLE
+	}
+#endif
+
+	if (out_pulse_duration < pps_info->min_out_pulse_duration_ns ||
+	    out_pulse_duration > MLX5_MAX_PULSE_DURATION) {
+		mlx5_core_err(mdev, "NPPS pulse duration %u is not in [%llu, %lu]\n",
+			      out_pulse_duration, pps_info->min_out_pulse_duration_ns,
+			      MLX5_MAX_PULSE_DURATION);
+		return -EINVAL;
+	}
+	*out_pulse_duration_ns = out_pulse_duration;
+
+	return 0;
+}
+
+static int perout_conf_npps_real_time(struct mlx5_core_dev *mdev, struct ptp_clock_request *rq,
+				      u32 *field_select, u32 *out_pulse_duration_ns,
+				      u64 *period, u64 *time_stamp)
+{
+	struct mlx5_pps *pps_info = &mdev->clock.pps_info;
+	struct ptp_clock_time *time = &rq->perout.start;
+#ifndef HAVE_PTP_CLOCK_INFO_GETTIME_32BIT
+	struct timespec64 ts;
+#else
+	struct timespec ts;
+#endif
+
+	ts.tv_sec = rq->perout.period.sec;
+	ts.tv_nsec = rq->perout.period.nsec;
+#ifndef HAVE_PTP_CLOCK_INFO_GETTIME_32BIT
+	if (timespec64_to_ns(&ts) < pps_info->min_npps_period) {
+#else
+	if (timespec_to_ns(&ts) < pps_info->min_npps_period) {
+#endif
+		mlx5_core_err(mdev, "NPPS period is lower than minimal npps period %llu\n",
+			      pps_info->min_npps_period);
+		return -EINVAL;
+	}
+	*period = perout_conf_real_time(rq->perout.period.sec, rq->perout.period.nsec);
+
+	if (mlx5_perout_conf_out_pulse_duration(mdev, rq, out_pulse_duration_ns))
+		return -EINVAL;
+
+	*time_stamp = perout_conf_real_time(time->sec, time->nsec);
+	*field_select |= MLX5_MTPPS_FS_NPPS_PERIOD |
+			 MLX5_MTPPS_FS_OUT_PULSE_DURATION_NS;
+
+	return 0;
+}
+
+static bool mlx5_perout_verify_flags(struct mlx5_core_dev *mdev, unsigned int flags)
+{
+	return ((!mlx5_npps_real_time_supported(mdev) && flags) ||
+#ifdef HAVE_PTP_PEROUT_DUTY_CYCLE
+		(mlx5_npps_real_time_supported(mdev) && flags & ~PTP_PEROUT_DUTY_CYCLE));
+#else
+		(mlx5_npps_real_time_supported(mdev) && flags));
+#endif
+}
+
 static int mlx5_perout_configure(struct ptp_clock_info *ptp,
 				 struct ptp_clock_request *rq,
 				 int on)
@@ -628,25 +740,22 @@ static int mlx5_perout_configure(struct ptp_clock_info *ptp,
 			container_of(ptp, struct mlx5_clock, ptp_info);
 	struct mlx5_core_dev *mdev =
 			container_of(clock, struct mlx5_core_dev, clock);
+	bool rt_mode = mlx5_real_time_mode(mdev);
 	u32 in[MLX5_ST_SZ_DW(mtpps_reg)] = {0};
-#ifndef HAVE_PTP_CLOCK_INFO_GETTIME_32BIT
-	struct timespec64 ts;
-#else
-	struct timespec ts;
-#endif
+	u32 out_pulse_duration_ns = 0;
 	u32 field_select = 0;
+	u64 npps_period = 0;
 	u64 time_stamp = 0;
 	u8 pin_mode = 0;
 	u8 pattern = 0;
 	int pin = -1;
 	int err = 0;
-	s64 ns;
 
 	if (!MLX5_PPS_CAP(mdev))
 		return -EOPNOTSUPP;
 
 	/* Reject requests with unsupported flags */
-	if (rq->perout.flags)
+	if (mlx5_perout_verify_flags(mdev, rq->perout.flags))
 		return -EOPNOTSUPP;
 
 	if (rq->perout.index >= clock->ptp_info.n_pins)
@@ -661,35 +770,28 @@ static int mlx5_perout_configure(struct ptp_clock_info *ptp,
 
 	if (pin < 0)
 		return -EBUSY;
+
 	if (on) {
 		bool rt_mode = mlx5_real_time_mode(mdev);
-		u32 nsec;
-		s64 sec;
 
 		pin_mode = MLX5_PIN_MODE_OUT;
 		pattern = MLX5_OUT_PATTERN_PERIODIC;
-		ts.tv_sec = rq->perout.period.sec;
-		ts.tv_nsec = rq->perout.period.nsec;
-#ifndef HAVE_PTP_CLOCK_INFO_GETTIME_32BIT
-		ns = timespec64_to_ns(&ts);
-#else
-		ns = timespec_to_ns(&ts);
-#endif
-		if ((ns >> 1) != 500000000LL)
+
+		if (rt_mode &&  rq->perout.start.sec > U32_MAX)
 			return -EINVAL;
-
-		nsec = rq->perout.start.nsec;
-		sec = rq->perout.start.sec;
-
-		if (rt_mode && sec > U32_MAX)
-			return -EINVAL;
-
-		time_stamp = rt_mode ? perout_conf_real_time(sec, nsec) :
-				       perout_conf_internal_timer(mdev, sec, nsec);
 
 		field_select |= MLX5_MTPPS_FS_PIN_MODE |
 				MLX5_MTPPS_FS_PATTERN |
 				MLX5_MTPPS_FS_TIME_STAMP;
+
+		if (mlx5_npps_real_time_supported(mdev))
+			err = perout_conf_npps_real_time(mdev, rq, &field_select,
+							 &out_pulse_duration_ns, &npps_period,
+							 &time_stamp);
+		else
+			err = perout_conf_1pps(mdev, rq, &time_stamp, rt_mode);
+		if (err)
+			return err;
 	}
 
 	MLX5_SET(mtpps_reg, in, pin, pin);
@@ -698,10 +800,14 @@ static int mlx5_perout_configure(struct ptp_clock_info *ptp,
 	MLX5_SET(mtpps_reg, in, enable, on);
 	MLX5_SET64(mtpps_reg, in, time_stamp, time_stamp);
 	MLX5_SET(mtpps_reg, in, field_select, field_select);
-
+	MLX5_SET64(mtpps_reg, in, npps_period, npps_period);
+	MLX5_SET(mtpps_reg, in, out_pulse_duration_ns, out_pulse_duration_ns);
 	err = mlx5_set_mtpps(mdev, in, sizeof(in));
 	if (err)
 		return err;
+
+	if (rt_mode)
+		return 0;
 
 	return mlx5_set_mtppse(mdev, pin, 0,
 			       MLX5_EVENT_MODE_REPETETIVE & on);
@@ -759,7 +865,6 @@ static int mlx5_ptp_verify(struct ptp_clock_info *ptp, unsigned int pin,
 		return -EOPNOTSUPP;
 	}
 }
-#endif /* HAVE_PTP_CLOCK_INFO_N_PINS */
 
 static const struct ptp_clock_info mlx5_ptp_clock_info = {
 	.owner		= THIS_MODULE,
@@ -768,9 +873,7 @@ static const struct ptp_clock_info mlx5_ptp_clock_info = {
 	.n_alarm	= 0,
 	.n_ext_ts	= 0,
 	.n_per_out	= 0,
-#ifdef HAVE_PTP_CLOCK_INFO_N_PINS
 	.n_pins		= 0,
-#endif
 	.pps		= 0,
 	.adjfreq	= mlx5_ptp_adjfreq,
 	.adjtime	= mlx5_ptp_adjtime,
@@ -787,12 +890,9 @@ static const struct ptp_clock_info mlx5_ptp_clock_info = {
 #endif
 #endif /*HAVE_GETTIMEX64*/
 	.enable		= NULL,
-#ifdef HAVE_PTP_CLOCK_INFO_N_PINS
 	.verify		= NULL,
-#endif
 };
 
-#ifdef HAVE_PTP_CLOCK_INFO_N_PINS
 static int mlx5_query_mtpps_pin_mode(struct mlx5_core_dev *mdev, u8 pin,
 				     u32 *mtpps, u32 mtpps_size)
 {
@@ -826,16 +926,19 @@ static int mlx5_get_pps_pin_mode(struct mlx5_clock *clock, u8 pin)
 	return PTP_PF_NONE;
 }
 
-static int mlx5_init_pin_config(struct mlx5_clock *clock)
+static void mlx5_init_pin_config(struct mlx5_clock *clock)
 {
 	int i;
+
+	if (!clock->ptp_info.n_pins)
+		return;
 
 	clock->ptp_info.pin_config =
 			kcalloc(clock->ptp_info.n_pins,
 				sizeof(*clock->ptp_info.pin_config),
 				GFP_KERNEL);
 	if (!clock->ptp_info.pin_config)
-		return -ENOMEM;
+		return;
 	clock->ptp_info.enable = mlx5_ptp_enable;
 	clock->ptp_info.verify = mlx5_ptp_verify;
 	clock->ptp_info.pps = 1;
@@ -848,8 +951,6 @@ static int mlx5_init_pin_config(struct mlx5_clock *clock)
 		clock->ptp_info.pin_config[i].func = mlx5_get_pps_pin_mode(clock, i);
 		clock->ptp_info.pin_config[i].chan = 0;
 	}
-
-	return 0;
 }
 
 static void mlx5_get_pps_caps(struct mlx5_core_dev *mdev)
@@ -865,6 +966,13 @@ static void mlx5_get_pps_caps(struct mlx5_core_dev *mdev)
 					    cap_max_num_of_pps_in_pins);
 	clock->ptp_info.n_per_out = MLX5_GET(mtpps_reg, out,
 					     cap_max_num_of_pps_out_pins);
+
+	if (MLX5_CAP_MCAM_FEATURE(mdev, npps_period))
+		clock->pps_info.min_npps_period = 1 << MLX5_GET(mtpps_reg, out,
+								cap_log_min_npps_period);
+	if (MLX5_CAP_MCAM_FEATURE(mdev, out_pulse_duration_ns))
+		clock->pps_info.min_out_pulse_duration_ns = 1 << MLX5_GET(mtpps_reg, out,
+								cap_log_min_out_pulse_duration_ns);
 
 	clock->pps_info.pin_caps[0] = MLX5_GET(mtpps_reg, out, cap_pin_0_mode);
 	clock->pps_info.pin_caps[1] = MLX5_GET(mtpps_reg, out, cap_pin_1_mode);
@@ -889,7 +997,6 @@ static void ts_next_sec(struct timespec *ts)
 static u64 perout_conf_next_event_timer(struct mlx5_core_dev *mdev,
 					struct mlx5_clock *clock)
 {
-	bool rt_mode = mlx5_real_time_mode(mdev);
 #ifndef HAVE_PTP_CLOCK_INFO_GETTIME_32BIT
        struct timespec64 ts;
 #else
@@ -897,13 +1004,10 @@ static u64 perout_conf_next_event_timer(struct mlx5_core_dev *mdev,
 #endif
 	s64 target_ns;
 
-	if (rt_mode)
-		ts = mlx5_ptp_gettimex_real_time(mdev, NULL);
-	else
 #ifdef HAVE_GETTIMEX64
-		mlx5_ptp_gettimex(&clock->ptp_info, &ts, NULL);
+	mlx5_ptp_gettimex(&clock->ptp_info, &ts, NULL);
 #else
-		mlx5_ptp_gettime(&clock->ptp_info, &ts);
+	mlx5_ptp_gettime(&clock->ptp_info, &ts);
 #endif
 	ts_next_sec(&ts);
 #ifndef HAVE_PTP_CLOCK_INFO_GETTIME_32BIT
@@ -911,8 +1015,8 @@ static u64 perout_conf_next_event_timer(struct mlx5_core_dev *mdev,
 #else
 	target_ns = timespec_to_ns(&ts);
 #endif
-	return rt_mode ? perout_conf_real_time(ts.tv_sec, ts.tv_nsec) :
-			 find_target_cycles(mdev, target_ns);
+
+	return find_target_cycles(mdev, target_ns);
 }
 
 static int mlx5_pps_event(struct notifier_block *nb,
@@ -958,7 +1062,7 @@ static int mlx5_pps_event(struct notifier_block *nb,
 		} else {
 			ptp_event.type = PTP_CLOCK_EXTTS;
 		}
-		/* TODOL clock->ptp can be NULL if ptp_clock_register failes */
+		/* TODOL clock->ptp can be NULL if ptp_clock_register fails */
 		ptp_clock_event(clock->ptp, &ptp_event);
 		break;
 	case PTP_PF_PEROUT:
@@ -975,7 +1079,6 @@ static int mlx5_pps_event(struct notifier_block *nb,
 
 	return NOTIFY_OK;
 }
-#endif /* HAVE_PTP_CLOCK_INFO_N_PINS */
 #endif /* HAVE_PTP_CLOCK_INFO && (CONFIG_PTP_1588_CLOCK || CONFIG_PTP_1588_CLOCK_MODULE) */
 
 static void mlx5_timecounter_init(struct mlx5_core_dev *mdev)
@@ -1002,9 +1105,7 @@ static void mlx5_init_overflow_period(struct mlx5_clock *clock)
 	struct mlx5_ib_clock_info *clock_info = mdev->clock_info;
 	struct mlx5_timer *timer = &clock->timer;
 	u64 overflow_cycles;
-#ifdef HAVE_CYCLECOUNTER_CYC2NS_4_PARAMS
 	u64 frac = 0;
-#endif
 	u64 ns;
 
 	/* Calculate period in seconds to call the overflow watchdog - to make
@@ -1016,12 +1117,8 @@ static void mlx5_init_overflow_period(struct mlx5_clock *clock)
 	 */
 	overflow_cycles = div64_u64(~0ULL >> 1, timer->cycles.mult);
 	overflow_cycles = min(overflow_cycles, div_u64(timer->cycles.mask, 3));
-#ifdef HAVE_CYCLECOUNTER_CYC2NS_4_PARAMS
 	ns = cyclecounter_cyc2ns(&timer->cycles, overflow_cycles,
 				 frac, &frac);
-#else
-	ns = cyclecounter_cyc2ns(&timer->cycles, overflow_cycles);
-#endif
 	do_div(ns, NSEC_PER_SEC / HZ);
 	timer->overflow_period = ns;
 
@@ -1056,9 +1153,7 @@ static void mlx5_init_clock_info(struct mlx5_core_dev *mdev)
 	info->mask = timer->cycles.mask;
 	info->mult = timer->nominal_c_mult;
 	info->shift = timer->cycles.shift;
-#ifdef HAVE_CYCLECOUNTER_CYC2NS_4_PARAMS
 	info->frac = timer->tc.frac;
-#endif
 }
 
 static void mlx5_init_timer_clock(struct mlx5_core_dev *mdev)
@@ -1084,6 +1179,17 @@ static void mlx5_init_timer_clock(struct mlx5_core_dev *mdev)
 	}
 }
 
+static void mlx5_init_pps(struct mlx5_core_dev *mdev)
+{
+	struct mlx5_clock *clock = &mdev->clock;
+
+	if (!MLX5_PPS_CAP(mdev))
+		return;
+
+	mlx5_get_pps_caps(mdev);
+	mlx5_init_pin_config(clock);
+}
+
 void mlx5_init_clock(struct mlx5_core_dev *mdev)
 {
 	struct mlx5_clock *clock = &mdev->clock;
@@ -1095,7 +1201,7 @@ void mlx5_init_clock(struct mlx5_core_dev *mdev)
 
 	seqlock_init(&clock->lock);
 	mlx5_init_timer_clock(mdev);
-#if defined (HAVE_PTP_CLOCK_INFO_N_PINS) && (defined (CONFIG_PTP_1588_CLOCK) || defined(CONFIG_PTP_1588_CLOCK_MODULE))
+#if defined (CONFIG_PTP_1588_CLOCK) || defined(CONFIG_PTP_1588_CLOCK_MODULE)
 	INIT_WORK(&clock->pps_info.out_work, mlx5_pps_out);
 #endif
 
@@ -1103,13 +1209,9 @@ void mlx5_init_clock(struct mlx5_core_dev *mdev)
 	/* Configure the PHC */
 	clock->ptp_info = mlx5_ptp_clock_info;
 
-#ifdef HAVE_PTP_CLOCK_INFO_N_PINS
 	/* Initialize 1PPS data structures */
-	if (MLX5_PPS_CAP(mdev))
-		mlx5_get_pps_caps(mdev);
-	if (clock->ptp_info.n_pins)
-		mlx5_init_pin_config(clock);
-#endif
+	mlx5_init_pps(mdev);
+
 	clock->ptp = ptp_clock_register(&clock->ptp_info,
 					&mdev->pdev->dev);
 	if (IS_ERR(clock->ptp)) {
@@ -1118,7 +1220,7 @@ void mlx5_init_clock(struct mlx5_core_dev *mdev)
 		clock->ptp = NULL;
 	}
 #endif
-#if defined (HAVE_PTP_CLOCK_INFO_N_PINS) && (defined (CONFIG_PTP_1588_CLOCK) || defined(CONFIG_PTP_1588_CLOCK_MODULE))
+#if defined (CONFIG_PTP_1588_CLOCK) || defined(CONFIG_PTP_1588_CLOCK_MODULE)
 	MLX5_NB_INIT(&clock->pps_nb, mlx5_pps_event, PPS_EVENT);
 	mlx5_eq_notifier_register(mdev, &clock->pps_nb);
 #endif
@@ -1138,7 +1240,7 @@ void mlx5_cleanup_clock(struct mlx5_core_dev *mdev)
 		clock->ptp = NULL;
 	}
 #endif
-#if defined (HAVE_PTP_CLOCK_INFO_N_PINS) && (defined (CONFIG_PTP_1588_CLOCK) || defined(CONFIG_PTP_1588_CLOCK_MODULE))
+#if defined (CONFIG_PTP_1588_CLOCK) || defined(CONFIG_PTP_1588_CLOCK_MODULE)
 	cancel_work_sync(&clock->pps_info.out_work);
 #endif
 	cancel_delayed_work_sync(&clock->timer.overflow_work);
@@ -1148,7 +1250,7 @@ void mlx5_cleanup_clock(struct mlx5_core_dev *mdev)
 		mdev->clock_info = NULL;
 	}
 
-#if defined (HAVE_PTP_CLOCK_INFO_N_PINS)  && (defined (CONFIG_PTP_1588_CLOCK) || defined(CONFIG_PTP_1588_CLOCK_MODULE))
+#if defined (CONFIG_PTP_1588_CLOCK) || defined(CONFIG_PTP_1588_CLOCK_MODULE)
 	kfree(clock->ptp_info.pin_config);
 #endif
 }

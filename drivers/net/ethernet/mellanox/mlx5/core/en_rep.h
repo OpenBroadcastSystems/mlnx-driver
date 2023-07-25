@@ -58,13 +58,13 @@ struct mlx5e_neigh_update_table {
 };
 
 struct mlx5_tc_ct_priv;
+struct mlx5_tc_int_port_priv;
 struct mlx5e_rep_bond;
-struct mlx5_rep_uplink_priv {
-	/* Filters DB - instantiated by the uplink representor and shared by
-	 * the uplink's VFs
-	 */
-	struct rhashtable  tc_ht;
+struct mlx5e_tc_tun_encap;
+struct mlx5e_post_act;
+struct mlx5e_flow_meters;
 
+struct mlx5_rep_uplink_priv {
 	/* indirect block callbacks are invoked on bind/unbind events
 	 * on registered higher level devices (e.g. tunnel devices)
 	 *
@@ -81,16 +81,14 @@ struct mlx5_rep_uplink_priv {
 	struct list_head            unready_flows;
 	struct work_struct          reoffload_flows_work;
 
-	struct notifier_block fib_nb;
-
 	/* maps tun_info to a unique id*/
 	struct mapping_ctx *tunnel_mapping;
 	/* maps tun_enc_opts to a unique id*/
 	struct mapping_ctx *tunnel_enc_opts_mapping;
 
-	struct idr fte_ids;
+	struct mlx5e_post_act *post_act;
 	struct mlx5_tc_ct_priv *ct_priv;
-	struct mlx5_tc_psample *tc_psample;
+	struct mlx5e_tc_psample *tc_psample;
 
 	/* support eswitch vports bonding */
 	struct mlx5e_rep_bond *bond;
@@ -98,6 +96,34 @@ struct mlx5_rep_uplink_priv {
 	struct notifier_block       netdevice_nb;
 	struct netdev_net_notifier  netdevice_nn;
 #endif
+
+	/* tc tunneling encapsulation private data */
+	struct mlx5e_tc_tun_encap *encap;
+
+	/* OVS internal port support */
+	struct mlx5e_tc_int_port_priv *int_port_priv;
+
+	struct mlx5e_flow_meters *flow_meters;
+};
+
+struct mlx5_meter_handle;
+
+struct rep_meter {
+	u64 rate;
+	u64 burst;
+	struct mlx5e_flow_meter_handle *meter_hndl;
+	struct mlx5_flow_handle *meter_rule;
+	struct mlx5_flow_handle *drop_red_rule;
+	struct mlx5_fc *drop_counter;
+	u64 packets_dropped;
+	u64 bytes_dropped;
+};
+
+struct mlx5_rep_sysfs {
+	struct mlx5_eswitch    *esw;
+	struct kobject          kobj;
+	struct kobject		paging_kobj;
+	int                     vport;
 };
 
 struct mlx5e_rep_priv {
@@ -110,6 +136,10 @@ struct mlx5e_rep_priv {
 	struct mlx5_rep_uplink_priv uplink_priv; /* valid for uplink rep */
 	struct rtnl_link_stats64 prev_vf_vport_stats;
 	struct xarray vport_rep_map;
+	struct rep_meter rep_meter;
+	struct mlx5_rep_sysfs rep_sysfs;
+	struct mlx5_flow_handle *send_to_vport_meta_rule;
+	struct rhashtable tc_ht;
 };
 
 static inline
@@ -130,7 +160,7 @@ struct mlx5e_neigh_hash_entry {
 	struct rhash_head rhash_node;
 	struct mlx5e_neigh m_neigh;
 	struct mlx5e_priv *priv;
-	struct net_device *dev;
+	struct net_device *neigh_dev;
 
 	/* Save the neigh hash entry in a list on the representor in
 	 * addition to the hash table. In order to iterate easily over the
@@ -149,7 +179,7 @@ struct mlx5e_neigh_hash_entry {
 	 */
 	refcount_t refcnt;
 
-	/* Save the last reported time offloaded trafic pass over one of the
+	/* Save the last reported time offloaded traffic pass over one of the
 	 * neigh hash entry flows. Use it to periodically update the neigh
 	 * 'used' value and avoid neigh deleting by the kernel.
 	 */
@@ -180,6 +210,13 @@ struct mlx5e_decap_entry {
 	struct rcu_head rcu;
 };
 
+struct mlx5e_mpls_info {
+	u32             label;
+	u8              tc;
+	u8              bos;
+	u8              ttl;
+};
+
 struct mlx5e_encap_entry {
 	/* attached neigh hash entry */
 	struct mlx5e_neigh_hash_entry *nhe;
@@ -193,11 +230,11 @@ struct mlx5e_encap_entry {
 	struct list_head route_list;
 	struct mlx5_pkt_reformat *pkt_reformat;
 	const struct ip_tunnel_info *tun_info;
+	struct mlx5e_mpls_info mpls_info;
 	unsigned char h_dest[ETH_ALEN];	/* destination eth addr	*/
 
 	struct net_device *out_dev;
 	int route_dev_ifindex;
-	struct net_device *route_dev;
 	struct mlx5e_tc_tunnel *tunnel;
 	int reformat_type;
 	u8 flags;
@@ -211,28 +248,9 @@ struct mlx5e_encap_entry {
 
 struct mlx5e_rep_sq {
 	struct mlx5_flow_handle	*send_to_vport_rule;
-	struct mlx5_flow_handle	*send_to_vport_rule_peer;
+	struct mlx5_flow_handle *send_to_vport_rule_peer;
 	u32 sqn;
 	struct list_head	 list;
-};
-
-struct mlx5e_route_key {
-	int ip_version;
-	union {
-		__be32 v4;
-		struct in6_addr v6;
-	} endpoint_ip;
-};
-
-struct mlx5e_route_entry {
-	struct mlx5e_route_key key;
-	struct list_head encap_entries;
-	struct list_head decap_flows;
-	bool valid;
-	struct hlist_node hlist;
-	refcount_t refcnt;
-	int tunnel_dev_index;
-	struct rcu_head rcu;
 };
 
 int mlx5e_rep_init(void);
@@ -246,33 +264,23 @@ void mlx5e_rep_bond_unslave(struct mlx5_eswitch *esw,
 			    const struct net_device *lag_dev);
 int mlx5e_rep_bond_update(struct mlx5e_priv *priv, bool cleanup);
 
-bool mlx5e_is_uplink_rep(const struct mlx5e_priv *priv);
-
 bool mlx5e_rep_has_offload_stats(const struct net_device *dev, int attr_id);
 int mlx5e_rep_get_offload_stats(int attr_id, const struct net_device *dev,
 				void *sp);
 
-int mlx5e_add_sqs_fwd_rules(struct mlx5e_priv *priv);
-void mlx5e_remove_sqs_fwd_rules(struct mlx5e_priv *priv);
+bool mlx5e_is_uplink_rep(const struct mlx5e_priv *priv);
+void mlx5e_rep_activate_channels(struct mlx5e_priv *priv);
+void mlx5e_rep_deactivate_channels(struct mlx5e_priv *priv);
 
 void mlx5e_rep_queue_neigh_stats_work(struct mlx5e_priv *priv);
 
-bool mlx5e_eswitch_vf_rep(struct net_device *netdev);
-bool mlx5e_eswitch_uplink_rep(struct net_device *netdev);
-static inline bool mlx5e_eswitch_rep(struct net_device *netdev)
+bool mlx5e_eswitch_vf_rep(const struct net_device *netdev);
+bool mlx5e_eswitch_uplink_rep(const struct net_device *netdev);
+static inline bool mlx5e_eswitch_rep(const struct net_device *netdev)
 {
 	return mlx5e_eswitch_vf_rep(netdev) ||
 	       mlx5e_eswitch_uplink_rep(netdev);
 }
-
-#ifdef HAVE_DEVLINK_PORT_ATTRS_PCI_PF_SET
-struct devlink_port *mlx5e_rep_get_devlink_port(struct net_device *dev);
-#else
-static inline struct devlink_port *mlx5e_rep_get_devlink_port(struct net_device *dev)
-{
-	return NULL;
-}
-#endif
 
 #ifndef HAVE_DEVLINK_PORT_ATTRS_PCI_PF_SET
 int mlx5e_rep_get_phys_port_name(struct net_device *dev,
@@ -288,28 +296,21 @@ int
 mlx5e_rep_get_port_parent_id(struct net_device *dev,
 			     struct netdev_phys_item_id *ppid);
 #endif
-
 #else /* CONFIG_MLX5_ESWITCH */
 static inline bool mlx5e_is_uplink_rep(const struct mlx5e_priv *priv) { return false; }
-static inline int mlx5e_add_sqs_fwd_rules(struct mlx5e_priv *priv) { return 0; }
-static inline bool mlx5e_rep_has_offload_stats(const struct net_device *dev,
-					       int attr_id) { return false; }
-static inline int mlx5e_rep_get_offload_stats(int attr_id,
-					      const struct net_device *dev,
-					      void *sp) { return -EOPNOTSUPP; }
-static inline void mlx5e_rep_register_vport_reps(struct mlx5_core_dev *mdev,
-						 struct mlx5e_priv *priv) {}
-static inline void mlx5e_rep_unregister_vport_reps(struct mlx5_core_dev *mdev) {}
-static inline bool mlx5e_eswitch_vf_rep(struct net_device *netdev) { return false; }
-static inline void mlx5e_remove_sqs_fwd_rules(struct mlx5e_priv *priv) {}
-static inline struct devlink_port *mlx5e_rep_get_devlink_port(struct net_device *dev)
-{ return NULL; }
+static inline void mlx5e_rep_activate_channels(struct mlx5e_priv *priv) {}
+static inline void mlx5e_rep_deactivate_channels(struct mlx5e_priv *priv) {}
 static inline int mlx5e_rep_init(void) { return 0; };
 static inline void mlx5e_rep_cleanup(void) {};
 #ifndef HAVE_DEVLINK_PORT_ATTRS_PCI_PF_SET
 static inline int mlx5e_rep_get_phys_port_name(struct net_device *dev,
 					       char *buf, size_t len) { return 0; }
 #endif
+static inline bool mlx5e_rep_has_offload_stats(const struct net_device *dev,
+					       int attr_id) { return false; }
+static inline int mlx5e_rep_get_offload_stats(int attr_id,
+					      const struct net_device *dev,
+					      void *sp) { return -EOPNOTSUPP; }
 #endif
 
 static inline bool mlx5e_is_vport_rep(const struct mlx5e_priv *priv)

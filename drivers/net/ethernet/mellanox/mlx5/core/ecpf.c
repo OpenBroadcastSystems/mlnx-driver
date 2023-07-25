@@ -79,6 +79,10 @@ int mlx5_ec_init(struct mlx5_core_dev *dev)
 	if (!mlx5_core_is_ecpf(dev))
 		return 0;
 
+	/* Management PF don't have a peer PF */
+	if (mlx5_core_is_management_pf(dev))
+		return 0;
+
 	return mlx5_host_pf_init(dev);
 }
 
@@ -87,6 +91,10 @@ void mlx5_ec_cleanup(struct mlx5_core_dev *dev)
 	int err;
 
 	if (!mlx5_core_is_ecpf(dev))
+		return;
+
+	/* Management PF don't have a peer PF */
+	if (mlx5_core_is_management_pf(dev))
 		return;
 
 	mlx5_host_pf_cleanup(dev);
@@ -139,7 +147,7 @@ static int mlx5_regex_enable(struct mlx5_core_dev *dev, int vport, bool en)
 	MLX5_SET(set_hca_cap_in, in_set, other_function, 1);
 	MLX5_SET(set_hca_cap_in, in_set, function_id, vport);
 	MLX5_SET(set_hca_cap_in, in_set,
-		 capability.cmd_hca_cap.regexp_mmo, en);
+		 capability.cmd_hca_cap.regexp_mmo_qp, en);
 	if (en) {
 		MLX5_SET(set_hca_cap_in, in_set,
 			 capability.cmd_hca_cap.regexp_num_of_engines,
@@ -171,6 +179,9 @@ static ssize_t max_tx_rate_store(struct kobject *kobj,
 	u32 max_tx_rate;
 	u32 min_tx_rate;
 	int err;
+
+	if (IS_ERR(evport))
+		return PTR_ERR(evport);
 
 	mutex_lock(&esw->state_lock);
 	min_tx_rate = evport->qos.min_rate;
@@ -209,6 +220,9 @@ static ssize_t min_tx_rate_store(struct kobject *kobj,
 	u32 max_tx_rate;
 	u32 min_tx_rate;
 	int err;
+
+	if (IS_ERR(evport))
+		return PTR_ERR(evport);
 
 	mutex_lock(&esw->state_lock);
 	max_tx_rate = evport->qos.max_rate;
@@ -279,7 +293,7 @@ static ssize_t regex_en_store(struct kobject *kobj,
 	struct mlx5_eswitch *esw = tmp->esw;
 	int err;
 
-	if (!MLX5_CAP_GEN_MAX(esw->dev, regexp_mmo))
+	if (!MLX5_CAP_GEN_MAX(esw->dev, regexp_mmo_qp))
 		return -EOPNOTSUPP;
 	if (sysfs_streq(buf, "1"))
 		err = mlx5_regex_enable(esw->dev, tmp->vport, 1);
@@ -325,6 +339,8 @@ static ssize_t vport_state_store(struct kobject *kobj,
 	struct mlx5_smart_nic_vport *tmp =
 		container_of(kobj, struct mlx5_smart_nic_vport, kobj);
 	struct mlx5_eswitch *esw = tmp->esw;
+	struct mlx5_vport *evport = mlx5_eswitch_get_vport(esw, tmp->vport);
+	int opmod = MLX5_VPORT_STATE_OP_MOD_ESW_VPORT;
 	enum port_state_policy policy;
 	int err;
 
@@ -332,7 +348,25 @@ static ssize_t vport_state_store(struct kobject *kobj,
 	if (err)
 		return err;
 
-	err = mlx5_eswitch_set_vport_state(esw, tmp->vport, policy);
+	if (!mlx5_esw_allowed(esw))
+		return -EPERM;
+	if (IS_ERR(evport))
+		return PTR_ERR(evport);
+
+	mutex_lock(&esw->state_lock);
+
+	err = mlx5_modify_vport_admin_state(esw->dev, opmod,
+					    tmp->vport, 1, policy);
+	if (err) {
+		mlx5_core_warn(esw->dev, "Failed to set vport %d link state, opmod = %d, err = %d",
+			       tmp->vport, opmod, err);
+		goto unlock;
+	}
+
+	evport->info.link_state = policy;
+
+unlock:
+	mutex_unlock(&esw->state_lock);
 	return err ? err : count;
 }
 
@@ -357,6 +391,27 @@ static const char *policy_str(enum port_state_policy policy)
        ((PAGE_SIZE - (int)(p - buf)) <= 0 ? 0 :                        \
        scnprintf(p, PAGE_SIZE - (int)(p - buf), format, ## arg))
 
+static u8 mlx5_query_vport_admin_state(struct mlx5_core_dev *mdev,
+				       u8 opmod,
+				       u16 vport, u8 other_vport)
+{
+	u32 out[MLX5_ST_SZ_DW(query_vport_state_out)] = {};
+	u32 in[MLX5_ST_SZ_DW(query_vport_state_in)] = {};
+	int err;
+
+	MLX5_SET(query_vport_state_in, in, opcode,
+		 MLX5_CMD_OP_QUERY_VPORT_STATE);
+	MLX5_SET(query_vport_state_in, in, op_mod, opmod);
+	MLX5_SET(query_vport_state_in, in, vport_number, vport);
+	MLX5_SET(query_vport_state_in, in, other_vport, other_vport);
+
+	err = mlx5_cmd_exec_inout(mdev, query_vport_state, in, out);
+	if (err)
+		return 0;
+
+	return MLX5_GET(query_vport_state_out, out, admin_state);
+}
+
 static ssize_t config_show(struct kobject *kobj,
 			   struct kobj_attribute *attr,
 			   char *buf)
@@ -364,16 +419,24 @@ static ssize_t config_show(struct kobject *kobj,
 	struct mlx5_smart_nic_vport *tmp =
 		container_of(kobj, struct mlx5_smart_nic_vport, kobj);
 	struct mlx5_eswitch *esw = tmp->esw;
-	struct mlx5_vport_info *ivi;
 	struct mlx5_vport *evport =  mlx5_eswitch_get_vport(esw, tmp->vport);
+	int opmod = MLX5_VPORT_STATE_OP_MOD_ESW_VPORT;
+	struct mlx5_vport_info *ivi;
+	int other_vport = 1;
 	char *p = buf;
+	u8 port_state;
+
+	if (IS_ERR(evport))
+		return PTR_ERR(evport);
 
 	mutex_lock(&esw->state_lock);
 	ivi = &evport->info;
 	p += _sprintf(p, buf, "MAC        : %pM\n", ivi->mac);
 	p += _sprintf(p, buf, "MaxTxRate  : %d\n", evport->qos.max_rate);
 	p += _sprintf(p, buf, "MinTxRate  : %d\n", evport->qos.min_rate);
-	p += _sprintf(p, buf, "State      : %s\n", policy_str(ivi->link_state));
+	port_state = mlx5_query_vport_admin_state(esw->dev, opmod,
+						  tmp->vport, other_vport);
+	p += _sprintf(p, buf, "State      : %s\n", policy_str(port_state));
 	mutex_unlock(&esw->state_lock);
 
 	return (ssize_t)(p - buf);
@@ -454,6 +517,9 @@ static struct attribute *smart_nic_attrs[] = {
 	&attr_regex_en.attr,
 	NULL,
 };
+#ifdef HAVE_KOBJ_TYPE_DEFAULT_GROUPS
+ATTRIBUTE_GROUPS(smart_nic);
+#endif
 
 static const struct sysfs_ops smart_nic_sysfs_ops = {
 	.show   = smart_nic_attr_show,
@@ -462,7 +528,11 @@ static const struct sysfs_ops smart_nic_sysfs_ops = {
 
 static struct kobj_type smart_nic_type = {
 	.sysfs_ops     = &smart_nic_sysfs_ops,
+#ifdef HAVE_KOBJ_TYPE_DEFAULT_GROUPS
+	.default_groups = smart_nic_groups
+#else
 	.default_attrs = smart_nic_attrs
+#endif
 };
 
 void mlx5_smartnic_sysfs_init(struct net_device *dev)
@@ -475,7 +545,7 @@ void mlx5_smartnic_sysfs_init(struct net_device *dev)
 	int err;
 	int i;
 
-	if (!mlx5_core_is_ecpf(mdev))
+	if (!mlx5_core_is_ecpf(mdev) || !mlx5_esw_host_functions_enabled(mdev))
 		return;
 
 	esw = mdev->priv.eswitch;
@@ -530,7 +600,7 @@ void mlx5_smartnic_sysfs_cleanup(struct net_device *dev)
 	struct mlx5_eswitch *esw;
 	int i;
 
-	if (!mlx5_core_is_ecpf(mdev))
+	if (!mlx5_core_is_ecpf(mdev) || !mlx5_esw_host_functions_enabled(mdev))
 		return;
 
 	esw = mdev->priv.eswitch;
@@ -550,4 +620,145 @@ void mlx5_smartnic_sysfs_cleanup(struct net_device *dev)
 
 	kobject_put(esw->smart_nic_sysfs.kobj);
 	esw->smart_nic_sysfs.kobj = NULL;
+}
+
+static ssize_t regex_store(struct kobject *kobj, struct kobj_attribute *attr,
+			   const char *buf, size_t count)
+{
+	struct mlx5_regex_vport *regex =
+		container_of(kobj, struct mlx5_regex_vport, kobj);
+	int err;
+
+	if (!MLX5_CAP_GEN_MAX(regex->dev, regexp_mmo_qp))
+		return -EOPNOTSUPP;
+	if (sysfs_streq(buf, "1"))
+		err = mlx5_regex_enable(regex->dev, regex->vport, 1);
+	else if (sysfs_streq(buf, "0"))
+		err = mlx5_regex_enable(regex->dev, regex->vport, 0);
+	else
+		err = -EINVAL;
+
+	return err ? err : count;
+}
+
+static ssize_t regex_show(struct kobject *kobj, struct kobj_attribute *attr,
+			  char *buf)
+{
+	return sprintf(buf, "Usage: write 1/0 to enable/disable regex\n");
+}
+
+static struct kobj_attribute attr_regex = {
+	.attr = {.name = "regex_en",
+		 .mode = 0644 },
+	.show = regex_show,
+	.store = regex_store,
+};
+
+static struct attribute *regex_attrs[] = {
+	&attr_regex.attr,
+	NULL,
+};
+#ifdef HAVE_KOBJ_TYPE_DEFAULT_GROUPS
+ATTRIBUTE_GROUPS(regex);
+#endif
+
+static ssize_t regex_attr_show(struct kobject *kobj,
+			       struct attribute *attr, char *buf)
+{
+	return smart_nic_attr_show(kobj, attr, buf);
+}
+
+static ssize_t regex_attr_store(struct kobject *kobj,
+				struct attribute *attr,
+				const char *buf, size_t count)
+{
+	return smart_nic_attr_store(kobj, attr, buf, count);
+}
+
+static const struct sysfs_ops regex_sysfs_ops = {
+	.show   = regex_attr_show,
+	.store  = regex_attr_store
+};
+
+static struct kobj_type regex_type = {
+	.sysfs_ops     = &regex_sysfs_ops,
+#ifdef HAVE_KOBJ_TYPE_DEFAULT_GROUPS
+	.default_groups = regex_groups
+#else
+	.default_attrs = regex_attrs
+#endif
+};
+
+int mlx5_regex_sysfs_init(struct mlx5_core_dev *dev)
+{
+	struct mlx5_core_regex *regex = &dev->priv.regex;
+	struct device *device = &dev->pdev->dev;
+	struct mlx5_regex_vport *vport;
+	u16 num_vports;
+	int i, ret = 0;
+
+	if (!mlx5_core_is_ecpf(dev) || !mlx5_esw_host_functions_enabled(dev))
+		return 0;
+
+	regex->kobj = kobject_create_and_add("regex", &device->kobj);
+	if (!regex->kobj)
+		return -ENOMEM;
+
+	num_vports = mlx5_core_max_vfs(dev) + 1;
+	regex->vport = kcalloc(num_vports, sizeof(struct mlx5_regex_vport),
+			       GFP_KERNEL);
+	if (!regex->vport) {
+		ret = -ENOMEM;
+		goto err_vport;
+	}
+
+	for (i = 0; i < num_vports; i++) {
+		vport = &regex->vport[i];
+		vport->dev = dev;
+		vport->vport = i;
+		if (i == 0)
+			ret = kobject_init_and_add(&vport->kobj, &regex_type,
+						   regex->kobj, "pf");
+		else
+			ret = kobject_init_and_add(&vport->kobj, &regex_type,
+						   regex->kobj, "vf%d",
+						   i - 1);
+		if (ret)
+			goto err_attr;
+	}
+
+	return 0;
+
+err_attr:
+	for (--i; i >= 0; i--)
+		kobject_put(&regex->vport[i].kobj);
+	kfree(regex->vport);
+	regex->vport = NULL;
+err_vport:
+	kobject_put(regex->kobj);
+	regex->kobj = NULL;
+	return ret;
+}
+
+void mlx5_regex_sysfs_cleanup(struct mlx5_core_dev *dev)
+{
+	struct mlx5_core_regex *regex = &dev->priv.regex;
+	struct mlx5_regex_vport *vport;
+	u16 num_vports, i;
+
+	if (!mlx5_core_is_ecpf(dev) || !mlx5_esw_host_functions_enabled(dev))
+		return;
+
+	num_vports = mlx5_core_max_vfs(dev) + 1;
+
+	for  (i = 0; i < num_vports; i++) {
+		vport = &regex->vport[i];
+		kobject_put(&vport->kobj);
+	}
+
+	kfree(regex->vport);
+	regex->vport = NULL;
+
+	kobject_put(regex->kobj);
+	regex->kobj = NULL;
 }

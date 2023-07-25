@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0 OR Linux-OpenIB
 /* Copyright (c) 2021 Mellanox Technologies Ltd. */
-
 #include <linux/log2.h>
 #include "mlx5_core.h"
 #include "fs_core.h"
@@ -12,6 +11,7 @@
 #include "mlx5_devm.h"
 #include "mlx5_esw_devm.h"
 #include "mlx5_irq.h"
+#include "esw/qos.h"
 
 static LIST_HEAD(dev_head);
 /* The mutex below protects the dev_head list */
@@ -124,8 +124,7 @@ int mlx5_devm_sf_port_del(struct mlxdevm *devm_dev,
 	return mlx5_devlink_sf_port_del(devlink, port_index, extack);
 }
 
-int mlx5_devm_sf_port_fn_state_get(struct mlxdevm *devm_dev,
-				   struct mlxdevm_port *port,
+int mlx5_devm_sf_port_fn_state_get(struct mlxdevm_port *port,
 				   enum mlxdevm_port_fn_state *state,
 				   enum mlxdevm_port_fn_opstate *opstate,
 				   struct netlink_ext_ack *extack)
@@ -136,11 +135,15 @@ int mlx5_devm_sf_port_fn_state_get(struct mlxdevm *devm_dev,
 	struct devlink *devlink;
 	int ret;
 
-	devlink = mlxdevm_to_devlink(devm_dev);
+	devlink = mlxdevm_to_devlink(port->devm);
 	memset(&devport, 0, sizeof(devport));
+	devport.devlink = devlink;
 	devport.index = port->index;
-
+#ifdef HAVE_PORT_FUNCTION_STATE_GET_4_PARAM
+	ret = mlx5_devlink_sf_port_fn_state_get(&devport, &dl_state, &dl_opstate, extack);
+#else
 	ret = mlx5_devlink_sf_port_fn_state_get(devlink, &devport, &dl_state, &dl_opstate, extack);
+#endif
 	if (!ret) {
 		*state = devlink_to_mlxdevm_state(dl_state);
 		*opstate = devlink_to_mlxdevm_opstate(dl_opstate);
@@ -148,8 +151,7 @@ int mlx5_devm_sf_port_fn_state_get(struct mlxdevm *devm_dev,
 	return ret;
 }
 
-int mlx5_devm_sf_port_fn_state_set(struct mlxdevm *devm_dev,
-				   struct mlxdevm_port *port,
+int mlx5_devm_sf_port_fn_state_set(struct mlxdevm_port *port,
 				   enum mlxdevm_port_fn_state state,
 				   struct netlink_ext_ack *extack)
 {
@@ -157,42 +159,84 @@ int mlx5_devm_sf_port_fn_state_set(struct mlxdevm *devm_dev,
 	struct devlink_port devport;
 	struct devlink *devlink;
 
-	devlink = mlxdevm_to_devlink(devm_dev);
+	devlink = mlxdevm_to_devlink(port->devm);
 	memset(&devport, 0, sizeof(devport));
+	devport.devlink = devlink;
 	devport.index = port->index;
 	dl_state = mlxdevm_to_devlink_state(state);
-	return mlx5_devlink_sf_port_fn_state_set(devlink, &devport, dl_state, extack);
+#ifdef HAVE_PORT_FUNCTION_STATE_GET_4_PARAM
+	return mlx5_devlink_sf_port_fn_state_set(&devport, dl_state, extack);
+#else
+	return mlx5_devlink_sf_port_fn_state_set(devlink, &devport, dl_state,
+						 extack);
+#endif
 }
 
-int mlx5_devm_sf_port_fn_hw_addr_get(struct mlxdevm *devm_dev,
-				     struct mlxdevm_port *port,
+int mlx5_devm_sf_port_fn_hw_addr_get(struct mlxdevm_port *port,
 				     u8 *hw_addr, int *hw_addr_len,
 				     struct netlink_ext_ack *extack)
 {
 	struct devlink_port devport;
 	struct devlink *devlink;
 
-	devlink = mlxdevm_to_devlink(devm_dev);
+	devlink = mlxdevm_to_devlink(port->devm);
 	memset(&devport, 0, sizeof(devport));
+	devport.devlink = devlink;
 	devport.index = port->index;
 
+#ifdef HAVE_PORT_FUNCTION_HW_ADDR_GET_GET_4_PARAM
+	return mlx5_devlink_port_function_hw_addr_get(&devport, 
+#else
 	return mlx5_devlink_port_function_hw_addr_get(devlink, &devport,
+#endif
 						      hw_addr, hw_addr_len, extack);
 }
 
-int mlx5_devm_sf_port_fn_hw_addr_set(struct mlxdevm *devm_dev,
-				     struct mlxdevm_port *port,
+int mlx5_devm_sf_port_function_trust_get(struct mlxdevm_port *port,
+					 bool *trusted,
+					 struct netlink_ext_ack *extack)
+{
+	struct devlink_port devport;
+	struct devlink *devlink;
+
+	devlink = mlxdevm_to_devlink(port->devm);
+	memset(&devport, 0, sizeof(devport));
+	devport.index = port->index;
+	return mlx5_devlink_port_function_trust_get(devlink, &devport,
+						    trusted, extack);
+}
+
+int mlx5_devm_sf_port_fn_hw_addr_set(struct mlxdevm_port *port,
 				     const u8 *hw_addr, int hw_addr_len,
 				     struct netlink_ext_ack *extack)
 {
 	struct devlink_port devport;
 	struct devlink *devlink;
 
-	devlink = mlxdevm_to_devlink(devm_dev);
+	devlink = mlxdevm_to_devlink(port->devm);
+	memset(&devport, 0, sizeof(devport));
+	devport.devlink = devlink;
+	devport.index = port->index;
+#ifdef HAVE_PORT_FUNCTION_HW_ADDR_GET_GET_4_PARAM
+	return mlx5_devlink_port_function_hw_addr_set(&devport, hw_addr,
+#else
+	return mlx5_devlink_port_function_hw_addr_set(devlink, &devport, hw_addr,
+#endif
+						      hw_addr_len, extack);
+}
+
+int mlx5_devm_sf_port_function_trust_set(struct mlxdevm_port *port,
+					 bool trusted,
+					 struct netlink_ext_ack *extack)
+{
+	struct devlink_port devport;
+	struct devlink *devlink;
+
+	devlink = mlxdevm_to_devlink(port->devm);
 	memset(&devport, 0, sizeof(devport));
 	devport.index = port->index;
-	return mlx5_devlink_port_function_hw_addr_set(devlink, &devport, hw_addr,
-						      hw_addr_len, extack);
+	return mlx5_devlink_port_function_trust_set(devlink, &devport,
+						    trusted, extack);
 }
 
 static
@@ -204,7 +248,7 @@ struct mlx5_core_dev *mlx5_devm_core_dev_get(struct mlxdevm *devm_dev)
 	return mlx5_devm->dev;
 }
 
-int mlx5_devm_sf_port_fn_cap_get(struct mlxdevm *devm_dev, struct mlxdevm_port *port,
+int mlx5_devm_sf_port_fn_cap_get(struct mlxdevm_port *port,
 				 struct mlxdevm_port_fn_cap *cap,
 				 struct netlink_ext_ack *extack)
 {
@@ -222,12 +266,12 @@ int mlx5_devm_sf_port_fn_cap_get(struct mlxdevm *devm_dev, struct mlxdevm_port *
 	if (!query_ctx)
 		return -ENOMEM;
 
-	parent_dev = mlx5_devm_core_dev_get(devm_dev);
+	parent_dev = mlx5_devm_core_dev_get(port->devm);
 
 	mlx5_port = container_of(port, struct mlx5_devm_port, port);
 	port_index = mlx5_port->port_index;
 
-	devlink = mlxdevm_to_devlink(devm_dev);
+	devlink = mlxdevm_to_devlink(port->devm);
 	ret = mlx5_sf_index_to_hw_id(devlink, &hw_fn_id, port_index, extack);
 	if (ret)
 		goto out_free;
@@ -251,7 +295,7 @@ out_free:
 	return ret;
 }
 
-int mlx5_devm_sf_port_fn_cap_set(struct mlxdevm *devm_dev, struct mlxdevm_port *port,
+int mlx5_devm_sf_port_fn_cap_set(struct mlxdevm_port *port,
 				 const struct mlxdevm_port_fn_cap *cap,
 				 struct netlink_ext_ack *extack)
 {
@@ -270,12 +314,12 @@ int mlx5_devm_sf_port_fn_cap_set(struct mlxdevm *devm_dev, struct mlxdevm_port *
 	if (!query_ctx)
 		return -ENOMEM;
 
-	parent_dev = mlx5_devm_core_dev_get(devm_dev);
+	parent_dev = mlx5_devm_core_dev_get(port->devm);
 
 	mlx5_port = container_of(port, struct mlx5_devm_port, port);
 	port_index = mlx5_port->port_index;
 
-	devlink = mlxdevm_to_devlink(devm_dev);
+	devlink = mlxdevm_to_devlink(port->devm);
 	ret = mlx5_sf_index_to_hw_id(devlink, &hw_fn_id, port_index, extack);
 	if (ret)
 		goto out_free;
@@ -321,15 +365,61 @@ out_free:
 	return ret;
 }
 
-int mlx5_devm_rate_leaf_get(struct mlxdevm *devm_dev,
-			    struct mlxdevm_port *port,
+static struct mlx5_esw_rate_group *
+esw_qos_find_devm_group(struct mlx5_eswitch *esw, const char *group)
+{
+	struct mlx5_esw_rate_group *tmp;
+
+	if (!refcount_read(&esw->qos.refcnt))
+		return NULL;
+
+	list_for_each_entry(tmp, &esw->qos.groups, list) {
+		if (tmp->devm.name && !strcmp(tmp->devm.name, group))
+			return tmp;
+	}
+
+	return NULL;
+}
+
+static
+int mlx5_devlink_rate_leaf_get(struct devlink *devlink,
+			       struct devlink_port *port,
+			       u64 *tx_max, u64 *tx_share, char **group,
+			       struct netlink_ext_ack *extack)
+{
+	struct mlx5_eswitch *esw;
+	struct mlx5_vport *vport;
+	int err;
+
+	err = mlx5_esw_get_esw_and_vport(devlink, port, &esw, &vport, extack);
+	if (err)
+		return err;
+
+	mutex_lock(&esw->state_lock);
+	if (!vport->enabled) {
+		NL_SET_ERR_MSG_MOD(extack, "Eswitch vport is disabled");
+		err = -EOPNOTSUPP;
+		goto out;
+	}
+
+	*tx_max = vport->qos.max_rate;
+	*tx_share = vport->qos.min_rate;
+	if (vport->qos.group)
+		*group = vport->qos.group->devm.name;
+
+out:
+	mutex_unlock(&esw->state_lock);
+	return err;
+}
+
+int mlx5_devm_rate_leaf_get(struct mlxdevm_port *port,
 			    u64 *tx_max, u64 *tx_share, char **group,
 			    struct netlink_ext_ack *extack)
 {
 	struct devlink_port devport;
 	struct devlink *devlink;
 
-	devlink = mlxdevm_to_devlink(devm_dev);
+	devlink = mlxdevm_to_devlink(port->devm);
 	memset(&devport, 0, sizeof(devport));
 	devport.index = port->index;
 
@@ -337,121 +427,262 @@ int mlx5_devm_rate_leaf_get(struct mlxdevm *devm_dev,
 					  tx_max, tx_share, group, extack);
 }
 
-int mlx5_devm_rate_leaf_tx_max_set(struct mlxdevm *devm_dev,
-				   struct mlxdevm_port *port,
+static
+int mlx5_devlink_rate_leaf_tx_max_set(struct devlink *devlink,
+				      struct devlink_port *port,
+				      u64 tx_max,
+				      struct netlink_ext_ack *extack)
+{
+	struct mlx5_eswitch *esw;
+	struct mlx5_vport *vport;
+	int err;
+
+	err = mlx5_esw_get_esw_and_vport(devlink, port, &esw, &vport, extack);
+	if (err)
+		return err;
+
+	if (!mlx5_esw_allowed(esw))
+		return -EPERM;
+
+	mutex_lock(&esw->state_lock);
+	err = esw_qos_vport_enable(esw, vport, 0, 0, extack);
+	if (err)
+		goto unlock;
+
+	err = esw_qos_set_vport_max_rate(esw, vport, tx_max, extack);
+unlock:
+	mutex_unlock(&esw->state_lock);
+	return err;
+}
+
+int mlx5_devm_rate_leaf_tx_max_set(struct mlxdevm_port *port,
 				   u64 tx_max, struct netlink_ext_ack *extack)
 {
 	struct devlink_port devport;
 	struct devlink *devlink;
 
-	devlink = mlxdevm_to_devlink(devm_dev);
+	devlink = mlxdevm_to_devlink(port->devm);
 	memset(&devport, 0, sizeof(devport));
 	devport.index = port->index;
 	return mlx5_devlink_rate_leaf_tx_max_set(devlink, &devport, tx_max, extack);
 }
 
-int mlx5_devm_rate_leaf_tx_share_set(struct mlxdevm *devm_dev,
-				     struct mlxdevm_port *port,
+static
+int mlx5_devlink_rate_leaf_tx_share_set(struct devlink *devlink,
+					struct devlink_port *port,
+					u64 tx_share,
+					struct netlink_ext_ack *extack)
+{
+	struct mlx5_vport *vport;
+	struct mlx5_eswitch *esw;
+	int err;
+
+	err = mlx5_esw_get_esw_and_vport(devlink, port, &esw, &vport, extack);
+	if (err)
+		return err;
+
+	if (!mlx5_esw_allowed(esw))
+		return -EPERM;
+
+	mutex_lock(&esw->state_lock);
+	err = esw_qos_vport_enable(esw, vport, 0, 0, extack);
+	if (err)
+		goto unlock;
+
+	err = esw_qos_set_vport_min_rate(esw, vport, tx_share, extack);
+unlock:
+	mutex_unlock(&esw->state_lock);
+	return err;
+}
+
+int mlx5_devm_rate_leaf_tx_share_set(struct mlxdevm_port *port,
 				     u64 tx_share, struct netlink_ext_ack *extack)
 {
 	struct devlink_port devport;
 	struct devlink *devlink;
 
-	devlink = mlxdevm_to_devlink(devm_dev);
+	devlink = mlxdevm_to_devlink(port->devm);
 	memset(&devport, 0, sizeof(devport));
 	devport.index = port->index;
 	return mlx5_devlink_rate_leaf_tx_share_set(devlink, &devport, tx_share, extack);
 }
 
-int mlx5_devm_rate_leaf_group_set(struct mlxdevm *devm_dev,
-				  struct mlxdevm_port *port,
+static
+int mlx5_devlink_rate_leaf_group_set(struct devlink *devlink,
+				     struct devlink_port *port,
+				     const char *group_name,
+				     struct netlink_ext_ack *extack)
+{
+	struct mlx5_esw_rate_group *curr_group, *new_group;
+	struct mlx5_eswitch *esw;
+	struct mlx5_vport *vport;
+	int err;
+
+	err = mlx5_esw_get_esw_and_vport(devlink, port, &esw, &vport, extack);
+	if (err)
+		return err;
+
+	curr_group = vport->qos.group;
+	if (!strlen(group_name)) {
+		err = mlx5_esw_qos_vport_update_group(vport->dev->priv.eswitch,
+						      vport, NULL, extack);
+		if (!err && curr_group && curr_group->devm.name)
+			curr_group->num_vports--;
+		return err;
+	}
+
+	new_group = esw_qos_find_devm_group(esw, group_name);
+	if (!new_group)
+		return -EINVAL;
+
+	err = mlx5_esw_qos_vport_update_group(vport->dev->priv.eswitch, vport, new_group, extack);
+	if (!err) {
+		new_group->num_vports++;
+		if (curr_group && curr_group->devm.name)
+			curr_group->num_vports--;
+	}
+	return err;
+}
+
+int mlx5_devm_rate_leaf_group_set(struct mlxdevm_port *port,
 				  const char *group, struct netlink_ext_ack *extack)
 {
 	struct devlink_port devport;
 	struct devlink *devlink;
 
-	devlink = mlxdevm_to_devlink(devm_dev);
+	devlink = mlxdevm_to_devlink(port->devm);
 	memset(&devport, 0, sizeof(devport));
 	devport.index = port->index;
 	return mlx5_devlink_rate_leaf_group_set(devlink, &devport, group, extack);
 }
 
-int mlx5_devm_rate_node_tx_share_set(struct mlxdevm *devm_dev, const char *group,
+int mlx5_devm_rate_node_tx_share_set(struct mlxdevm *devm_dev, const char *group_name,
 				     u64 tx_share, struct netlink_ext_ack *extack)
 {
+	struct mlx5_esw_rate_group *group;
+	struct mlx5_core_dev *dev;
+	struct mlx5_eswitch *esw;
 	struct devlink *devlink;
+	int err;
 
 	devlink = mlxdevm_to_devlink(devm_dev);
-	return mlx5_devlink_rate_node_tx_share_set(devlink, group, tx_share, extack);
+	dev = devlink_priv(devlink);
+	esw = dev->priv.eswitch;
+
+	mutex_lock(&esw->state_lock);
+	group = esw_qos_find_devm_group(esw, group_name);
+	if (!group) {
+		NL_SET_ERR_MSG_MOD(extack, "Can't find node");
+		err = -ENODEV;
+		goto unlock;
+	}
+	err = esw_qos_set_group_min_rate(esw, group, tx_share, extack);
+	if (!err)
+		group->devm.tx_share = tx_share;
+unlock:
+	mutex_unlock(&esw->state_lock);
+	return err;
 }
 
-int mlx5_devm_rate_node_tx_max_set(struct mlxdevm *devm_dev, const char *group,
+int mlx5_devm_rate_node_tx_max_set(struct mlxdevm *devm_dev, const char *group_name,
 				   u64 tx_max, struct netlink_ext_ack *extack)
 {
+	struct mlx5_esw_rate_group *group;
+	struct mlx5_core_dev *dev;
+	struct mlx5_eswitch *esw;
 	struct devlink *devlink;
-
-	devlink = mlxdevm_to_devlink(devm_dev);
-	return mlx5_devlink_rate_node_tx_max_set(devlink, group, tx_max, extack);
-}
-
-int mlx5_devm_rate_node_new(struct mlxdevm *devm_dev, const char *group,
-			    struct netlink_ext_ack *extack)
-{
-	struct devlink *devlink;
-
-	devlink = mlxdevm_to_devlink(devm_dev);
-	return mlx5_devlink_rate_node_new(devlink, group, extack);
-}
-
-int mlx5_devm_rate_node_del(struct mlxdevm *devm_dev, const char *group,
-			    struct netlink_ext_ack *extack)
-{
-	struct devlink *devlink;
-
-	devlink = mlxdevm_to_devlink(devm_dev);
-	return mlx5_devlink_rate_node_del(devlink, group, extack);
-}
-
-static int mlx5_devm_cpu_affinity_validate(struct mlxdevm *devm, u32 id,
-					   union mlxdevm_param_value val,
-					   struct netlink_ext_ack *extack)
-{
-	struct mlx5_core_dev *dev = mlx5_devm_core_dev_get(devm);
-	u16 *arr = val.vu16arr.data;
-	int i;
-
-	if (!mlx5_have_dedicated_irqs(dev)) {
-		NL_SET_ERR_MSG_MOD(extack, "SF doesn’t have dedicated IRQs");
-		return -EOPNOTSUPP;
-	}
-	for (i = 0; i < val.vu16arr.array_len; i++) {
-		if (arr[i] > nr_cpu_ids)
-			return -ERANGE;
-	}
-	if (i > MLX5_COMP_EQS_PER_SF)
-		return -EINVAL;
-	return 0;
-}
-
-void mlx5_devm_affinity_get_param(struct mlx5_core_dev *dev)
-{
-	struct mlx5_devm_device *mdevn_dev = mlx5_devm_device_get(dev);
-	union mlxdevm_param_value val;
-	u16 *arr = val.vu16arr.data;
 	int err;
-	int i;
 
-	cpumask_clear(dev->priv.available_cpus);
-	err = mlxdevm_param_driverinit_value_get(&mdevn_dev->device,
-						 MLX5_DEVM_PARAM_ID_CPU_AFFINITY,
-						 &val);
-	if (err)
-		goto err;
-	for (i = 0; i < val.vu16arr.array_len; i++)
-		cpumask_set_cpu(arr[i], dev->priv.available_cpus);
-	return;
-err:
-	mlx5_core_dbg(dev, "mlxdevm can't get param cpu_affinity. use default policy\n");
+	devlink = mlxdevm_to_devlink(devm_dev);
+	dev = devlink_priv(devlink);
+	esw = dev->priv.eswitch;
+
+	mutex_lock(&esw->state_lock);
+	group = esw_qos_find_devm_group(esw, group_name);
+	if (!group) {
+		NL_SET_ERR_MSG_MOD(extack, "Can't find node");
+		err = -ENODEV;
+		goto unlock;
+	}
+	err = esw_qos_set_group_max_rate(esw, group, tx_max, extack);
+	if (!err)
+		group->devm.tx_max = tx_max;
+unlock:
+	mutex_unlock(&esw->state_lock);
+	return err;
+}
+
+int mlx5_devm_rate_node_new(struct mlxdevm *devm_dev, const char *group_name,
+			    struct netlink_ext_ack *extack)
+{
+	struct mlx5_esw_rate_group *group;
+	struct devlink *devlink;
+	struct mlx5_eswitch *esw;
+	int err = 0;
+
+	devlink = mlxdevm_to_devlink(devm_dev);
+
+	esw = mlx5_devlink_eswitch_get(devlink);
+	if (IS_ERR(esw))
+		return PTR_ERR(esw);
+
+	mutex_lock(&esw->state_lock);
+	if (esw->mode != MLX5_ESWITCH_OFFLOADS) {
+		NL_SET_ERR_MSG_MOD(extack,
+				   "Rate node creation supported only in switchdev mode");
+		err = -EOPNOTSUPP;
+		goto unlock;
+	}
+
+	group = esw_qos_create_rate_group(esw, MLX5_ESW_QOS_NON_SYSFS_GROUP, extack);
+	if (IS_ERR(group)) {
+		err = PTR_ERR(group);
+		goto unlock;
+	}
+
+	group->devm.name = kstrdup(group_name, GFP_KERNEL);
+	err = mlxdevm_rate_group_register(devm_dev,
+					  &group->devm);
+
+unlock:
+	mutex_unlock(&esw->state_lock);
+	return err;
+}
+
+int mlx5_devm_rate_node_del(struct mlxdevm *devm_dev, const char *group_name,
+			    struct netlink_ext_ack *extack)
+{
+	struct mlx5_esw_rate_group *group;
+	struct mlx5_eswitch *esw;
+	struct devlink *devlink;
+	int err;
+
+	devlink = mlxdevm_to_devlink(devm_dev);
+
+	esw = mlx5_devlink_eswitch_get(devlink);
+	if (IS_ERR(esw))
+		return PTR_ERR(esw);
+
+	mutex_lock(&esw->state_lock);
+
+	group = esw_qos_find_devm_group(esw, group_name);
+	if (!group) {
+		NL_SET_ERR_MSG_MOD(extack, "Can't find node");
+		err = -ENODEV;
+		goto unlock;
+	}
+	if (group->num_vports) {
+		err = -EBUSY;
+		NL_SET_ERR_MSG_MOD(extack, "Node has children. Cannot delete node.");
+		goto unlock;
+	}
+	mlxdevm_rate_group_unregister(devm_dev,
+				      &group->devm);
+	kfree(group->devm.name);
+	err = esw_qos_destroy_rate_group(esw, group, extack);
+unlock:
+	mutex_unlock(&esw->state_lock);
+	return err;
 }
 
 static const struct mlxdevm_ops mlx5_devm_ops = {
@@ -472,8 +703,65 @@ static const struct mlxdevm_ops mlx5_devm_ops = {
 	.rate_node_tx_share_set = mlx5_devm_rate_node_tx_share_set,
 	.rate_node_new = mlx5_devm_rate_node_new,
 	.rate_node_del = mlx5_devm_rate_node_del,
+	.port_fn_trust_set = mlx5_devm_sf_port_function_trust_set,
+	.port_fn_trust_get = mlx5_devm_sf_port_function_trust_get,
 #endif
 };
+
+static int mlx5_devm_cpu_affinity_validate(struct mlxdevm *devm, u32 id,
+					   union mlxdevm_param_value val,
+					   struct netlink_ext_ack *extack)
+{
+	struct mlx5_core_dev *dev = mlx5_devm_core_dev_get(devm);
+	u16 *arr = val.vu16arr.data;
+	int max_eqs_sf;
+	int i;
+
+	if (!mlx5_irq_table_have_dedicated_sfs_irqs(mlx5_irq_table_get(dev))) {
+		NL_SET_ERR_MSG_MOD(extack, "SF doesn’t have dedicated IRQs");
+		return -EOPNOTSUPP;
+	}
+
+	for (i = 0; i < val.vu16arr.array_len; i++) {
+		if (arr[i] > nr_cpu_ids || arr[i] >= num_present_cpus()) {
+			NL_SET_ERR_MSG_MOD(extack, "Some CPUs aren't present");
+			return -ERANGE;
+		}
+		if (!cpu_online(arr[i])) {
+			NL_SET_ERR_MSG_MOD(extack, "Some CPUs aren't online");
+			return -EINVAL;
+		}
+	}
+
+	max_eqs_sf = min_t(int, MLX5_COMP_EQS_PER_SF,
+			   mlx5_irq_table_get_sfs_vec(mlx5_irq_table_get(dev)));
+	if (i > max_eqs_sf) {
+		NL_SET_ERR_MSG_MOD(extack, "SF doesn't have enught IRQs");
+		return -EINVAL;
+	}
+	return 0;
+}
+
+int mlx5_devm_affinity_get_param(struct mlx5_core_dev *dev, struct cpumask *mask)
+{
+	struct mlx5_devm_device *mdevn_dev = mlx5_devm_device_get(dev);
+	union mlxdevm_param_value val;
+	u16 *arr = val.vu16arr.data;
+	int err;
+	int i;
+
+	err = mlxdevm_param_driverinit_value_get(&mdevn_dev->device,
+						 MLX5_DEVM_PARAM_ID_CPU_AFFINITY,
+						 &val);
+	if (err)
+		goto err;
+	for (i = 0; i < val.vu16arr.array_len; i++)
+		cpumask_set_cpu(arr[i], mask);
+	return 0;
+err:
+	mlx5_core_dbg(dev, "mlxdevm can't get param cpu_affinity. use default policy\n");
+	return err;
+}
 
 static const struct mlxdevm_param mlx5_devm_params[] = {
 	MLXDEVM_PARAM_DRIVER(MLX5_DEVM_PARAM_ID_CPU_AFFINITY, "cpu_affinity",
@@ -487,16 +775,23 @@ static void mlx5_devm_set_params_init_values(struct mlxdevm *devm)
 	struct mlx5_core_dev *dev = mlx5_devm_core_dev_get(devm);
 	union mlxdevm_param_value value;
 	u16 *arr = value.vu16arr.data;
+	cpumask_var_t dev_mask;
 	int i = 0;
 	int cpu;
 
+	if (!zalloc_cpumask_var(&dev_mask, GFP_KERNEL))
+		        return;
+
+	mlx5_core_affinity_get(dev, dev_mask);
+
 	memset(value.vu16arr.data, 0, sizeof(value.vu16arr.data));
-	for_each_cpu(cpu, dev->priv.available_cpus) {
+	for_each_cpu(cpu, dev_mask) {
 		arr[i] = cpu;
 		i++;
 	}
 	value.vu16arr.array_len = i;
 	mlxdevm_param_driverinit_value_set(devm, MLX5_DEVM_PARAM_ID_CPU_AFFINITY, value);
+	free_cpumask_var(dev_mask);
 }
 
 void mlx5_devm_params_publish(struct mlx5_core_dev *dev)
@@ -505,6 +800,7 @@ void mlx5_devm_params_publish(struct mlx5_core_dev *dev)
 
 	if (!mlx5_core_is_sf(dev))
 		return;
+
 	mlx5_devm_set_params_init_values(&mdevm_dev->device);
 	mlxdevm_params_publish(&mdevm_dev->device);
 }
@@ -535,6 +831,7 @@ int mlx5_devm_register(struct mlx5_core_dev *dev)
 					      ARRAY_SIZE(mlx5_devm_params));
 	if (err)
 		goto params_reg_err;
+
 	return 0;
 
 params_reg_err:
@@ -558,10 +855,21 @@ void mlx5_devm_unregister(struct mlx5_core_dev *dev)
 	if (mlx5_core_is_sf(dev))
 		mlxdevm_params_unregister(&mdevm->device, mlx5_devm_params,
 					  ARRAY_SIZE(mlx5_devm_params));
+
 	mlxdevm_unregister(&mdevm->device);
 
 	mutex_lock(&mlx5_mlxdevm_mutex);
 	list_del(&mdevm->list);
 	mutex_unlock(&mlx5_mlxdevm_mutex);
 	kfree(mdevm);
+}
+
+void mlx5_devm_rate_nodes_destroy(struct mlx5_core_dev *dev)
+{
+	struct mlx5_devm_device *mdevm;
+
+	mdevm = mlx5_devm_device_get(dev);
+	if (!mdevm)
+		return;
+	mlxdevm_rate_nodes_destroy(&mdevm->device);
 }

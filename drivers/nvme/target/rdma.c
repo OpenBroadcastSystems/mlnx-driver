@@ -8,6 +8,9 @@
 #endif
 #define pr_fmt(fmt) KBUILD_MODNAME ": " fmt
 #include <linux/atomic.h>
+#ifdef HAVE_BLK_INTEGRITY_H
+#include <linux/blk-integrity.h>
+#endif
 #include <linux/ctype.h>
 #include <linux/delay.h>
 #include <linux/err.h>
@@ -207,6 +210,7 @@ static DEFINE_MUTEX(port_list_mutex);
 static LIST_HEAD(nvmet_rdma_xrq_list);
 static DEFINE_MUTEX(nvmet_rdma_xrq_mutex);
 static struct nvmet_rdma_staging_buf_pool nvmet_rdma_st_pool;
+static DEFINE_IDA(nvmet_rdma_bectrl_ida);
 
 static bool nvmet_rdma_execute_command(struct nvmet_rdma_rsp *rsp);
 static void nvmet_rdma_send_done(struct ib_cq *cq, struct ib_wc *wc);
@@ -234,7 +238,7 @@ static int srq_size_set(const char *val, const struct kernel_param *kp)
 	return param_set_int(val, kp);
 }
 
-#ifndef HAVE_PUT_UNALIGNED_LE24
+#if !defined HAVE_PUT_UNALIGNED_LE24 && !defined HAVE_PUT_UNALIGNED_LE24_ASM_GENERIC
 static inline u32 get_unaligned_le24(const u8 *p)
 {
 	return (u32)p[0] | (u32)p[1] << 8 | (u32)p[2] << 16;
@@ -483,7 +487,8 @@ static int nvmet_rdma_alloc_rsp(struct nvmet_rdma_device *ndev,
 	if (ib_dma_mapping_error(ndev->device, r->send_sge.addr))
 		goto out_free_rsp;
 
-	r->req.p2p_client = &ndev->device->dev;
+	if (!ib_uses_virt_dma(ndev->device))
+		r->req.p2p_client = &ndev->device->dev;
 	r->send_sge.length = sizeof(*r->req.cqe);
 	r->send_sge.lkey = ndev->pd->local_dma_lkey;
 
@@ -774,7 +779,7 @@ static void nvmet_rdma_send_done(struct ib_cq *cq, struct ib_wc *wc)
 {
 	struct nvmet_rdma_rsp *rsp =
 		container_of(wc->wr_cqe, struct nvmet_rdma_rsp, send_cqe);
-	struct nvmet_rdma_queue *queue = cq->cq_context;
+	struct nvmet_rdma_queue *queue = wc->qp->qp_context;
 
 	nvmet_rdma_release_rsp(rsp);
 
@@ -860,7 +865,7 @@ static void nvmet_rdma_write_data_done(struct ib_cq *cq, struct ib_wc *wc)
 {
 	struct nvmet_rdma_rsp *rsp =
 		container_of(wc->wr_cqe, struct nvmet_rdma_rsp, write_cqe);
-	struct nvmet_rdma_queue *queue = cq->cq_context;
+	struct nvmet_rdma_queue *queue = wc->qp->qp_context;
 	struct rdma_cm_id *cm_id = rsp->queue->cm_id;
 	u16 status;
 
@@ -876,9 +881,8 @@ static void nvmet_rdma_write_data_done(struct ib_cq *cq, struct ib_wc *wc)
 		nvmet_req_uninit(&rsp->req);
 		nvmet_rdma_release_rsp(rsp);
 		if (wc->status != IB_WC_WR_FLUSH_ERR) {
-			pr_info("RDMA WRITE for CQE 0x%p failed with status %s (%d).\n",
-				wc->wr_cqe, ib_wc_status_msg(wc->status),
-				wc->status);
+			pr_info("RDMA WRITE for CQE failed with status %s (%d).\n",
+				ib_wc_status_msg(wc->status), wc->status);
 			nvmet_rdma_error_comp(queue);
 		}
 		return;
@@ -1294,6 +1298,14 @@ nvmet_rdma_find_get_device(struct rdma_cm_id *cm_id)
 	}
 	ndev->inline_data_size = nport->inline_data_size;
 	ndev->inline_page_count = inline_page_count;
+
+	if (nport->pi_enable && !(cm_id->device->attrs.device_cap_flags &
+				  IB_DEVICE_INTEGRITY_HANDOVER)) {
+		pr_warn("T10-PI is not supported by device %s. Disabling it\n",
+			cm_id->device->name);
+		nport->pi_enable = false;
+	}
+
 	ndev->device = cm_id->device;
 	kref_init(&ndev->ref);
 
@@ -1333,7 +1345,7 @@ out_err:
 
 static int nvmet_rdma_create_queue_ib(struct nvmet_rdma_queue *queue)
 {
-	struct ib_qp_init_attr qp_attr;
+	struct ib_qp_init_attr qp_attr = { };
 	struct nvmet_rdma_device *ndev = queue->dev;
 	int nr_cqe, ret, i, factor;
 
@@ -1360,7 +1372,6 @@ static int nvmet_rdma_create_queue_ib(struct nvmet_rdma_queue *queue)
 		goto err_destroy_xrq;
 	}
 
-	memset(&qp_attr, 0, sizeof(qp_attr));
 	qp_attr.qp_context = queue;
 	qp_attr.event_handler = nvmet_rdma_qp_event;
 	qp_attr.send_cq = queue->cq;
@@ -1904,6 +1915,23 @@ restart:
 	mutex_unlock(&nvmet_rdma_queue_mutex);
 }
 
+static void nvmet_rdma_destroy_port_queues(struct nvmet_rdma_port *port)
+{
+	struct nvmet_rdma_queue *queue, *tmp;
+	struct nvmet_port *nport = port->nport;
+
+	mutex_lock(&nvmet_rdma_queue_mutex);
+	list_for_each_entry_safe(queue, tmp, &nvmet_rdma_queue_list,
+				 queue_list) {
+		if (queue->port != nport)
+			continue;
+
+		list_del_init(&queue->queue_list);
+		__nvmet_rdma_queue_disconnect(queue);
+	}
+	mutex_unlock(&nvmet_rdma_queue_mutex);
+}
+
 static void nvmet_rdma_disable_port(struct nvmet_rdma_port *port)
 {
 	struct rdma_cm_id *cm_id = xchg(&port->cm_id, NULL);
@@ -1913,8 +1941,16 @@ static void nvmet_rdma_disable_port(struct nvmet_rdma_port *port)
 		nvmet_rdma_destroy_xrqs(nport);
 
  	port->cm_id = NULL;
+
 	if (cm_id)
 		rdma_destroy_id(cm_id);
+
+	/*
+	 * Destroy the remaining queues, which are not belong to any
+	 * controller yet. Do it here after the RDMA-CM was destroyed
+	 * guarantees that no new queue will be created.
+	 */
+	nvmet_rdma_destroy_port_queues(port);
 }
 
 static int nvmet_rdma_enable_port(struct nvmet_rdma_port *port)
@@ -1949,14 +1985,6 @@ static int nvmet_rdma_enable_port(struct nvmet_rdma_port *port)
 	ret = rdma_listen(cm_id, 128);
 	if (ret) {
 		pr_err("listening to %pISpcs failed (%d)\n", addr, ret);
-		goto out_destroy_id;
-	}
-
-	if (port->nport->pi_enable &&
-	    !(cm_id->device->attrs.device_cap_flags &
-	      IB_DEVICE_INTEGRITY_HANDOVER)) {
-		pr_err("T10-PI is not supported for %pISpcs\n", addr);
-		ret = -EINVAL;
 		goto out_destroy_id;
 	}
 
@@ -2092,6 +2120,11 @@ static u8 nvmet_rdma_get_mdts(const struct nvmet_ctrl *ctrl)
 	return NVMET_RDMA_MAX_MDTS;
 }
 
+static u16 nvmet_rdma_get_max_queue_size(const struct nvmet_ctrl *ctrl)
+{
+	return NVME_RDMA_MAX_QUEUE_SIZE;
+}
+
 static bool nvmet_rdma_is_port_active(struct nvmet_port *nport)
 {
 	struct nvmet_rdma_port *port = nport->priv;
@@ -2107,14 +2140,9 @@ static const struct nvmet_fabrics_ops nvmet_rdma_ops = {
 	.add_port		= nvmet_rdma_add_port,
 	.is_port_active         = nvmet_rdma_is_port_active,
 	.remove_port		= nvmet_rdma_remove_port,
-	.queue_response		= nvmet_rdma_queue_response,
-	.delete_ctrl		= nvmet_rdma_delete_ctrl,
-	.disc_traddr		= nvmet_rdma_disc_port_addr,
-	.get_mdts		= nvmet_rdma_get_mdts,
 	.peer_to_peer_capable	= nvmet_rdma_peer_to_peer_capable,
 	.install_queue		= nvmet_rdma_install_offload_queue,
 	.create_offload_ctrl	= nvmet_rdma_create_offload_ctrl,
-	.destroy_offload_ctrl	= nvmet_rdma_destroy_offload_ctrl,
 	.enable_offload_ns	= nvmet_rdma_enable_offload_ns,
 	.disable_offload_ns	= nvmet_rdma_disable_offload_ns,
 	.peer_to_peer_sqe_inline_size = nvmet_rdma_peer_to_peer_sqe_inline_size,
@@ -2128,7 +2156,14 @@ static const struct nvmet_fabrics_ops nvmet_rdma_ops = {
 	.offload_ns_flush_cmds	= nvmet_rdma_offload_ns_flush_cmds,
 	.offload_ns_error_cmds	= nvmet_rdma_offload_ns_error_cmds,
 	.offload_ns_backend_error_cmds	= nvmet_rdma_offload_ns_backend_error_cmds,
+	.offload_query_counters = nvmet_rdma_offload_query_counters,
 	.check_subsys_match_offload_port = nvmet_rdma_check_subsys_match_offload_port,
+	.destroy_offload_ctrl	= nvmet_rdma_destroy_offload_ctrl,
+	.queue_response		= nvmet_rdma_queue_response,
+	.delete_ctrl		= nvmet_rdma_delete_ctrl,
+	.disc_traddr		= nvmet_rdma_disc_port_addr,
+	.get_mdts		= nvmet_rdma_get_mdts,
+	.get_max_queue_size	= nvmet_rdma_get_max_queue_size,
 };
 
 static int nvmet_rdma_add_one(struct ib_device *ib_device)
@@ -2249,6 +2284,7 @@ static void __exit nvmet_rdma_exit(void)
 	ib_unregister_client(&nvmet_rdma_ib_client);
 	WARN_ON_ONCE(!list_empty(&nvmet_rdma_queue_list));
 	ida_destroy(&nvmet_rdma_queue_ida);
+	ida_destroy(&nvmet_rdma_bectrl_ida);
 
 	mutex_lock(&nvmet_rdma_xrq_mutex);
 	list_for_each_entry_safe(st, tmp, &nvmet_rdma_st_pool.list, entry) {

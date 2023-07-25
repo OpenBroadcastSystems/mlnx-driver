@@ -38,6 +38,10 @@
 #include <linux/xarray.h>
 #include "mlx5_core.h"
 #include "lib/eq.h"
+#include "lib/tout.h"
+#ifdef CONFIG_MLX5_ESWITCH
+#include "eswitch.h"
+#endif
 
 enum {
 	MLX5_PAGES_CANT_GIVE	= 0,
@@ -62,11 +66,6 @@ struct fw_page {
 	unsigned long		bitmask;
 	struct list_head	list;
 	unsigned int free_count;
-};
-
-enum {
-	MAX_RECLAIM_TIME_MSECS	= 5000,
-	MAX_RECLAIM_VFS_PAGES_TIME_MSECS = 2 * 1000 * 60,
 };
 
 enum {
@@ -351,18 +350,103 @@ static void page_notify_fail(struct mlx5_core_dev *dev, u16 func_id,
 			       func_id);
 }
 
-static int give_pages(struct mlx5_core_dev *dev, u16 func_id, int npages,
-		      int notify_fail, bool ec_function)
+#ifdef CONFIG_MLX5_ESWITCH
+static int vf_obtainable_pages(struct mlx5_core_dev *dev, u16 func_id, int npages,
+			       int notify_fail, bool ec_function)
 {
-	unsigned long max_duration = jiffies + msecs_to_jiffies(MLX5_CMD_TIMEOUT_MSEC / 2);
+	struct mlx5_eswitch *esw = dev->priv.eswitch;
+	struct mlx5_vport *evport;
+	bool nvme_on_behalf;
+
+	nvme_on_behalf = !MLX5_CAP_GEN(dev, resources_on_nvme_emulation_manager) &&
+			 MLX5_CAP_GEN(dev, nvme_device_emulation_manager);
+
+	if (nvme_on_behalf)
+		return npages;
+
+	if (MLX5_CAP_GEN(dev, port_type) != MLX5_CAP_PORT_TYPE_ETH)
+		return npages;
+
+	evport = mlx5_eswitch_get_vport(esw, func_id);
+	if (IS_ERR(evport)) {
+		mlx5_core_dbg(dev,
+			      "Failed giving %d pages to func:%d due to faulty vport\n",
+			      npages, func_id);
+		return -EPERM;
+	}
+
+	spin_lock(&evport->pg_counters_lock);
+	if (evport->page_limit) {
+		if (evport->fw_pages >= evport->page_limit) {
+			spin_unlock(&evport->pg_counters_lock);
+			mlx5_core_warn(dev,
+				       "Failed giving %d pages to func:%d due to exceeding the limit:%d\n",
+				       npages, func_id, evport->page_limit);
+			if (notify_fail)
+				page_notify_fail(dev, func_id, ec_function);
+			return -EPERM;
+		}
+		if ((evport->fw_pages + npages) > evport->page_limit) {
+			npages = evport->page_limit - evport->fw_pages;
+			mlx5_core_warn(dev,
+				       "Giving only %d pages to func:%d due to reaching the limit:%d\n",
+				       npages, func_id, evport->page_limit);
+		}
+	}
+	spin_unlock(&evport->pg_counters_lock);
+	return npages;
+}
+
+static void update_pg_counters(struct mlx5_core_dev *dev, u16 func_id, int npages, bool add)
+{
+	struct mlx5_eswitch *esw = dev->priv.eswitch;
+	struct mlx5_vport *evport;
+	bool nvme_on_behalf;
+
+	nvme_on_behalf = !MLX5_CAP_GEN(dev, resources_on_nvme_emulation_manager) &&
+			 MLX5_CAP_GEN(dev, nvme_device_emulation_manager);
+
+	if (nvme_on_behalf) // BF1
+		return;
+
+	if (MLX5_CAP_GEN(dev, port_type) != MLX5_CAP_PORT_TYPE_ETH)
+		return;
+
+	evport = mlx5_eswitch_get_vport(esw, func_id);
+
+	if (IS_ERR(evport))
+		return;
+
+	spin_lock(&evport->pg_counters_lock);
+	if (add)
+		evport->fw_pages += npages;
+	else
+		evport->fw_pages -= npages;
+	spin_unlock(&evport->pg_counters_lock);
+}
+#endif
+
+static int give_pages(struct mlx5_core_dev *dev, u16 func_id, int npages,
+		      int event, bool ec_function)
+{
+	unsigned long max_duration = jiffies + msecs_to_jiffies(mlx5_tout_ms(dev, CMD) / 2);
+	u32 function = get_function(func_id, ec_function);
 	u32 out[MLX5_ST_SZ_DW(manage_pages_out)] = {0};
 	int inlen = MLX5_ST_SZ_BYTES(manage_pages_in);
-	u32 function = get_function(func_id, ec_function);
+	int notify_fail = event;
 	u64 addr;
 	int err;
 	u32 *in;
 	int i;
 
+#ifdef CONFIG_MLX5_ESWITCH
+	if (func_id) {
+		npages = vf_obtainable_pages(dev, func_id, npages,
+					     notify_fail, ec_function);
+		if (npages <= 0)
+			return -EPERM;
+	}
+#endif
 	inlen += npages * MLX5_FLD_SZ_BYTES(manage_pages_in, pas[0]);
 	in = kvzalloc(inlen, GFP_KERNEL);
 	if (!in) {
@@ -384,8 +468,10 @@ retry:
 		if (err) {
 			if (err == -ENOMEM)
 				err = alloc_system_page(dev, function);
-			if (err)
+			if (err) {
+				dev->priv.fw_pages_alloc_failed += (npages - i);
 				goto out_4k;
+			}
 
 			goto retry;
 		}
@@ -398,18 +484,31 @@ retry:
 	MLX5_SET(manage_pages_in, in, input_num_entries, npages);
 	MLX5_SET(manage_pages_in, in, embedded_cpu_function, ec_function);
 
-	err = mlx5_cmd_exec(dev, in, inlen, out, sizeof(out));
+	err = mlx5_cmd_do(dev, in, inlen, out, sizeof(out));
+	if (err == -EREMOTEIO) {
+		notify_fail = 0;
+		/* if triggered by FW and failed by FW ignore */
+		if (event) {
+			err = 0;
+			goto out_dropped;
+		}
+	}
+	err = mlx5_cmd_check(dev, err, in, out);
 	if (err) {
 		mlx5_core_warn(dev, "func_id 0x%x, npages %d, err %d\n",
 			       func_id, npages, err);
-		goto out_4k;
+		goto out_dropped;
 	}
 
 	dev->priv.fw_pages += npages;
-	if (func_id)
+	if (func_id) {
 		dev->priv.vfs_pages += npages;
-	else if (mlx5_core_is_ecpf(dev) && !ec_function)
+#ifdef CONFIG_MLX5_ESWITCH
+		update_pg_counters(dev, func_id, npages, true);
+#endif
+	} else if (mlx5_core_is_ecpf(dev) && !ec_function) {
 		dev->priv.host_pf_pages += npages;
+	}
 
 	mlx5_core_dbg(dev, "npages %d, ec_function %d, func_id 0x%x, err %d\n",
 		      npages, ec_function, func_id, err);
@@ -417,6 +516,8 @@ retry:
 	kvfree(in);
 	return 0;
 
+out_dropped:
+	dev->priv.give_pages_dropped += npages;
 out_4k:
 	for (i--; i >= 0; i--)
 		free_4k(dev, MLX5_GET64(manage_pages_in, in, pas[i]), function);
@@ -449,10 +550,14 @@ static void release_all_pages(struct mlx5_core_dev *dev, u16 func_id,
 	}
 
 	dev->priv.fw_pages -= npages;
-	if (func_id)
+	if (func_id) {
 		dev->priv.vfs_pages -= npages;
-	else if (mlx5_core_is_ecpf(dev) && !ec_function)
+#ifdef CONFIG_MLX5_ESWITCH
+		update_pg_counters(dev, func_id, npages, false);
+#endif
+	} else if (mlx5_core_is_ecpf(dev) && !ec_function) {
 		dev->priv.host_pf_pages -= npages;
+	}
 
 	mlx5_core_dbg(dev, "npages %d, ec_function %d, func_id 0x%x\n",
 		      npages, ec_function, func_id);
@@ -488,7 +593,7 @@ static int reclaim_pages_cmd(struct mlx5_core_dev *dev,
 	u32 i = 0;
 
 	if (!mlx5_cmd_is_down(dev))
-		return mlx5_cmd_exec(dev, in, in_size, out, out_size);
+		return mlx5_cmd_do(dev, in, in_size, out, out_size);
 
 	/* No hard feelings, we want our pages back! */
 	npages = MLX5_GET(manage_pages_in, in, input_num_entries);
@@ -512,7 +617,7 @@ static int reclaim_pages_cmd(struct mlx5_core_dev *dev,
 }
 
 static int reclaim_pages(struct mlx5_core_dev *dev, u16 func_id, int npages,
-			 int *nclaimed, bool ec_function)
+			 int *nclaimed, bool event, bool ec_function)
 {
 	u32 function = get_function(func_id, ec_function);
 	int outlen = MLX5_ST_SZ_BYTES(manage_pages_out);
@@ -541,6 +646,17 @@ static int reclaim_pages(struct mlx5_core_dev *dev, u16 func_id, int npages,
 		      func_id, npages, outlen);
 	err = reclaim_pages_cmd(dev, in, sizeof(in), out, outlen);
 	if (err) {
+		npages = MLX5_GET(manage_pages_in, in, input_num_entries);
+		dev->priv.reclaim_pages_discard += npages;
+	}
+	/* if triggered by FW event and failed by FW then ignore */
+	if (event && err == -EREMOTEIO) {
+		err = 0;
+		goto out_free;
+	}
+
+	err = mlx5_cmd_check(dev, err, in, out);
+	if (err) {
 		mlx5_core_err(dev, "failed reclaiming pages: err %d\n", err);
 		goto out_free;
 	}
@@ -561,10 +677,14 @@ static int reclaim_pages(struct mlx5_core_dev *dev, u16 func_id, int npages,
 		*nclaimed = claimed;
 
 	dev->priv.fw_pages -= claimed;
-	if (func_id)
+	if (func_id) {
 		dev->priv.vfs_pages -= claimed;
-	else if (mlx5_core_is_ecpf(dev) && !ec_function)
+#ifdef CONFIG_MLX5_ESWITCH
+		update_pg_counters(dev, func_id, npages, false);
+#endif
+	} else if (mlx5_core_is_ecpf(dev) && !ec_function) {
 		dev->priv.host_pf_pages -= claimed;
+	}
 
 out_free:
 	kvfree(out);
@@ -581,7 +701,7 @@ static void pages_work_handler(struct work_struct *work)
 		release_all_pages(dev, req->func_id, req->ec_function);
 	else if (req->npages < 0)
 		err = reclaim_pages(dev, req->func_id, -1 * req->npages, NULL,
-				    req->ec_function);
+				    true, req->ec_function);
 	else if (req->npages > 0)
 		err = give_pages(dev, req->func_id, req->npages, 1, req->ec_function);
 
@@ -672,14 +792,15 @@ static int optimal_reclaimed_pages(void)
 static int mlx5_reclaim_root_pages(struct mlx5_core_dev *dev,
 				   struct rb_root *root, u32 function)
 {
-	unsigned long end = jiffies + msecs_to_jiffies(MAX_RECLAIM_TIME_MSECS);
+	u64 recl_pages_to_jiffies = msecs_to_jiffies(mlx5_tout_ms(dev, RECLAIM_PAGES));
+	unsigned long end = jiffies + recl_pages_to_jiffies;
 
 	while (!RB_EMPTY_ROOT(root)) {
 		int nclaimed;
 		int err;
 
 		err = reclaim_pages(dev, get_func_id(function), optimal_reclaimed_pages(),
-				    &nclaimed, get_ec_function(function));
+				    &nclaimed, false, get_ec_function(function));
 		if (err) {
 			mlx5_core_warn(dev, "failed reclaiming pages (%d) for func id 0x%x\n",
 				       err, get_func_id(function));
@@ -687,7 +808,7 @@ static int mlx5_reclaim_root_pages(struct mlx5_core_dev *dev,
 		}
 
 		if (nclaimed)
-			end = jiffies + msecs_to_jiffies(MAX_RECLAIM_TIME_MSECS);
+			end = jiffies + recl_pages_to_jiffies;
 
 		if (time_after(jiffies, end)) {
 			mlx5_core_warn(dev, "FW did not return all pages. giving up...\n");
@@ -728,7 +849,7 @@ int mlx5_reclaim_startup_pages(struct mlx5_core_dev *dev)
 
 	/* Warning but don't dump stack */
 	if (dev->priv.host_pf_pages)
-		mlx5_core_warn(dev, "Host PF FW pages counter is %d after reclaiming all pages\n",
+		mlx5_core_warn(dev, "External host PF FW pages counter is %d after reclaiming all pages\n",
 			       dev->priv.host_pf_pages);
 
 	return 0;
@@ -742,12 +863,14 @@ int mlx5_pagealloc_init(struct mlx5_core_dev *dev)
 		return -ENOMEM;
 
 	xa_init(&dev->priv.page_root_xa);
+	mlx5_pages_debugfs_init(dev);
 
 	return 0;
 }
 
 void mlx5_pagealloc_cleanup(struct mlx5_core_dev *dev)
 {
+	mlx5_pages_debugfs_cleanup(dev);
 	xa_destroy(&dev->priv.page_root_xa);
 	destroy_workqueue(dev->priv.pg_wq);
 }
@@ -766,7 +889,8 @@ void mlx5_pagealloc_stop(struct mlx5_core_dev *dev)
 
 int mlx5_wait_for_pages(struct mlx5_core_dev *dev, int *pages)
 {
-	unsigned long end = jiffies + msecs_to_jiffies(MAX_RECLAIM_VFS_PAGES_TIME_MSECS);
+	u64 recl_vf_pages_to_jiffies = msecs_to_jiffies(mlx5_tout_ms(dev, RECLAIM_VFS_PAGES));
+	unsigned long end = jiffies + recl_vf_pages_to_jiffies;
 	int prev_pages = *pages;
 
 	/* In case of internal error we will free the pages manually later */
@@ -782,7 +906,7 @@ int mlx5_wait_for_pages(struct mlx5_core_dev *dev, int *pages)
 			return -ETIMEDOUT;
 		}
 		if (*pages < prev_pages) {
-			end = jiffies + msecs_to_jiffies(MAX_RECLAIM_VFS_PAGES_TIME_MSECS);
+			end = jiffies + recl_vf_pages_to_jiffies;
 			prev_pages = *pages;
 		}
 		msleep(50);

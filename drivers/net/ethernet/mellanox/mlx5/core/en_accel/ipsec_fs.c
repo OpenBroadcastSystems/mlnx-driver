@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0 OR Linux-OpenIB
 /* Copyright (c) 2020, Mellanox Technologies inc. All rights reserved. */
 
+#ifdef CONFIG_MLX5_ESWITCH
 #include <linux/netdevice.h>
 #include "accel/ipsec_offload.h"
-#include "../lib/fs_chains.h"
 #include "../esw/ipsec.h"
 #include "ipsec_fs.h"
 #include "fs_core.h"
@@ -43,11 +43,11 @@ struct mlx5e_ipsec_tx {
 };
 
 /* IPsec RX flow steering */
-static enum mlx5e_traffic_types fs_esp2tt(enum accel_fs_esp_type i)
+static enum mlx5_traffic_types fs_esp2tt(enum accel_fs_esp_type i)
 {
 	if (i == ACCEL_FS_ESP4)
-		return MLX5E_TT_IPV4_IPSEC_ESP;
-	return MLX5E_TT_IPV6_IPSEC_ESP;
+		return MLX5_TT_IPV4_IPSEC_ESP;
+	return MLX5_TT_IPV6_IPSEC_ESP;
 }
 
 static int rx_err_add_rule(struct mlx5e_priv *priv,
@@ -62,7 +62,7 @@ static int rx_err_add_rule(struct mlx5e_priv *priv,
 	struct mlx5_flow_spec *spec;
 	int err = 0;
 
-	spec = kzalloc(sizeof(*spec), GFP_KERNEL);
+	spec = kvzalloc(sizeof(*spec), GFP_KERNEL);
 	if (!spec)
 		return -ENOMEM;
 
@@ -103,7 +103,7 @@ out:
 	if (err)
 		mlx5_modify_header_dealloc(mdev, modify_hdr);
 out_spec:
-	kfree(spec);
+	kvfree(spec);
 	return err;
 }
 
@@ -236,8 +236,8 @@ static int rx_fs_create(struct mlx5e_priv *priv,
 	fs_prot->miss_rule = miss_rule;
 
 out:
-	kfree(flow_group_in);
-	kfree(spec);
+	kvfree(flow_group_in);
+	kvfree(spec);
 	return err;
 }
 
@@ -267,7 +267,8 @@ static int rx_create(struct mlx5e_priv *priv, enum accel_fs_esp_type type)
 	accel_esp = priv->ipsec->rx_fs;
 	fs_prot = &accel_esp->fs_prot[type];
 
-	fs_prot->default_dest = mlx5e_ttc_get_default_dest(priv, fs_esp2tt(type));
+	fs_prot->default_dest =
+		mlx5_ttc_get_default_dest(priv->fs.ttc, fs_esp2tt(type));
 
 	err = rx_err_create_ft(priv, fs_prot, &fs_prot->rx_err);
 	if (err)
@@ -303,7 +304,7 @@ static int rx_ft_get(struct mlx5e_priv *priv, enum accel_fs_esp_type type)
 	/* connect */
 	dest.type = MLX5_FLOW_DESTINATION_TYPE_FLOW_TABLE;
 	dest.ft = fs_prot->ft;
-	mlx5e_ttc_fwd_dest(priv, fs_esp2tt(type), &dest);
+	mlx5_ttc_fwd_dest(priv->fs.ttc, fs_esp2tt(type), &dest);
 
 out:
 	mutex_unlock(&fs_prot->prot_mutex);
@@ -322,7 +323,7 @@ static void rx_ft_put(struct mlx5e_priv *priv, enum accel_fs_esp_type type)
 		goto out;
 
 	/* disconnect */
-	mlx5e_ttc_fwd_default_dest(priv, fs_esp2tt(type));
+	mlx5_ttc_fwd_default_dest(priv->fs.ttc, fs_esp2tt(type));
 
 	/* remove FT */
 	rx_destroy(priv, type);
@@ -341,11 +342,12 @@ static int tx_create(struct mlx5e_priv *priv)
 
 	priv->fs.egress_ns =
 		mlx5_get_flow_namespace(priv->mdev,
-					MLX5_FLOW_NAMESPACE_EGRESS_KERNEL);
+					MLX5_FLOW_NAMESPACE_EGRESS_IPSEC);
 	if (!priv->fs.egress_ns)
 		return -EOPNOTSUPP;
 
 	ft_attr.max_fte = NUM_IPSEC_FTE;
+	ft_attr.prio = 1;
 	ft_attr.autogroup.max_num_groups = 1;
 	ft = mlx5_create_auto_grouped_flow_table(priv->fs.egress_ns, &ft_attr);
 	if (IS_ERR(ft)) {
@@ -445,7 +447,6 @@ static void setup_fte_common(struct mlx5_accel_esp_xfrm_attrs *attrs,
 	/* Non fragmented */
 	MLX5_SET_TO_ONES(fte_match_param, spec->match_criteria, outer_headers.frag);
 	MLX5_SET(fte_match_param, spec->match_value, outer_headers.frag, 0);
-
 	if (ip_version == 4) {
 		memcpy(MLX5_ADDR_OF(fte_match_param, spec->match_value,
 				    outer_headers.src_ipv4_src_ipv6.ipv4_layout.ipv4),
@@ -472,7 +473,8 @@ static void setup_fte_common(struct mlx5_accel_esp_xfrm_attrs *attrs,
 		       0xff, 16);
 	}
 
-	flow_act->ipsec_obj_id = ipsec_obj_id;
+	flow_act->crypto.type = MLX5_FLOW_CONTEXT_ENCRYPT_DECRYPT_TYPE_IPSEC;
+	flow_act->crypto.obj_id = ipsec_obj_id;
 	flow_act->flags |= FLOW_ACT_NO_APPEND;
 }
 
@@ -500,7 +502,8 @@ static int rx_add_rule_full(struct mlx5e_priv *priv,
 
 	setup_fte_common(attrs, ipsec_obj_id, spec, &flow_act);
 	setup_esp_match(attrs, spec);
-	flow_act.action = MLX5_FLOW_CONTEXT_ACTION_FWD_DEST | MLX5_FLOW_CONTEXT_ACTION_IPSEC_DECRYPT;
+	flow_act.action = MLX5_FLOW_CONTEXT_ACTION_FWD_DEST |
+			  MLX5_FLOW_CONTEXT_ACTION_CRYPTO_DECRYPT;
 	dest.type = MLX5_FLOW_DESTINATION_TYPE_FLOW_TABLE;
 	dest.ft = mlx5_esw_ipsec_get_table(esw, MLX5_ESW_IPSEC_FT_RX_DECAP);
 	rule = mlx5_add_flow_rules(mlx5_esw_ipsec_get_table(esw, MLX5_ESW_IPSEC_FT_RX_CRYPTO), spec, &flow_act, &dest, 1);
@@ -535,9 +538,6 @@ static int rx_add_rule(struct mlx5e_priv *priv,
 	enum accel_fs_esp_type type;
 	struct mlx5_flow_spec *spec;
 	int err = 0;
-
-	if (attrs->flags & MLX5_ACCEL_ESP_FLAGS_FULL_OFFLOAD)
-		return rx_add_rule_full(priv, attrs, ipsec_obj_id, ipsec_rule);
 
 	accel_esp = priv->ipsec->rx_fs;
 	type = attrs->is_ipv6 ? ACCEL_FS_ESP6 : ACCEL_FS_ESP4;
@@ -575,7 +575,7 @@ static int rx_add_rule(struct mlx5e_priv *priv,
 	}
 
 	flow_act.action = MLX5_FLOW_CONTEXT_ACTION_FWD_DEST |
-			  MLX5_FLOW_CONTEXT_ACTION_IPSEC_DECRYPT |
+			  MLX5_FLOW_CONTEXT_ACTION_CRYPTO_DECRYPT |
 			  MLX5_FLOW_CONTEXT_ACTION_MOD_HDR;
 	dest.type = MLX5_FLOW_DESTINATION_TYPE_FLOW_TABLE;
 	flow_act.modify_hdr = modify_hdr;
@@ -607,6 +607,7 @@ static int tx_add_rule_full(struct mlx5e_priv *priv,
 			    u32 ipsec_obj_id,
 			    struct mlx5e_ipsec_rule *ipsec_rule)
 {
+	struct mlx5_pkt_reformat_params reformat_params;
 	struct mlx5_core_dev *mdev = priv->mdev;
 	struct mlx5_flow_destination dest = {};
 	struct mlx5_flow_act flow_act = {};
@@ -614,11 +615,9 @@ static int tx_add_rule_full(struct mlx5e_priv *priv,
 	struct mlx5_flow_spec *spec;
 	struct mlx5_eswitch *esw;
 	char *reformatbf = NULL;
-	int reformat_type;
 	int err = 0;
 
 	esw = mdev->priv.eswitch;
-
 	if (esw->offloads.ipsec != DEVLINK_ESWITCH_IPSEC_MODE_FULL)
 		return -ENOTSUPP;
 
@@ -640,15 +639,21 @@ static int tx_add_rule_full(struct mlx5e_priv *priv,
 	setup_udp_match(attrs, spec);
 
 	/* IPsec Tx table1 FW rule */
-	flow_act.action = MLX5_FLOW_CONTEXT_ACTION_FWD_DEST | MLX5_FLOW_CONTEXT_ACTION_IPSEC_ENCRYPT
-			  | MLX5_FLOW_CONTEXT_ACTION_PACKET_REFORMAT;
+	flow_act.action = MLX5_FLOW_CONTEXT_ACTION_FWD_DEST |
+			  MLX5_FLOW_CONTEXT_ACTION_CRYPTO_ENCRYPT |
+			  MLX5_FLOW_CONTEXT_ACTION_PACKET_REFORMAT;
 
 	memcpy(reformatbf, &attrs->spi, 4);
 	memcpy(reformatbf + 4, &attrs->seq, 4);
-	reformat_type = (attrs->is_ipv6) ? MLX5_REFORMAT_TYPE_ADD_ESP_TRANSPORT_OVER_IPV6 :
-			MLX5_REFORMAT_TYPE_ADD_ESP_TRANSPORT_OVER_IPV4;
-	flow_act.pkt_reformat = mlx5_packet_reformat_alloc(mdev, reformat_type,
-							   attrs->aulen / 4, 0, 16, reformatbf, MLX5_FLOW_NAMESPACE_FDB);
+
+	reformat_params.type = (attrs->is_ipv6) ? MLX5_REFORMAT_TYPE_ADD_ESP_TRANSPORT_OVER_IPV6 :
+			       MLX5_REFORMAT_TYPE_ADD_ESP_TRANSPORT_OVER_IPV4;
+	reformat_params.param_0 = attrs->aulen / 4;
+	reformat_params.param_1 = 0;
+	reformat_params.size = 16;
+	reformat_params.data = reformatbf;
+	flow_act.pkt_reformat = mlx5_packet_reformat_alloc(mdev, &reformat_params,
+							   MLX5_FLOW_NAMESPACE_FDB);
 	if (IS_ERR(flow_act.pkt_reformat)) {
 		err = PTR_ERR(flow_act.pkt_reformat);
 		netdev_err(priv->netdev, "Failed to allocate IPsec Tx reformat context err=%d\n",  err);
@@ -658,7 +663,8 @@ static int tx_add_rule_full(struct mlx5e_priv *priv,
 
 	dest.type = MLX5_FLOW_DESTINATION_TYPE_FLOW_TABLE;
 	dest.ft = mlx5_esw_ipsec_get_table(mdev->priv.eswitch, MLX5_ESW_IPSEC_FT_TX_CHK);
-	flow_act.ipsec_obj_id = ipsec_obj_id;
+	flow_act.crypto.type = MLX5_FLOW_CONTEXT_ENCRYPT_DECRYPT_TYPE_IPSEC;
+	flow_act.crypto.obj_id = ipsec_obj_id;
 	rule = mlx5_add_flow_rules(mlx5_esw_ipsec_get_table(esw, MLX5_ESW_IPSEC_FT_TX_CRYPTO), spec, &flow_act, &dest, 1);
 	if (IS_ERR(rule)) {
 		err = PTR_ERR(rule);
@@ -667,7 +673,7 @@ static int tx_add_rule_full(struct mlx5e_priv *priv,
 	}
 	ipsec_rule->rule = rule;
 
-	goto out;
+	goto ipsec_ref_err;
 
 add_rule_err:
 	mlx5_packet_reformat_dealloc(mdev, ipsec_rule->pkt_reformat);
@@ -680,7 +686,6 @@ out:
 	kvfree(spec);
 	return err;
 }
-
 static int tx_add_rule(struct mlx5e_priv *priv,
 		       struct mlx5_accel_esp_xfrm_attrs *attrs,
 		       u32 ipsec_obj_id,
@@ -690,9 +695,6 @@ static int tx_add_rule(struct mlx5e_priv *priv,
 	struct mlx5_flow_handle *rule;
 	struct mlx5_flow_spec *spec;
 	int err = 0;
-
-	if (attrs->flags & MLX5_ACCEL_ESP_FLAGS_FULL_OFFLOAD)
-		return tx_add_rule_full(priv, attrs, ipsec_obj_id, ipsec_rule);
 
 	err = tx_ft_get(priv);
 	if (err)
@@ -715,7 +717,7 @@ static int tx_add_rule(struct mlx5e_priv *priv,
 		 MLX5_ETH_WQE_FT_META_IPSEC);
 
 	flow_act.action = MLX5_FLOW_CONTEXT_ACTION_ALLOW |
-			  MLX5_FLOW_CONTEXT_ACTION_IPSEC_ENCRYPT;
+			  MLX5_FLOW_CONTEXT_ACTION_CRYPTO_ENCRYPT;
 	rule = mlx5_add_flow_rules(priv->ipsec->tx_fs->ft, spec, &flow_act, NULL, 0);
 	if (IS_ERR(rule)) {
 		err = PTR_ERR(rule);
@@ -737,44 +739,63 @@ static void rx_del_rule(struct mlx5e_priv *priv,
 			struct mlx5_accel_esp_xfrm_attrs *attrs,
 			struct mlx5e_ipsec_rule *ipsec_rule)
 {
-	struct mlx5_core_dev *mdev = priv->mdev;
-
 	mlx5_del_flow_rules(ipsec_rule->rule);
 	ipsec_rule->rule = NULL;
 
-	if (attrs->flags & MLX5_ACCEL_ESP_FLAGS_FULL_OFFLOAD) {
-		mlx5_esw_ipsec_put_refcnt(mdev->priv.eswitch);
-		return;
-	}
-
-	mlx5_modify_header_dealloc(mdev, ipsec_rule->set_modify_hdr);
+	mlx5_modify_header_dealloc(priv->mdev, ipsec_rule->set_modify_hdr);
 	ipsec_rule->set_modify_hdr = NULL;
 
 	rx_ft_put(priv, attrs->is_ipv6 ? ACCEL_FS_ESP6 : ACCEL_FS_ESP4);
 }
 
 static void tx_del_rule(struct mlx5e_priv *priv,
-			struct mlx5_accel_esp_xfrm_attrs *attrs,
 			struct mlx5e_ipsec_rule *ipsec_rule)
 {
-	struct mlx5_core_dev *mdev = priv->mdev;
+	mlx5_del_flow_rules(ipsec_rule->rule);
+	ipsec_rule->rule = NULL;
+	tx_ft_put(priv);
+}
 
+static void rx_del_rule_full(struct mlx5e_priv *priv,
+			     struct mlx5_accel_esp_xfrm_attrs *attrs,
+			     struct mlx5e_ipsec_rule *ipsec_rule)
+{
+	mlx5_del_flow_rules(ipsec_rule->rule);
+	ipsec_rule->rule = NULL;
+	mlx5_esw_ipsec_put_refcnt(priv->mdev->priv.eswitch);
+}
+
+static void tx_del_rule_full(struct mlx5e_priv *priv,
+			     struct mlx5e_ipsec_rule *ipsec_rule)
+{
 	mlx5_del_flow_rules(ipsec_rule->rule);
 	ipsec_rule->rule = NULL;
 
-	if (attrs->flags & MLX5_ACCEL_ESP_FLAGS_FULL_OFFLOAD) {
-		mlx5_packet_reformat_dealloc(priv->mdev, ipsec_rule->pkt_reformat);
-		ipsec_rule->pkt_reformat = NULL;
-		mlx5_esw_ipsec_put_refcnt(mdev->priv.eswitch);
-	} else {
-		tx_ft_put(priv);
-	}
+	mlx5_packet_reformat_dealloc(priv->mdev, ipsec_rule->pkt_reformat);
+	ipsec_rule->pkt_reformat = NULL;
+	mlx5_esw_ipsec_put_refcnt(priv->mdev->priv.eswitch);
 }
 
-int mlx5e_accel_ipsec_fs_add_rule(struct mlx5e_priv *priv,
-				  struct mlx5_accel_esp_xfrm_attrs *attrs,
-				  u32 ipsec_obj_id,
-				  struct mlx5e_ipsec_rule *ipsec_rule)
+static int
+ipsec_full_add_rule(struct mlx5e_priv *priv,
+		    struct mlx5_accel_esp_xfrm_attrs *attrs,
+		    u32 ipsec_obj_id,
+		    struct mlx5e_ipsec_rule *ipsec_rule)
+{
+	if (!mlx5_esw_ipsec_is_full_initialized(priv->mdev->priv.eswitch))
+		return -EINVAL;
+
+	if (attrs->action == MLX5_ACCEL_ESP_ACTION_DECRYPT)
+		return rx_add_rule_full(priv, attrs, ipsec_obj_id, ipsec_rule);
+	else
+		return tx_add_rule_full(priv, attrs, ipsec_obj_id, ipsec_rule);
+}
+
+static int
+ipsec_inline_add_rule(struct mlx5e_priv *priv,
+		      struct mlx5_accel_esp_xfrm_attrs *attrs,
+		      u32 ipsec_obj_id,
+		      struct mlx5e_ipsec_rule *ipsec_rule)
 {
 	if (!priv->ipsec->rx_fs)
 		return -EOPNOTSUPP;
@@ -785,17 +806,53 @@ int mlx5e_accel_ipsec_fs_add_rule(struct mlx5e_priv *priv,
 		return tx_add_rule(priv, attrs, ipsec_obj_id, ipsec_rule);
 }
 
-void mlx5e_accel_ipsec_fs_del_rule(struct mlx5e_priv *priv,
-				   struct mlx5_accel_esp_xfrm_attrs *attrs,
-				   struct mlx5e_ipsec_rule *ipsec_rule)
+int mlx5e_accel_ipsec_fs_add_rule(struct mlx5e_priv *priv,
+				  struct mlx5_accel_esp_xfrm_attrs *attrs,
+				  u32 ipsec_obj_id,
+				  struct mlx5e_ipsec_rule *ipsec_rule)
+{
+	if (attrs->flags & MLX5_ACCEL_ESP_FLAGS_FULL_OFFLOAD)
+		return ipsec_full_add_rule(priv, attrs, ipsec_obj_id, ipsec_rule);
+	else
+		return ipsec_inline_add_rule(priv, attrs, ipsec_obj_id, ipsec_rule);
+}
+
+static void
+ipsec_full_del_rule(struct mlx5e_priv *priv,
+		    struct mlx5_accel_esp_xfrm_attrs *attrs,
+		    struct mlx5e_ipsec_rule *ipsec_rule)
+{
+	if (!mlx5_esw_ipsec_is_full_initialized(priv->mdev->priv.eswitch))
+		return;
+
+	if (attrs->action == MLX5_ACCEL_ESP_ACTION_DECRYPT)
+		return rx_del_rule_full(priv, attrs, ipsec_rule);
+	else
+		return tx_del_rule_full(priv, ipsec_rule);
+}
+
+static void
+ipsec_inline_del_rule(struct mlx5e_priv *priv,
+		      struct mlx5_accel_esp_xfrm_attrs *attrs,
+		      struct mlx5e_ipsec_rule *ipsec_rule)
 {
 	if (!priv->ipsec->rx_fs)
 		return;
 
 	if (attrs->action == MLX5_ACCEL_ESP_ACTION_DECRYPT)
-		rx_del_rule(priv, attrs, ipsec_rule);
+		return rx_del_rule(priv, attrs, ipsec_rule);
 	else
-		tx_del_rule(priv, attrs, ipsec_rule);
+		return tx_del_rule(priv, ipsec_rule);
+}
+
+void mlx5e_accel_ipsec_fs_del_rule(struct mlx5e_priv *priv,
+				   struct mlx5_accel_esp_xfrm_attrs *attrs,
+				   struct mlx5e_ipsec_rule *ipsec_rule)
+{
+	if (attrs->flags & MLX5_ACCEL_ESP_FLAGS_FULL_OFFLOAD)
+		return ipsec_full_del_rule(priv, attrs, ipsec_rule);
+	else
+		return ipsec_inline_del_rule(priv, attrs, ipsec_rule);
 }
 
 static void fs_cleanup_tx(struct mlx5e_priv *priv)
@@ -879,3 +936,4 @@ int mlx5e_accel_ipsec_fs_init(struct mlx5e_priv *priv)
 
 	return err;
 }
+#endif /* CONFIG_MLX5_ESWITCH */

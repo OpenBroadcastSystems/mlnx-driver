@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0 OR Linux-OpenIB */
 /*
- * Copyright (c) 2020 NVIDIA Corporation.
+ * Copyright (c) 2021 NVIDIA Corporation.
  */
 
 #ifndef NVFS_DMA_H
@@ -10,55 +10,47 @@ static blk_status_t nvme_pci_setup_prps(struct nvme_dev *dev,
                 struct request *req, struct nvme_rw_command *cmnd);
 
 static blk_status_t nvme_pci_setup_sgls(struct nvme_dev *dev,
+#ifdef HAVE_BIO_SPLIT_TO_LIMITS
+                struct request *req, struct nvme_rw_command *cmd);
+#else
                 struct request *req, struct nvme_rw_command *cmd, int entries);
+#endif
 
 static bool nvme_nvfs_unmap_data(struct nvme_dev *dev, struct request *req)
 {
-        struct nvme_iod *iod = blk_mq_rq_to_pdu(req);
-        enum dma_data_direction dma_dir = rq_dma_dir(req);
-        const int last_prp = NVME_CTRL_PAGE_SIZE / sizeof(__le64) - 1;
-        dma_addr_t dma_addr = iod->first_dma, next_dma_addr;
+	struct nvme_iod *iod = blk_mq_rq_to_pdu(req);
+	enum dma_data_direction dma_dir = rq_dma_dir(req);
 
-        if (iod->sg && !is_pci_p2pdma_page(sg_page(iod->sg)) &&
-            !blk_integrity_rq(req) &&
-#if defined(HAVE_BLKDEV_DMA_MAP_BVEC) && defined(HAVE_BLKDEV_REQ_BVEC)
-            !iod->dma_len &&
+#ifdef HAVE_BIO_SPLIT_TO_LIMITS
+	if (!iod || !iod->sgt.nents)
+		return false;
+
+	if (iod->sgt.sgl && !is_pci_p2pdma_page(sg_page(iod->sgt.sgl)) &&
+#else
+	if (!iod || !iod->nents)
+		return false;
+
+	if (iod->sg && !is_pci_p2pdma_page(sg_page(iod->sg)) &&
 #endif
-            nvfs_ops != NULL) {
+		!blk_integrity_rq(req) &&
+#if defined(HAVE_BLKDEV_DMA_MAP_BVEC) && defined(HAVE_BLKDEV_REQ_BVEC)
+		!iod->dma_len &&
+#endif
+		nvfs_ops != NULL) {
+		int count;
+#ifdef HAVE_BIO_SPLIT_TO_LIMITS
+		count = nvfs_ops->nvfs_dma_unmap_sg(dev->dev, iod->sgt.sgl, iod->sgt.nents, dma_dir);
+#else
+		count = nvfs_ops->nvfs_dma_unmap_sg(dev->dev, iod->sg, iod->nents, dma_dir);
+#endif
+		if (!count)
+			return false;
 
-                int i, count;
-                count = nvfs_ops->nvfs_dma_unmap_sg(dev->dev, iod->sg, iod->nents,
-                                dma_dir);
+		nvfs_put_ops();
+		return true;
+	}
 
-                if (!count)
-                        return false;
-
-                if (iod->npages == 0)
-                        dma_pool_free(dev->prp_small_pool, nvme_pci_iod_list(req)[0],
-                                        dma_addr);
-
-                for (i = 0; i < iod->npages; i++) {
-                        void *addr = nvme_pci_iod_list(req)[i];
-
-                        if (iod->use_sgl) {
-                                struct nvme_sgl_desc *sg_list = addr;
-
-                                next_dma_addr =
-                                        le64_to_cpu((sg_list[SGES_PER_PAGE - 1]).addr);
-                        } else {
-                                __le64 *prp_list = addr;
-
-                                next_dma_addr = le64_to_cpu(prp_list[last_prp]);
-                        }
-
-                        dma_pool_free(dev->prp_page_pool, addr, dma_addr);
-                        dma_addr = next_dma_addr;
-                }
-                mempool_free(iod->sg, dev->iod_mempool);
-                nvfs_put_ops();
-                return true;
-        }
-        return false;
+	return false;
 }
 
 static blk_status_t nvme_nvfs_map_data(struct nvme_dev *dev, struct request *req,
@@ -77,51 +69,92 @@ static blk_status_t nvme_nvfs_map_data(struct nvme_dev *dev, struct request *req
 #if defined(HAVE_BLKDEV_DMA_MAP_BVEC) && defined(HAVE_BLKDEV_REQ_BVEC)
                 iod->dma_len = 0;
 #endif
+#ifdef HAVE_BIO_SPLIT_TO_LIMITS
+                iod->sgt.sgl = mempool_alloc(dev->iod_mempool, GFP_ATOMIC);
+                if (!iod->sgt.sgl) {
+#else
                 iod->sg = mempool_alloc(dev->iod_mempool, GFP_ATOMIC);
                 if (!iod->sg) {
+#endif
                         nvfs_put_ops();
                         return BLK_STS_RESOURCE;
                 }
 
+#ifdef HAVE_BIO_SPLIT_TO_LIMITS
+               sg_init_table(iod->sgt.sgl, blk_rq_nr_phys_segments(req));
+               // associates bio pages to scatterlist
+               iod->sgt.orig_nents = nvfs_ops->nvfs_blk_rq_map_sg(q, req, iod->sgt.sgl);
+               if (!iod->sgt.orig_nents) {
+                       mempool_free(iod->sgt.sgl, dev->iod_mempool);
+#else
                sg_init_table(iod->sg, blk_rq_nr_phys_segments(req));
                // associates bio pages to scatterlist
                iod->nents = nvfs_ops->nvfs_blk_rq_map_sg(q, req, iod->sg);
                if (!iod->nents) {
                        mempool_free(iod->sg, dev->iod_mempool);
+#endif
                        nvfs_put_ops();
                        return BLK_STS_IOERR; // reset to original ret
                }
                *is_nvfs_io = true;
 
+#ifdef HAVE_BIO_SPLIT_TO_LIMITS
+               if (unlikely((iod->sgt.orig_nents == NVFS_IO_ERR))) {
+                       pr_err("%s: failed to map sg_nents=:%d\n", __func__, iod->sgt.nents);
+                       mempool_free(iod->sgt.sgl, dev->iod_mempool);
+#else
                if (unlikely((iod->nents == NVFS_IO_ERR))) {
-                       mempool_free(iod->sg, dev->iod_mempool);
-                       nvfs_put_ops();
                        pr_err("%s: failed to map sg_nents=:%d\n", __func__, iod->nents);
+                       mempool_free(iod->sg, dev->iod_mempool);
+#endif
+                       nvfs_put_ops();
                        return BLK_STS_IOERR;
                }
 
                nr_mapped = nvfs_ops->nvfs_dma_map_sg_attrs(dev->dev,
+#ifdef HAVE_BIO_SPLIT_TO_LIMITS
+                               iod->sgt.sgl,
+                               iod->sgt.orig_nents,
+                               dma_dir,
+                               DMA_ATTR_NO_WARN);
+				iod->sgt.nents = nr_mapped;
+#else
                                iod->sg,
                                iod->nents,
                                dma_dir,
                                DMA_ATTR_NO_WARN);
+#endif
 
                if (unlikely((nr_mapped == NVFS_IO_ERR))) {
+#ifdef HAVE_BIO_SPLIT_TO_LIMITS
+                       mempool_free(iod->sgt.sgl, dev->iod_mempool);
+                       nvfs_put_ops();
+                       pr_err("%s: failed to dma map sglist=:%d\n", __func__, iod->sgt.nents);
+#else
                        mempool_free(iod->sg, dev->iod_mempool);
                        nvfs_put_ops();
                        pr_err("%s: failed to dma map sglist=:%d\n", __func__, iod->nents);
+#endif
                        return BLK_STS_IOERR;
                }
 
                if (unlikely(nr_mapped == NVFS_CPU_REQ)) {
+#ifdef HAVE_BIO_SPLIT_TO_LIMITS
+                       mempool_free(iod->sgt.sgl, dev->iod_mempool);
+#else
                        mempool_free(iod->sg, dev->iod_mempool);
+#endif
                        nvfs_put_ops();
                        BUG();
                }
 
                iod->use_sgl = nvme_pci_use_sgls(dev, req);
                if (iod->use_sgl) { // TBD: not tested on SGL mode supporting drive
+#ifdef HAVE_BIO_SPLIT_TO_LIMITS
+                       ret = nvme_pci_setup_sgls(dev, req, &cmnd->rw);
+#else
                        ret = nvme_pci_setup_sgls(dev, req, &cmnd->rw, nr_mapped);
+#endif
                } else {
                        // push dma address to hw registers
                        ret = nvme_pci_setup_prps(dev, req, &cmnd->rw);
@@ -129,8 +162,12 @@ static blk_status_t nvme_nvfs_map_data(struct nvme_dev *dev, struct request *req
 
                if (ret != BLK_STS_OK) {
                        nvme_nvfs_unmap_data(dev, req);
+#ifdef HAVE_BIO_SPLIT_TO_LIMITS
+		       mempool_free(iod->sgt.sgl, dev->iod_mempool);
+#else
+		       mempool_free(iod->sg, dev->iod_mempool);
+#endif
                }
-
                return ret;
        }
        return ret;

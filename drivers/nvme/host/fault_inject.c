@@ -56,7 +56,11 @@ void nvme_fault_inject_fini(struct nvme_fault_inject *fault_inject)
 
 void nvme_should_fail(struct request *req)
 {
+#ifdef HAVE_REQ_RQ_DISK
 	struct gendisk *disk = req->rq_disk;
+#else
+	struct gendisk *disk = req->q->disk;
+#endif
 	struct nvme_fault_inject *fault_inject = NULL;
 	u16 status;
 

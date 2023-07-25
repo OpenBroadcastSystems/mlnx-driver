@@ -1,14 +1,14 @@
-From: Israel Rukshin <israelr@mellanox.com>
+From: Valentine Fatiev <valentinef@nvidia.com>
 Subject: [PATCH] BACKPORT: drivers/nvme/target/configfs.c
 
-Change-Id: Ib7c7bac2116adfe203db3161049cb996d2f5e752
+Change-Id: I29301dc54b2dae1eb408390ee655686625fdcabd
 ---
- drivers/nvme/target/configfs.c | 91 +++++++++++++++++++++++++++++++++---------
- 1 file changed, 72 insertions(+), 19 deletions(-)
+ drivers/nvme/target/configfs.c | 95 +++++++++++++++++++++++++++-------
+ 1 file changed, 75 insertions(+), 20 deletions(-)
 
 --- a/drivers/nvme/target/configfs.c
 +++ b/drivers/nvme/target/configfs.c
-@@ -18,8 +18,17 @@
+@@ -18,8 +18,13 @@
  
  #include "nvmet.h"
  
@@ -17,18 +17,14 @@ Change-Id: Ib7c7bac2116adfe203db3161049cb996d2f5e752
 +#ifdef MLX_CONFIG_ITEM_TYPE_CONST
 +#undef MLX_CONFIG_ITEM_TYPE_CONST
 +#endif
-+#ifdef CONFIG_GROUP_INIT_TYPE_NAME_PARAM_3_IS_CONST
-+#define MLX_CONFIG_ITEM_TYPE_CONST const
-+#else
 +#define MLX_CONFIG_ITEM_TYPE_CONST
-+#endif
 +
 +static MLX_CONFIG_ITEM_TYPE_CONST struct config_item_type nvmet_host_type;
 +static MLX_CONFIG_ITEM_TYPE_CONST struct config_item_type nvmet_subsys_type;
  
  static LIST_HEAD(nvmet_ports_list);
  struct list_head *nvmet_ports = &nvmet_ports_list;
-@@ -253,6 +262,7 @@ static ssize_t nvmet_param_inline_data_s
+@@ -253,6 +258,7 @@ static ssize_t nvmet_param_inline_data_s
  CONFIGFS_ATTR(nvmet_, param_inline_data_size);
  
  #ifdef CONFIG_BLK_DEV_INTEGRITY
@@ -36,7 +32,7 @@ Change-Id: Ib7c7bac2116adfe203db3161049cb996d2f5e752
  static ssize_t nvmet_param_pi_enable_show(struct config_item *item,
  		char *page)
  {
-@@ -281,6 +291,7 @@ static ssize_t nvmet_param_pi_enable_sto
+@@ -279,6 +285,7 @@ static ssize_t nvmet_param_pi_enable_sto
  
  CONFIGFS_ATTR(nvmet_, param_pi_enable);
  #endif
@@ -44,7 +40,7 @@ Change-Id: Ib7c7bac2116adfe203db3161049cb996d2f5e752
  
  static ssize_t nvmet_addr_trtype_show(struct config_item *item,
  		char *page)
-@@ -468,7 +479,12 @@ static ssize_t nvmet_ns_device_path_stor
+@@ -495,7 +502,12 @@ static ssize_t nvmet_ns_device_path_stor
  
  	kfree(ns->device_path);
  	ret = -ENOMEM;
@@ -57,7 +53,7 @@ Change-Id: Ib7c7bac2116adfe203db3161049cb996d2f5e752
  	if (!ns->device_path)
  		goto out_unlock;
  
-@@ -878,7 +894,7 @@ static struct configfs_item_operations n
+@@ -905,12 +917,13 @@ static struct configfs_item_operations n
  	.release		= nvmet_ns_release,
  };
  
@@ -66,7 +62,44 @@ Change-Id: Ib7c7bac2116adfe203db3161049cb996d2f5e752
  	.ct_item_ops		= &nvmet_ns_item_ops,
  	.ct_attrs		= nvmet_ns_attrs,
  	.ct_owner		= THIS_MODULE,
-@@ -919,7 +935,7 @@ static struct configfs_group_operations
+ };
+ 
++#ifdef HAVE_CONFIGFS_REGISTER_GROUP
+ static ssize_t nvmet_offload_ctx_traddr_show(struct config_item *item, char *page)
+ {
+ 	struct nvmet_offload_ctx *ctx = to_nvmet_offload_ctx(item);
+@@ -968,14 +981,15 @@ static struct configfs_attribute *nvmet_
+ 	NULL,
+ };
+ 
+-static const struct config_item_type nvmet_offload_ctx_type = {
++static MLX_CONFIG_ITEM_TYPE_CONST struct config_item_type nvmet_offload_ctx_type = {
+ 	.ct_attrs		= nvmet_offload_ctx_attrs,
+ 	.ct_owner		= THIS_MODULE,
+ };
+ 
+-static const struct config_item_type nvmet_offload_ctxs_type = {
++static MLX_CONFIG_ITEM_TYPE_CONST struct config_item_type nvmet_offload_ctxs_type = {
+ 	.ct_owner		= THIS_MODULE,
+ };
++#endif
+ 
+ static struct config_group *nvmet_ns_make(struct config_group *group,
+ 		const char *name)
+@@ -1001,10 +1015,12 @@ static struct config_group *nvmet_ns_mak
+ 		goto out;
+ 	config_group_init_type_name(&ns->group, name, &nvmet_ns_type);
+ 
++#ifdef HAVE_CONFIGFS_REGISTER_GROUP
+ 	config_group_init_type_name(&ns->offload_ctxs_group,
+ 			"offload_ctxs", &nvmet_offload_ctxs_type);
+ 	configfs_add_default_group(&ns->offload_ctxs_group,
+ 			&ns->group);
++#endif
+ 
+ 	pr_info("adding nsid %d to subsystem %s\n", nsid, subsys->subsysnqn);
+ 
+@@ -1017,7 +1033,7 @@ static struct configfs_group_operations
  	.make_group		= nvmet_ns_make,
  };
  
@@ -75,7 +108,7 @@ Change-Id: Ib7c7bac2116adfe203db3161049cb996d2f5e752
  	.ct_group_ops		= &nvmet_namespaces_group_ops,
  	.ct_owner		= THIS_MODULE,
  };
-@@ -1000,7 +1016,7 @@ static struct configfs_attribute *nvmet_
+@@ -1158,7 +1174,7 @@ static struct configfs_attribute *nvmet_
  	NULL,
  };
  
@@ -84,11 +117,11 @@ Change-Id: Ib7c7bac2116adfe203db3161049cb996d2f5e752
  	.ct_attrs		= nvmet_passthru_attrs,
  	.ct_owner		= THIS_MODULE,
  };
-@@ -1080,8 +1096,13 @@ out_free_link:
+@@ -1238,8 +1254,13 @@ out_free_link:
  	return ret;
  }
  
-+#ifndef CONFIGFS_DROP_LINK_RETURNS_INT
++#ifndef HAVE_CONFIGFS_DROP_LINK_RETURNS_INT
  static void nvmet_port_subsys_drop_link(struct config_item *parent,
  		struct config_item *target)
 +#else
@@ -98,11 +131,11 @@ Change-Id: Ib7c7bac2116adfe203db3161049cb996d2f5e752
  {
  	struct nvmet_port *port = to_nvmet_port(parent->ci_parent);
  	struct nvmet_subsys *subsys = to_subsys(target);
-@@ -1093,7 +1114,11 @@ static void nvmet_port_subsys_drop_link(
+@@ -1251,7 +1272,11 @@ static void nvmet_port_subsys_drop_link(
  			goto found;
  	}
  	up_write(&nvmet_config_sem);
-+#ifndef CONFIGFS_DROP_LINK_RETURNS_INT
++#ifndef HAVE_CONFIGFS_DROP_LINK_RETURNS_INT
  	return;
 +#else
 +	return -EINVAL;
@@ -110,17 +143,17 @@ Change-Id: Ib7c7bac2116adfe203db3161049cb996d2f5e752
  
  found:
  	list_del(&p->entry);
-@@ -1108,6 +1133,9 @@ found:
+@@ -1266,6 +1291,9 @@ found:
  		nvmet_uninit_offload_subsystem_port_attrs(subsys);
  	up_write(&nvmet_config_sem);
  	kfree(p);
-+#ifdef CONFIGFS_DROP_LINK_RETURNS_INT
++#ifdef HAVE_CONFIGFS_DROP_LINK_RETURNS_INT
 +	return 0;
 +#endif
  }
  
  static struct configfs_item_operations nvmet_port_subsys_item_ops = {
-@@ -1115,7 +1143,7 @@ static struct configfs_item_operations n
+@@ -1273,7 +1301,7 @@ static struct configfs_item_operations n
  	.drop_link		= nvmet_port_subsys_drop_link,
  };
  
@@ -129,11 +162,11 @@ Change-Id: Ib7c7bac2116adfe203db3161049cb996d2f5e752
  	.ct_item_ops		= &nvmet_port_subsys_item_ops,
  	.ct_owner		= THIS_MODULE,
  };
-@@ -1162,8 +1190,14 @@ out_free_link:
+@@ -1320,8 +1348,14 @@ out_free_link:
  	return ret;
  }
  
-+#ifndef CONFIGFS_DROP_LINK_RETURNS_INT
++#ifndef HAVE_CONFIGFS_DROP_LINK_RETURNS_INT
  static void nvmet_allowed_hosts_drop_link(struct config_item *parent,
  		struct config_item *target)
 +#else
@@ -144,11 +177,11 @@ Change-Id: Ib7c7bac2116adfe203db3161049cb996d2f5e752
  {
  	struct nvmet_subsys *subsys = to_subsys(parent->ci_parent);
  	struct nvmet_host *host = to_host(target);
-@@ -1175,7 +1209,11 @@ static void nvmet_allowed_hosts_drop_lin
+@@ -1333,7 +1367,11 @@ static void nvmet_allowed_hosts_drop_lin
  			goto found;
  	}
  	up_write(&nvmet_config_sem);
-+#ifndef CONFIGFS_DROP_LINK_RETURNS_INT
++#ifndef HAVE_CONFIGFS_DROP_LINK_RETURNS_INT
  	return;
 +#else
 +	return -EINVAL;
@@ -156,17 +189,17 @@ Change-Id: Ib7c7bac2116adfe203db3161049cb996d2f5e752
  
  found:
  	list_del(&p->entry);
-@@ -1183,6 +1221,9 @@ found:
+@@ -1341,6 +1379,9 @@ found:
  
  	up_write(&nvmet_config_sem);
  	kfree(p);
-+#ifdef CONFIGFS_DROP_LINK_RETURNS_INT
++#ifdef HAVE_CONFIGFS_DROP_LINK_RETURNS_INT
 +	return 0;
 +#endif
  }
  
  static struct configfs_item_operations nvmet_allowed_hosts_item_ops = {
-@@ -1190,7 +1231,7 @@ static struct configfs_item_operations n
+@@ -1348,7 +1389,7 @@ static struct configfs_item_operations n
  	.drop_link		= nvmet_allowed_hosts_drop_link,
  };
  
@@ -175,30 +208,19 @@ Change-Id: Ib7c7bac2116adfe203db3161049cb996d2f5e752
  	.ct_item_ops		= &nvmet_allowed_hosts_item_ops,
  	.ct_owner		= THIS_MODULE,
  };
-@@ -1395,7 +1436,11 @@ static ssize_t nvmet_subsys_attr_model_s
+@@ -1609,7 +1650,11 @@ static ssize_t nvmet_subsys_attr_model_s
  			return -EINVAL;
  	}
  
 +#ifdef HAVE_KMEMDUP_NUL
- 	new_model_number = kmemdup_nul(page, len, GFP_KERNEL);
+ 	subsys->model_number = kmemdup_nul(page, len, GFP_KERNEL);
 +#else
-+	new_model_number = kstrndup(page, len, GFP_KERNEL);
++	subsys->model_number = kstrndup(page, len, GFP_KERNEL);
 +#endif
- 	if (!new_model_number)
+ 	if (!subsys->model_number)
  		return -ENOMEM;
- 
-@@ -1413,7 +1458,9 @@ static ssize_t nvmet_subsys_attr_model_s
- 	mutex_unlock(&subsys->lock);
- 	up_write(&nvmet_config_sem);
- 
--	kfree_rcu(new_model, rcuhead);
-+	// Old kfree_rcu() doesn't check for NULL pointers
-+	if (new_model)
-+		kfree_rcu(new_model, rcuhead);
- 	kfree(new_model_number);
- 
  	return count;
-@@ -1421,6 +1468,7 @@ static ssize_t nvmet_subsys_attr_model_s
+@@ -1632,6 +1677,7 @@ static ssize_t nvmet_subsys_attr_model_s
  CONFIGFS_ATTR(nvmet_subsys_, attr_model);
  
  #ifdef CONFIG_BLK_DEV_INTEGRITY
@@ -206,7 +228,7 @@ Change-Id: Ib7c7bac2116adfe203db3161049cb996d2f5e752
  static ssize_t nvmet_subsys_attr_pi_enable_show(struct config_item *item,
  						char *page)
  {
-@@ -1441,6 +1489,7 @@ static ssize_t nvmet_subsys_attr_pi_enab
+@@ -1652,6 +1698,7 @@ static ssize_t nvmet_subsys_attr_pi_enab
  }
  CONFIGFS_ATTR(nvmet_subsys_, attr_pi_enable);
  #endif
@@ -214,7 +236,7 @@ Change-Id: Ib7c7bac2116adfe203db3161049cb996d2f5e752
   
  static ssize_t
  nvmet_subsys_attr_offload_subsys_unknown_ns_cmds_show(struct config_item *item,
-@@ -1539,9 +1588,11 @@ static struct configfs_attribute *nvmet_
+@@ -1750,9 +1797,11 @@ static struct configfs_attribute *nvmet_
  	&nvmet_subsys_attr_attr_cntlid_min,
  	&nvmet_subsys_attr_attr_cntlid_max,
  	&nvmet_subsys_attr_attr_model,
@@ -226,7 +248,7 @@ Change-Id: Ib7c7bac2116adfe203db3161049cb996d2f5e752
  	&nvmet_subsys_attr_attr_offload,
  	&nvmet_subsys_attr_attr_offload_subsys_unknown_ns_cmds,
  	NULL,
-@@ -1562,7 +1613,7 @@ static struct configfs_item_operations n
+@@ -1773,7 +1822,7 @@ static struct configfs_item_operations n
  	.release		= nvmet_subsys_release,
  };
  
@@ -235,7 +257,7 @@ Change-Id: Ib7c7bac2116adfe203db3161049cb996d2f5e752
  	.ct_item_ops		= &nvmet_subsys_item_ops,
  	.ct_attrs		= nvmet_subsys_attrs,
  	.ct_owner		= THIS_MODULE,
-@@ -1602,7 +1653,7 @@ static struct configfs_group_operations
+@@ -1813,7 +1862,7 @@ static struct configfs_group_operations
  	.make_group		= nvmet_subsys_make,
  };
  
@@ -244,7 +266,7 @@ Change-Id: Ib7c7bac2116adfe203db3161049cb996d2f5e752
  	.ct_group_ops		= &nvmet_subsystems_group_ops,
  	.ct_owner		= THIS_MODULE,
  };
-@@ -1670,7 +1721,7 @@ static struct configfs_item_operations n
+@@ -1881,7 +1930,7 @@ static struct configfs_item_operations n
  	.release	= nvmet_referral_release,
  };
  
@@ -253,7 +275,7 @@ Change-Id: Ib7c7bac2116adfe203db3161049cb996d2f5e752
  	.ct_owner	= THIS_MODULE,
  	.ct_attrs	= nvmet_referral_attrs,
  	.ct_item_ops	= &nvmet_referral_item_ops,
-@@ -1696,7 +1747,7 @@ static struct configfs_group_operations
+@@ -1907,7 +1956,7 @@ static struct configfs_group_operations
  	.disconnect_notify	= nvmet_referral_notify,
  };
  
@@ -262,7 +284,7 @@ Change-Id: Ib7c7bac2116adfe203db3161049cb996d2f5e752
  	.ct_owner	= THIS_MODULE,
  	.ct_group_ops	= &nvmet_referral_group_ops,
  };
-@@ -1775,7 +1826,7 @@ static struct configfs_item_operations n
+@@ -1986,7 +2035,7 @@ static struct configfs_item_operations n
  	.release		= nvmet_ana_group_release,
  };
  
@@ -271,7 +293,7 @@ Change-Id: Ib7c7bac2116adfe203db3161049cb996d2f5e752
  	.ct_item_ops		= &nvmet_ana_group_item_ops,
  	.ct_attrs		= nvmet_ana_group_attrs,
  	.ct_owner		= THIS_MODULE,
-@@ -1820,7 +1871,7 @@ static struct configfs_group_operations
+@@ -2031,7 +2080,7 @@ static struct configfs_group_operations
  	.make_group		= nvmet_ana_groups_make_group,
  };
  
@@ -280,9 +302,9 @@ Change-Id: Ib7c7bac2116adfe203db3161049cb996d2f5e752
  	.ct_group_ops		= &nvmet_ana_groups_group_ops,
  	.ct_owner		= THIS_MODULE,
  };
-@@ -1850,8 +1901,10 @@ static struct configfs_attribute *nvmet_
- 	&nvmet_attr_param_offload_srq_size,
+@@ -2064,8 +2113,10 @@ static struct configfs_attribute *nvmet_
  	&nvmet_attr_param_offload_queue_size,
+ 	&nvmet_attr_param_offload_passthrough_sqe_rw,
  #ifdef CONFIG_BLK_DEV_INTEGRITY
 +#ifdef HAVE_BLKDEV_BIO_INTEGRITY_BYTES
  	&nvmet_attr_param_pi_enable,
@@ -291,7 +313,7 @@ Change-Id: Ib7c7bac2116adfe203db3161049cb996d2f5e752
  	NULL,
  };
  
-@@ -1859,7 +1912,7 @@ static struct configfs_item_operations n
+@@ -2073,7 +2124,7 @@ static struct configfs_item_operations n
  	.release		= nvmet_port_release,
  };
  
@@ -300,7 +322,7 @@ Change-Id: Ib7c7bac2116adfe203db3161049cb996d2f5e752
  	.ct_attrs		= nvmet_port_attrs,
  	.ct_item_ops		= &nvmet_port_item_ops,
  	.ct_owner		= THIS_MODULE,
-@@ -1935,7 +1988,7 @@ static struct configfs_group_operations
+@@ -2149,7 +2200,7 @@ static struct configfs_group_operations
  	.make_group		= nvmet_ports_make,
  };
  
@@ -309,7 +331,7 @@ Change-Id: Ib7c7bac2116adfe203db3161049cb996d2f5e752
  	.ct_group_ops		= &nvmet_ports_group_ops,
  	.ct_owner		= THIS_MODULE,
  };
-@@ -1954,7 +2007,7 @@ static struct configfs_item_operations n
+@@ -2168,7 +2219,7 @@ static struct configfs_item_operations n
  	.release		= nvmet_host_release,
  };
  
@@ -318,7 +340,7 @@ Change-Id: Ib7c7bac2116adfe203db3161049cb996d2f5e752
  	.ct_item_ops		= &nvmet_host_item_ops,
  	.ct_owner		= THIS_MODULE,
  };
-@@ -1977,14 +2030,14 @@ static struct configfs_group_operations
+@@ -2191,14 +2242,14 @@ static struct configfs_group_operations
  	.make_group		= nvmet_hosts_make_group,
  };
  
@@ -335,3 +357,31 @@ Change-Id: Ib7c7bac2116adfe203db3161049cb996d2f5e752
  	.ct_owner		= THIS_MODULE,
  };
  
+@@ -2213,16 +2264,19 @@ static struct configfs_subsystem nvmet_c
+ 
+ void nvmet_offload_ctx_configfs_del(struct nvmet_offload_ctx *ctx)
+ {
++#ifdef HAVE_CONFIGFS_REGISTER_GROUP
+ 	if (d_inode(ctx->group.cg_item.ci_dentry)) {
+ 		pr_info("Removing offload ctx %d from configfs\n", ctx->id);
+ 		configfs_unregister_group(&ctx->group);
+ 	}
++#endif
+ }
+ EXPORT_SYMBOL_GPL(nvmet_offload_ctx_configfs_del);
+ 
+ int nvmet_offload_ctx_configfs_create(struct nvmet_offload_ctx *ctx)
+ {
+ 	int res = 0;
++#ifdef HAVE_CONFIGFS_REGISTER_GROUP
+ 	char name[CONFIGFS_ITEM_NAME_LEN];
+ 
+ 	sprintf(name, "%d", ctx->id);
+@@ -2235,6 +2289,7 @@ int nvmet_offload_ctx_configfs_create(st
+ 	if (res)
+ 		pr_err("failed to register configfs group for offload ctx %s\n",
+ 		       name);
++#endif
+ 
+ 	return res;
+ }

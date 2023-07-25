@@ -32,14 +32,16 @@
 
 #include <linux/tcp.h>
 #include <linux/if_vlan.h>
-#include <linux/ptp_classify.h>
 #include <net/geneve.h>
 #include <net/dsfield.h>
 #include "en.h"
 #include "en/txrx.h"
-#include "en/ptp.h"
 #include "ipoib/ipoib.h"
 #include "en_accel/en_accel.h"
+#include "en_accel/ipsec_rxtx.h"
+#include "en_accel/macsec.h"
+#include "en/ptp.h"
+#include <uapi/linux/pkt_sched.h>
 
 static inline void mlx5e_read_cqe_slot(struct mlx5_cqwq *wq,
 				       u32 cqcc, void *data)
@@ -127,53 +129,6 @@ static inline int mlx5e_get_dscp_up(struct mlx5e_priv *priv, struct sk_buff *skb
 }
 #endif
 
-#if defined(CONFIG_MLX5_EN_SPECIAL_SQ) && (defined(HAVE_NDO_SET_TX_MAXRATE) || defined(HAVE_NDO_SET_TX_MAXRATE_EXTENDED))
-static u16 mlx5e_select_queue_assigned(struct mlx5e_priv *priv,
-				       struct sk_buff *skb)
-{
-	struct mlx5e_sq_flow_map *flow_map;
-	int sk_ix = sk_tx_queue_get(skb->sk);
-	u32 key_all, key_dip, key_dport;
-	u16 dport;
-	u32 dip;
-
-	if (sk_ix >= priv->channels.params.num_channels)
-		return sk_ix;
-
-	if (vlan_get_protocol(skb) == htons(ETH_P_IP)) {
-		dip = ip_hdr(skb)->daddr;
-		if (ip_hdr(skb)->protocol == IPPROTO_UDP ||
-		    ip_hdr(skb)->protocol == IPPROTO_TCP)
-			dport = udp_hdr(skb)->dest;
-		else
-			goto fallback;
-	} else {
-		goto fallback;
-	}
-
-	key_all = dip ^ dport;
-	hash_for_each_possible_rcu(priv->flow_map_hash, flow_map,
-				   hlist, key_all)
-		if (flow_map->dst_ip == dip && flow_map->dst_port == dport)
-			return flow_map->queue_index;
-
-	key_dip = dip;
-	hash_for_each_possible_rcu(priv->flow_map_hash, flow_map,
-				   hlist, key_dip)
-		if (flow_map->dst_ip == dip)
-			return flow_map->queue_index;
-
-	key_dport = dport;
-	hash_for_each_possible_rcu(priv->flow_map_hash, flow_map,
-				   hlist, key_dport)
-		if (flow_map->dst_port == dport)
-			return flow_map->queue_index;
-
-fallback:
-	return 0;
-}
-#endif
-
 static int mlx5e_get_up(struct mlx5e_priv *priv, struct sk_buff *skb)
 {
 #ifdef CONFIG_MLX5_CORE_EN_DCB
@@ -183,37 +138,6 @@ static int mlx5e_get_up(struct mlx5e_priv *priv, struct sk_buff *skb)
 	if (skb_vlan_tag_present(skb))
 		return skb_vlan_tag_get_prio(skb);
 	return 0;
-}
-
-static bool mlx5e_use_ptpsq(struct sk_buff *skb)
-{
-#if defined(HAVE_SKB_FLOW_DISSECT_FLOW_KEYS_HAS_3_PARAMS) || defined(HAVE_SKB_FLOW_DISSECT_FLOW_KEYS_HAS_2_PARAMS)
-	struct flow_keys fk;
-#endif
-
-#ifdef HAVE_SKB_FLOW_DISSECT_FLOW_KEYS_HAS_3_PARAMS
-	if (!skb_flow_dissect_flow_keys(skb, &fk, 0))
-#elif defined(HAVE_SKB_FLOW_DISSECT_FLOW_KEYS_HAS_2_PARAMS)
-	if (!skb_flow_dissect_flow_keys(skb, &fk))
-#endif
-#ifdef HAVE_PTP_CLASSIFY_RAW
-		return unlikely(vlan_get_protocol(skb) == htons(ETH_P_1588) ||
-				ptp_classify_raw(skb) != PTP_CLASS_NONE);
-#else
-		return unlikely(vlan_get_protocol(skb) == htons(ETH_P_1588));
-#endif
-
-#if defined(HAVE_SKB_FLOW_DISSECT_FLOW_KEYS_HAS_3_PARAMS) || defined(HAVE_SKB_FLOW_DISSECT_FLOW_KEYS_HAS_2_PARAMS)
-	if (fk.basic.n_proto == htons(ETH_P_1588))
-		return true;
-
-	if (fk.basic.n_proto != htons(ETH_P_IP) &&
-	    fk.basic.n_proto != htons(ETH_P_IPV6))
-		return false;
-
-	return (fk.basic.ip_proto == IPPROTO_UDP &&
-		fk.ports.dst == htons(PTP_EV_PORT));
-#endif
 }
 
 static u16 mlx5e_select_ptpsq(struct net_device *dev, struct sk_buff *skb,
@@ -227,10 +151,26 @@ static u16 mlx5e_select_ptpsq(struct net_device *dev, struct sk_buff *skb,
 	return selq->num_regular_queues + up;
 }
 
-#ifdef NDO_SELECT_QUEUE_HAS_3_PARMS_NO_FALLBACK
+static int mlx5e_select_htb_queue(struct mlx5e_priv *priv, struct sk_buff *skb)
+{
+	u16 classid;
+
+	/* Order maj_id before defcls - pairs with mlx5e_htb_root_add. */
+	if ((TC_H_MAJ(skb->priority) >> 16) == smp_load_acquire(&priv->htb.maj_id))
+		classid = TC_H_MIN(skb->priority);
+	else
+		classid = READ_ONCE(priv->htb.defcls);
+
+	if (!classid)
+		return 0;
+
+	return mlx5e_get_txq_by_classid(priv, classid);
+}
+
+#ifdef HAVE_NDO_SELECT_QUEUE_HAS_3_PARMS_NO_FALLBACK
 u16 mlx5e_select_queue(struct net_device *dev, struct sk_buff *skb,
 		       struct net_device *sb_dev)
-#elif defined(NDO_SELECT_QUEUE_HAS_ACCEL_PRIV) || defined(HAVE_SELECT_QUEUE_FALLBACK_T)
+#elif defined(HAVE_SELECT_QUEUE_FALLBACK_T)
 u16 mlx5e_select_queue(struct net_device *dev, struct sk_buff *skb,
 #ifdef HAVE_SELECT_QUEUE_FALLBACK_T
 #ifdef HAVE_SELECT_QUEUE_NET_DEVICE
@@ -242,7 +182,7 @@ u16 mlx5e_select_queue(struct net_device *dev, struct sk_buff *skb,
 #else
 		       void *accel_priv)
 #endif
-#else /* NDO_SELECT_QUEUE_HAS_ACCEL_PRIV || HAVE_SELECT_QUEUE_FALLBACK_T */
+#else /* HAVE_SELECT_QUEUE_FALLBACK_T */
 u16 mlx5e_select_queue(struct net_device *dev, struct sk_buff *skb)
 #endif
 {
@@ -251,43 +191,39 @@ u16 mlx5e_select_queue(struct net_device *dev, struct sk_buff *skb)
 	int txq_ix, up;
 
 	selq = rcu_dereference_bh(priv->selq);
-
 	/* This is a workaround needed only for the mlx5e_netdev_change_profile
 	 * flow that zeroes out the whole priv without unregistering the netdev
 	 * and without preventing ndo_select_queue from being called.
 	 */
 	if (unlikely(!selq))
 		return 0;
+	if (unlikely(selq->is_ptp || selq->is_htb)) {
+		if (unlikely(selq->is_htb)) {
+			txq_ix = mlx5e_select_htb_queue(priv, skb);
+			if (txq_ix > 0)
+				return txq_ix;
+		}
 
-	if (unlikely(selq->is_ptp)) {
-		if (unlikely(mlx5e_use_ptpsq(skb)))
-			return mlx5e_select_ptpsq(dev, skb, selq);
+		if (unlikely(selq->is_ptp))
+			if (unlikely(mlx5e_use_ptpsq(skb)))
+				return mlx5e_select_ptpsq(dev, skb, selq);
 
-#ifdef NDO_SELECT_QUEUE_HAS_3_PARMS_NO_FALLBACK
+#ifdef HAVE_NDO_SELECT_QUEUE_HAS_3_PARMS_NO_FALLBACK
 		txq_ix = netdev_pick_tx(dev, skb, NULL);
 #elif defined (HAVE_SELECT_QUEUE_FALLBACK_T_3_PARAMS)
 		txq_ix = fallback(dev, skb, NULL);
 #else
 		txq_ix = fallback(dev, skb);
 #endif
-		/* Fix netdev_pick_tx() not to choose ptp_channel txqs.
+		/* Fix netdev_pick_tx() not to choose ptp_channel and HTB txqs.
 		 * If they are selected, switch to regular queues.
-		 * Driver to select these queues only at mlx5e_select_ptpsq().
+		 * Driver to select these queues only at mlx5e_select_ptpsq()
+		 * and mlx5e_select_htb_queue().
 		 */
 		if (unlikely(txq_ix >= selq->num_regular_queues))
 			txq_ix %= selq->num_regular_queues;
 	} else {
-#if defined(CONFIG_MLX5_EN_SPECIAL_SQ) && (defined(HAVE_NDO_SET_TX_MAXRATE) || defined(HAVE_NDO_SET_TX_MAXRATE_EXTENDED))
-		if (priv->channels.params.num_rl_txqs) {
-			u16 ix = mlx5e_select_queue_assigned(priv, skb);
-
-			if (ix) {
-				sk_tx_queue_set(skb->sk, ix);
-				return ix;
-			}
-		}
-#endif
-#ifdef NDO_SELECT_QUEUE_HAS_3_PARMS_NO_FALLBACK
+#ifdef HAVE_NDO_SELECT_QUEUE_HAS_3_PARMS_NO_FALLBACK
 		txq_ix = netdev_pick_tx(dev, skb, NULL);
 #elif defined (HAVE_SELECT_QUEUE_FALLBACK_T_3_PARAMS)
 		txq_ix = fallback(dev, skb, NULL);
@@ -313,12 +249,13 @@ static inline int mlx5e_skb_l2_header_offset(struct sk_buff *skb)
 #define MLX5E_MIN_INLINE (ETH_HLEN + VLAN_HLEN)
 
 	struct ethhdr *eth = (struct ethhdr *)(skb->data);
-	int l2_hlen = 0;
+	int max_hlen, l2_hlen = 0;
 
+	max_hlen = max_t(int, skb_network_offset(skb), MLX5E_MIN_INLINE);
 	if (unlikely(!__vlan_get_protocol(skb, eth->h_proto, &l2_hlen)))
-		return max_t(int, skb_network_offset(skb), MLX5E_MIN_INLINE);
+		return max_hlen;
 
-	return l2_hlen ? : ETH_HLEN;
+	return max_t(int, max_hlen, l2_hlen);
 }
 
 static inline int mlx5e_skb_l3_header_offset(struct sk_buff *skb)
@@ -363,32 +300,34 @@ static inline u16 mlx5e_calc_min_inline(enum mlx5_inline_modes mode,
 	return min_t(u16, hlen, skb_headlen(skb));
 }
 
+#define MLX5_UNSAFE_MEMCPY_DISCLAIMER                           \
+	"This copy has been bounds-checked earlier in "         \
+	"mlx5i_sq_calc_wqe_attr() and intentionally "           \
+	"crosses a flex array boundary. Since it is "           \
+	"performance sensitive, splitting the copy is "         \
+	"undesirable."
 static inline void mlx5e_insert_vlan(void *start, struct sk_buff *skb, u16 ihs)
 {
 	struct vlan_ethhdr *vhdr = (struct vlan_ethhdr *)start;
 	int cpy1_sz = 2 * ETH_ALEN;
 	int cpy2_sz = ihs - cpy1_sz;
 
-	memcpy(vhdr, skb->data, cpy1_sz);
+#ifdef HAVE_VLAN_ETHHDR_HAS_ADDRS
+	memcpy(&vhdr->addrs, skb->data, cpy1_sz);
+#else
+	unsafe_memcpy(vhdr, skb->data, cpy1_sz, MLX5_UNSAFE_MEMCPY_DISCLAIMER);
+#endif
 	vhdr->h_vlan_proto = skb->vlan_proto;
 	vhdr->h_vlan_TCI = cpu_to_be16(skb_vlan_tag_get(skb));
-	memcpy(&vhdr->h_vlan_encapsulated_proto, skb->data + cpy1_sz, cpy2_sz);
-}
+#ifdef HAVE_STRUCT_HOP_JUMBO_HDR
+        unsafe_memcpy(&vhdr->h_vlan_encapsulated_proto,
+                      skb->data + cpy1_sz,
+                      cpy2_sz,
+                      MLX5_UNSAFE_MEMCPY_DISCLAIMER);
+#else
+        memcpy(&vhdr->h_vlan_encapsulated_proto, skb->data + cpy1_sz, cpy2_sz);
+#endif
 
-/* If packet is not IP's CHECKSUM_PARTIAL (e.g. icmd packet),
- * need to set L3 checksum flag for IPsec
- */
-static void
-ipsec_txwqe_build_eseg_csum(struct mlx5e_txqsq *sq, struct sk_buff *skb,
-			    struct mlx5_wqe_eth_seg *eseg)
-{
-	eseg->cs_flags = MLX5_ETH_WQE_L3_CSUM;
-	if (skb->encapsulation) {
-		eseg->cs_flags |= MLX5_ETH_WQE_L3_INNER_CSUM;
-		sq->stats->csum_partial_inner++;
-	} else {
-		sq->stats->csum_partial++;
-	}
 }
 
 static inline void
@@ -396,6 +335,15 @@ mlx5e_txwqe_build_eseg_csum(struct mlx5e_txqsq *sq, struct sk_buff *skb,
 			    struct mlx5e_accel_tx_state *accel,
 			    struct mlx5_wqe_eth_seg *eseg)
 {
+#ifdef CONFIG_MLX5_EN_IPSEC
+#ifdef HAVE_XFRM_OFFLOAD_INNER_IPPROTO
+	if (unlikely(mlx5e_ipsec_txwqe_build_eseg_csum(sq, skb, eseg)))
+#else
+	if (unlikely(mlx5e_ipsec_txwqe_build_eseg_csum(sq, skb, &accel->ipsec ,eseg)))
+#endif
+		return;
+#endif
+
 	if (likely(skb->ip_summed == CHECKSUM_PARTIAL)) {
 		eseg->cs_flags = MLX5_ETH_WQE_L3_CSUM;
 		if (skb->encapsulation) {
@@ -411,9 +359,6 @@ mlx5e_txwqe_build_eseg_csum(struct mlx5e_txqsq *sq, struct sk_buff *skb,
 		eseg->cs_flags = MLX5_ETH_WQE_L3_CSUM | MLX5_ETH_WQE_L4_CSUM;
 		sq->stats->csum_partial++;
 #endif
-	} else if (unlikely(eseg->flow_table_metadata & cpu_to_be32(MLX5_ETH_WQE_FT_META_IPSEC))) {
-		ipsec_txwqe_build_eseg_csum(sq, skb, eseg);
-
 	} else
 		sq->stats->csum_none++;
 }
@@ -613,7 +558,7 @@ static void mlx5e_tx_check_stop(struct mlx5e_txqsq *sq)
 }
 
 static inline bool mlx5e_is_skb_driver_xmit_more(struct sk_buff *skb,
-						 struct mlx5e_txqsq *sq)
+		struct mlx5e_txqsq *sq)
 {
 	if (test_bit(MLX5E_SQ_STATE_SKB_XMIT_MORE, &sq->state))
 		return skb->cb[47] & MLX5_XMIT_MORE_SKB_CB;
@@ -652,6 +597,11 @@ mlx5e_txwqe_complete(struct mlx5e_txqsq *sq, struct sk_buff *skb,
 	if (unlikely(sq->ptpsq)) {
 		mlx5e_skb_cb_hwtstamp_init(skb);
 		mlx5e_skb_fifo_push(&sq->ptpsq->skb_fifo, skb);
+		if (!netif_tx_queue_stopped(sq->txq) &&
+		    !mlx5e_skb_fifo_has_room(&sq->ptpsq->skb_fifo)) {
+			netif_tx_stop_queue(sq->txq);
+			sq->stats->stopped++;
+		}
 		skb_get(skb);
 	}
 
@@ -671,7 +621,6 @@ mlx5e_sq_xmit_wqe(struct mlx5e_txqsq *sq, struct sk_buff *skb,
 	struct mlx5_wqe_data_seg *dseg;
 	struct mlx5e_tx_wqe_info *wi;
 
-	bool vlan_present = skb_vlan_tag_present(skb);
 	struct mlx5e_sq_stats *stats = sq->stats;
 	int num_dma;
 
@@ -688,16 +637,22 @@ mlx5e_sq_xmit_wqe(struct mlx5e_txqsq *sq, struct sk_buff *skb,
 	eseg->mss = attr->mss;
 
 	if (attr->ihs) {
-		if (vlan_present) {
+		if (skb_vlan_tag_present(skb)) {
 			eseg->inline_hdr.sz |= cpu_to_be16(attr->ihs + VLAN_HLEN);
 			mlx5e_insert_vlan(eseg->inline_hdr.start, skb, attr->ihs);
 			stats->added_vlan_packets++;
 		} else {
 			eseg->inline_hdr.sz |= cpu_to_be16(attr->ihs);
+#ifdef HAVE_STRUCT_HOP_JUMBO_HDR
+			unsafe_memcpy(eseg->inline_hdr.start, skb->data, attr->ihs, MLX5_UNSAFE_MEMCPY_DISCLAIMER);
+#else
 			memcpy(eseg->inline_hdr.start, skb->data, attr->ihs);
+#endif
+
+
 		}
 		dseg += wqe_attr->ds_cnt_inl;
-	} else if (vlan_present) {
+	} else if (skb_vlan_tag_present(skb)) {
 		eseg->insert.type = cpu_to_be16(MLX5_ETH_WQE_INSERT_VLAN);
 		if (skb->vlan_proto == cpu_to_be16(ETH_P_8021AD))
 			eseg->insert.type |= cpu_to_be16(MLX5_ETH_WQE_SVLAN);
@@ -726,7 +681,7 @@ err_drop:
 static bool mlx5e_tx_skb_supports_mpwqe(struct sk_buff *skb, struct mlx5e_tx_attr *attr)
 {
 	return !skb_is_nonlinear(skb) && !skb_vlan_tag_present(skb) && !attr->ihs &&
-	       !attr->insz;
+	       !attr->insz && !mlx5e_macsec_skb_is_offload(skb);
 }
 
 static bool mlx5e_tx_mpwqe_same_eseg(struct mlx5e_txqsq *sq, struct mlx5_wqe_eth_seg *eseg)
@@ -744,7 +699,7 @@ static void mlx5e_tx_mpwqe_session_start(struct mlx5e_txqsq *sq,
 	struct mlx5e_tx_wqe *wqe;
 	u16 pi;
 
-	pi = mlx5e_txqsq_get_next_pi(sq, MLX5E_TX_MPW_MAX_WQEBBS);
+	pi = mlx5e_txqsq_get_next_pi(sq, sq->max_sq_mpw_wqebbs);
 	wqe = MLX5E_TX_FETCH_WQE(sq, pi);
 	net_prefetchw(wqe->data);
 
@@ -849,7 +804,7 @@ mlx5e_sq_xmit_mpwqe(struct mlx5e_txqsq *sq, struct sk_buff *skb,
 
 	xmit_more = xmit_more || mlx5e_is_skb_driver_xmit_more(skb, sq);
 
-	if (unlikely(mlx5e_tx_mpwqe_is_full(&sq->mpwqe))) {
+	if (unlikely(mlx5e_tx_mpwqe_is_full(&sq->mpwqe, sq->max_sq_mpw_wqebbs))) {
 		/* Might stop the queue and affect the retval of __netdev_tx_sent_queue. */
 		cseg = mlx5e_tx_mpwqe_session_complete(sq);
 
@@ -877,16 +832,28 @@ void mlx5e_tx_mpwqe_ensure_complete(struct mlx5e_txqsq *sq)
 		mlx5e_tx_mpwqe_session_complete(sq);
 }
 
-static bool mlx5e_txwqe_build_eseg(struct mlx5e_priv *priv, struct mlx5e_txqsq *sq,
+static void mlx5e_cqe_ts_id_eseg(struct mlx5e_txqsq *sq, struct sk_buff *skb,
+				 struct mlx5_wqe_eth_seg *eseg)
+{
+	if (MLX5_CAP_GEN_2(sq->mdev, ts_cqe_metadata_size2wqe_counter) &&
+	    unlikely(skb_shinfo(skb)->tx_flags & SKBTX_HW_TSTAMP))
+		eseg->flow_table_metadata = cpu_to_be32(sq->ptpsq->skb_fifo_pc &
+							sq->ptpsq->ts_cqe_ctr_mask);
+}
+
+static void mlx5e_txwqe_build_eseg(struct mlx5e_priv *priv, struct mlx5e_txqsq *sq,
 				   struct sk_buff *skb, struct mlx5e_accel_tx_state *accel,
 				   struct mlx5_wqe_eth_seg *eseg, u16 ihs)
 {
-	if (unlikely(!mlx5e_accel_tx_eseg(priv, skb, eseg, ihs)))
-		return false;
+#if !defined(HAVE_XFRM_OFFLOAD_INNER_IPPROTO) && defined(CONFIG_MLX5_EN_IPSEC)
+	mlx5e_accel_tx_eseg(priv, skb, eseg, &accel->ipsec, ihs);
+#else
+ 	mlx5e_accel_tx_eseg(priv, skb, eseg, ihs);
+#endif
 
 	mlx5e_txwqe_build_eseg_csum(sq, skb, accel, eseg);
-
-	return true;
+	if (unlikely(sq->ptpsq))
+		mlx5e_cqe_ts_id_eseg(sq, skb, eseg);
 }
 
 netdev_tx_t mlx5e_xmit(struct sk_buff *skb, struct net_device *dev)
@@ -900,6 +867,17 @@ netdev_tx_t mlx5e_xmit(struct sk_buff *skb, struct net_device *dev)
 	u16 pi;
 
 	sq = priv->txq2sq[skb_get_queue_mapping(skb)];
+	if (unlikely(!sq)) {
+		/* HTB queues are not guaranteed to be present in txq2sq. First,
+		 * the HTB node is registered, which allows mlx5e_select_queue
+		 * to select the corresponding queue ID. The SQ is created a bit
+		 * later, which leaves a time frame where txq2sq is still NULL.
+		 * Also, the SQ might fail to be created, which leaves txq2sq as
+		 * NULL for indefinite time.
+		 */
+		dev_kfree_skb_any(skb);
+		return NETDEV_TX_OK;
+	}
 
 	/* May send SKBs and WQEs. */
 	if (unlikely(!mlx5e_accel_tx_begin(dev, sq, skb, &accel)))
@@ -911,10 +889,7 @@ netdev_tx_t mlx5e_xmit(struct sk_buff *skb, struct net_device *dev)
 		if (mlx5e_tx_skb_supports_mpwqe(skb, &attr)) {
 			struct mlx5_wqe_eth_seg eseg = {};
 
-			if (unlikely(!mlx5e_txwqe_build_eseg(priv, sq, skb, &accel, &eseg,
-							     attr.ihs)))
-				return NETDEV_TX_OK;
-
+			mlx5e_txwqe_build_eseg(priv, sq, skb, &accel, &eseg, attr.ihs);
 #ifdef HAVE_NETDEV_XMIT_MORE
 			mlx5e_sq_xmit_mpwqe(sq, skb, &eseg, netdev_xmit_more());
 #elif defined(HAVE_SK_BUFF_XMIT_MORE)
@@ -935,9 +910,7 @@ netdev_tx_t mlx5e_xmit(struct sk_buff *skb, struct net_device *dev)
 	/* May update the WQE, but may not post other WQEs. */
 	mlx5e_accel_tx_finish(sq, wqe, &accel,
 			      (struct mlx5_wqe_inline_seg *)(wqe->data + wqe_attr.ds_cnt_inl));
-	if (unlikely(!mlx5e_txwqe_build_eseg(priv, sq, skb, &accel, &wqe->eth, attr.ihs)))
-		return NETDEV_TX_OK;
-
+	mlx5e_txwqe_build_eseg(priv, sq, skb, &accel, &wqe->eth, attr.ihs);
 #ifdef HAVE_NETDEV_XMIT_MORE
 	mlx5e_sq_xmit_wqe(sq, skb, &attr, &wqe_attr, wqe, pi, netdev_xmit_more());
 #elif defined(HAVE_SK_BUFF_XMIT_MORE)
@@ -1073,7 +1046,6 @@ bool mlx5e_poll_tx_cq(struct mlx5e_cq *cq, int napi_budget)
 				nbytes += wi->num_bytes;
 				continue;
 			}
-
 			if (unlikely(mlx5e_ktls_tx_try_handle_resync_dump_comp(sq, wi,
 									       &dma_fifo_cc)))
 				continue;
@@ -1114,6 +1086,7 @@ bool mlx5e_poll_tx_cq(struct mlx5e_cq *cq, int napi_budget)
 
 	if (netif_tx_queue_stopped(sq->txq) &&
 	    mlx5e_wqc_has_room_for(&sq->wq, sq->cc, sq->pc, sq->stop_room) &&
+	    mlx5e_ptpsq_fifo_has_room(sq) &&
 	    !test_bit(MLX5E_SQ_STATE_RECOVERING, &sq->state)) {
 		netif_tx_wake_queue(sq->txq);
 		stats->wake++;
@@ -1250,7 +1223,12 @@ void mlx5i_sq_xmit(struct mlx5e_txqsq *sq, struct sk_buff *skb,
 	eseg->mss = attr.mss;
 
 	if (attr.ihs) {
+#ifdef HAVE_STRUCT_HOP_JUMBO_HDR
+		unsafe_memcpy(eseg->inline_hdr.start, skb->data, attr.ihs, MLX5_UNSAFE_MEMCPY_DISCLAIMER);
+#else
 		memcpy(eseg->inline_hdr.start, skb->data, attr.ihs);
+#endif
+
 		eseg->inline_hdr.sz = cpu_to_be16(attr.ihs);
 		dseg += wqe_attr.ds_cnt_inl;
 	}

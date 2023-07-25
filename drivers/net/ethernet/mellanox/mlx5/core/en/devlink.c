@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0 OR Linux-OpenIB
 /* Copyright (c) 2020, Mellanox Technologies inc.  All rights reserved. */
 
-#include "en_rep.h"
 #include "en/devlink.h"
 #include "eswitch.h"
 
@@ -23,13 +22,16 @@ int mlx5e_devlink_port_register(struct mlx5e_priv *priv)
 	struct devlink *devlink = priv_to_devlink(priv->mdev);
 	struct devlink_port *dl_port;
 	unsigned int dl_port_index;
+#ifdef HAVE_DEVL_PORT_REGISTER //forward port
+	int ret;
+#endif
 #ifdef HAVE_DEVLINK_PORT_ATRRS_SET_GET_2_PARAMS
 	struct devlink_port_attrs attrs = {};
 	struct netdev_phys_item_id ppid = {};
 
 	if (mlx5_core_is_pf(priv->mdev)) {
 		attrs.flavour = DEVLINK_PORT_FLAVOUR_PHYSICAL;
-		attrs.phys.port_number = PCI_FUNC(priv->mdev->pdev->devfn);
+		attrs.phys.port_number = mlx5_get_dev_index(priv->mdev);
 		if (MLX5_ESWITCH_MANAGER(priv->mdev)) {
 			mlx5e_devlink_get_port_parent_id(priv->mdev, &ppid);
 			memcpy(attrs.switch_id.id, ppid.id, ppid.id_len);
@@ -59,7 +61,7 @@ int mlx5e_devlink_port_register(struct mlx5e_priv *priv)
 								     MLX5_VPORT_UPLINK);
 		devlink_port_attrs_set(dl_port,
 				DEVLINK_PORT_FLAVOUR_PHYSICAL,
-				PCI_FUNC(priv->mdev->pdev->devfn),
+				mlx5_get_dev_index(priv->mdev),
 				false, 0
 #ifdef HAVE_DEVLINK_PORT_ATRRS_SET_GET_7_PARAMS
 				,&ppid.id[0], ppid.id_len
@@ -76,21 +78,44 @@ int mlx5e_devlink_port_register(struct mlx5e_priv *priv)
 		);
 	}
 #endif
+#ifdef HAVE_DEVL_PORT_REGISTER //forward port
+	if (!(priv->mdev->priv.flags & MLX5_PRIV_FLAGS_MLX5E_LOCKED_FLOW))
+		devl_lock(devlink);
+	ret = devl_port_register(devlink, dl_port, dl_port_index);
+	if (!(priv->mdev->priv.flags & MLX5_PRIV_FLAGS_MLX5E_LOCKED_FLOW))
+		devl_unlock(devlink);
+
+	return ret;
+#else
 	return devlink_port_register(devlink, dl_port, dl_port_index);
+#endif
 }
 
 void mlx5e_devlink_port_type_eth_set(struct mlx5e_priv *priv)
 {
 	struct devlink_port *dl_port = mlx5e_devlink_get_dl_port(priv);
 
+#ifdef HAVE_DEVLINK_PORT_TYPE_ETH_SET_GET_1_PARAM
+	devlink_port_type_eth_set(dl_port);
+#else
 	devlink_port_type_eth_set(dl_port, priv->netdev);
+#endif
 }
 
 void mlx5e_devlink_port_unregister(struct mlx5e_priv *priv)
 {
 	struct devlink_port *dl_port = mlx5e_devlink_get_dl_port(priv);
+#ifdef HAVE_DEVL_PORT_REGISTER //forward port
+	struct devlink *devlink = priv_to_devlink(priv->mdev);
 
+	if (!(priv->mdev->priv.flags & MLX5_PRIV_FLAGS_MLX5E_LOCKED_FLOW))
+		devl_lock(devlink);
+	devl_port_unregister(dl_port);
+	if (!(priv->mdev->priv.flags & MLX5_PRIV_FLAGS_MLX5E_LOCKED_FLOW))
+		devl_unlock(devlink);
+#else
 	devlink_port_unregister(dl_port);
+#endif
 }
 
 struct devlink_port *mlx5e_get_devlink_port(struct net_device *dev)
