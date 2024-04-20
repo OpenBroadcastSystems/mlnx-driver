@@ -4,9 +4,9 @@ EXTRA_CFLAGS += $(OPENIB_KERNEL_EXTRA_CFLAGS) \
 		-I$(CWD)/drivers/infiniband/ulp/ipoib$(CONFIG_IPOIB_VERSION) \
 		-I$(CWD)/drivers/infiniband/debug \
 		-I$(CWD)/net/rds \
-		-I$(CWD)/net/mlxdevm \
 		-I$(CWD)/drivers/net/ethernet/mellanox/mlx5/core \
 		-I$(CWD)/drivers/infiniband/hw/mlx5 \
+		-I$(CWD)/net/mlxdevm \
 
 ifneq (,$(CFLAGS_RETPOLINE))
 # This is x86 and kernel has no retpoline support.
@@ -56,4 +56,5 @@ obj-$(CONFIG_SMC_DIAG)		+= net/smc/
 obj-$(CONFIG_MLX5_CLS_ACT)      += net/sched/
 obj-$(CONFIG_AUXILIARY_BUS)     += drivers/base/
 obj-$(CONFIG_CIFS_SMB_DIRECT)		+= fs/cifs/
+obj-$(CONFIG_MLX5_VDPA_NET)	+= drivers/vdpa/mlx5/
 

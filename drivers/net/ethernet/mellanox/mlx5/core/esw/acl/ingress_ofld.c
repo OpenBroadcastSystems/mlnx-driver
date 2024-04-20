@@ -262,9 +262,9 @@ int esw_acl_ingress_ofld_setup(struct mlx5_eswitch *esw,
 						  MLX5_FLOW_NAMESPACE_ESW_INGRESS,
 						  MLX5_ESW_INGRESS_ACL_DEFAULT_PRIO,
 						  num_ftes);
-	if (IS_ERR_OR_NULL(vport->ingress.acl)) {
+	if (IS_ERR(vport->ingress.acl)) {
 		err = PTR_ERR(vport->ingress.acl);
-		vport->ingress.acl = NULL;
+       	vport->ingress.acl = NULL;
 		return err;
 	}
 

@@ -9,10 +9,6 @@
 #include "vhca_event.h"
 #include "ecpf.h"
 
-/* Follow condition should be moved to backports in next rebase
-   as a result of CONFIG_MLX5_SF_MANAGER is set we need to block it
-   to allow compilation without backports on base kernel 5.9 
-   */
 struct mlx5_sf {
 	struct devlink_port dl_port;
 	unsigned int port_index;
@@ -327,7 +323,7 @@ mlx5_sf_new_check_attr(struct mlx5_core_dev *dev, const struct devlink_port_new_
 		NL_SET_ERR_MSG_MOD(extack, "External controller is unsupported");
 		return -EOPNOTSUPP;
 	}
-	if (new_attr->pfnum != PCI_FUNC(dev->pdev->devfn)) {
+	if (new_attr->pfnum != mlx5_get_dev_index(dev)) {
 		NL_SET_ERR_MSG_MOD(extack, "Invalid pfnum supplied");
 		return -EOPNOTSUPP;
 	}
@@ -528,7 +524,7 @@ static int mlx5_sf_esw_event(struct notifier_block *nb, unsigned long event, voi
 		break;
 	default:
 		break;
-	};
+	}
 
 	return 0;
 }

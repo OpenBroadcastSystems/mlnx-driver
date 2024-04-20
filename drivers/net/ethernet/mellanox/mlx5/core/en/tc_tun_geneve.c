@@ -301,6 +301,11 @@ static int mlx5e_tc_tun_parse_geneve_options(struct mlx5e_priv *priv,
 		 geneve_tlv_option_0_data, be32_to_cpu(opt_data_key));
 	MLX5_SET(fte_match_set_misc3, misc_3_c,
 		 geneve_tlv_option_0_data, be32_to_cpu(opt_data_mask));
+	if (MLX5_CAP_ESW_FLOWTABLE_FDB(priv->mdev,
+				       ft_field_support.geneve_tlv_option_0_exist)) {
+		MLX5_SET_TO_ONES(fte_match_set_misc, misc_c, geneve_tlv_option_0_exist);
+		MLX5_SET_TO_ONES(fte_match_set_misc, misc_v, geneve_tlv_option_0_exist);
+	}
 
 	spec->match_criteria_enable |= MLX5_MATCH_MISC_PARAMETERS_3;
 
@@ -361,31 +366,32 @@ static int mlx5e_tc_tun_parse_geneve(struct mlx5e_priv *priv,
 	return mlx5e_tc_tun_parse_geneve_options(priv, spec, f);
 }
 
-static int mlx5e_tc_tun_cmp_encap_info_geneve(struct mlx5e_encap_key *a,
-					      struct mlx5e_encap_key *b)
+static bool mlx5e_tc_tun_encap_info_equal_geneve(struct mlx5e_encap_key *a,
+						 struct mlx5e_encap_key *b)
 {
-	struct ip_tunnel_info *a_info =
-		container_of(a->ip_tun_key, struct ip_tunnel_info, key);
-	struct ip_tunnel_info *b_info =
-		container_of(b->ip_tun_key, struct ip_tunnel_info, key);
+	struct ip_tunnel_info *a_info;
+	struct ip_tunnel_info *b_info;
 	bool a_has_opts, b_has_opts;
 
-	if (mlx5e_tc_tun_cmp_encap_info_generic(a, b))
-		return 1;
+	if (!mlx5e_tc_tun_encap_info_equal_generic(a, b))
+		return false;
 
 	a_has_opts = !!(a->ip_tun_key->tun_flags & TUNNEL_GENEVE_OPT);
 	b_has_opts = !!(b->ip_tun_key->tun_flags & TUNNEL_GENEVE_OPT);
 
 	/* keys are equal when both don't have any options attached */
 	if (!a_has_opts && !b_has_opts)
-		return 0;
+		return true;
 
 	if (a_has_opts != b_has_opts)
-		return 1;
+		return false;
 
-	return !(a_info->options_len == b_info->options_len &&
-		  /* options stored next to ip_tunnel_info struct */
-		  !memcmp(a_info + 1, b_info + 1, a_info->options_len));
+	/* geneve options stored in memory next to ip_tunnel_info struct */
+	a_info = container_of(a->ip_tun_key, struct ip_tunnel_info, key);
+	b_info = container_of(b->ip_tun_key, struct ip_tunnel_info, key);
+
+	return a_info->options_len == b_info->options_len &&
+		memcmp(a_info + 1, b_info + 1, a_info->options_len) == 0;
 }
 
 struct mlx5e_tc_tunnel geneve_tunnel = {
@@ -397,7 +403,7 @@ struct mlx5e_tc_tunnel geneve_tunnel = {
 	.generate_ip_tun_hdr  = mlx5e_gen_ip_tunnel_header_geneve,
 	.parse_udp_ports      = mlx5e_tc_tun_parse_udp_ports_geneve,
 	.parse_tunnel         = mlx5e_tc_tun_parse_geneve,
-	.cmp_encap_info       = mlx5e_tc_tun_cmp_encap_info_geneve,
+	.encap_info_equal     = mlx5e_tc_tun_encap_info_equal_geneve,
 };
 
 #endif /* HAVE_FLOW_DISSECTOR_KEY_ENC_OPTS */

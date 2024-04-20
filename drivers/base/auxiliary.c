@@ -20,6 +20,9 @@
 #include <linux/string.h>
 #include <linux/auxiliary_bus.h>
 #include <linux/acpi.h>
+#ifdef CONFIG_COMPAT_AUXILIARY_EXTERNAL_INIT
+#include "base.h"
+#endif
 
 static const struct auxiliary_device_id *auxiliary_match_id(const struct auxiliary_device_id *id,
 							    const struct auxiliary_device *auxdev)
@@ -237,12 +240,12 @@ struct auxiliary_device *auxiliary_find_device(struct device *start,
 #else
 #ifdef HAVE_BUS_FIND_DEVICE_GET_CONST
 struct auxiliary_device *
-auxiliary_find_device(struct device *start, 
+auxiliary_find_device(struct device *start,
 		      const void *data,
 		      int (*match)(struct device *dev, const void *data))
 #else
 struct auxiliary_device *
-auxiliary_find_device(struct device *start, 
+auxiliary_find_device(struct device *start,
 		      void *data,
 		      int (*match)(struct device *dev, void *data))
 #endif /* HAVE_BUS_FIND_DEVICE_GET_CONST */
@@ -267,6 +270,8 @@ EXPORT_SYMBOL_GPL(auxiliary_find_device);
 int __auxiliary_driver_register(struct auxiliary_driver *auxdrv,
 				struct module *owner, const char *modname)
 {
+	int ret;
+
 	if (WARN_ON(!auxdrv->probe) || WARN_ON(!auxdrv->id_table))
 		return -EINVAL;
 
@@ -282,7 +287,11 @@ int __auxiliary_driver_register(struct auxiliary_driver *auxdrv,
 	auxdrv->driver.bus = &auxiliary_bus_type;
 	auxdrv->driver.mod_name = modname;
 
-	return driver_register(&auxdrv->driver);
+	ret = driver_register(&auxdrv->driver);
+	if (ret)
+		kfree(auxdrv->driver.name);
+
+	return ret;
 }
 EXPORT_SYMBOL_GPL(__auxiliary_driver_register);
 
@@ -297,6 +306,12 @@ void auxiliary_driver_unregister(struct auxiliary_driver *auxdrv)
 }
 EXPORT_SYMBOL_GPL(auxiliary_driver_unregister);
 
+#ifdef CONFIG_COMPAT_AUXILIARY_EXTERNAL_INIT
+void __init auxiliary_bus_init(void)
+{
+	WARN_ON(bus_register(&auxiliary_bus_type));
+}
+#else
 static int __init auxiliary_bus_init(void)
 {
 	return bus_register(&auxiliary_bus_type);
@@ -315,3 +330,4 @@ MODULE_DESCRIPTION("Auxiliary Bus");
 MODULE_INFO(supported, "external");
 MODULE_AUTHOR("David Ertman <david.m.ertman@intel.com>");
 MODULE_AUTHOR("Kiran Patil <kiran.patil@intel.com>");
+#endif

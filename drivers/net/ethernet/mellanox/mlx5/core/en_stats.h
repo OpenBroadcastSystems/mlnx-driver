@@ -56,6 +56,9 @@
 #define MLX5E_DECLARE_PTP_TX_STAT(type, fld) "ptp_tx%d_"#fld, offsetof(type, fld)
 #define MLX5E_DECLARE_PTP_CH_STAT(type, fld) "ptp_ch_"#fld, offsetof(type, fld)
 #define MLX5E_DECLARE_PTP_CQ_STAT(type, fld) "ptp_cq%d_"#fld, offsetof(type, fld)
+#define MLX5E_DECLARE_PTP_RQ_STAT(type, fld) "ptp_rq%d_"#fld, offsetof(type, fld)
+
+#define MLX5E_DECLARE_QOS_TX_STAT(type, fld) "qos_tx%d_"#fld, offsetof(type, fld)
 
 struct counter_desc {
 	char		format[ETH_GSTRING_LEN];
@@ -111,6 +114,24 @@ void mlx5e_stats_fill(struct mlx5e_priv *priv, u64 *data, int idx);
 void mlx5e_stats_fill_strings(struct mlx5e_priv *priv, u8 *data);
 void mlx5e_stats_update_ndo_stats(struct mlx5e_priv *priv);
 
+void mlx5e_stats_pause_get(struct mlx5e_priv *priv,
+			   struct ethtool_pause_stats *pause_stats);
+#ifdef HAVE_NDO_GET_FEC_STATS
+void mlx5e_stats_fec_get(struct mlx5e_priv *priv,
+			 struct ethtool_fec_stats *fec_stats);
+#endif
+#ifdef HAVE_NDO_ETH_PHY_STATS
+void mlx5e_stats_eth_phy_get(struct mlx5e_priv *priv,
+			     struct ethtool_eth_phy_stats *phy_stats);
+void mlx5e_stats_eth_mac_get(struct mlx5e_priv *priv,
+			     struct ethtool_eth_mac_stats *mac_stats);
+void mlx5e_stats_eth_ctrl_get(struct mlx5e_priv *priv,
+			      struct ethtool_eth_ctrl_stats *ctrl_stats);
+void mlx5e_stats_rmon_get(struct mlx5e_priv *priv,
+			  struct ethtool_rmon_stats *rmon,
+			  const struct ethtool_rmon_hist_range **ranges);
+#endif
+
 /* Concrete NIC Stats */
 
 struct mlx5e_sw_stats {
@@ -129,7 +150,6 @@ struct mlx5e_sw_stats {
 	u64 rx_lro_packets;
 	u64 rx_lro_bytes;
 	u64 rx_mcast_packets;
-	u64 rx_mcast_bytes;
 	u64 rx_ecn_mark;
 	u64 rx_removed_vlan_packets;
 	u64 rx_csum_unnecessary;
@@ -138,11 +158,9 @@ struct mlx5e_sw_stats {
 	u64 rx_csum_complete_tail;
 	u64 rx_csum_complete_tail_slow;
 	u64 rx_csum_unnecessary_inner;
-#ifdef HAVE_XDP_BUFF
+#ifdef HAVE_XDP_SUPPORT
        u64 rx_xdp_drop;
-#ifdef HAVE_XDP_REDIRECT
        u64 rx_xdp_redirect;
-#endif
        u64 rx_xdp_tx_xmit;
        u64 rx_xdp_tx_nops;
        u64 rx_xdp_tx_mpwqe;
@@ -166,7 +184,7 @@ struct mlx5e_sw_stats {
 	u64 rx_sw_lro_flushed;
 	u64 rx_sw_lro_no_desc;
 #endif
-#ifdef HAVE_XDP_REDIRECT
+#ifdef HAVE_XDP_SUPPORT
        u64 tx_xdp_xmit;
        u64 tx_xdp_mpwqe;
        u64 tx_xdp_inlnw;
@@ -223,6 +241,7 @@ struct mlx5e_sw_stats {
 	u64 rx_tls_resync_req_end;
 	u64 rx_tls_resync_req_skip;
 	u64 rx_tls_resync_res_ok;
+	u64 rx_tls_resync_res_retry;
 	u64 rx_tls_resync_res_skip;
 	u64 rx_tls_err;
 #endif /* HAVE_UAPI_LINUX_TLS_H */
@@ -327,14 +346,11 @@ struct mlx5e_rq_stats {
 	u64 lro_packets;
 	u64 lro_bytes;
 	u64 mcast_packets;
-	u64 mcast_bytes;
 	u64 ecn_mark;
 	u64 removed_vlan_packets;
-#ifdef HAVE_XDP_BUFF
+#ifdef HAVE_XDP_SUPPORT
 	u64 xdp_drop;
-#ifdef HAVE_XDP_REDIRECT
 	u64 xdp_redirect;
-#endif
 #endif
 	u64 wqe_err;
 	u64 mpwqe_filler_cqes;
@@ -365,6 +381,7 @@ struct mlx5e_rq_stats {
 	u64 tls_resync_req_end;
 	u64 tls_resync_req_skip;
 	u64 tls_resync_res_ok;
+	u64 tls_resync_res_retry;
 	u64 tls_resync_res_skip;
 	u64 tls_err;
 #endif /* HAVE_UAPI_LINUX_TLS_H */
@@ -410,7 +427,7 @@ struct mlx5e_sq_stats {
 	u64 cqe_err;
 };
 
-#ifdef HAVE_XDP_BUFF
+#ifdef HAVE_XDP_SUPPORT
 struct mlx5e_xdpsq_stats {
 	u64 xmit;
 	u64 mpwqe;

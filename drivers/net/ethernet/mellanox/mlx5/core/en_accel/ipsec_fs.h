@@ -3,13 +3,13 @@
 
 #ifndef __MLX5_IPSEC_STEERING_H__
 #define __MLX5_IPSEC_STEERING_H__
-
 #include "en.h"
 #include "ipsec.h"
 #include "accel/ipsec_offload.h"
 #include "en/fs.h"
 
-#ifdef CONFIG_MLX5_EN_IPSEC
+
+#if defined(CONFIG_MLX5_EN_IPSEC) && defined(CONFIG_MLX5_ESWITCH)
 void mlx5e_accel_ipsec_fs_cleanup(struct mlx5e_priv *priv);
 int mlx5e_accel_ipsec_fs_init(struct mlx5e_priv *priv);
 int mlx5e_accel_ipsec_fs_add_rule(struct mlx5e_priv *priv,
@@ -22,5 +22,12 @@ void mlx5e_accel_ipsec_fs_del_rule(struct mlx5e_priv *priv,
 #else
 static inline void mlx5e_accel_ipsec_fs_cleanup(struct mlx5e_priv *priv) {}
 static inline int mlx5e_accel_ipsec_fs_init(struct mlx5e_priv *priv) { return 0; }
+static inline int mlx5e_accel_ipsec_fs_add_rule(struct mlx5e_priv *priv,
+		struct mlx5_accel_esp_xfrm_attrs *attrs,
+		u32 ipsec_obj_id,
+		struct mlx5e_ipsec_rule *ipsec_rule)	   { return 0; }
+static inline void mlx5e_accel_ipsec_fs_del_rule(struct mlx5e_priv *priv,
+				   struct mlx5_accel_esp_xfrm_attrs *attrs,
+				   struct mlx5e_ipsec_rule *ipsec_rule) {}
 #endif
 #endif /* __MLX5_IPSEC_STEERING_H__ */

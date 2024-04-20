@@ -3,6 +3,7 @@
 
 #include "fw_reset.h"
 #include "diag/fw_tracer.h"
+#include "lib/tout.h"
 
 enum {
 	MLX5_FW_RESET_FLAGS_RESET_REQUESTED,
@@ -113,7 +114,7 @@ static void mlx5_fw_reset_complete_reload(struct mlx5_core_dev *dev)
 	if (test_bit(MLX5_FW_RESET_FLAGS_PENDING_COMP, &fw_reset->reset_flags)) {
 		complete(&fw_reset->done);
 	} else {
-		mlx5_load_one(dev, false);
+		mlx5_load_one(dev);
 		devlink_remote_reload_actions_performed(priv_to_devlink(dev), 0,
 							BIT(DEVLINK_RELOAD_ACTION_DRIVER_REINIT) |
 							BIT(DEVLINK_RELOAD_ACTION_FW_ACTIVATE));
@@ -129,7 +130,7 @@ static void mlx5_sync_reset_reload_work(struct work_struct *work)
 	int err;
 
 	mlx5_enter_error_state(dev, true);
-	mlx5_unload_one(dev, false);
+	mlx5_unload_one(dev);
 	err = mlx5_health_wait_pci_up(dev);
 	if (err) {
 		mlx5_core_err(dev, "reset reload flow aborted, PCI reads still not working\n");
@@ -141,7 +142,7 @@ static void mlx5_sync_reset_reload_work(struct work_struct *work)
 	fw_reset->ret = err;
 	mlx5_fw_reset_complete_reload(dev);
 #else
-	mlx5_load_one(dev, false);
+	mlx5_load_one(dev);
 #endif /* HAVE_DEVLINK_RELOAD_DOWN_SUPPORT_RELOAD_ACTION */
 }
 
@@ -200,7 +201,7 @@ static void mlx5_start_sync_reset_poll(struct mlx5_core_dev *dev)
 	timer_setup(&fw_reset->timer, poll_sync_reset, 0);
 #else
 	init_timer(&fw_reset->timer);
-	fw_reset->timer.data = (unsigned long)dev;
+	fw_reset->timer.data = (unsigned long)fw_reset;
 	fw_reset->timer.function = poll_sync_reset;
 #endif
 	fw_reset->timer.expires = round_jiffies(jiffies + MLX5_RESET_POLL_INTERVAL);
@@ -231,16 +232,11 @@ static void mlx5_fw_live_patch_event(struct work_struct *work)
 	struct mlx5_fw_reset *fw_reset = container_of(work, struct mlx5_fw_reset,
 						      fw_live_patch_work);
 	struct mlx5_core_dev *dev = fw_reset->dev;
-	struct mlx5_fw_tracer *tracer;
 
 	mlx5_core_info(dev, "Live patch updated firmware version: %d.%d.%d\n", fw_rev_maj(dev),
 		       fw_rev_min(dev), fw_rev_sub(dev));
 
-	tracer = dev->tracer;
-	if (IS_ERR_OR_NULL(tracer))
-		return;
-
-	if (mlx5_fw_tracer_reload(tracer))
+	if (mlx5_fw_tracer_reload(dev->tracer))
 		mlx5_core_err(dev, "Failed to reload FW tracer\n");
 }
 
@@ -265,9 +261,215 @@ static void mlx5_sync_reset_request_event(struct work_struct *work)
 		mlx5_core_warn(dev, "PCI Sync FW Update Reset Ack. Device reset is expected.\n");
 }
 
-#define MLX5_PCI_LINK_UP_TIMEOUT 2000
+#ifndef PCI_EXP_RTCAP_CRSVIS
+#define  PCI_EXP_RTCAP_CRSVIS	0x0001	/* CRS Software Visibility capability */
+#endif
 
-static int mlx5_pci_link_toggle(struct mlx5_core_dev *dev)
+static int mlx5_pci_config_hw_control(struct pci_dev *root_port,
+				      bool new_val, bool *prev_val)
+{
+	u16 root_ctl, root_cap;
+	bool curr_val;
+	int ret;
+
+	pcie_capability_read_word(root_port, PCI_EXP_RTCAP, &root_cap);
+	if (!(root_cap & PCI_EXP_RTCAP_CRSVIS))
+		return 0;
+
+	pcie_capability_read_word(root_port, PCI_EXP_RTCTL, &root_ctl);
+	curr_val = !(root_ctl & PCI_EXP_RTCTL_CRSSVE);
+
+	if (prev_val)
+		*prev_val = curr_val;
+
+	if (curr_val == new_val)
+		return 0;
+
+	if (new_val)
+		ret = pcie_capability_clear_word(root_port, PCI_EXP_RTCTL,
+						 PCI_EXP_RTCTL_CRSSVE);
+	else
+		ret = pcie_capability_set_word(root_port, PCI_EXP_RTCTL,
+					       PCI_EXP_RTCTL_CRSSVE);
+
+	if (ret) {
+		dev_err(&root_port->dev, "Failed to config CRSSVE bit, err(%d)\n", ret);
+		return ret;
+	}
+
+	return 0;
+}
+
+static void mlx5_pci_restore(struct pci_dev *dev)
+{
+	struct pci_dev *pdev;
+
+	pci_restore_state(dev);
+	if (!dev->subordinate)
+		return;
+	list_for_each_entry(pdev, &dev->subordinate->devices, bus_list)
+		mlx5_pci_restore(pdev);
+}
+
+static void mlx5_pci_unlock(struct pci_dev *dev)
+{
+	struct pci_dev *pdev;
+
+	pci_cfg_access_unlock(dev);
+	if (!dev->subordinate)
+		return;
+	list_for_each_entry(pdev, &dev->subordinate->devices, bus_list)
+		mlx5_pci_unlock(pdev);
+}
+
+static bool mlx5_pci_is_dev_same_id(struct pci_dev *pdev, u16 dev_id)
+{
+	u16 pdev_id;
+
+	if (pci_read_config_word(pdev, PCI_DEVICE_ID, &pdev_id))
+		return false;
+	if (pdev_id != dev_id)
+		return false;
+	return true;
+}
+
+static bool mlx5_pci_are_all_devs_same_id(struct pci_dev *dev, u16 nic_dev_id)
+{
+	struct pci_dev *pdev;
+	int type;
+
+	if (!dev->subordinate) {
+		type = pci_pcie_type(dev);
+		if (type != PCI_EXP_TYPE_ENDPOINT &&
+		    type != PCI_EXP_TYPE_LEG_END)
+			return true;
+		return mlx5_pci_is_dev_same_id(dev, nic_dev_id);
+	}
+
+	list_for_each_entry(pdev, &dev->subordinate->devices, bus_list)
+		if (!mlx5_pci_are_all_devs_same_id(pdev, nic_dev_id))
+			return false;
+
+	return true;
+}
+
+static void mlx5_pci_save_locked(struct pci_dev *dev)
+{
+	struct pci_dev *pdev;
+
+	pci_cfg_access_lock(dev);
+	pci_save_state(dev);
+	if (!dev->subordinate)
+		return;
+	list_for_each_entry(pdev, &dev->subordinate->devices, bus_list)
+		mlx5_pci_save_locked(pdev);
+}
+
+static int mlx5_check_reset_criteria(struct mlx5_core_dev *dev,
+				     struct pci_dev *root_port)
+{
+	u16 dev_id;
+	int err;
+
+	err = pci_read_config_word(dev->pdev, PCI_DEVICE_ID, &dev_id);
+	if (err)
+		return err;
+
+	if (!mlx5_pci_are_all_devs_same_id(root_port, dev_id))
+		return -EPERM;
+
+	return 0;
+}
+
+static int mlx5_reset_pci_topology(struct mlx5_core_dev *dev,
+				   struct pci_dev *root_port)
+{
+	struct pci_dev *bridge;
+	unsigned long timeout;
+	int err;
+
+	bridge = dev->pdev->bus->self;
+
+	/* Disable PCI link */
+	err = pcie_capability_set_word(bridge, PCI_EXP_LNKCTL,
+				       PCI_EXP_LNKCTL_LD);
+	if (err) {
+		mlx5_core_err(dev, "Failed to disable pci link, err (%d)\n", err);
+		return err;
+	}
+	msleep(500);
+
+	/* Wait for PCI link comes back with timeout */
+	timeout = jiffies + msecs_to_jiffies(mlx5_tout_ms(dev, PCI_TOGGLE));
+	do {
+		if (pci_device_is_present(root_port))
+			break;
+		msleep(20);
+	} while (!time_after(jiffies, timeout));
+
+	if (pci_device_is_present(root_port)) {
+		mlx5_core_info(dev, "PCIe topology is ready\n");
+	} else {
+		mlx5_core_err(dev, "PCIe topology is not ready after %lu ms\n",
+			      msecs_to_jiffies(mlx5_tout_ms(dev, PCI_TOGGLE)));
+		return -ETIMEDOUT;
+	}
+	return 0;
+}
+
+#ifndef HAVE_PCIE_FIND_ROOT_PORT
+static inline struct pci_dev *pcie_find_root_port(struct pci_dev *dev)
+{
+	while (dev) {
+		if (pci_is_pcie(dev) &&
+		    pci_pcie_type(dev) == PCI_EXP_TYPE_ROOT_PORT)
+			return dev;
+		dev = pci_upstream_bridge(dev);
+	}
+
+	return NULL;
+}
+#endif
+
+static int mlx5_pci_link_toggle_ecpf(struct mlx5_core_dev *dev)
+{
+	struct pci_dev *root_port;
+	bool prev;
+	int err;
+
+	root_port = pcie_find_root_port(dev->pdev);
+	if (!root_port) {
+		mlx5_core_err(dev, "Failed to find root port\n");
+		return -ENODEV;
+	}
+
+	err = mlx5_check_reset_criteria(dev, root_port);
+	if (err) {
+		mlx5_core_err(dev, "Device does not match reset criteria, err(%d)\n",
+			      err);
+		return err;
+	}
+
+	err = mlx5_pci_config_hw_control(root_port, true, &prev);
+	if (err) {
+		mlx5_core_err(dev, "Failed to enable hardware retry\n");
+		return -EIO;
+	}
+
+	mlx5_pci_save_locked(root_port);
+
+	err = mlx5_reset_pci_topology(dev, root_port);
+	if (err)
+		goto err_reset;
+
+	mlx5_pci_restore(root_port);
+err_reset:
+	mlx5_pci_unlock(root_port);
+	mlx5_pci_config_hw_control(root_port, prev, NULL);
+	return err;
+}
+
+static int mlx5_pci_link_toggle_pf(struct mlx5_core_dev *dev)
 {
 	struct pci_bus *bridge_bus = dev->pdev->bus;
 	struct pci_dev *bridge = bridge_bus->self;
@@ -323,7 +525,7 @@ static int mlx5_pci_link_toggle(struct mlx5_core_dev *dev)
 		goto restore;
 	}
 
-	timeout = jiffies + msecs_to_jiffies(MLX5_PCI_LINK_UP_TIMEOUT);
+	timeout = jiffies + msecs_to_jiffies(mlx5_tout_ms(dev, PCI_TOGGLE));
 	do {
 		err = pci_read_config_word(bridge, cap + PCI_EXP_LNKSTA, &reg16);
 		if (err)
@@ -336,8 +538,8 @@ static int mlx5_pci_link_toggle(struct mlx5_core_dev *dev)
 	if (reg16 & PCI_EXP_LNKSTA_DLLLA) {
 		mlx5_core_info(dev, "PCI Link up\n");
 	} else {
-		mlx5_core_err(dev, "PCI link not ready (0x%04x) after %d ms\n",
-			      reg16, MLX5_PCI_LINK_UP_TIMEOUT);
+		mlx5_core_err(dev, "PCI link not ready (0x%04x) after %llu ms\n",
+			      reg16, mlx5_tout_ms(dev, PCI_TOGGLE));
 		err = -ETIMEDOUT;
 	}
 
@@ -348,6 +550,14 @@ restore:
 	}
 
 	return err;
+}
+
+static int mlx5_pci_link_toggle(struct mlx5_core_dev *dev)
+{
+	if (mlx5_core_is_ecpf(dev))
+		return mlx5_pci_link_toggle_ecpf(dev);
+	else
+		return mlx5_pci_link_toggle_pf(dev);
 }
 
 static void mlx5_sync_reset_now_event(struct work_struct *work)
@@ -374,13 +584,13 @@ static void mlx5_sync_reset_now_event(struct work_struct *work)
 	}
 
 	mlx5_enter_error_state(dev, true);
-	mlx5_unload_one(dev, false);
+	mlx5_unload_one(dev);
 done:
 #ifdef HAVE_DEVLINK_RELOAD_DOWN_SUPPORT_RELOAD_ACTION
 	fw_reset->ret = err;
 	mlx5_fw_reset_complete_reload(dev);
 #else
-	mlx5_load_one(dev, false);
+	mlx5_load_one(dev);
 #endif
 }
 
@@ -437,16 +647,16 @@ static int fw_reset_event_notifier(struct notifier_block *nb, unsigned long acti
 }
 
 #ifdef HAVE_DEVLINK_RELOAD_DOWN_SUPPORT_RELOAD_ACTION
-#define MLX5_FW_RESET_TIMEOUT_MSEC 5000
 int mlx5_fw_reset_wait_reset_done(struct mlx5_core_dev *dev)
 {
-	unsigned long timeout = msecs_to_jiffies(MLX5_FW_RESET_TIMEOUT_MSEC);
+	unsigned long pci_sync_update_timeout = mlx5_tout_ms(dev, PCI_SYNC_UPDATE);
+	unsigned long timeout = msecs_to_jiffies(pci_sync_update_timeout);
 	struct mlx5_fw_reset *fw_reset = dev->priv.fw_reset;
 	int err;
 
 	if (!wait_for_completion_timeout(&fw_reset->done, timeout)) {
-		mlx5_core_warn(dev, "FW sync reset timeout after %d seconds\n",
-			       MLX5_FW_RESET_TIMEOUT_MSEC / 1000);
+		mlx5_core_warn(dev, "FW sync reset timeout after %lu seconds\n",
+			       pci_sync_update_timeout / 1000);
 		err = -ETIMEDOUT;
 		goto out;
 	}

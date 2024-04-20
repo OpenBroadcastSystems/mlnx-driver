@@ -58,7 +58,7 @@ static bool nvmet_is_port_enabled(struct nvmet_port *p, const char *caller)
 {
 	if (p->enabled)
 		pr_err("Disable port '%u' before changing attribute in %s\n",
-				le16_to_cpu(p->disc_addr.portid), caller);
+		       le16_to_cpu(p->disc_addr.portid), caller);
 	return p->enabled;
 }
 
@@ -280,10 +280,8 @@ static ssize_t nvmet_param_pi_enable_store(struct config_item *item,
 	if (strtobool(page, &val))
 		return -EINVAL;
 
-	if (port->enabled) {
-		pr_err("Disable port before setting pi_enable value.\n");
+	if (nvmet_is_port_enabled(port, __func__))
 		return -EACCES;
-	}
 
 	port->pi_enable = val;
 	return count;
@@ -900,6 +898,73 @@ static MLX_CONFIG_ITEM_TYPE_CONST struct config_item_type nvmet_ns_type = {
 	.ct_owner		= THIS_MODULE,
 };
 
+#ifdef HAVE_CONFIGFS_REGISTER_GROUP
+static ssize_t nvmet_offload_ctx_traddr_show(struct config_item *item, char *page)
+{
+	struct nvmet_offload_ctx *ctx = to_nvmet_offload_ctx(item);
+
+	return snprintf(page, PAGE_SIZE, "%s\n", ctx->port->disc_addr.traddr);
+}
+CONFIGFS_ATTR_RO(nvmet_offload_ctx_, traddr);
+
+static ssize_t nvmet_offload_ctx_trsvcid_show(struct config_item *item, char *page)
+{
+	struct nvmet_offload_ctx *ctx = to_nvmet_offload_ctx(item);
+
+	return snprintf(page, PAGE_SIZE, "%s\n", ctx->port->disc_addr.trsvcid);
+}
+CONFIGFS_ATTR_RO(nvmet_offload_ctx_, trsvcid);
+
+static ssize_t
+nvmet_offload_ctx_stat_show(struct config_item *item, char *page)
+{
+	struct nvmet_offload_ctx *ctx = to_nvmet_offload_ctx(item);
+	struct nvmet_subsys *subsys = ctx->ns->subsys;
+	bool valid = false;
+	struct nvmet_ns_counters counters;
+
+	mutex_lock(&subsys->lock);
+	if (subsys->offloadble && subsys->offload_query_counters) {
+		subsys->offload_query_counters(ctx->ctx, &counters);
+		valid = true;
+	}
+	mutex_unlock(&subsys->lock);
+
+	if (!valid)
+		return sprintf(page, "%d\n", -1);
+
+	return sprintf(page, "read_cmd | read_blocks | write_cmd"
+		" | write_blocks | write_inline_cmd | flush_cmd | error_cmd"
+		" | backend_error_cmd | last_read_latency_0.1_usec"
+		" | last_write_latency_0.1_usec | queue_depth\n"
+		"%llu\t%llu\t%llu\t%llu\t%llu\t%llu\t%llu\t%llu\t%llu\t%llu\t"
+		"%llu\n",
+		counters.num_read_cmd, counters.num_read_blocks,
+		counters.num_write_cmd, counters.num_write_blocks,
+		counters.num_write_inline_cmd, counters.num_flush_cmd,
+		counters.num_error_cmd, counters.num_backend_error_cmd,
+		counters.last_read_latency, counters.last_write_latency,
+		counters.queue_depth);
+}
+CONFIGFS_ATTR_RO(nvmet_offload_ctx_, stat);
+
+static struct configfs_attribute *nvmet_offload_ctx_attrs[] = {
+	&nvmet_offload_ctx_attr_traddr,
+	&nvmet_offload_ctx_attr_trsvcid,
+	&nvmet_offload_ctx_attr_stat,
+	NULL,
+};
+
+static MLX_CONFIG_ITEM_TYPE_CONST struct config_item_type nvmet_offload_ctx_type = {
+	.ct_attrs		= nvmet_offload_ctx_attrs,
+	.ct_owner		= THIS_MODULE,
+};
+
+static MLX_CONFIG_ITEM_TYPE_CONST struct config_item_type nvmet_offload_ctxs_type = {
+	.ct_owner		= THIS_MODULE,
+};
+#endif
+
 static struct config_group *nvmet_ns_make(struct config_group *group,
 		const char *name)
 {
@@ -923,6 +988,13 @@ static struct config_group *nvmet_ns_make(struct config_group *group,
 	if (!ns)
 		goto out;
 	config_group_init_type_name(&ns->group, name, &nvmet_ns_type);
+
+#ifdef HAVE_CONFIGFS_REGISTER_GROUP
+	config_group_init_type_name(&ns->offload_ctxs_group,
+			"offload_ctxs", &nvmet_offload_ctxs_type);
+	configfs_add_default_group(&ns->offload_ctxs_group,
+			&ns->group);
+#endif
 
 	pr_info("adding nsid %d to subsystem %s\n", nsid, subsys->subsysnqn);
 
@@ -1010,9 +1082,49 @@ static ssize_t nvmet_passthru_enable_store(struct config_item *item,
 }
 CONFIGFS_ATTR(nvmet_passthru_, enable);
 
+static ssize_t nvmet_passthru_admin_timeout_show(struct config_item *item,
+		char *page)
+{
+	return sprintf(page, "%u\n", to_subsys(item->ci_parent)->admin_timeout);
+}
+
+static ssize_t nvmet_passthru_admin_timeout_store(struct config_item *item,
+		const char *page, size_t count)
+{
+	struct nvmet_subsys *subsys = to_subsys(item->ci_parent);
+	unsigned int timeout;
+
+	if (kstrtouint(page, 0, &timeout))
+		return -EINVAL;
+	subsys->admin_timeout = timeout;
+	return count;
+}
+CONFIGFS_ATTR(nvmet_passthru_, admin_timeout);
+
+static ssize_t nvmet_passthru_io_timeout_show(struct config_item *item,
+		char *page)
+{
+	return sprintf(page, "%u\n", to_subsys(item->ci_parent)->io_timeout);
+}
+
+static ssize_t nvmet_passthru_io_timeout_store(struct config_item *item,
+		const char *page, size_t count)
+{
+	struct nvmet_subsys *subsys = to_subsys(item->ci_parent);
+	unsigned int timeout;
+
+	if (kstrtouint(page, 0, &timeout))
+		return -EINVAL;
+	subsys->io_timeout = timeout;
+	return count;
+}
+CONFIGFS_ATTR(nvmet_passthru_, io_timeout);
+
 static struct configfs_attribute *nvmet_passthru_attrs[] = {
 	&nvmet_passthru_attr_device_path,
 	&nvmet_passthru_attr_enable,
+	&nvmet_passthru_attr_admin_timeout,
+	&nvmet_passthru_attr_io_timeout,
 	NULL,
 };
 
@@ -1399,16 +1511,12 @@ static ssize_t nvmet_subsys_attr_model_show(struct config_item *item,
 					    char *page)
 {
 	struct nvmet_subsys *subsys = to_subsys(item);
-	struct nvmet_subsys_model *subsys_model;
-	char *model = NVMET_DEFAULT_CTRL_MODEL;
 	int ret;
 
-	rcu_read_lock();
-	subsys_model = rcu_dereference(subsys->model);
-	if (subsys_model)
-		model = subsys_model->number;
-	ret = snprintf(page, PAGE_SIZE, "%s\n", model);
-	rcu_read_unlock();
+	mutex_lock(&subsys->lock);
+	ret = snprintf(page, PAGE_SIZE, "%s\n", subsys->model_number ?
+			subsys->model_number : NVMET_DEFAULT_CTRL_MODEL);
+	mutex_unlock(&subsys->lock);
 
 	return ret;
 }
@@ -1419,17 +1527,26 @@ static bool nvmet_is_ascii(const char c)
 	return c >= 0x20 && c <= 0x7e;
 }
 
-static ssize_t nvmet_subsys_attr_model_store(struct config_item *item,
-					     const char *page, size_t count)
+static ssize_t nvmet_subsys_attr_model_store_locked(struct nvmet_subsys *subsys,
+		const char *page, size_t count)
 {
-	struct nvmet_subsys *subsys = to_subsys(item);
-	struct nvmet_subsys_model *new_model;
-	char *new_model_number;
 	int pos = 0, len;
+
+	if (subsys->model_number) {
+		pr_err("Can't set model number. %s is already assigned\n",
+		       subsys->model_number);
+		return -EINVAL;
+	}
 
 	len = strcspn(page, "\n");
 	if (!len)
 		return -EINVAL;
+
+	if (len > NVMET_MN_MAX_SIZE) {
+		pr_err("Model number size can not exceed %d Bytes\n",
+		       NVMET_MN_MAX_SIZE);
+		return -EINVAL;
+	}
 
 	for (pos = 0; pos < len; pos++) {
 		if (!nvmet_is_ascii(page[pos]))
@@ -1437,33 +1554,28 @@ static ssize_t nvmet_subsys_attr_model_store(struct config_item *item,
 	}
 
 #ifdef HAVE_KMEMDUP_NUL
-	new_model_number = kmemdup_nul(page, len, GFP_KERNEL);
+	subsys->model_number = kmemdup_nul(page, len, GFP_KERNEL);
 #else
-	new_model_number = kstrndup(page, len, GFP_KERNEL);
+	subsys->model_number = kstrndup(page, len, GFP_KERNEL);
 #endif
-	if (!new_model_number)
+	if (!subsys->model_number)
 		return -ENOMEM;
+	return count;
+}
 
-	new_model = kzalloc(sizeof(*new_model) + len + 1, GFP_KERNEL);
-	if (!new_model) {
-		kfree(new_model_number);
-		return -ENOMEM;
-	}
-	memcpy(new_model->number, new_model_number, len);
+static ssize_t nvmet_subsys_attr_model_store(struct config_item *item,
+					     const char *page, size_t count)
+{
+	struct nvmet_subsys *subsys = to_subsys(item);
+	ssize_t ret;
 
 	down_write(&nvmet_config_sem);
 	mutex_lock(&subsys->lock);
-	new_model = rcu_replace_pointer(subsys->model, new_model,
-					mutex_is_locked(&subsys->lock));
+	ret = nvmet_subsys_attr_model_store_locked(subsys, page, count);
 	mutex_unlock(&subsys->lock);
 	up_write(&nvmet_config_sem);
 
-	// Old kfree_rcu() doesn't check for NULL pointers
-	if (new_model)
-		kfree_rcu(new_model, rcuhead);
-	kfree(new_model_number);
-
-	return count;
+	return ret;
 }
 CONFIGFS_ATTR(nvmet_subsys_, attr_model);
 
@@ -1883,6 +1995,8 @@ static void nvmet_port_release(struct config_item *item)
 {
 	struct nvmet_port *port = to_nvmet_port(item);
 
+	/* Let inflight controllers teardown complete */
+	flush_scheduled_work();
 	list_del(&port->global_entry);
 
 	kfree(port->ana_state);
@@ -2049,6 +2163,38 @@ static struct configfs_subsystem nvmet_configfs_subsystem = {
 		},
 	},
 };
+
+void nvmet_offload_ctx_configfs_del(struct nvmet_offload_ctx *ctx)
+{
+#ifdef HAVE_CONFIGFS_REGISTER_GROUP
+	if (d_inode(ctx->group.cg_item.ci_dentry))
+		configfs_unregister_group(&ctx->group);
+#endif
+}
+EXPORT_SYMBOL_GPL(nvmet_offload_ctx_configfs_del);
+
+int nvmet_offload_ctx_configfs_create(struct nvmet_offload_ctx *ctx)
+{
+	int res = 0;
+
+#ifdef HAVE_CONFIGFS_REGISTER_GROUP
+	char name[CONFIGFS_ITEM_NAME_LEN];
+
+	sprintf(name, "%d", ctx->id);
+	pr_info("Adding offload ctx %s to configfs\n", name);
+
+	config_group_init_type_name(&ctx->group, name, &nvmet_offload_ctx_type);
+
+	res = configfs_register_group(&ctx->ns->offload_ctxs_group,
+				      &ctx->group);
+	if (res)
+		pr_err("failed to register configfs group for offload ctx %s\n",
+		       name);
+#endif
+
+	return res;
+}
+EXPORT_SYMBOL_GPL(nvmet_offload_ctx_configfs_create);
 
 int __init nvmet_init_configfs(void)
 {

@@ -17,6 +17,7 @@
 
 /* max irq_index is 2048. three chars */
 #define MLX5_MAX_IRQ_IDX_CHARS (4)
+#define MLX5_PF_IRQ_CTRL_NUM (1)
 
 #define MLX5_SFS_PER_CTRL_IRQ 64
 #define MLX5_IRQ_CTRL_SF_MAX 8
@@ -47,6 +48,7 @@ struct mlx5_irq_pool {
 	u32 max_threshold;
 	u32 min_threshold;
 	struct mlx5_core_dev *dev;
+	u8 comp_base:1;
 };
 
 struct mlx5_irq_table {
@@ -62,6 +64,7 @@ struct mlx5_irq_table {
  * @dev: PF to work on
  * @num_vfs: Number of enabled VFs
  */
+#ifdef HAVE_SRIOV_GET_SET_MSIX_VEC_COUNT
 int mlx5_get_default_msix_vec_count(struct mlx5_core_dev *dev, int num_vfs)
 {
 	int num_vf_msix, min_msix, max_msix;
@@ -140,6 +143,7 @@ out:
 	kfree(query_cap);
 	return ret;
 }
+#endif
 
 static void cpu_put(struct mlx5_irq_table *table, cpumask_var_t mask)
 {
@@ -199,16 +203,26 @@ static void irq_sf_set_name(struct mlx5_irq_pool *pool, char *name, int vecidx)
 	snprintf(name, MLX5_MAX_IRQ_NAME, "%s%d", pool->name, vecidx);
 }
 
-static void irq_set_name(char *name, int vecidx)
+static void irq_set_name(struct mlx5_irq_pool *pool, char *name, int vecidx)
 {
+	if (!pool->comp_base) {
+		/* in case we only have a single irq for the device */
+		snprintf(name, MLX5_MAX_IRQ_NAME, "mlx5_combined%d", vecidx);
+		return;
+	}
+
 	if (vecidx == 0) {
 		snprintf(name, MLX5_MAX_IRQ_NAME, "mlx5_async%d", vecidx);
 		return;
 	}
 
 	snprintf(name, MLX5_MAX_IRQ_NAME, "mlx5_comp%d",
-		 vecidx - MLX5_IRQ_VEC_COMP_BASE);
-	return;
+		 vecidx - MLX5_PF_IRQ_CTRL_NUM);
+}
+
+static bool irq_pool_is_sf_pool(struct mlx5_irq_pool *pool)
+{
+	return !strncmp("mlx5_sf", pool->name, strlen("mlx5_sf"));
 }
 
 static void affinity_copy(struct mlx5_irq *irq, struct cpumask *affinity,
@@ -218,6 +232,10 @@ static void affinity_copy(struct mlx5_irq *irq, struct cpumask *affinity,
 		cpumask_copy(irq->mask, affinity);
 	else
 		cpumask_set_cpu(mlx5_irq_table_cpu_pick_default(irq_table), irq->mask);
+
+	if (!irq_pool_is_sf_pool(irq->pool) && !irq->pool->comp_base &&
+	    cpumask_empty(irq->mask))
+		cpumask_set_cpu(0, irq->mask);
 }
 
 static struct mlx5_irq *irq_request(struct mlx5_irq_pool *pool, int i,
@@ -242,7 +260,7 @@ static struct mlx5_irq *irq_request(struct mlx5_irq_pool *pool, int i,
 	irq->irqn = msix[i].vector;
 #endif
 	if (!pool->name[0])
-		irq_set_name(name, i);
+		irq_set_name(pool, name, i);
 	else
 		irq_sf_set_name(pool, name, i);
 	ATOMIC_INIT_NOTIFIER_HEAD(&irq->nh);
@@ -319,8 +337,11 @@ int mlx5_irq_attach_nb(struct mlx5_irq *irq, struct notifier_block *nb)
 
 int mlx5_irq_detach_nb(struct mlx5_irq *irq, struct notifier_block *nb)
 {
+	int err = 0;
+
+	err = atomic_notifier_chain_unregister(&irq->nh, nb);
 	irq_put(irq);
-	return atomic_notifier_chain_unregister(&irq->nh, nb);
+	return err;
 }
 
 struct cpumask *mlx5_irq_get_affinity_mask(struct mlx5_irq *irq)
@@ -479,12 +500,12 @@ void mlx5_irq_rename(struct mlx5_core_dev *dev, struct mlx5_irq *irq,
 	if (!name) {
 		char default_name[MLX5_MAX_IRQ_NAME];
 
-		irq_set_name(default_name, irq->index);
+		irq_set_name(irq->pool, default_name, irq->index);
 		snprintf(dst_name, MLX5_MAX_IRQ_NAME,
 			 "%s@pci:%s", default_name, pci_name(dev->pdev));
 	} else {
 		snprintf(dst_name, MLX5_MAX_IRQ_NAME, "%s-%d", name,
-			 irq->index - MLX5_IRQ_VEC_COMP_BASE);
+			 irq->index - MLX5_PF_IRQ_CTRL_NUM);
 	}
 }
 
@@ -497,6 +518,7 @@ irq_pool_alloc(struct mlx5_core_dev *dev, int start, int size, char *name,
 	if (!pool)
 		return ERR_PTR(-ENOMEM);
 	pool->dev = dev;
+	mutex_init(&pool->lock);
 	xa_init_flags(&pool->irqs, XA_FLAGS_ALLOC);
 	pool->xa_num_irqs.min = start;
 	pool->xa_num_irqs.max = start + size - 1;
@@ -505,7 +527,6 @@ irq_pool_alloc(struct mlx5_core_dev *dev, int start, int size, char *name,
 			 name);
 	pool->min_threshold = min_threshold * MLX5_EQ_REFS_PER_IRQ;
 	pool->max_threshold = max_threshold * MLX5_EQ_REFS_PER_IRQ;
-	mutex_init(&pool->lock);
 	return pool;
 }
 
@@ -517,6 +538,7 @@ static void irq_pool_free(struct mlx5_irq_pool *pool)
 	xa_for_each(&pool->irqs, index, irq)
 		irq_release(&irq->kref);
 	xa_destroy(&pool->irqs);
+	mutex_destroy(&pool->lock);
 	kvfree(pool);
 }
 
@@ -534,10 +556,11 @@ static int irq_pools_init(struct mlx5_core_dev *dev, int sf_vec, int pf_vec)
 					MLX5_EQ_SHARE_IRQ_MAX_COMP);
 	if (IS_ERR(table->pf_pool))
 		return PTR_ERR(table->pf_pool);
+	table->pf_pool->comp_base = (pf_vec == 1) ? 0 : 1;
 	if (!mlx5_sf_max_functions(dev))
 		return 0;
 	if (sf_vec < MLX5_IRQ_VEC_COMP_BASE_SF) {
-		mlx5_core_warn(dev, "Not enough IRQs for SFs, SFs may run at lower performance\n");
+		mlx5_core_dbg(dev, "Not enough IRQs for SFs, SFs may run at lower performance\n");
 		return 0;
 	}
 
@@ -608,7 +631,9 @@ void mlx5_irq_table_cleanup(struct mlx5_core_dev *dev)
 
 int mlx5_irq_table_get_num_comp(struct mlx5_irq_table *table)
 {
-	return irq_pool_size_get(table->pf_pool) - MLX5_IRQ_VEC_COMP_BASE;
+	if (!table->pf_pool->comp_base)
+		return 1;
+	return irq_pool_size_get(table->pf_pool) - MLX5_PF_IRQ_CTRL_NUM;
 }
 
 int mlx5_irq_table_create(struct mlx5_core_dev *dev)
@@ -616,7 +641,6 @@ int mlx5_irq_table_create(struct mlx5_core_dev *dev)
 	struct mlx5_irq_table *table = dev->priv.irq_table;
 	int max_num_eq = MLX5_CAP_GEN(dev, max_num_eqs);
 	int num_eqs;
-	int max_comp_eqs;
 	int total_vec;
 	int pf_vec;
 	int err;
@@ -637,11 +661,10 @@ int mlx5_irq_table_create(struct mlx5_core_dev *dev)
 			return -ENOMEM;
 	}
 
-	max_comp_eqs = num_eqs - MLX5_MAX_ASYNC_EQS;
 	pf_vec = MLX5_CAP_GEN(dev, num_ports) * num_online_cpus() +
-		 MLX5_IRQ_VEC_COMP_BASE;
+		 MLX5_PF_IRQ_CTRL_NUM;
 	pf_vec = min_t(int, pf_vec, num_eqs);
-	if (pf_vec <= MLX5_IRQ_VEC_COMP_BASE)
+	if (pf_vec < MLX5_PF_IRQ_CTRL_NUM)
 		return -ENOMEM;
 
 	total_vec = pf_vec;
@@ -659,35 +682,20 @@ int mlx5_irq_table_create(struct mlx5_core_dev *dev)
 #endif
 
 #ifdef HAVE_PCI_IRQ_API
-	total_vec = pci_alloc_irq_vectors(dev->pdev, MLX5_IRQ_VEC_COMP_BASE + 1,
+	total_vec = pci_alloc_irq_vectors(dev->pdev, MLX5_PF_IRQ_CTRL_NUM,
 					  total_vec, PCI_IRQ_MSIX);
 	if (total_vec < 0) {
 		err = total_vec;
 		goto err_free_irq;
 	}
 #else /* HAVE_PCI_IRQ_API */
-#ifdef HAVE_PCI_ENABLE_MSIX_RANGE
 	total_vec = pci_enable_msix_range(dev->pdev, priv->msix_arr,
-			MLX5_IRQ_VEC_COMP_BASE + 1, total_vec);
+			MLX5_PF_IRQ_CTRL_NUM + 1, total_vec);
 	if (total_vec < 0) {
 		err = total_vec;
 		goto err_free_irq;
 	}
 
-#else /* HAVE_PCI_ENABLE_MSIX_RANGE */
-retry:
-	err = pci_enable_msix(dev->pdev, priv->msix_arr, total_vec);
-	if (err < 0) {
-		goto err_free_irq;
-	} else if (err > 2) {
-		total_vec = err;
-		goto retry;
-	} else if (err) {
-		mlx5_core_err(dev, "Can't enable the minimum required num of MSIX, %d\n", err);
-		goto err_free_irq;
-	}
-	mlx5_core_dbg(dev, "received %d MSI vectors out of %d requested\n", err, total_vec);
-#endif /* HAVE_PCI_ENABLE_MSIX_RANGE */
 #endif /* HAVE_PCI_IRQ_API */
 
 	table->cpus = kvcalloc(nr_cpu_ids, sizeof(atomic_t), GFP_KERNEL);
@@ -770,9 +778,15 @@ bool mlx5_have_dedicated_irqs(struct mlx5_core_dev *dev)
 int mlx5_irq_table_get_sfs_comp_vec(struct mlx5_irq_table *table)
 {
 	if (table->sf_comp_pool)
-		return irq_pool_size_get(table->sf_comp_pool);
+		return min_t(int, num_online_cpus(),
+			     irq_pool_size_get(table->sf_comp_pool));
 	else
 		return mlx5_irq_table_get_num_comp(table);
+}
+
+u8 mlx5_irq_table_comp_base_get(struct mlx5_irq_table *table)
+{
+	return table->pf_pool->comp_base;
 }
 
 struct mlx5_irq_table *mlx5_irq_table_get(struct mlx5_core_dev *dev)

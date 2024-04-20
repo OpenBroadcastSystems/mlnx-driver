@@ -9,6 +9,7 @@
 
 #include "../../compat/config.h"
 
+#include <linux/ethtool.h>
 #include <linux/in.h>
 #include <linux/in6.h>
 #include <linux/if_arp.h>

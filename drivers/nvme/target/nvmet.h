@@ -30,6 +30,7 @@
 #define NVMET_ERROR_LOG_SLOTS		128
 #define NVMET_NO_ERROR_LOC		((u16)-1)
 #define NVMET_DEFAULT_CTRL_MODEL	"Linux"
+#define NVMET_MN_MAX_SIZE		40
 
 /*
  * Supported optional AENs:
@@ -76,6 +77,7 @@ struct nvmet_ns {
 
 	struct config_group	device_group;
 	struct config_group	group;
+	struct config_group	offload_ctxs_group;
 
 	struct completion	disable_done;
 	mempool_t		*bvec_pool;
@@ -153,10 +155,10 @@ struct nvmet_port {
 	int				inline_data_size;
 	const struct nvmet_fabrics_ops	*tr_ops;
 	bool				pi_enable;
+	bool				many_offload_subsys_support;
 	u32				offload_queues;
 	u32				offload_queue_size;
 	size_t				offload_srq_size;
-	bool				many_offload_subsys_support;
 };
 
 static inline struct nvmet_port *to_nvmet_port(struct config_item *item)
@@ -174,10 +176,9 @@ static inline struct nvmet_port *ana_groups_to_port(
 
 struct nvmet_ctrl {
 	struct nvmet_subsys	*subsys;
-	struct nvmet_cq		**cqs;
 	struct nvmet_sq		**sqs;
 
-	bool			cmd_seen;
+	bool			reset_tbkas;
 
 	struct mutex		lock;
 	u64			cap;
@@ -221,9 +222,26 @@ struct nvmet_ctrl {
 	void			*offload_ctrl;
 };
 
-struct nvmet_subsys_model {
-	struct rcu_head		rcuhead;
-	char			number[];
+struct nvmet_offload_ctx {
+	void			*ctx;
+	struct nvmet_port	*port;
+	struct nvmet_ns		*ns;
+	int			id;
+	struct config_group	group;
+};
+
+struct nvmet_ns_counters {
+	u64			num_read_cmd;
+	u64			num_read_blocks;
+	u64			num_write_cmd;
+	u64			num_write_blocks;
+	u64			num_write_inline_cmd;
+	u64			num_flush_cmd;
+	u64			num_error_cmd;
+	u64			num_backend_error_cmd;
+	u64			last_read_latency;
+	u64			last_write_latency;
+	u64			queue_depth;
 };
 
 struct nvmet_subsys {
@@ -266,15 +284,25 @@ struct nvmet_subsys {
 	u64 (*offload_ns_flush_cmds)(struct nvmet_ns *ns);
 	u64 (*offload_ns_error_cmds)(struct nvmet_ns *ns);
 	u64 (*offload_ns_backend_error_cmds)(struct nvmet_ns *ns);
+	void (*offload_query_counters)(void *ctx,
+				       struct nvmet_ns_counters *counters);
 
-	struct nvmet_subsys_model	__rcu *model;
+	char			*model_number;
 
 #ifdef CONFIG_NVME_TARGET_PASSTHRU
 	struct nvme_ctrl	*passthru_ctrl;
 	char			*passthru_ctrl_path;
 	struct config_group	passthru_group;
+	unsigned int		admin_timeout;
+	unsigned int		io_timeout;
 #endif /* CONFIG_NVME_TARGET_PASSTHRU */
 };
+
+static inline struct nvmet_offload_ctx *to_nvmet_offload_ctx(struct config_item *item)
+{
+	return container_of(to_config_group(item), struct nvmet_offload_ctx,
+			group);
+}
 
 static inline struct nvmet_subsys *to_subsys(struct config_item *item)
 {
@@ -346,6 +374,8 @@ struct nvmet_fabrics_ops {
 	u64 (*offload_ns_flush_cmds)(struct nvmet_ns *ns);
 	u64 (*offload_ns_error_cmds)(struct nvmet_ns *ns);
 	u64 (*offload_ns_backend_error_cmds)(struct nvmet_ns *ns);
+	void (*offload_query_counters)(void *ctx,
+				       struct nvmet_ns_counters *counters);
 	u8 (*get_mdts)(const struct nvmet_ctrl *ctrl);
 	bool (*check_subsys_match_offload_port)(struct nvmet_port *port,
 						struct nvmet_subsys *subsys);
@@ -379,6 +409,7 @@ struct nvmet_req {
 			struct work_struct      work;
 		} f;
 		struct {
+			struct bio		inline_bio;
 			struct request		*rq;
 			struct work_struct      work;
 			bool			use_workqueue;
@@ -444,6 +475,8 @@ void nvmet_get_feat_async_event(struct nvmet_req *req);
 u16 nvmet_set_feat_kato(struct nvmet_req *req);
 u16 nvmet_set_feat_async_event(struct nvmet_req *req, u32 mask);
 void nvmet_execute_async_event(struct nvmet_req *req);
+void nvmet_start_keep_alive_timer(struct nvmet_ctrl *ctrl);
+void nvmet_stop_keep_alive_timer(struct nvmet_ctrl *ctrl);
 
 u16 nvmet_parse_connect_cmd(struct nvmet_req *req);
 void nvmet_bdev_set_limits(struct block_device *bdev, struct nvme_id_ns *id);
@@ -480,17 +513,18 @@ void nvmet_ctrl_fatal_error(struct nvmet_ctrl *ctrl);
 void nvmet_update_cc(struct nvmet_ctrl *ctrl, u32 new);
 u16 nvmet_alloc_ctrl(const char *subsysnqn, const char *hostnqn,
 		struct nvmet_req *req, u32 kato, struct nvmet_ctrl **ctrlp);
-u16 nvmet_ctrl_find_get(const char *subsysnqn, const char *hostnqn, u16 cntlid,
-		struct nvmet_req *req, struct nvmet_ctrl **ret);
+struct nvmet_ctrl *nvmet_ctrl_find_get(const char *subsysnqn,
+				       const char *hostnqn, u16 cntlid,
+				       struct nvmet_req *req);
 void nvmet_ctrl_put(struct nvmet_ctrl *ctrl);
-u16 nvmet_check_ctrl_status(struct nvmet_req *req, struct nvme_command *cmd);
+u16 nvmet_check_ctrl_status(struct nvmet_req *req);
 
 struct nvmet_subsys *nvmet_subsys_alloc(const char *subsysnqn,
 		enum nvme_subsys_type type);
 void nvmet_subsys_put(struct nvmet_subsys *subsys);
 void nvmet_subsys_del_ctrls(struct nvmet_subsys *subsys);
 
-struct nvmet_ns *nvmet_find_namespace(struct nvmet_ctrl *ctrl, __le32 nsid);
+u16 nvmet_req_find_ns(struct nvmet_req *req);
 void nvmet_put_namespace(struct nvmet_ns *ns);
 int nvmet_ns_enable(struct nvmet_ns *ns);
 void nvmet_ns_disable(struct nvmet_ns *ns);
@@ -514,6 +548,9 @@ bool nvmet_is_port_active(struct nvmet_port *port);
 void nvmet_init_offload_subsystem_port_attrs(struct nvmet_port *port,
 					     struct nvmet_subsys *subsys);
 void nvmet_uninit_offload_subsystem_port_attrs(struct nvmet_subsys *subsys);
+
+int nvmet_offload_ctx_configfs_create(struct nvmet_offload_ctx *ctx);
+void nvmet_offload_ctx_configfs_del(struct nvmet_offload_ctx *ctx);
 
 void nvmet_referral_enable(struct nvmet_port *parent, struct nvmet_port *port);
 void nvmet_referral_disable(struct nvmet_port *parent, struct nvmet_port *port);
@@ -615,6 +652,11 @@ static inline u32 nvmet_dsm_len(struct nvmet_req *req)
 		sizeof(struct nvme_dsm_range);
 }
 
+static inline struct nvmet_subsys *nvmet_req_subsys(struct nvmet_req *req)
+{
+	return req->sq->ctrl->subsys;
+}
+
 #ifdef CONFIG_NVME_TARGET_PASSTHRU
 void nvmet_passthru_subsys_free(struct nvmet_subsys *subsys);
 int nvmet_passthru_ctrl_enable(struct nvmet_subsys *subsys);
@@ -649,10 +691,11 @@ static inline struct nvme_ctrl *nvmet_passthru_ctrl(struct nvmet_subsys *subsys)
 static inline struct nvme_ctrl *
 nvmet_req_passthru_ctrl(struct nvmet_req *req)
 {
-	return nvmet_passthru_ctrl(req->sq->ctrl->subsys);
+	return nvmet_passthru_ctrl(nvmet_req_subsys(req));
 }
 
 u16 errno_to_nvme_status(struct nvmet_req *req, int errno);
+u16 nvmet_report_invalid_opcode(struct nvmet_req *req);
 
 /* Convert a 32-bit number to a 16-bit 0's based number */
 static inline __le16 to0based(u32 a)
@@ -665,6 +708,22 @@ static inline bool nvmet_ns_has_pi(struct nvmet_ns *ns)
 	if (!IS_ENABLED(CONFIG_BLK_DEV_INTEGRITY))
 		return false;
 	return ns->pi_type && ns->metadata_size == sizeof(struct t10_pi_tuple);
+}
+
+static inline __le64 nvmet_sect_to_lba(struct nvmet_ns *ns, sector_t sect)
+{
+	return cpu_to_le64(sect >> (ns->blksize_shift - SECTOR_SHIFT));
+}
+
+static inline sector_t nvmet_lba_to_sect(struct nvmet_ns *ns, __le64 lba)
+{
+	return le64_to_cpu(lba) << (ns->blksize_shift - SECTOR_SHIFT);
+}
+
+static inline bool nvmet_use_inline_bvec(struct nvmet_req *req)
+{
+	return req->transfer_len <= NVMET_MAX_INLINE_DATA_LEN &&
+	       req->sg_cnt <= NVMET_MAX_INLINE_BIOVEC;
 }
 
 #endif /* _NVMET_H */

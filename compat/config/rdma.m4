@@ -1,4 +1,4 @@
-dnl Examine kernel functionality
+/nl Examine kernel functionality
 
 # DO NOT insert new defines in this section!!!
 # Add your defines ONLY in LINUX_CONFIG_COMPAT section
@@ -104,16 +104,46 @@ AC_DEFUN([BP_CHECK_RHTABLE],
 
 AC_DEFUN([LINUX_CONFIG_COMPAT],
 [
-	AC_MSG_CHECKING([if has kvfree])
+	AC_MSG_CHECKING([if have hmm_pfn_to_map_order])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
-	#include <linux/mm.h>
+	#include <linux/hmm.h>
 	],[
-		kvfree(NULL);
+		unsigned int i = hmm_pfn_to_map_order(0UL);
 		return 0;
 	],[
 		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_KVFREE, 1,
-			[kvfree is defined])
+		MLNX_AC_DEFINE(HAVE_HMM_PFN_TO_MAP_ORDER, 1,
+			[have hmm_pfn_to_map_order])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if hmm_range has hmm_pfns])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+	#include <linux/hmm.h>
+	],[
+		struct hmm_range h;
+		h.hmm_pfns = NULL;
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_HMM_RANGE_HAS_HMM_PFNS, 1,
+			[hmm_range has hmm_pfns])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if hmm_range_fault has one param])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+	#include <linux/hmm.h>
+	],[
+		int l;
+		l = hmm_range_fault(NULL);
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_HMM_RANGE_FAULT_HAS_ONE_PARAM, 1,
+			[hmm_range_fault has one param])
 	],[
 		AC_MSG_RESULT(no)
 	])
@@ -353,20 +383,6 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(no)
 	])
 
-	AC_MSG_CHECKING([if net_namespace.h has possible_net_t])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-	#include <net/net_namespace.h>
-	],[
-		possible_net_t net;
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_POSSIBLE_NET_T, 1,
-		[possible_net_t is defined])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
 	AC_MSG_CHECKING([if map_lock has mmap_read_lock])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 	#include <linux/mm.h>
@@ -458,21 +474,6 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(no)
 	])
 
-	AC_MSG_CHECKING([if if_vlan.h has __vlan_get_protocol])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <linux/if_vlan.h>
-	],[
-		__vlan_get_protocol(NULL, 0, NULL);
-
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_VLAN_GET_PROTOCOL, 1,
-			  [__vlan_get_protocol defined])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
 	AC_MSG_CHECKING([if page_ref.h has page_ref_count/add/sub/inc])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <linux/page_ref.h>
@@ -487,6 +488,37 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(yes)
 		MLNX_AC_DEFINE(HAVE_PAGE_REF_COUNT_ADD_SUB_INC, 1,
 			  [page_ref_count/add/sub/inc defined])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if kernel.h has int_pow])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/kernel.h>
+	],[
+		return int_pow(2, 3);
+
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_INT_POW, 1,
+			  [int_pow defined])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if struct net_device_ops has ndo_get_devlink_port])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/netdevice.h>
+	],[
+		struct net_device_ops ndops = {
+			.ndo_get_devlink_port = NULL,
+		};
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_NDO_GET_DEVLINK_PORT, 1,
+			  [ndo_get_devlink_port is defined])
 	],[
 		AC_MSG_RESULT(no)
 	])
@@ -508,30 +540,22 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(no)
 	])
 
-	AC_MSG_CHECKING([if struct ifla_vf_info has min_tx_rate])
+	AC_MSG_CHECKING([if devlink.h has devlink_alloc get 3 params])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <linux/if_link.h>
-		#include <linux/netdevice.h>
+		#include <net/devlink.h>
 	],[
-		struct ifla_vf_info *ivf;
-
-		ivf->max_tx_rate = 0;
-		ivf->min_tx_rate = 0;
-
-		struct net_device_ops ndops = {
-			.ndo_set_vf_rate = NULL,
-		};
+		devlink_alloc(NULL, 0, NULL);
 
 		return 0;
 	],[
 		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_VF_TX_RATE_LIMITS, 1,
-			  [min_tx_rate is defined])
+		MLNX_AC_DEFINE(HAVE_DEVLINK_ALLOC_GET_3_PARAMS, 1,
+			[devlink.h has devlink_alloc get 3 params])
 	],[
 		AC_MSG_RESULT(no)
 	])
 
-	AC_MSG_CHECKING([if devlink.h has devlink_port_attrs_pci_sf_set])
+	AC_MSG_CHECKING([if devlink.h has devlink_port_attrs_pci_sf_set get 4 params])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <net/devlink.h>
 	],[
@@ -540,8 +564,23 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		return 0;
 	],[
 		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_DEVLINK_PORT_ATTRS_PC_SF_SET, 1,
-			[devlink.h has devlink_port_attrs_pci_sf_set])
+		MLNX_AC_DEFINE(HAVE_DEVLINK_PORT_ATTRS_PCI_SF_SET_GET_4_PARAMS, 1,
+			[devlink.h has devlink_port_attrs_pci_sf_set get 4 params])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if devlink.h has devlink_port_attrs_pci_sf_set get 5 params])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <net/devlink.h>
+	],[
+		devlink_port_attrs_pci_sf_set(NULL, 0, 0, 0, 0);
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_PORT_ATTRS_PCI_SF_SET_GET_5_PARAMS, 1,
+			[devlink.h has devlink_port_attrs_pci_sf_set get 5 params])
 	],[
 		AC_MSG_RESULT(no)
 	])
@@ -779,6 +818,22 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(no)
 	])
 
+	AC_MSG_CHECKING([if devlink_port has registered])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <net/devlink.h>
+	],[
+		struct devlink_port *dl_port;
+		dl_port->registered = 0;
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DEVLINK_PORT_HAS_REGISTERED, 1,
+			  [devlink_port has registered])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
 	AC_MSG_CHECKING([if devlink_port_attrs_set has 2 parameters])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <net/devlink.h>
@@ -935,26 +990,26 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 
 	AC_MSG_CHECKING([if struct devlink_ops has reload has 2 params])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <net/devlink.h>
+	        #include <net/devlink.h>
 
-		static int devlink_reload(struct devlink *devlink,
-					struct netlink_ext_ack *extack)
-		{
-		        return 0;
-		}
+	        static int devlink_reload(struct devlink *devlink,
+	                                struct netlink_ext_ack *extack)
+	        {
+	                return 0;
+	        }
 
-        ],[
-                struct devlink_ops dlops = {
-                        .reload = devlink_reload,
-		};
-
-                return 0;
-        ],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_DEVLINK_HAS_RELOAD, 1,
-			  [reload is defined])
 	],[
-		AC_MSG_RESULT(no)
+	        struct devlink_ops dlops = {
+	                .reload = devlink_reload,
+	        };
+
+	        return 0;
+	],[
+	        AC_MSG_RESULT(yes)
+	        MLNX_AC_DEFINE(HAVE_DEVLINK_HAS_RELOAD, 1,
+	                  [reload is defined])
+	],[
+	        AC_MSG_RESULT(no)
 	])
 
 	AC_MSG_CHECKING([if struct devlink_ops has reload_up/down])
@@ -975,6 +1030,30 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(no)
 	])
 
+        AC_MSG_CHECKING([if devlink_ops.port_function_hw_addr_get has 4 params])
+        MLNX_BG_LB_LINUX_TRY_COMPILE([
+                #include <net/devlink.h>
+
+		static int devlink_port_function_hw_addr_get(struct devlink_port *port, u8 *hw_addr,
+							int *hw_addr_len,
+							struct netlink_ext_ack *extack)
+		{
+		        return 0;
+		}
+
+        ],[
+                struct devlink_ops dlops = {
+                        .port_function_hw_addr_get = devlink_port_function_hw_addr_get,
+		};
+
+                return 0;
+        ],[
+                AC_MSG_RESULT(yes)
+                MLNX_AC_DEFINE(HAVE_PORT_FUNCTION_HW_ADDR_GET_GET_4_PARAM, 1,
+                          [port_function_hw_addr_get has 4 params])
+        ],[
+                AC_MSG_RESULT(no)
+        ])
         AC_MSG_CHECKING([if devlink_ops.reload_down has 3 params])
         MLNX_BG_LB_LINUX_TRY_COMPILE([
                 #include <net/devlink.h>
@@ -1507,6 +1586,22 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(no)
 	])
 
+	AC_MSG_CHECKING([if netif_device_present get const])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/netdevice.h>
+	],[
+		const struct net_device *dev;
+		netif_device_present(dev);
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_NETIF_DEVICE_PRESENT_GET_CONST, 1,
+			  [netif_device_present get const])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
 	AC_MSG_CHECKING([if dev_open has 2 parameters])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <linux/netdevice.h>
@@ -1583,46 +1678,6 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(no)
 	])
 
-	AC_MSG_CHECKING([if struct ethtool_ops has get/set_rxfh])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <linux/ethtool.h>
-	],[
-		const struct ethtool_ops en_ethtool_ops = {
-			.get_rxfh_key_size = NULL,
-			.get_rxfh = NULL,
-			.set_rxfh = NULL,
-		};
-
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_GET_SET_RXFH, 1,
-			  [get/set_rxfh is defined])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
-	AC_MSG_CHECKING([if struct ethtool_ops has get/set_rxfh_indir])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <linux/ethtool.h>
-
-		int mlx4_en_get_rxfh_indir(struct net_device *d, u32 *r)
-		{
-			return 0;
-		}
-	],[
-		struct ethtool_ops en_ethtool_ops;
-		en_ethtool_ops.get_rxfh_indir = mlx4_en_get_rxfh_indir;
-
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_GET_SET_RXFH_INDIR, 1,
-			[get/set_rxfh_indir is defined])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
 	AC_MSG_CHECKING([if struct ethtool_ops has get/set_tunable])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <linux/ethtool.h>
@@ -1641,6 +1696,23 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(no)
 	])
 
+	AC_MSG_CHECKING([if struct ethtool_ops has get_module_eeprom_by_page])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/ethtool.h>
+	],[
+		const struct ethtool_ops en_ethtool_ops = {
+			.get_module_eeprom_by_page = NULL,
+		};
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_GET_MODULE_EEPROM_BY_PAGE, 1,
+			[ethtool_ops has get_module_eeprom_by_page])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
 	AC_MSG_CHECKING([if ethtool.h has __ethtool_get_link_ksettings])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <linux/ethtool.h>
@@ -1652,23 +1724,6 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(yes)
 		MLNX_AC_DEFINE(HAVE___ETHTOOL_GET_LINK_KSETTINGS, 1,
 			  [__ethtool_get_link_ksettings is defined])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
-	AC_MSG_CHECKING([if struct net_device has dev_port])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <linux/netdevice.h>
-	],[
-		struct net_device *dev = NULL;
-
-		dev->dev_port = 0;
-
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_NET_DEVICE_DEV_PORT, 1,
-			  [dev_port is defined])
 	],[
 		AC_MSG_RESULT(no)
 	])
@@ -1810,36 +1865,6 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(no)
 	])
 
-	AC_MSG_CHECKING([if memzero_explicit exists])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <linux/string.h>
-	],[
-		memzero_explicit(NULL, 0);
-
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_MEMZERO_EXPLICIT, 1,
-			  [linux/string.h memzero_explicit is defined])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
-	AC_MSG_CHECKING([if barrier_data exists])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <linux/compiler.h>
-	],[
-		barrier_data(NULL);
-
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_BARRIER_DATA, 1,
-			  [linux/compiler.h barrier_data is defined])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
 	AC_MSG_CHECKING([if skb_frag_off_add exists])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <linux/skbuff.h>
@@ -1957,6 +1982,21 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(no)
 	])
 
+	AC_MSG_CHECKING([if enum tc_htb_command exists])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <net/pkt_cls.h>
+	],[
+		enum tc_htb_command x;
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_ENUM_TC_HTB_COMMAND, 1,
+			  [enum tc_htb_command is defined])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
 	AC_MSG_CHECKING([if struct tc_cls_flower_offload exists])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <net/pkt_cls.h>
@@ -2019,6 +2059,23 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(no)
 	])
 
+	AC_MSG_CHECKING([if struct netdev_notifier_info has extack])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/netdevice.h>
+		#include <linux/netlink.h>
+	],[
+		struct netdev_notifier_info *x;
+                x->extack = NULL;
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_NETDEV_NOTIFIER_INFO_EXTACK, 1,
+			  [struct netdev_notifier_info has extack])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
 	AC_MSG_CHECKING([if struct netlink_ext_ack exists])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <linux/netlink.h>
@@ -2068,22 +2125,6 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 
 	BP_CHECK_RHTABLE
 
-	AC_MSG_CHECKING([if struct ptp_clock_info has n_pins])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <linux/ptp_clock_kernel.h>
-	],[
-		struct ptp_clock_info *info;
-		info->n_pins = 0;
-
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_PTP_CLOCK_INFO_N_PINS, 1,
-			  [n_pins is defined])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
 	AC_MSG_CHECKING([if struct ptp_clock_info has gettimex64])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <linux/ptp_clock_kernel.h>
@@ -2114,21 +2155,6 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(yes)
 		MLNX_AC_DEFINE(HAVE_PTP_CLOCK_INFO_GETTIME_32BIT, 1,
 			  [gettime 32bit is defined])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
-	AC_MSG_CHECKING([if pci.h pci_enable_msix_range])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <linux/pci.h>
-	],[
-		int x = pci_enable_msix_range(NULL, 0, 0, 0);
-
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_PCI_ENABLE_MSIX_RANGE, 1,
-			  [pci_enable_msix_range is defined])
 	],[
 		AC_MSG_RESULT(no)
 	])
@@ -2209,21 +2235,6 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(no)
 	])
 
-	AC_MSG_CHECKING([if skbuff.h has skb_set_hash])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <linux/skbuff.h>
-	],[
-		skb_set_hash(NULL, 0, PKT_HASH_TYPE_L3);
-
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_SKB_SET_HASH, 1,
-			  [skb_set_hash is defined])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
 	AC_MSG_CHECKING([if skbuff.h has skb_frag_off])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <linux/skbuff.h>
@@ -2239,47 +2250,17 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(no)
 	])
 
-	AC_MSG_CHECKING([if skbuff.h has napi_alloc_skb])
+	AC_MSG_CHECKING([if skbuff.h has dev_page_is_reusable])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <linux/skbuff.h>
 	],[
-		napi_alloc_skb(NULL, 0);
+		dev_page_is_reusable(NULL);
 
 		return 0;
 	],[
 		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_NAPI_ALLOC_SKB, 1,
-			  [napi_alloc_skb is defined])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
-	AC_MSG_CHECKING([if skbuff.h has dev_alloc_pages])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <linux/skbuff.h>
-	],[
-		dev_alloc_pages(0);
-
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_DEV_ALLOC_PAGES, 1,
-			  [dev_alloc_pages is defined])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
-	AC_MSG_CHECKING([if skbuff.h has dev_alloc_page])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <linux/skbuff.h>
-	],[
-		dev_alloc_page();
-
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_DEV_ALLOC_PAGE, 1,
-			  [dev_alloc_page is defined])
+		MLNX_AC_DEFINE(HAVE_DEV_PAGE_IS_REUSABLE, 1,
+			  [dev_page_is_reusable is defined])
 	],[
 		AC_MSG_RESULT(no)
 	])
@@ -2329,36 +2310,6 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(no)
 	])
 
-	AC_MSG_CHECKING([if skbuff.h has skb_vlan_pop])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <linux/skbuff.h>
-	],[
-		skb_vlan_pop(NULL);
-
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_SKB_VLAN_POP, 1,
-			  [skb_vlan_pop is defined])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
-	AC_MSG_CHECKING([if sockios.h has SIOCGHWTSTAMP])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <linux/sockios.h>
-	],[
-		int x = SIOCGHWTSTAMP;
-
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_SIOCGHWTSTAMP, 1,
-			  [SIOCGHWTSTAMP is defined])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
 	AC_MSG_CHECKING([if skbuff.h skb_flow_dissect])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <linux/skbuff.h>
@@ -2370,6 +2321,23 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(yes)
 		MLNX_AC_DEFINE(HAVE_SKB_FLOW_DISSECT, 1,
 			  [skb_flow_dissect is defined])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if net/pkt_cls.h has tc_skb_ext_alloc])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/skbuff.h>
+		#include <net/pkt_cls.h>
+	],[
+		struct sk_buff skb;
+
+		tc_skb_ext_alloc(&skb);
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_TC_SKB_EXT_ALLOC, 1,
+			  [tc_skb_ext_alloc is defined])
 	],[
 		AC_MSG_RESULT(no)
 	])
@@ -2536,6 +2504,19 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(no)
 	])
 
+	AC_MSG_CHECKING([if flow_dissector.h has FLOW_DISSECTOR_KEY_ENC_CONTROL])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <net/flow_dissector.h>
+	],[
+		int n = FLOW_DISSECTOR_KEY_ENC_CONTROL;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_FLOW_DISSECTOR_KEY_ENC_CONTROL, 1,
+			  [flow_dissector.h has FLOW_DISSECTOR_KEY_ENC_CONTROL])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
 	AC_MSG_CHECKING([if flow_dissector.h has FLOW_DISSECTOR_KEY_MPLS])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <net/flow_dissector.h>
@@ -2575,6 +2556,36 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(no)
 	])
 
+	AC_MSG_CHECKING([if call_switchdev_notifiers has 4 params])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <net/switchdev.h>
+	],[
+		call_switchdev_notifiers(0, NULL, NULL, NULL);
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_CALL_SWITCHDEV_NOTIFIERS_4_PARAMS, 1,
+			  [call_switchdev_notifiers is defined with 4 params])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if enum switchdev_notifier_type has SWITCHDEV_PORT_ATTR_SET])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <net/switchdev.h>
+	],[
+		enum switchdev_notifier_type xx = SWITCHDEV_PORT_ATTR_SET;
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_SWITCHDEV_PORT_ATTR_SET, 1,
+			  [SWITCHDEV_PORT_ATTR_SET is defined])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
 	AC_MSG_CHECKING([if switchdev.h has struct switchdev_ops])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <net/switchdev.h>
@@ -2594,6 +2605,38 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(no)
 	])
 
+	AC_MSG_CHECKING([if struct switchdev_obj_port_vlan has vid])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <net/switchdev.h>
+	],[
+		struct switchdev_obj_port_vlan x;
+		x.vid = 0;
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_STRUCT_SWITCHDEV_OBJ_PORT_VLAN_VID, 1,
+			  [struct switchdev_obj_port_vlan has vid])
+	],[
+		AC_MSG_RESULT(no)
+	])
+	AC_MSG_CHECKING([if struct switchdev_brport_flags exist])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <net/switchdev.h>
+	],[
+		struct switchdev_brport_flags x;
+		x.mask = 0;
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_STRUCT_SWITCHDEV_BRPORT_FLAGS, 1,
+			  [struct switchdev_brport_flags exist])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+
 	AC_MSG_CHECKING([if switchdev.h has switchdev_port_same_parent_id])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <net/switchdev.h>
@@ -2608,21 +2651,6 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 	],[
 		AC_MSG_RESULT(no)
 	])
-
-        AC_MSG_CHECKING([if netdevice.h has netif_keep_dst])
-        MLNX_BG_LB_LINUX_TRY_COMPILE([
-	#include <linux/netdevice.h>
-	        ],[
-                netif_keep_dst(NULL);
-
-                return 0;
-        ],[
-                AC_MSG_RESULT(yes)
-                MLNX_AC_DEFINE(HAVE_NETIF_KEEP_DST, 1,
-                          [netif_keep_dst is defined])
-        ],[
-                AC_MSG_RESULT(no)
-        ])
 
 	AC_MSG_CHECKING([if struct sk_buff has xmit_more])
 	case $LINUXRELEASE in
@@ -2721,22 +2749,6 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(yes)
 		MLNX_AC_DEFINE(HAVE_ETH_GET_HEADLEN_2_PARAMS, 1,
 			  [eth_get_headlen is defined with 2 params])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
-	AC_MSG_CHECKING([if struct sk_buff has csum_level])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <linux/skbuff.h>
-	],[
-		struct sk_buff *skb;
-		skb->csum_level = 0;
-
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_SK_BUFF_CSUM_LEVEL, 1,
-			  [csum_level is defined])
 	],[
 		AC_MSG_RESULT(no)
 	])
@@ -2948,6 +2960,19 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(no)
 	])
 
+	AC_MSG_CHECKING([if include/linux/count_zeros.h exists])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/count_zeros.h>
+	],[
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_LINUX_COUNT_ZEROS_H, 1,
+			[include/linux/count_zeros.h exists])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
 	AC_MSG_CHECKING([if include/linux/bits.h exists])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <linux/bits.h>
@@ -2961,7 +2986,7 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(no)
 	])
 
-	AC_MSG_CHECKING([if linux/dma-map-ops.h exists])
+	AC_MSG_CHECKING([if include/linux/build_bug.h exists])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <linux/build_bug.h>
 	],[
@@ -2970,19 +2995,6 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(yes)
 		MLNX_AC_DEFINE(HAVE_BUILD_BUG_H, 1,
 			  [include/linux/build_bug.h exists])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
-	AC_MSG_CHECKING([if include/net/bonding.h exists])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <net/bonding.h>
-	],[
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_BONDING_H, 1,
-			  [include/net/bonding.h exists])
 	],[
 		AC_MSG_RESULT(no)
 	])
@@ -3132,6 +3144,22 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(no)
 	])
 
+	AC_MSG_CHECKING([if flow_offload_has_one_action exists])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <net/flow_offload.h>
+	],[
+		struct flow_action action;
+
+		flow_offload_has_one_action(&action);
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_FLOW_OFFLOAD_HAS_ONE_ACTION, 1,
+			  [flow_offload_has_one_action exists])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
 	AC_MSG_CHECKING([if flow_dissector.h enum flow_dissector_key_keyid has FLOW_DISSECTOR_KEY_ENC_IP])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <net/flow_dissector.h>
@@ -3143,21 +3171,6 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(yes)
 		MLNX_AC_DEFINE(HAVE_FLOW_DISSECTOR_KEY_ENC_IP, 1,
 			  [FLOW_DISSECTOR_KEY_ENC_IP is defined])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
-	AC_MSG_CHECKING([if etherdevice.h has ether_addr_copy])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <linux/etherdevice.h>
-	],[
-		ether_addr_copy(NULL, NULL);
-
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_ETHER_ADDR_COPY, 1,
-			  [ether_addr_copy is defined])
 	],[
 		AC_MSG_RESULT(no)
 	])
@@ -3807,24 +3820,6 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(no)
 	])
 
-	AC_MSG_CHECKING([if struct net_device_ops has *ndo_get_iflink])
-
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <linux/netdevice.h>
-	],[
-		struct net_device_ops x = {
-			.ndo_get_iflink = NULL,
-		};
-
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_NDO_GET_IFLINK, 1,
-			  [ndo_get_iflink is defined])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
 	AC_MSG_CHECKING([if net_device_ops has *ndo_get_stats64 that returns void])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <linux/netdevice.h>
@@ -3844,6 +3839,23 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(yes)
 		MLNX_AC_DEFINE(HAVE_NDO_GET_STATS64_RET_VOID, 1,
 			  [ndo_get_stats64 is defined and returns void])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if struct net_device_ops has ndo_eth_ioctl])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/netdevice.h>
+	],[
+		struct net_device_ops netdev_ops = {
+			.ndo_eth_ioctl = NULL,
+		};
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_NDO_ETH_IOCTL, 1,
+			  [net_device_ops has ndo_eth_ioctl is defined])
 	],[
 		AC_MSG_RESULT(no)
 	])
@@ -4084,6 +4096,48 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
                 AC_MSG_RESULT(no)
         ])
 
+	AC_MSG_CHECKING([if ndo_get_coalesce get 4 parameters])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/ethtool.h>
+
+		static int ipoib_get_coalesce(struct net_device *dev,
+			struct ethtool_coalesce *coal,
+			struct kernel_ethtool_coalesce *kernel_coal,
+			struct netlink_ext_ack *extack)
+		{
+			return 0;
+		}
+	],[
+		struct ethtool_ops ipoib_ethtool_ops  = {
+			.get_coalesce = ipoib_get_coalesce,
+		};
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_NDO_GET_COALESCE_GET_4_PARAMS, 1,
+			  [ndo_get_coalesce get 4 parameters])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if struct ethtool_ops has get_pause_stats])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/ethtool.h>
+	],[
+		const struct ethtool_ops en_ethtool_ops = {
+			.get_pause_stats = NULL,
+		};
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_GET_PAUSE_STATS, 1,
+			  [get_pause_stats is defined])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
 	AC_MSG_CHECKING([if struct ethtool_ops has get/set_link_ksettings])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <linux/ethtool.h>
@@ -4233,36 +4287,6 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(no)
 	])
 
-	AC_MSG_CHECKING([if if_vlan.h has vlan_features_check])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <linux/if_vlan.h>
-	],[
-		vlan_features_check(NULL, 0);
-
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_VLAN_FEATURES_CHECK, 1,
-			  [vlan_features_check is defined])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
-	AC_MSG_CHECKING([if vxlan.h has vxlan_features_check])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <net/vxlan.h>
-	],[
-		vxlan_features_check(NULL, 0);
-
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_VXLAN_FEATURES_CHECK, 1,
-			  [vxlan_features_check is defined])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
 	AC_MSG_CHECKING([if vxlan.h has vxlan_vni_field])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <net/vxlan.h>
@@ -4310,6 +4334,21 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(no)
 	])
 
+	AC_MSG_CHECKING([if cpumask.h has cpumask_available])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/cpumask.h>
+	],[
+		cpumask_available(NULL);
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_CPUMASK_AVAILABLE, 1,
+			  [cpumask.h has cpumask_available])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
 	AC_MSG_CHECKING([if irq.h irq_data has member affinity])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <linux/irq.h>
@@ -4323,6 +4362,22 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(yes)
 		MLNX_AC_DEFINE(HAVE_IRQ_DATA_AFFINITY, 1,
 			  [irq_data member affinity is defined])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if irq.h has irq_get_effective_affinity_mask])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/irq.h>
+		#include <linux/cpumask.h>
+	],[
+		irq_get_effective_affinity_mask(0);
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_IRQ_GET_EFFECTIVE_AFFINITY_MASK, 1,
+			  [irq_get_effective_affinity_mask is defined])
 	],[
 		AC_MSG_RESULT(no)
 	])
@@ -4376,97 +4431,6 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(no)
 	])
 
-	AC_MSG_CHECKING([if linux/time64.h exists])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <linux/time64.h>
-	],[
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_TIME64_H, 1,
-			  [linux/time64.h exists])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
-	AC_MSG_CHECKING([if linux/timecounter.h exists])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <linux/timecounter.h>
-	],[
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_TIMECOUNTER_H, 1,
-			  [linux/timecounter.h exists])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
-	# timecounter_adjtime can be in timecounter.h or clocksource.h
-	AC_MSG_CHECKING([if linux/timecounter.h has timecounter_adjtime])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <linux/timecounter.h>
-	],[
-		struct timecounter x;
-		s64 y = 0;
-		timecounter_adjtime(&x, y);
-
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_TIMECOUNTER_ADJTIME, 1,
-			  [timecounter_adjtime is defined])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
-	AC_MSG_CHECKING([if linux/clocksource.h has timecounter_adjtime])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <linux/clocksource.h>
-	],[
-		struct timecounter x;
-		s64 y = 0;
-		timecounter_adjtime(&x, y);
-
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_TIMECOUNTER_ADJTIME, 1,
-			  [timecounter_adjtime is defined])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
-	AC_MSG_CHECKING([if netdevice.h has napi_schedule_irqoff])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <linux/netdevice.h>
-	],[
-		napi_schedule_irqoff(NULL);
-
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_NAPI_SCHEDULE_IRQOFF, 1,
-			  [napi_schedule_irqoff is defined])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
-	AC_MSG_CHECKING([if ethtool.h enum ethtool_stringset has ETH_SS_RSS_HASH_FUNCS])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <linux/ethtool.h>
-	],[
-		enum ethtool_stringset x = ETH_SS_RSS_HASH_FUNCS;
-
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_ETH_SS_RSS_HASH_FUNCS, 1,
-			  [ETH_SS_RSS_HASH_FUNCS is defined])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
 	AC_MSG_CHECKING([if pkt_cls.h enum enum tc_fl_command has TC_CLSFLOWER_STATS])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <net/pkt_cls.h>
@@ -4495,21 +4459,6 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(yes)
 		MLNX_AC_DEFINE(HAVE_TC_CLS_FLOWER_OFFLOAD_HAS_STATS_FIELD, 1,
 			  [HAVE_TC_CLS_FLOWER_OFFLOAD_HAS_STATS_FIELD is defined])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
-	AC_MSG_CHECKING([if netdevice.h has napi_complete_done])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <linux/netdevice.h>
-	],[
-		napi_complete_done(NULL, 0);
-
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_NAPI_COMPLETE_DONE, 1,
-			  [napi_complete_done is defined])
 	],[
 		AC_MSG_RESULT(no)
 	])
@@ -4547,21 +4496,6 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
                 AC_MSG_RESULT(no)
         ])
 
-	AC_MSG_CHECKING([if netdevice.h has netdev_rss_key_fill])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <linux/netdevice.h>
-	],[
-		netdev_rss_key_fill(NULL, 0);
-
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_NETDEV_RSS_KEY_FILL, 1,
-			  [netdev_rss_key_fill is defined])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
 	AC_MSG_CHECKING([if netdevice.h has netdev_port_same_parent_id])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <linux/netdevice.h>
@@ -4589,55 +4523,6 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(yes)
 		MLNX_AC_DEFINE(HAVE_NETDEV_PHYS_ITEM_ID, 1,
 			  [netdev_phys_item_id is defined])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
-	AC_MSG_CHECKING([if cyclecounter_cyc2ns has 4 parameters])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <linux/timecounter.h>
-	],[
-		cyclecounter_cyc2ns(NULL, 0, 0, NULL);
-
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_CYCLECOUNTER_CYC2NS_4_PARAMS, 1,
-			  [cyclecounter_cyc2ns has 4 parameters])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
-	AC_MSG_CHECKING([if netdevice.h struct net_device_ops has ndo_features_check])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <linux/netdevice.h>
-	],[
-		static const struct net_device_ops mlx4_netdev_ops = {
-			.ndo_features_check	= NULL,
-		};
-
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_NETDEV_FEATURES_T, 1,
-			  [netdev_features_t is defined])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
-	AC_MSG_CHECKING([if netdevice.h struct net_device_ops has ndo_gso_check])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <linux/netdevice.h>
-	],[
-		static const struct net_device_ops netdev_ops = {
-			.ndo_gso_check= NULL,
-		};
-
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_NDO_GSO_CHECK, 1,
-			  [ndo_gso_check is defined])
 	],[
 		AC_MSG_RESULT(no)
 	])
@@ -4792,21 +4677,6 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(no)
 	])
 
-	AC_MSG_CHECKING([if vxlan.h has vxlan_gso_check])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <net/vxlan.h>
-	],[
-		vxlan_gso_check(NULL);
-
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_VXLAN_GSO_CHECK, 1,
-			  [vxlan_gso_check is defined])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
 	AC_MSG_CHECKING([if dst.h has skb_dst_update_pmtu])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <net/dst.h>
@@ -4854,17 +4724,17 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(no)
 	])
 
-	AC_MSG_CHECKING([if netlink.h has nla_strlcpy])
+	AC_MSG_CHECKING([if netlink.h has nla_strscpy])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <net/netlink.h>
 	],[
-		nla_strlcpy(NULL, NULL ,0);
+		nla_strscpy(NULL, NULL ,0);
 
 		return 0;
 	],[
 		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_NLA_STRLCPY, 1,
-			  [nla_strlcpy exist])
+		MLNX_AC_DEFINE(HAVE_NLA_STRSCPY, 1,
+			  [nla_strscpy exist])
 	],[
 		AC_MSG_RESULT(no)
 	])
@@ -4959,21 +4829,6 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(no)
 	])
 
-        AC_MSG_CHECKING([if netlink.h has netlink_capable])
-        MLNX_BG_LB_LINUX_TRY_COMPILE([
-                #include <linux/netlink.h>
-        ],[
-                bool b = netlink_capable(NULL, 0);
-
-                return 0;
-        ],[
-                AC_MSG_RESULT(yes)
-                MLNX_AC_DEFINE(HAVE_NETLINK_CAPABLE, 1,
-                          [netlink_capable is defined])
-        ],[
-                AC_MSG_RESULT(no)
-        ])
-
 	AC_MSG_CHECKING([if netlink.h has struct netlink_ext_ack])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <linux/netlink.h>
@@ -5040,6 +4895,51 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(no)
 	])
 
+	AC_MSG_CHECKING([if sysfs.h has sysfs_emit])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/sysfs.h>
+	],[
+		sysfs_emit(NULL, "");
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_SYSFS_EMIT, 1,
+			  [sysfs_emit is defined])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if ethtool.h has struct ethtool_pause_stats])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/ethtool.h>
+	],[
+		struct ethtool_pause_stats x;
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_ETHTOOL_PAUSE_STATS, 1,
+			  [ethtool_pause_stats is defined])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if ethtool.h has struct ethtool_rmon_hist_range])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/ethtool.h>
+	],[
+		struct ethtool_rmon_hist_range x;
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_ETHTOOL_RMON_HIST_RANGE, 1,
+			  [ethtool_rmon_hist_range is defined])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
 	AC_MSG_CHECKING([if ethtool.h has get/set_fecparam])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <linux/ethtool.h>
@@ -5054,6 +4954,40 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(yes)
 		MLNX_AC_DEFINE(HAVE_GET_SET_FECPARAM, 1,
 			[get/set_fecparam is defined])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if ethtool.h has ndo eth_phy_stats])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/ethtool.h>
+	],[
+		struct ethtool_ops x = {
+			.get_eth_phy_stats = NULL,
+		};
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_NDO_ETH_PHY_STATS, 1,
+			[eth_phy_stats is defined])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if ethtool.h has ndo get_fec_stats])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/ethtool.h>
+	],[
+		struct ethtool_ops x = {
+			.get_fec_stats = NULL,
+		};
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_NDO_GET_FEC_STATS, 1,
+			[get_fec_stats is defined])
 	],[
 		AC_MSG_RESULT(no)
 	])
@@ -5073,22 +5007,6 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(no)
 	])
 
-	AC_MSG_CHECKING([if skbuff.h has skb_clear_hash])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <linux/skbuff.h>
-	],[
-		struct sk_buff x;
-		skb_clear_hash(&x);
-
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_SKB_CLEAR_HASH, 1,
-			  [skb_clear_hash is defined])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
 	AC_MSG_CHECKING([if skbuff.h has skb_set_redirected])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <linux/skbuff.h>
@@ -5101,40 +5019,6 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(yes)
 		MLNX_AC_DEFINE(HAVE_SKB_SET_REDIRECTED, 1,
 			  [skb_set_redirected is defined])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
-	AC_MSG_CHECKING([if skbuff.h struct sk_buff has member l4_rxhash])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <linux/skbuff.h>
-	],[
-		struct sk_buff x = {
-			.l4_rxhash = 0,
-		};
-
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_SKB_L4_RXHASH, 1,
-			  [sk_buff has member l4_rxhash])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
-	AC_MSG_CHECKING([if skbuff.h struct sk_buff has member rxhash])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <linux/skbuff.h>
-	],[
-		struct sk_buff x = {
-			.rxhash = 0,
-		};
-
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_SKB_RXHASH, 1,
-			  [sk_buff has member rxhash])
 	],[
 		AC_MSG_RESULT(no)
 	])
@@ -5365,6 +5249,19 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 	AC_MSG_RESULT(no)
 	])
 
+	AC_MSG_CHECKING([if net/nexthop.h exists])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <net/nexthop.h>
+	],[
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_NET_NEXTHOP_H, 1,
+			      [net/nexthop.h exists])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
 	AC_MSG_CHECKING([if function fib_info_nh exists in file net/nexthop.h])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <net/nexthop.h>
@@ -5375,6 +5272,68 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(yes)
 		MLNX_AC_DEFINE(HAVE_FIB_INFO_NH, 1,
 			[function fib_info_nh exists])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if function fib6_info_nh_dev exists in file net/nexthop.h])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <net/nexthop.h>
+	],[
+		fib6_info_nh_dev(NULL);
+                return 0;
+        ],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_FIB6_INFO_NH_DEV, 1,
+			[function fib6_info_nh_dev exists])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if struct fib6_entry_notifier_info exist])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <net/ip6_fib.h>
+	],[
+		struct fib6_entry_notifier_info info;
+
+                return 0;
+        ],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_FIB6_ENTRY_NOTIFIER_INFO, 1,
+			[struct fib6_entry_notifier_info exists])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if struct fib6_entry_notifier_info has member struct fib6_info])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <net/ip6_fib.h>
+	],[
+		struct fib6_entry_notifier_info info;
+		struct fib6_info rt;
+
+		info.rt = &rt;
+		info.rt->fib6_dst.plen = 0;
+                return 0;
+        ],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_FIB6_INFO_IN_FIB6_ENTRY_NOTIFIER_INFO, 1,
+			[struct fib6_entry_notifier_info has member struct fib6_info])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if net/fib_notifier.h exists])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <net/fib_notifier.h>
+	],[
+		struct fib_notifier_info info;
+
+                return 0;
+        ],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_FIB_NOTIFIER_HEADER_FILE, 1,
+			[has net/fib_notifier.h])
 	],[
 		AC_MSG_RESULT(no)
 	])
@@ -5623,16 +5582,16 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 			[unpin_user_pages_dirty_lock is exported by the kernel])],
 	[])
 
+	LB_CHECK_SYMBOL_EXPORT([unpin_user_page_range_dirty_lock],
+		[mm/gup.c],
+		[AC_DEFINE(HAVE_UNPIN_USER_PAGE_RANGE_DIRTY_LOCK_EXPORTED, 1,
+			[unpin_user_page_range_dirty_lock is exported by the kernel])],
+	[])
+
 	LB_CHECK_SYMBOL_EXPORT([compat_ptr_ioctl],
 		[fs/ioctl.c],
 		[AC_DEFINE(HAVE_COMPAT_PTR_IOCTL_EXPORTED, 1,
 			[compat_ptr_ioctl is exported by the kernel])],
-	[])
-
-	LB_CHECK_SYMBOL_EXPORT([get_net_ns_by_fd],
-		[net/core/net_namespace.c],
-		[AC_DEFINE(HAVE_GET_NET_NS_BY_FD_EXPORTED, 1,
-			[get_net_ns_by_fd is exported by the kernel])],
 	[])
 
 	LB_CHECK_SYMBOL_EXPORT([flow_rule_match_cvlan],
@@ -5644,11 +5603,6 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		[net/core/devlink.c],
 		[AC_DEFINE(HAVE_DEVLINK_PARAMS_PUBLISHED, 1,
 			[devlink_params_publish is exported by the kernel])],
-	[])
-	LB_CHECK_SYMBOL_EXPORT([devlink_flash_update_begin_notify],
-		[net/core/devlink.c],
-		[AC_DEFINE(HAVE_DEVLINK_FLASH_UPDATE_BEGIN_NOTIFY_EXPORTED, 1,
-			[devlink_flash_update_begin_notify is exported by the kernel])],
 	[])
 	LB_CHECK_SYMBOL_EXPORT([split_page],
 		[mm/page_alloc.c],
@@ -5711,36 +5665,6 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(yes)
 		MLNX_AC_DEFINE(HAVE_DEV_PM_QOS_RESUME_LATENCY, 1,
 			  [DEV_PM_QOS_RESUME_LATENCY is defined])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
-	AC_MSG_CHECKING([if pm_qos.h has DEV_PM_QOS_LATENCY_TOLERANCE])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <linux/pm_qos.h>
-	],[
-		enum dev_pm_qos_req_type type = DEV_PM_QOS_LATENCY_TOLERANCE;
-
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_DEV_PM_QOS_LATENCY_TOLERANCE, 1,
-			  [DEV_PM_QOS_LATENCY_TOLERANCE is defined])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
-	AC_MSG_CHECKING([if pm_qos.h has PM_QOS_LATENCY_TOLERANCE_NO_CONSTRAINT])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <linux/pm_qos.h>
-	],[
-		int x = PM_QOS_LATENCY_TOLERANCE_NO_CONSTRAINT;
-
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_PM_QOS_LATENCY_TOLERANCE_NO_CONSTRAINT, 1,
-			  [PM_QOS_LATENCY_TOLERANCE_NO_CONSTRAINT is defined])
 	],[
 		AC_MSG_RESULT(no)
 	])
@@ -5999,20 +5923,6 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 	],[
 		AC_MSG_RESULT(yes)
 		MLNX_AC_DEFINE(HAVE_NDO_DFLT_BRIDGE_GETLINK_FLAG_MASK, 1,
-			  [ndo_dflt_bridge_getlink is defined])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
-	AC_MSG_CHECKING([if include/linux/rtnetlink.h] has ndo_dflt_bridge_getlink)
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <linux/rtnetlink.h>
-	],[
-		ndo_dflt_bridge_getlink(NULL, 0, 0, NULL, 0);
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_NDO_DFLT_BRIDGE_GETLINK, 1,
 			  [ndo_dflt_bridge_getlink is defined])
 	],[
 		AC_MSG_RESULT(no)
@@ -6340,22 +6250,6 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(no)
 	])
 
-	AC_MSG_CHECKING([if timekeeping.h has ktime_get_real_ns])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <linux/ktime.h>
-		#include <linux/timekeeping.h>
-	],[
-		ktime_get_real_ns();
-
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_KTIME_GET_REAL_NS, 1,
-			  [ktime_get_real_ns is defined])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
 	AC_MSG_CHECKING([if scsi_transfer_length is defind])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <scsi/scsi_cmnd.h>
@@ -6367,6 +6261,21 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(yes)
 		MLNX_AC_DEFINE(HAVE_SCSI_TRANSFER_LENGTH, 1,
 			  [scsi_transfer_length is defined])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if scsi_cmd_to_rq is defind])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <scsi/scsi_cmnd.h>
+	],[
+		scsi_cmd_to_rq(NULL);
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_SCSI_CMD_TO_RQ, 1,
+			  [scsi_cmd_to_rq is defined])
 	],[
 		AC_MSG_RESULT(no)
 	])
@@ -6554,6 +6463,24 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(yes)
 		MLNX_AC_DEFINE(HAVE_RTNL_LINK_OPS_NEWLINK_4_PARAMS, 1,
 			  [newlink has 4 paramters])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if netdevice.h if struct rtnl_link_ops has netns_refund])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <net/rtnetlink.h>
+
+	],[
+		struct rtnl_link_ops x = {
+			.netns_refund = 0,
+		};
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_STRUCT_LINK_OPS_IPOIB_LINK_OPS_HAS_NETNS_REFUND, 1,
+			  [struct rtnl_link_ops has netns_refund])
 	],[
 		AC_MSG_RESULT(no)
 	])
@@ -6940,21 +6867,6 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(no)
 	])
 
-	AC_MSG_CHECKING([if kernel.h has reciprocal_scale])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <linux/kernel.h>
-	],[
-		reciprocal_scale(0, 0);
-
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_RECIPROCAL_SCALE, 1,
-			  [reciprocal_scale is defined])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
 	AC_MSG_CHECKING([if linux/dma-mapping.h has struct dma_attrs])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <linux/dma-mapping.h>
@@ -7116,24 +7028,6 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(no)
 	])
 
-	AC_MSG_CHECKING([if filter.h has struct xdp_buff])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <linux/filter.h>
-	],[
-		struct xdp_buff d = {
-			.data = NULL,
-			.data_end = NULL,
-		};
-
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_XDP_BUFF, 1,
-			  [xdp is defined])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
 	AC_MSG_CHECKING([if filter.h struct xdp_buff has data_hard_start])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <linux/filter.h>
@@ -7195,24 +7089,6 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(yes)
 		MLNX_AC_DEFINE(HAVE_XSK_BUFF_ALLOC, 1,
 			  [xsk_buff_alloc is defined])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
-	AC_MSG_CHECKING([if net/xdp_sock_drv.h xsk_buff_alloc get xsk_buff_pool])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <net/xdp_sock_drv.h>
-		#include <net/xsk_buff_pool.h>
-
-		struct xsk_buff_pool *x;
-	],[
-		xsk_buff_alloc(x);
-
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_XSK_BUFF_ALLOC_GET_XSK_BUFF_POOL, 1,
-			  [net/xdp_sock_drv.h xsk_buff_alloc get xsk_buff_pool])
 	],[
 		AC_MSG_RESULT(no)
 	])
@@ -7300,6 +7176,21 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(yes)
 		MLNX_AC_DEFINE(HAVE_SG_MAX_SEGMENTS, 1,
 			  [SG_MAX_SEGMENTS is defined])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if scsi.h has QUEUE_FULL])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <scsi/scsi.h>
+	],[
+		int x = QUEUE_FULL;
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_SCSI_QUEUE_FULL, 1,
+			  [QUEUE_FULL is defined])
 	],[
 		AC_MSG_RESULT(no)
 	])
@@ -7403,23 +7294,6 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(yes)
 		MLNX_AC_DEFINE(HAVE_ISCSI_CONN_LOCAL_SOCKADDR, 1,
 			  [iscsi_conn has members local_sockaddr])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
-	AC_MSG_CHECKING([if iscsi_target_core.h struct iscsi_np has member enabled])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <target/iscsi/iscsi_target_core.h>
-	],[
-		struct iscsi_np n = {
-			.enabled = true,
-		};
-
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_ISCSI_NP_ENABLED, 1,
-			  [iscsi_np has member enabled])
 	],[
 		AC_MSG_RESULT(no)
 	])
@@ -7530,21 +7404,6 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(no)
 	])
 
-	AC_MSG_CHECKING([if blk-mq.h has blk_mq_unique_tag])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <linux/blk-mq.h>
-	],[
-		blk_mq_unique_tag(NULL);
-
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_BLK_MQ_UNIQUE_TAG, 1,
-				[blk_mq_unique_tag exist])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
 	AC_MSG_CHECKING([if scsi_host.h struct Scsi_Host has member nr_hw_queues])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <scsi/scsi_host.h>
@@ -7596,34 +7455,6 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(no)
 	])
 
-	AC_MSG_CHECKING([if iscsi_target_core and iscsi_target_stat.h are under include/])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <target/iscsi/iscsi_target_core.h>
-	],[
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_ISCSI_TARGET_CORE_ISCSI_TARGET_STAT_H, 1,
-			  [iscsi_target_core.h and iscsi_target_stat.h are under include/])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
-	AC_MSG_CHECKING([if iscsi_target_core.h has iscsit_find_cmd_from_itt])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <target/iscsi/iscsi_target_core.h>
-	],[
-		iscsit_find_cmd_from_itt(NULL, 0);
-
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_ISCSIT_FIND_CMD_FROM_ITT, 1,
-		[iscsit_find_cmd_from_itt is defined])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
 	AC_MSG_CHECKING([if scsi_cmnd.h struct scsi_cmnd  has member prot_flags])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <scsi/scsi_cmnd.h>
@@ -7636,64 +7467,6 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(yes)
 		MLNX_AC_DEFINE(HAVE_SCSI_CMND_PROT_FLAGS, 1,
 			[scsi_cmnd has members prot_flags])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
-	AC_MSG_CHECKING([if scsi_transport_iscsi.h struct iscsi_transport has member check_protection])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <scsi/scsi_transport_iscsi.h>
-	],[
-		struct iscsi_transport iscsi_iser_transport = {
-			.check_protection = NULL,
-		};
-
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_ISCSI_TRANSPORT_CHECK_PROTECTION, 1,
-			  [check_protection is defined])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
-    AC_MSG_CHECKING([if iscsi_transport.h struct iscsit_transport has member iscsit_get_sup_prot_ops])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <target/iscsi/iscsi_transport.h>
-
-		enum target_prot_op get_sup_prot_ops(struct iscsi_conn *conn)
-		{
-			return 0;
-		}
-
-	],[
-		struct iscsit_transport it = {
-			.iscsit_get_sup_prot_ops = get_sup_prot_ops,
-		};
-
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_ISCSIT_TRANSPORT_HAS_GET_SUP_PROT_OPS, 1,
-			[iscsit_transport has member iscsit_get_sup_prot_ops])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
-    AC_MSG_CHECKING([if target_core_base.h struct se_cmd has member prot_checks])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <target/target_core_base.h>
-
-	],[
-		struct se_cmd se = {
-			.prot_checks = 0,
-		};
-
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_SE_CMD_HAS_PROT_CHECKS, 1,
-			[struct se_cmd has member prot_checks])
 	],[
 		AC_MSG_RESULT(no)
 	])
@@ -7751,8 +7524,8 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		#include <linux/mutex.h>
 		#include <scsi/scsi_device.h>
 	],[
-		struct scsi_device sdev;
-		mutex_init(&sdev.state_mutex);
+		struct scsi_device *sdev;
+		mutex_init(&sdev->state_mutex);
 
 		return 0;
 	],[
@@ -7763,20 +7536,22 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(no)
 	])
 
-	AC_MSG_CHECKING([if netlink.h has netlink_ns_capable])
+	AC_MSG_CHECKING([if scsi_device.h struct scsi_device has member budget_map])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <linux/netlink.h>
+		#include <scsi/scsi_device.h>
 	],[
-		netlink_ns_capable(NULL, NULL, 0);
+		struct scsi_device sdev;
+		sbitmap_init_node(&sdev.budget_map, 0, 0, 0, 0, false, false);
 
 		return 0;
 	],[
 		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_NETLINK_NS_CAPABLE, 1,
-			  [netlink_ns_capable is defined])
+		MLNX_AC_DEFINE(HAVE_SCSI_DEVICE_BUDGET_MAP, 1,
+			  [scsi_device.h struct scsi_device has member budget_map])
 	],[
 		AC_MSG_RESULT(no)
 	])
+
 	AC_MSG_CHECKING([if scsi_host.h struct scsi_host_template has member use_blk_tags])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <scsi/scsi_host.h>
@@ -8168,6 +7943,21 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(no)
 	])
 
+	AC_MSG_CHECKING([if __ip_tun_set_dst has 7 params])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <net/dst_metadata.h>
+	],[
+		__ip_tun_set_dst(0, 0, 0, 0, 0, 0, 0);
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE___IP_TUN_SET_DST_7_PARAMS, 1,
+			[__ip_tun_set_dst has 7 params])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
 	AC_MSG_CHECKING([if linux/bpf_trace exists])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <linux/bpf.h>
@@ -8404,6 +8194,38 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(no)
 	])
 
+	AC_MSG_CHECKING([if struct flow_action_entry has police.index])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <net/flow_offload.h>
+	],[
+		struct flow_action_entry x = {
+			.police.index = 1,
+		};
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_FLOW_ACTION_POLICE_INDEX, 1,
+			  [struct flow_action_entry has police.index])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if struct flow_action_entry has police.rate_pkt_ps])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <net/flow_offload.h>
+	],[
+		struct flow_action_entry x = {
+			.police.rate_pkt_ps = 1,
+		};
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_FLOW_ACTION_POLICE_RATE_PKT_PS, 1,
+			  [struct flow_action_entry has police.rate_pkt_ps])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
 	AC_MSG_CHECKING([if flow_rule_match_meta exists])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <net/flow_offload.h>
@@ -8597,6 +8419,22 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(yes)
 		MLNX_AC_DEFINE(HAVE_TC_TO_NETDEV_TC, 1,
 			  [struct tc_to_netdev has tc])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if netdev_lag_upper_info has hash_type])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/netdevice.h>
+	],[
+		struct netdev_lag_upper_info info;
+		info.hash_type = 0;
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_INFO_HASH_TYPE, 1,
+			  [netdev_lag_upper_info has hash_type])
 	],[
 		AC_MSG_RESULT(no)
 	])
@@ -8870,6 +8708,36 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(yes)
 		MLNX_AC_DEFINE(HAVE_ISCSI_EH_CMD_TIMED_OUT, 1,
 			[iscsi_eh_cmd_timed_out is defined])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if libiscsi.h has iscsi_conn_unbind])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <scsi/libiscsi.h>
+	],[
+		iscsi_conn_unbind(NULL, false);
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_ISCSI_CONN_UNBIND, 1,
+			[iscsi_conn_unbind is defined])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if scsi_transport_iscsi.h has iscsi_put_endpoint])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <scsi/scsi_transport_iscsi.h>
+	],[
+		iscsi_put_endpoint(NULL);
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_ISCSI_PUT_ENDPOINT, 1,
+			[iscsi_put_endpoint is defined])
 	],[
 		AC_MSG_RESULT(no)
 	])
@@ -9560,6 +9428,21 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(no)
 	])
 
+	AC_MSG_CHECKING([if linux/pci_ids.h has PCI_VENDOR_ID_AMAZON])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/pci_ids.h>
+	],[
+		int x = PCI_VENDOR_ID_AMAZON;
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_PCI_IDS_PCI_VENDOR_ID_AMAZON, 1,
+			[PCI_VENDOR_ID_AMAZON is defined in pci_ids])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
 	AC_MSG_CHECKING([if blkdev.h has BLK_INTEGRITY_DEVICE_CAPABLE])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <linux/blkdev.h>
@@ -9762,7 +9645,7 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(no)
 	])
 
-	AC_MSG_CHECKING([if linux/scatterlist.h has _sg_alloc_table_from_pages])
+	AC_MSG_CHECKING([if linux/scatterlist.h _sg_alloc_table_from_pages has 9 params])
         MLNX_BG_LB_LINUX_TRY_COMPILE([
                 #include <linux/scatterlist.h>;
 	],[
@@ -9773,8 +9656,8 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		return 0;
 	],[
 		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_SG_ALLOC_TABLE_FROM_PAGES, 1,
-			[__sg_alloc_table_from_pages is defined])
+		MLNX_AC_DEFINE(HAVE_SG_ALLOC_TABLE_FROM_PAGES_GET_9_PARAMS, 1,
+			[__sg_alloc_table_from_pages has 9 params])
 	],[
 		AC_MSG_RESULT(no)
 	])
@@ -9820,6 +9703,21 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(yes)
 		MLNX_AC_DEFINE(HAVE_SG_ZERO_BUFFER, 1,
 			[sg_zero_buffer is defined])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if linux/scatterlist.h has sg_append_table])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/scatterlist.h>
+	],[
+		struct sg_append_table  sgt_append;
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_SG_APPEND_TABLE, 1,
+			[linux/scatterlist.h has sg_append_table])
 	],[
 		AC_MSG_RESULT(no)
 	])
@@ -9901,6 +9799,32 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(no)
 	])
 
+	AC_MSG_CHECKING([if linux/dma-resv.h exists])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/dma-resv.h>
+	],[
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DMA_RESV_H, 1,
+			[linux/dma-resv.h exists])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if linux/dma-resv.h has dma_resv_excl_fence])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/dma-resv.h>
+	],[
+		dma_resv_excl_fence(NULL);
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DMA_RESV_EXCL_FENCE, 1,
+			[linux/dma-resv.h has dma_resv_excl_fence])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
 	AC_MSG_CHECKING([if uapi/linux/nvme_ioctl.h exists])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <linux/nvme_ioctl.h>
@@ -9965,6 +9889,38 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(no)
 	])
 
+	AC_MSG_CHECKING([if dma_buf_dynamic_attach get 4 params])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/dma-buf.h>
+	],[
+		dma_buf_dynamic_attach(NULL, NULL, NULL, NULL);
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DMA_BUF_DYNAMIC_ATTACH_GET_4_PARAMS, 1,
+			  [dma_buf_dynamic_attach get 4 params])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if struct dma_buf_attach_ops has allow_peer2peer])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/dma-buf.h>
+	],[
+		struct dma_buf_attach_ops x = {
+			.allow_peer2peer = 0,
+		};
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DMA_BUF_ATTACH_OPS_ALLOW_PEER2PEER, 1,
+			  [struct dma_buf_attach_ops has allow_peer2peer])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
 	AC_MSG_CHECKING([if struct request_queue has q_usage_counter])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <linux/blkdev.h>
@@ -9994,21 +9950,6 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(yes)
 		MLNX_AC_DEFINE(HAVE_MEMDUP_USER_NUL, 1,
 		[memdup_user_nul is defined])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
-	AC_MSG_CHECKING([if radix-tree.h has struct radix_tree_node])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-	#include <linux/radix-tree.h>
-	],[
-		struct radix_tree_node x;
-
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_RADIX_TREE_NODE, 1,
-		[struct radix_tree_node  is defined])
 	],[
 		AC_MSG_RESULT(no)
 	])
@@ -10695,20 +10636,6 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(no)
 	])
 
-	AC_MSG_CHECKING([if pnv-pci.h has pnv_pci_enable_tunnel])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <asm/pnv-pci.h>
-	],[
-		pnv_pci_enable_tunnel(NULL, NULL);
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_PNV_PCI_AS_NOTIFY, 1,
-			[pnv-pci.h has pnv_pci_enable_tunnel])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
 	AC_MSG_CHECKING([if rbtree.h has struct rb_root_cached])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <linux/rbtree.h>
@@ -10795,22 +10722,6 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(yes)
 		MLNX_AC_DEFINE(HAVE_DMA_POOL_ZALLOC, 1,
 			  [dma_pool_zalloc is defined])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
-	AC_MSG_CHECKING([if trace_seq.h has trace_seq_buffer_ptr])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <linux/trace_seq.h>
-	],[
-		struct trace_seq ts;
-		trace_seq_buffer_ptr(&ts);
-
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_TRACE_SEQ_BUFFER_PTR, 1,
-			  [trace_seq_buffer_ptr is defined])
 	],[
 		AC_MSG_RESULT(no)
 	])
@@ -11045,8 +10956,7 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <linux/netdevice.h>
 	],[
-		const struct net_device x;
-		netdev_reg_state(&x);
+		netdev_reg_state(NULL);
 
 		return 0;
 	],[
@@ -11147,6 +11057,82 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(no)
 	])
 
+	AC_MSG_CHECKING([if net/xdp.h has xdp_init_buff])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <net/xdp.h>
+	],[
+		xdp_init_buff(NULL, 0, NULL);
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_XDP_INIT_BUFF, 1,
+			  [net/xdp.h has xdp_init_buff])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if net/xdp.h has struct xdp_rxq_info])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <net/xdp.h>
+	],[
+		struct xdp_rxq_info *rxq;
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_XDP_RXQ_INFO, 1,
+			  [net/xdp.h has struct xdp_rxq_info])
+	],[
+		AC_MSG_RESULT(no)
+			AC_MSG_CHECKING([if net/xdp.h has struct xdp_rxq_info WA for 5.4.17-2011.1.2.el8uek.x86_64])
+			MLNX_BG_LB_LINUX_TRY_COMPILE([
+				#include <linux/uek_kabi.h>
+				#include <net/xdp.h>
+
+			],[
+				struct xdp_rxq_info *rxq;
+
+				return 0;
+			],[
+				AC_MSG_RESULT(yes)
+				MLNX_AC_DEFINE(HAVE_XDP_RXQ_INFO, 1,
+					[NESTED: net/xdp.h has struct xdp_rxq_info WA for 5.4.17-2011.1.2.el8uek.x86_64])
+			],[
+				AC_MSG_RESULT(no)
+			])
+	])
+
+	AC_MSG_CHECKING([if net/xdp.h has xdp_rxq_info_reg get 4 params])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <net/xdp.h>
+	],[
+		xdp_rxq_info_reg(NULL, NULL, 0, 0);
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_XDP_RXQ_INFO_REG_4_PARAMS, 1,
+			  [net/xdp.h has xdp_rxq_info_reg get 4 params])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if net/xdp.h struct xdp_frame_bulk exists])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <net/xdp.h>
+	],[
+		struct xdp_frame_bulk x;
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_XDP_FRAME_BULK, 1,
+			  [net/xdp.h struct xdp_frame_bulk exists])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
 	AC_MSG_CHECKING([if xdp_buff has frame_sz ass member])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <net/xdp.h>
@@ -11174,21 +11160,6 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(yes)
 		MLNX_AC_DEFINE(HAVE_XDP_CONVERT_BUFF_TO_FRAME, 1,
 			  [net/xdp.h has xdp_convert_buff_to_frame])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
-	AC_MSG_CHECKING([if xdp_rxq_info_reg get 4 params])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <net/xdp.h>
-	],[
-		xdp_rxq_info_reg(NULL, NULL, 0, 0);
-
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_XDP_RXQ_INFO_REG_GET_4_PARAMS, 1,
-			  [xdp_rxq_info_reg get 4 params])
 	],[
 		AC_MSG_RESULT(no)
 	])
@@ -11280,16 +11251,15 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 			])
 	])
 
-	AC_MSG_CHECKING([if net/geneve.h exists])
+	AC_MSG_CHECKING([if linux/vfio_pci_core.h exists])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <uapi/linux/if.h>
-		#include <net/geneve.h>
+		#include <linux/vfio_pci_core.h>
 	],[
 		return 0;
 	],[
 		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_NET_GENEVE_H, 1,
-			  [net/geneve.h is defined])
+		MLNX_AC_DEFINE(HAVE_VFIO_PCI_CORE_H, 1,
+			  [linux/vfio_pci_core.h exists])
 	],[
 		AC_MSG_RESULT(no)
 	])
@@ -11448,20 +11418,6 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(no)
 	])
 
-	AC_MSG_CHECKING([if smp_load_acquire is defined])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-		#include <asm-generic/barrier.h>
-	],[
-		u32 x;
-		smp_load_acquire(&x);
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_SMP_LOAD_ACQUIRE, 1,
-			  [smp_load_acquire is defined])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
 	LB_CHECK_SYMBOL_EXPORT([idr_preload],
 		[lib/radix-tree.c],
 		[AC_DEFINE(HAVE_IDR_PRELOAD_EXPORTED, 1,
@@ -11597,6 +11553,23 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(yes)
 		MLNX_AC_DEFINE(HAVE_BLK_MQ_OPS_POLL, 1,
 			  [struct blk_mq_ops has poll])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if netdev_bpf struct has pool member])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/netdevice.h>
+		#include <net/xsk_buff_pool.h>
+	],[
+		struct xsk_buff_pool *x;
+		struct netdev_bpf *xdp;
+
+		xdp->xsk.pool = x;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_NETDEV_BPF_XSK_BUFF_POOL, 1,
+			  [netdev_bpf struct has pool member])
 	],[
 		AC_MSG_RESULT(no)
 	])
@@ -12056,6 +12029,102 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(no)
 	])
 
+	AC_MSG_CHECKING([if dma-mapping.h struct dma_map_ops has cache_sync])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/dma-mapping.h>
+	],[
+		struct dma_map_ops ops = {
+			.cache_sync = NULL,
+		};
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DMA_MAP_OPS_CACHE_SYNC, 1,
+			[struct dma_map_ops has cache_sync])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if dma-mapping.h struct dma_map_ops has map_resource])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/dma-mapping.h>
+	],[
+		struct dma_map_ops ops = {
+			.map_resource = NULL,
+		};
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DMA_MAP_OPS_MAP_RESOURCE, 1,
+			[struct dma_map_ops has map_resource])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if dma_map_ops has unmap_resource get long attrs])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/dma-mapping.h>
+		static void foo(struct device *dev, dma_addr_t dma_handle,
+				                        	   size_t size, enum dma_data_direction dir,
+                        					   unsigned long attrs)
+		{
+			return;
+		}
+	],[
+		struct dma_map_ops ops = {
+			.unmap_resource = foo,
+		};
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_NDO_UNMAP_RESOURCE_GET_LONG_ATTRS, 1,
+			[dma_map_ops has map_resource get long attrs])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if dma-mapping.h has dma_map_page_attrs])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/dma-mapping.h>
+	],[
+		struct device *dev;
+                struct page *page;
+		size_t offset, size;
+                enum dma_data_direction dir;
+		unsigned long attrs;
+
+		dma_map_page_attrs(dev, page, offset, size, dir, attrs);
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DMA_MAP_PAGE_ATTRS, 1,
+			[dma_map_page_attrs is defined])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if dma-mapping.h has set_dma_ops])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/dma-mapping.h>
+	],[
+		struct device *dev;
+		struct dma_map_ops *dma_ops;
+
+		set_dma_ops(dev, dma_ops);
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_SET_DMA_OPS, 1,
+			[set_dma_ops is defined])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
 	AC_MSG_CHECKING([if tc_cls_common_offload has handle])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <net/pkt_cls.h>
@@ -12068,6 +12137,22 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(yes)
 		MLNX_AC_DEFINE(HAVE_TC_CLS_OFFLOAD_HANDLE, 1,
 			  [struct tc_cls_common_offload has handle])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if tc_htb_command has moved_qid])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <net/pkt_cls.h>
+	],[
+		struct tc_htb_qopt_offload *x;
+		x->moved_qid = 0;
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_TC_HTB_COMMAND_HAS_MOVED_QID, 1,
+			  [struct tc_htb_command has moved_qid])
 	],[
 		AC_MSG_RESULT(no)
 	])
@@ -12180,6 +12265,21 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(yes)
 		MLNX_AC_DEFINE(HAVE_IRQ_AFFINITY_PRIV, 1,
 			  [struct irq_affinity has priv])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if interrupt.h has tasklet_setup])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/interrupt.h>
+	],[
+		tasklet_setup(NULL, NULL);
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_TASKLET_SETUP, 1,
+			  [interrupt.h has tasklet_setup])
 	],[
 		AC_MSG_RESULT(no)
 	])
@@ -12432,7 +12532,17 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		MLNX_AC_DEFINE(HAVE_SVC_FILL_WRITE_VECTOR, 1,
 			[svc.h has svc_fill_write_vector])
 	],[
-		AC_MSG_RESULT(no)
+		MLNX_BG_LB_LINUX_TRY_COMPILE([
+			#include <linux/sunrpc/svc.h>
+		],[
+			return svc_fill_write_vector(NULL, NULL, 0);
+		],[
+			AC_MSG_RESULT(yes)
+			MLNX_AC_DEFINE(HAVE_SVC_FILL_WRITE_VECTOR, 1,
+			[NESTED: svc.h has svc_fill_write_vector])
+		],[
+			AC_MSG_RESULT(no)
+		])
 	])
 
 	AC_MSG_CHECKING([if *send_request has 'struct rpc_rqst *req' as a param])
@@ -12849,6 +12959,23 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(no)
 	])
 
+	AC_MSG_CHECKING([for "sc_pending_recvs" inside "struct svcxprt_rdma"])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/sunrpc/svc_rdma.h>
+	],[
+		struct svcxprt_rdma dummy_rdma;
+
+		dummy_rdma.sc_pending_recvs = 0;
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_SVCXPRT_RDMA_SC_PENDING_RECVS, 1,
+			[struct svcxprt_rdma has 'sc_pending_recvs' field])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
 	AC_MSG_CHECKING([if xdr_encode_rdma_segment has defined])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <linux/sunrpc/xdr.h>
@@ -12911,6 +13038,22 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(no)
 	])
 
+	AC_MSG_CHECKING([if xdr_buf_subsegment get const])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/sunrpc/xdr.h>
+	],[
+		const struct xdr_buf *dummy;
+		xdr_buf_subsegment(dummy, NULL, 0, 0);
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_XDR_BUF_SUBSEGMENT_CONST, 1,
+			  [xdr_buf_subsegment get const])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
 	AC_MSG_CHECKING([if svc_xprt_is_dead has defined])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <linux/sunrpc/svc_xprt.h>
@@ -12960,6 +13103,24 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 			[xprt_pin_rqst is exported by the sunrpc core])],
 	[])
 
+	LB_CHECK_SYMBOL_EXPORT([xprt_add_backlog],
+		[net/sunrpc/xprt.c],
+		[AC_DEFINE(HAVE_XPRT_ADD_BACKLOG, 1,
+			[xprt_add_backlog is exported by the sunrpc core])],
+	[])
+
+	LB_CHECK_SYMBOL_EXPORT([svc_xprt_deferred_close],
+		[net/sunrpc/svc_xprt.c],
+		[AC_DEFINE(HAVE_SVC_XPRT_DEFERRED_CLOSE, 1,
+			[svc_xprt_deferred_close is exported by the sunrpc core])],
+	[])
+
+	LB_CHECK_SYMBOL_EXPORT([svc_xprt_received],
+		[net/sunrpc/svc_xprt.c],
+		[AC_DEFINE(HAVE_SVC_XPRT_RECEIVED, 1,
+			[svc_xprt_received is exported by the sunrpc core])],
+	[])
+
 	LB_CHECK_SYMBOL_EXPORT([nvm_alloc_dev],
 		[drivers/lightnvm/core.c],
 		[AC_DEFINE(HAVE_NVM_ALLOC_DEV_EXPORTED, 1,
@@ -12977,6 +13138,23 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 	],[
 		AC_MSG_RESULT(yes)
 		MLNX_AC_DEFINE(HAVE_TRACE_RPCRDMA_H, 1, [rpcrdma.h exists])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([for struct svc_rdma_pcl])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/sunrpc/xdr.h>
+		#include <linux/sunrpc/svc_rdma_pcl.h>
+	],[
+		struct svc_rdma_pcl *pcl;
+
+		pcl = NULL;
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_SVC_RDMA_PCL, 1, [struct svc_rdma_pcl exists])
 	],[
 		AC_MSG_RESULT(no)
 	])
@@ -13068,9 +13246,7 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		#include <uapi/linux/if.h>
 		#include <net/geneve.h>
 	],[
-		struct net_device dev = {};
-
-		netif_is_geneve(&dev);
+		netif_is_geneve(NULL);
 
 		return 0;
 	],[
@@ -13108,13 +13284,28 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(no)
 	])
 
+	AC_MSG_CHECKING([if net/psample.h has struct psample_metadata])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/skbuff.h>
+		#include <net/psample.h>
+	],[
+		struct psample_metadata *x;
+		x->trunc_size = 0;
+
+		return 0
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_STRUCT_PSAMPLE_METADATA, 1,
+			      [net/psample.h has struct psample_metadata])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
 	AC_MSG_CHECKING([if netif_is_bareudp exists])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <net/bareudp.h>
 	],[
-		struct net_device dev = {};
-
-		netif_is_bareudp(&dev);
+		netif_is_bareudp(NULL);
 
 		return 0;
 	],[
@@ -13275,7 +13466,7 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(no)
 	])
 
-	AC_MSG_CHECKING([if net/xdp_sock_drv. exists])
+	AC_MSG_CHECKING([if net/xdp_sock_drv.h exists])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <net/xdp_sock_drv.h>
 	],[
@@ -13288,6 +13479,20 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(no)
 	])
 
+	AC_MSG_CHECKING([if xsk_buff_dma_sync_for_cpu get 2 params])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <net/xdp_sock_drv.h>
+	],[
+		xsk_buff_dma_sync_for_cpu(NULL, NULL);
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_XSK_BUFF_DMA_SYNC_FOR_CPU_2_PARAMS, 1,
+			  [xsk_buff_dma_sync_for_cpu get 2 params])
+	],[
+		AC_MSG_RESULT(no)
+	])
 
 	AC_MSG_CHECKING([if include/linux/units.h exists])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
@@ -13688,6 +13893,37 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(no)
 	])
 
+	AC_MSG_CHECKING([if xfrm.h has xfrm_policy_lookup_bytype])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <net/xfrm.h>
+	],[
+		xfrm_policy_lookup_bytype(NULL, 0, NULL, 0, 0, 0);
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_XFRM_POLICY_LOOKUP_BYTYPE, 1,
+			  [xfrm_policy_lookup_bytype is defined])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if struct xfrm_offload has inner_ipproto])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <net/xfrm.h>
+	],[
+		struct xfrm_offload xo = {
+			.inner_ipproto = 4,
+		};
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_XFRM_OFFLOAD_INNER_IPPROTO, 1,
+			  [struct xfrm_offload has inner_ipproto])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
 	AC_MSG_CHECKING([if genhd.h has bd_set_nr_sectors])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <linux/genhd.h>
@@ -13897,6 +14133,267 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(no)
 	])
 
+	AC_MSG_CHECKING([if struct pci_driver has member sriov_get_vf_total_msix/sriov_set_msix_vec_count])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/pci.h>
+	],[
+		struct pci_driver core_driver = {
+			.sriov_get_vf_total_msix = NULL,
+			.sriov_set_msix_vec_count = NULL,
+		};
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_SRIOV_GET_SET_MSIX_VEC_COUNT, 1,
+			[struct pci_driver has member sriov_get_vf_total_msix/sriov_set_msix_vec_count])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if configfs.h has configfs_register_group])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/configfs.h>
+	],[
+		configfs_register_group(NULL, NULL);
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_CONFIGFS_REGISTER_GROUP, 1,
+			  [configfs.h has configfs_register_group])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if struct bio has member bi_bdev])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+	#include <linux/blk_types.h>
+	],[
+		struct bio b = {
+			.bi_bdev = NULL,
+		};
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_BIO_BI_BDEV, 1,
+			  [struct bio has member bi_bdev])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if blkdev.h has blk_rq_append_bio])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/blkdev.h>
+	],[
+		struct bio *bio;
+
+		blk_rq_append_bio(NULL, bio);
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_BLK_RQ_APPEND_BIO_POINTER, 1,
+			[blk_rq_append_bio is defined with struct *bio])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if genhd.h has bdev_nr_sectors])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/genhd.h>
+	],[
+		bdev_nr_sectors(NULL);
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_BDEV_NR_SECTORS, 1,
+				[genhd.h has bdev_nr_sectors])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if BLK_STS_ZONE_ACTIVE_RESOURCE is defined in blk_types])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/blk_types.h>
+	],[
+		blk_status_t error = BLK_STS_ZONE_ACTIVE_RESOURCE;
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_BLK_MQ_BLK_STS_ZONE_ACTIVE_RESOURCE, 1,
+				[blk_types.h has BLK_STS_ZONE_ACTIVE_RESOURCE])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if blkdev.h has blk_queue_update_readahead])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/blkdev.h>
+	],[
+		blk_queue_update_readahead(NULL);
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_BLK_QUEUE_UPDATE_READAHEAD, 1,
+				[blk_queue_update_readahead is defined in blkdev.h])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if dma-mapping.h has dma_set_min_align_mask])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/dma-mapping.h>
+	],[
+		dma_set_min_align_mask(NULL, 0);
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_DMA_SET_MIN_ALIGN_MASK, 1,
+				[dma_set_min_align_mask is defined in dma-mapping])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if bio.h has bio_for_each_bvec])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		  #include <linux/bio.h>
+	],[
+		  struct bio *bio;
+		  struct bvec_iter bi;
+		  struct bio_vec bv;
+
+		  bio_for_each_bvec(bv, bio, bi);
+
+		  return 0;
+	],[
+		  AC_MSG_RESULT(yes)
+		  MLNX_AC_DEFINE(HAVE_BIO_FOR_EACH_BVEC, 1,
+			    [bio_for_each_bvec is defined in bio.h])
+	],[
+		  AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if have linux/io-64-nonatomic-hi-lo.h])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/io-64-nonatomic-hi-lo.h>
+	],[
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_IO_64_NONATOMIC_HI_LO_H, 1,
+				[can include linux/io-64-nonatomic-hi-lo.h])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if blk-mq.h has blk_mq_hctx_set_fq_lock_class])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/blk-mq.h>
+	],[
+		blk_mq_hctx_set_fq_lock_class(NULL, NULL);
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_BLK_MQ_HCTX_SET_FQ_LOCK_CLASS, 1,
+			[blk-mq.h has blk_mq_hctx_set_fq_lock_class])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if bio.h has BIO_MAX_VECS])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/bio.h>
+	],[
+		int x = BIO_MAX_VECS;
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_BIO_MAX_VECS, 1,
+			[if bio.h has BIO_MAX_VECS])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if blk-mq.h has blk_rq_bio_prep])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/blk-mq.h>
+	],[
+		blk_rq_bio_prep(NULL, NULL, 0);
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_BLK_RQ_BIO_PREP, 1,
+			[if blk-mq.h has blk_rq_bio_prep])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if genhd.h has blk_alloc_disk])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+                #include <linux/genhd.h>
+	],[
+		blk_alloc_disk(0);
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_BLK_ALLOC_DISK, 1,
+				[genhd.h has blk_alloc_disk])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if asm-generic/unaligned.h has put_unaligned_le24])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <asm-generic/unaligned.h>
+	],[
+		put_unaligned_le24(0, NULL);
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_PUT_UNALIGNED_LE24_ASM_GENERIC, 1,
+				[put_unaligned_le24 existing in asm-generic/unaligned.h])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if genhd.h has GENHD_FL_UP])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/genhd.h>
+	],[
+		int x = GENHD_FL_UP;
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_GENHD_FL_UP, 1,
+			  [genhd.h has GENHD_FL_UP])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if linux/blk-mq.h has blk_mq_alloc_disk])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/blk-mq.h>
+	],[
+		blk_mq_alloc_disk(NULL, NULL);
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_BLK_MQ_ALLOC_DISK, 1,
+			  [blk_mq_alloc_disk is defined])
+	],[
+		AC_MSG_RESULT(no)
+	])
 ])
 #
 # COMPAT_CONFIG_HEADERS

@@ -655,13 +655,16 @@ static struct request *nvme_nvm_alloc_request(struct request_queue *q,
 
 	nvme_nvm_rqtocmd(rqd, ns, cmd);
 
-	rq = nvme_alloc_request(q, (struct nvme_command *)cmd, 0, NVME_QID_ANY);
+	rq = nvme_alloc_request(q, (struct nvme_command *)cmd, 0);
 	if (IS_ERR(rq))
 		return rq;
 
 	rq->cmd_flags &= ~REQ_FAILFAST_DRIVER;
 
 	if (rqd->bio) {
+#ifdef HAVE_BLK_RQ_APPEND_BIO_POINTER
+		blk_rq_append_bio(rq, rqd->bio);
+#else
 #ifdef HAVE_BLK_RQ_APPEND_BIO
 		blk_rq_append_bio(rq, &rqd->bio);
 #else
@@ -675,6 +678,8 @@ static struct request *nvme_nvm_alloc_request(struct request_queue *q,
 			rq->nr_phys_segments = bio_phys_segments(q, rqd->bio);
 #endif /* HAVE_BLK_INIT_REQUEST_FROM_BIO */
 #endif /* HAVE_BLK_RQ_APPEND_BIO */
+#endif /* HAVE_BLK_RQ_APPEND_BIO_POINTER */
+
 	}
 	else
 		rq->ioprio = IOPRIO_PRIO_VALUE(IOPRIO_CLASS_BE, IOPRIO_NORM);
@@ -707,13 +712,17 @@ static int nvme_nvm_submit_io(struct nvm_dev *dev, struct nvm_rq *rqd,
 		if (ret)
 			goto err_free_cmd;
 	}
+
 	rq->end_io_data = rqd;
+
 #ifdef HAVE_BLK_EXECUTE_RQ_NOWAIT_5_PARAM
 	blk_execute_rq_nowait(q, NULL, rq, 0, nvme_nvm_end_io);
 #else
 	blk_execute_rq_nowait(NULL, rq, 0, nvme_nvm_end_io);
 #endif
+
 	return 0;
+
 err_free_cmd:
 	kfree(cmd);
 	return ret;
@@ -785,14 +794,14 @@ static int nvme_nvm_submit_user_cmd(struct request_queue *q,
 	DECLARE_COMPLETION_ONSTACK(wait);
 	int ret = 0;
 
-	rq = nvme_alloc_request(q, (struct nvme_command *)vcmd, 0,
-			NVME_QID_ANY);
+	rq = nvme_alloc_request(q, (struct nvme_command *)vcmd, 0);
 	if (IS_ERR(rq)) {
 		ret = -ENOMEM;
 		goto err_cmd;
 	}
 
-	rq->timeout = timeout ? timeout : ADMIN_TIMEOUT;
+	if (timeout)
+		rq->timeout = timeout;
 
 	if (ppa_buf && ppa_len) {
 		ppa_list = dma_pool_alloc(dev->dma_pool, GFP_KERNEL, &ppa_dma);
@@ -850,7 +859,6 @@ static int nvme_nvm_submit_user_cmd(struct request_queue *q,
 		}
 #endif
 	}
-
 #if !defined HAVE_BIO_BI_DISK && !defined HAVE_ENUM_BIO_REMAPPED
 submit:
 #endif
@@ -859,6 +867,7 @@ submit:
 #else
 	blk_execute_rq(NULL, rq, 0);
 #endif
+
 	if (nvme_req(rq)->flags & NVME_REQ_CANCELLED)
 		ret = -EINTR;
 	else if (nvme_req(rq)->status & 0x7ff)
@@ -976,15 +985,15 @@ static int nvme_nvm_user_vcmd(struct nvme_ns *ns, int admin,
 	return ret;
 }
 
-int nvme_nvm_ioctl(struct nvme_ns *ns, unsigned int cmd, unsigned long arg)
+int nvme_nvm_ioctl(struct nvme_ns *ns, unsigned int cmd, void __user *argp)
 {
 	switch (cmd) {
 	case NVME_NVM_IOCTL_ADMIN_VIO:
-		return nvme_nvm_user_vcmd(ns, 1, (void __user *)arg);
+		return nvme_nvm_user_vcmd(ns, 1, argp);
 	case NVME_NVM_IOCTL_IO_VIO:
-		return nvme_nvm_user_vcmd(ns, 0, (void __user *)arg);
+		return nvme_nvm_user_vcmd(ns, 0, argp);
 	case NVME_NVM_IOCTL_SUBMIT_VIO:
-		return nvme_nvm_submit_vio(ns, (void __user *)arg);
+		return nvme_nvm_submit_vio(ns, argp);
 	default:
 		return -ENOTTY;
 	}
@@ -1287,7 +1296,7 @@ static struct attribute *nvm_dev_attrs[] = {
 static umode_t nvm_dev_attrs_visible(struct kobject *kobj,
 				     struct attribute *attr, int index)
 {
-	struct device *dev = container_of(kobj, struct device, kobj);
+	struct device *dev = kobj_to_dev(kobj);
 	struct gendisk *disk = dev_to_disk(dev);
 	struct nvme_ns *ns = disk->private_data;
 	struct nvm_dev *ndev = ns->ndev;
@@ -1319,4 +1328,3 @@ const struct attribute_group nvme_nvm_attr_group = {
 	.attrs		= nvm_dev_attrs,
 	.is_visible	= nvm_dev_attrs_visible,
 };
-

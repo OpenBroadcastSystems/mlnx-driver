@@ -156,7 +156,13 @@ static const struct net_device_ops mlx5i_pkey_netdev_ops = {
 #else
 	.ndo_change_mtu_rh74     = mlx5i_pkey_change_mtu,
 #endif
-       .ndo_do_ioctl            = mlx5i_pkey_ioctl,
+
+#ifdef HAVE_NDO_ETH_IOCTL
+	.ndo_eth_ioctl            = mlx5i_pkey_ioctl,
+#else
+	.ndo_do_ioctl		  = mlx5i_pkey_ioctl,
+#endif
+
 #ifdef HAVE_NET_DEVICE_OPS_EXTENDED
 	.ndo_size = sizeof(struct net_device_ops),
 #endif
@@ -168,32 +174,14 @@ static int mlx5i_pkey_dev_init(struct net_device *dev)
 	struct mlx5e_priv *priv = mlx5i_epriv(dev);
 	struct mlx5i_priv *ipriv, *parent_ipriv;
 	struct net_device *parent_dev;
-#ifdef HAVE_NDO_GET_IFLINK
 	int parent_ifindex;
-#else
-	char parent_name[IFNAMSIZ];
-	int i = 0;
-#endif
 
 	ipriv = priv->ppriv;
 
 	/* Get QPN to netdevice hash table from parent */
-#ifdef HAVE_NDO_GET_IFLINK
 	parent_ifindex = dev->netdev_ops->ndo_get_iflink(dev);
 	parent_dev = dev_get_by_index(dev_net(dev), parent_ifindex);
-#else
-	strcpy(parent_name, dev->name);
-	while (i < strlen(dev->name)) {
-		if (parent_name[i] == '.') {
-			parent_name[i] = 0;
-			break;
-		}
-		i++;
-	}
-	if (i == strlen(dev->name))
-		return -EINVAL;
-	parent_dev = dev_get_by_name(dev_net(dev), parent_name);
-#endif
+
 	if (!parent_dev) {
 		mlx5_core_warn(priv->mdev, "failed to get parent device\n");
 		return -EINVAL;
@@ -385,8 +373,9 @@ static const struct mlx5e_profile mlx5i_pkey_nic_profile = {
 	.update_stats	   = NULL,
 	.rx_handlers       = &mlx5i_rx_handlers,
 	.max_tc		   = MLX5I_MAX_NUM_TC,
-	.max_nch	   = mlx5i_max_nch,
 	.rq_groups	   = MLX5E_NUM_RQ_GROUPS(REGULAR),
+	.max_nch	   = mlx5i_max_nch,
+	.rx_ptp_support	   = false,
 };
 
 const struct mlx5e_profile *mlx5i_pkey_get_profile(void)

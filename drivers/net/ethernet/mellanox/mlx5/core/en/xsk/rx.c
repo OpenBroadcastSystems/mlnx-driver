@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0 OR Linux-OpenIB
 /* Copyright (c) 2019 Mellanox Technologies. */
 
-#ifdef HAVE_XSK_SUPPORT
+#ifdef HAVE_XSK_ZERO_COPY_SUPPORT
 
 #include "rx.h"
 #include "en/xdp.h"
@@ -22,8 +22,8 @@ bool mlx5e_xsk_pages_enough_umem(struct mlx5e_rq *rq, int count)
 	return xsk_umem_has_addrs_rq(rq->umem, count);
 }
 
-int mlx5e_xsk_page_alloc_umem(struct mlx5e_rq *rq,
-			      struct mlx5e_dma_info *dma_info)
+int mlx5e_xsk_page_alloc_pool(struct mlx5e_rq *rq,
+		struct mlx5e_dma_info *dma_info)
 {
 	struct xdp_umem *umem = rq->umem;
 	u64 handle;
@@ -33,7 +33,7 @@ int mlx5e_xsk_page_alloc_umem(struct mlx5e_rq *rq,
 
 #ifdef HAVE_XSK_UMEM_ADJUST_OFFSET
 	dma_info->xsk.handle = xsk_umem_adjust_offset(umem, handle,
-						      rq->buff.umem_headroom);
+			rq->buff.umem_headroom);
 #else
 	dma_info->xsk.handle = handle + rq->buff.umem_headroom;
 #endif
@@ -53,7 +53,7 @@ int mlx5e_xsk_page_alloc_umem(struct mlx5e_rq *rq,
 #endif
 
 	dma_sync_single_for_device(rq->pdev, dma_info->addr, PAGE_SIZE,
-				   DMA_BIDIRECTIONAL);
+			DMA_BIDIRECTIONAL);
 
 	return 0;
 }
@@ -68,7 +68,7 @@ static inline void mlx5e_xsk_recycle_frame(struct mlx5e_rq *rq, u64 handle)
  * in the driver.
  */
 void mlx5e_xsk_page_release(struct mlx5e_rq *rq,
-			    struct mlx5e_dma_info *dma_info)
+		struct mlx5e_dma_info *dma_info)
 {
 	mlx5e_xsk_recycle_frame(rq, dma_info->xsk.handle);
 }
@@ -84,7 +84,7 @@ void mlx5e_xsk_zca_free(struct zero_copy_allocator *zca, unsigned long handle)
 }
 
 void mlx5e_fill_xdp_buff_for_old_xsk(struct mlx5e_rq *rq, void *va, u16 headroom,
-				u32 len, struct xdp_buff *xdp, struct mlx5e_dma_info *di);
+		u32 len, struct xdp_buff *xdp, struct mlx5e_dma_info *di);
 #endif /* HAVE_XSK_BUFF_ALLOC */
 
 static struct sk_buff *mlx5e_xsk_construct_skb(struct mlx5e_rq *rq, void *data,
@@ -112,8 +112,8 @@ struct sk_buff *mlx5e_xsk_skb_from_cqe_mpwrq_linear(struct mlx5e_rq *rq,
 #ifdef HAVE_XSK_BUFF_ALLOC
 	struct xdp_buff *xdp = wi->umr.dma_info[page_idx].xsk;
 #else
-	struct xdp_buff xdp0;
-	struct xdp_buff *xdp = &xdp0;
+	struct xdp_buff xdp_old;
+	struct xdp_buff *xdp = &xdp_old;
 	struct mlx5e_dma_info *di = &wi->umr.dma_info[page_idx];
 	u16 rx_headroom = rq->buff.headroom - rq->buff.umem_headroom;
 	void *va, *data;
@@ -122,7 +122,7 @@ struct sk_buff *mlx5e_xsk_skb_from_cqe_mpwrq_linear(struct mlx5e_rq *rq,
 	u32 cqe_bcnt32 = cqe_bcnt;
 
 	/* Check packet size. Note LRO doesn't use linear SKB */
-	if (unlikely(cqe_bcnt > rq->hw_mtu)) {
+	if (unlikely(cqe_bcnt > rq->hw_mtu + rq->pet_hdr_size)) {
 		rq->stats->oversize_pkts_sw_drop++;
 		return NULL;
 	}
@@ -137,13 +137,18 @@ struct sk_buff *mlx5e_xsk_skb_from_cqe_mpwrq_linear(struct mlx5e_rq *rq,
 #ifdef HAVE_XSK_BUFF_ALLOC
 	xdp->data_end = xdp->data + cqe_bcnt32;
 	xdp_set_data_meta_invalid(xdp);
+#ifdef HAVE_XSK_BUFF_DMA_SYNC_FOR_CPU_2_PARAMS
+	xsk_buff_dma_sync_for_cpu(xdp, rq->xsk_pool);
+#else
 	xsk_buff_dma_sync_for_cpu(xdp);
+#endif
 #else
 	va        = di->xsk.data;
 	data      = va + rx_headroom;
 	frag_size = rq->buff.headroom + cqe_bcnt32;
+
 	dma_sync_single_for_cpu(rq->pdev, di->addr, frag_size, DMA_BIDIRECTIONAL);
-	mlx5e_fill_xdp_buff_for_old_xsk(rq, va, rx_headroom, cqe_bcnt, xdp, di);
+	mlx5e_fill_xdp_buff_for_old_xsk(rq, va, rx_headroom, cqe_bcnt32, xdp, di);
 #endif
 	net_prefetch(xdp->data);
 
@@ -182,8 +187,8 @@ struct sk_buff *mlx5e_xsk_skb_from_cqe_linear(struct mlx5e_rq *rq,
 #ifdef HAVE_XSK_BUFF_ALLOC
 	struct xdp_buff *xdp = wi->di->xsk;
 #else
-	struct xdp_buff xdp0;
-	struct xdp_buff *xdp = &xdp0;
+	struct xdp_buff xdp_old;
+	struct xdp_buff *xdp = &xdp_old;
 	struct mlx5e_dma_info *di = wi->di;
 	u16 rx_headroom = rq->buff.headroom - rq->buff.umem_headroom;
 	void *va, *data;
@@ -200,11 +205,16 @@ struct sk_buff *mlx5e_xsk_skb_from_cqe_linear(struct mlx5e_rq *rq,
 #ifdef HAVE_XSK_BUFF_ALLOC
 	xdp->data_end = xdp->data + cqe_bcnt;
 	xdp_set_data_meta_invalid(xdp);
+#ifdef HAVE_XSK_BUFF_DMA_SYNC_FOR_CPU_2_PARAMS
+	xsk_buff_dma_sync_for_cpu(xdp, rq->xsk_pool);
+#else
 	xsk_buff_dma_sync_for_cpu(xdp);
+#endif
 #else
 	va        = di->xsk.data;
 	data      = va + rx_headroom;
 	frag_size = rq->buff.headroom + cqe_bcnt;
+
 	dma_sync_single_for_cpu(rq->pdev, di->addr, frag_size, DMA_BIDIRECTIONAL);
 	mlx5e_fill_xdp_buff_for_old_xsk(rq, va, rx_headroom, cqe_bcnt, xdp, di);
 #endif
@@ -224,4 +234,4 @@ struct sk_buff *mlx5e_xsk_skb_from_cqe_linear(struct mlx5e_rq *rq,
 	 */
 	return mlx5e_xsk_construct_skb(rq, xdp->data, cqe_bcnt);
 }
-#endif /*HAVE_XSK_SUPPORT*/
+#endif /* HAVE_XSK_ZERO_COPY_SUPPORT*/

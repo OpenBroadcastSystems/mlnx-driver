@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0 OR Linux-OpenIB
 /* Copyright (c) 2020, Mellanox Technologies inc.  All rights reserved. */
 
-#include "en_rep.h"
 #include "en/devlink.h"
 #include "eswitch.h"
 
@@ -29,7 +28,7 @@ int mlx5e_devlink_port_register(struct mlx5e_priv *priv)
 
 	if (mlx5_core_is_pf(priv->mdev)) {
 		attrs.flavour = DEVLINK_PORT_FLAVOUR_PHYSICAL;
-		attrs.phys.port_number = PCI_FUNC(priv->mdev->pdev->devfn);
+		attrs.phys.port_number = mlx5_get_dev_index(priv->mdev);
 		if (MLX5_ESWITCH_MANAGER(priv->mdev)) {
 			mlx5e_devlink_get_port_parent_id(priv->mdev, &ppid);
 			memcpy(attrs.switch_id.id, ppid.id, ppid.id_len);
@@ -59,7 +58,7 @@ int mlx5e_devlink_port_register(struct mlx5e_priv *priv)
 								     MLX5_VPORT_UPLINK);
 		devlink_port_attrs_set(dl_port,
 				DEVLINK_PORT_FLAVOUR_PHYSICAL,
-				PCI_FUNC(priv->mdev->pdev->devfn),
+				mlx5_get_dev_index(priv->mdev),
 				false, 0
 #ifdef HAVE_DEVLINK_PORT_ATRRS_SET_GET_7_PARAMS
 				,&ppid.id[0], ppid.id_len
@@ -90,16 +89,29 @@ void mlx5e_devlink_port_unregister(struct mlx5e_priv *priv)
 {
 	struct devlink_port *dl_port = mlx5e_devlink_get_dl_port(priv);
 
-	devlink_port_unregister(dl_port);
+#ifdef HAVE_DEVLINK_PORT_HAS_REGISTERED
+	if (dl_port->registered)
+#endif
+		devlink_port_unregister(dl_port);
 }
 
 struct devlink_port *mlx5e_get_devlink_port(struct net_device *dev)
 {
 	struct mlx5e_priv *priv = netdev_priv(dev);
+#ifdef HAVE_DEVLINK_PORT_HAS_REGISTERED
+	struct devlink_port *port;
+#endif
 
 	if (!netif_device_present(dev))
 		return NULL;
 
+#ifdef HAVE_DEVLINK_PORT_HAS_REGISTERED
+	port = mlx5e_devlink_get_dl_port(priv);
+	if (port->registered)
+		return port;
+	return NULL;
+#else
 	return mlx5e_devlink_get_dl_port(priv);
+#endif
 }
 #endif

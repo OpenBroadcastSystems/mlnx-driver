@@ -56,6 +56,7 @@
 #include "en/params.h"
 #include "devlink.h"
 #include "en/devlink.h"
+#include "esw/ipsec.h"
 #include "en/txrx.h"
 
 static inline void mlx5e_set_skb_driver_xmit_more(struct sk_buff *skb,
@@ -65,7 +66,6 @@ static inline void mlx5e_set_skb_driver_xmit_more(struct sk_buff *skb,
 	if (test_bit(MLX5E_RQ_STATE_SKB_XMIT_MORE, &rq->state) && xmit_more)
 		skb->cb[47] = MLX5_XMIT_MORE_SKB_CB;
 }
- 
 
 static struct sk_buff *
 mlx5e_skb_from_cqe_mpwrq_linear(struct mlx5e_rq *rq, struct mlx5e_mpw_info *wi,
@@ -358,8 +358,11 @@ static inline bool mlx5e_rx_cache_put(struct mlx5e_rq *rq,
 			return false;
 		}
 	}
-
+#ifdef HAVE_DEV_PAGE_IS_REUSABLE
+	if (!dev_page_is_reusable(dma_info->page)) {
+#else
 	if (unlikely(mlx5e_page_is_reserved(dma_info->page))) {
+#endif
 		stats->cache_waive++;
 		return false;
 	}
@@ -454,9 +457,13 @@ static inline int mlx5e_page_alloc_pool(struct mlx5e_rq *rq,
 static inline int mlx5e_page_alloc(struct mlx5e_rq *rq,
 				   struct mlx5e_dma_info *dma_info)
 {
-#ifdef HAVE_XSK_SUPPORT
+#ifdef HAVE_XSK_ZERO_COPY_SUPPORT
+#ifdef HAVE_NETDEV_BPF_XSK_BUFF_POOL
+	if (rq->xsk_pool)
+#else
 	if (rq->umem)
-		return mlx5e_xsk_page_alloc_umem(rq, dma_info);
+#endif
+		return mlx5e_xsk_page_alloc_pool(rq, dma_info);
 	else
 #endif
 		return mlx5e_page_alloc_pool(rq, dma_info);
@@ -502,8 +509,13 @@ static inline void mlx5e_page_release(struct mlx5e_rq *rq,
 				      struct mlx5e_dma_info *dma_info,
 				      bool recycle)
 {
-#ifdef HAVE_XSK_SUPPORT
+#ifdef HAVE_XSK_ZERO_COPY_SUPPORT
+#ifdef HAVE_NETDEV_BPF_XSK_BUFF_POOL
+	if (rq->xsk_pool)
+#else
 	if (rq->umem)
+#endif
+
 		/* The `recycle` parameter is ignored, and the page is always
 		 * put into the Reuse Ring, because there is no way to return
 		 * the page to the userspace when the interface goes down.
@@ -594,17 +606,22 @@ static int mlx5e_alloc_rx_wqes(struct mlx5e_rq *rq, u16 ix, u8 wqe_bulk)
 	struct mlx5_wq_cyc *wq = &rq->wqe.wq;
 	int err;
 	int i;
+#ifdef HAVE_XSK_ZERO_COPY_SUPPORT
+#ifdef HAVE_NETDEV_BPF_XSK_BUFF_POOL
+	struct xsk_buff_pool *xsk_pool = rq->xsk_pool;
+#else
+	struct xdp_umem *xsk_pool = rq->umem;
+#endif
 
-#ifdef HAVE_XSK_SUPPORT
-	if (rq->umem) {
+	if (xsk_pool) {
 		int pages_desired = wqe_bulk << rq->wqe.info.log_num_frags;
 
-#ifdef HAVE_XSK_BUFF_ALLOC
 		/* Check in advance that we have enough frames, instead of
 		 * allocating one-by-one, failing and moving frames to the
 		 * Reuse Ring.
 		 */
-		if (unlikely(!xsk_buff_can_alloc(rq->umem, pages_desired)))
+#ifdef HAVE_XSK_BUFF_ALLOC
+		if (unlikely(!xsk_buff_can_alloc(xsk_pool, pages_desired)))
 #else
 		if (unlikely(!mlx5e_xsk_pages_enough_umem(rq, pages_desired)))
 #endif
@@ -673,7 +690,7 @@ static void mlx5e_mpwqe_page_release(struct mlx5e_rq *rq,
 static void
 mlx5e_free_rx_mpwqe(struct mlx5e_rq *rq, struct mlx5e_mpw_info *wi, bool recycle)
 {
-#ifdef HAVE_XDP_BUFF
+#ifdef HAVE_XDP_SUPPORT
 	bool no_xdp_xmit;
 	struct mlx5e_dma_info *dma_info = wi->umr.dma_info;
 	int i;
@@ -693,7 +710,7 @@ mlx5e_free_rx_mpwqe(struct mlx5e_rq *rq, struct mlx5e_mpw_info *wi, bool recycle
 	int i;
 
 	for (i = 0; i < MLX5_MPWRQ_PAGES_PER_WQE; i++, dma_info++)
-		mlx5e_page_release(rq, dma_info, recycle);
+		mlx5e_mpwqe_page_release(rq, dma_info, recycle);
 #endif
 }
 
@@ -730,14 +747,19 @@ static int mlx5e_alloc_rx_mpwqe(struct mlx5e_rq *rq, u16 ix)
 	int err;
 	int i;
 
-#ifdef HAVE_XSK_SUPPORT
 	/* Check in advance that we have enough frames, instead of allocating
 	 * one-by-one, failing and moving frames to the Reuse Ring.
 	 */
+#ifdef HAVE_XSK_ZERO_COPY_SUPPORT
+#ifdef HAVE_NETDEV_BPF_XSK_BUFF_POOL
+	if (rq->xsk_pool &&
+	    unlikely(!xsk_buff_can_alloc(rq->xsk_pool, MLX5_MPWRQ_PAGES_PER_WQE))) {
+#elif defined(HAVE_XSK_BUFF_ALLOC)
 	if (rq->umem &&
-#ifdef HAVE_XSK_BUFF_ALLOC
 	    unlikely(!xsk_buff_can_alloc(rq->umem, MLX5_MPWRQ_PAGES_PER_WQE))) {
+
 #else
+	if (rq->umem &&
 	    unlikely(!mlx5e_xsk_pages_enough_umem(rq, MLX5_MPWRQ_PAGES_PER_WQE))) {
 #endif
 		err = -ENOMEM;
@@ -756,7 +778,7 @@ static int mlx5e_alloc_rx_mpwqe(struct mlx5e_rq *rq, u16 ix)
 		umr_wqe->inline_mtts[i].ptag = cpu_to_be64(dma_info->addr | MLX5_EN_WR);
 	}
 
-#ifdef HAVE_XDP_BUFF
+#ifdef HAVE_XDP_SUPPORT
 	bitmap_zero(wi->xdp_xmit_bitmap, MLX5_MPWRQ_PAGES_PER_WQE);
 #endif
 	wi->consumed_strides = 0;
@@ -785,7 +807,7 @@ err_unmap:
 		mlx5e_mpwqe_page_release(rq, dma_info, true);
 	}
 
-#ifdef HAVE_XSK_SUPPORT
+#ifdef HAVE_XSK_ZERO_COPY_SUPPORT
 err:
 #endif
 	rq->stats->buff_alloc_err++;
@@ -921,6 +943,7 @@ int mlx5e_poll_ico_cq(struct mlx5e_cq *cq)
 						 get_cqe_opcode(cqe));
 				mlx5e_dump_error_cqe(&sq->cq, sq->sqn,
 						     (struct mlx5_err_cqe *)cqe);
+				mlx5_wq_cyc_wqe_dump(&sq->wq, ci, wi->num_wqebbs);
 				if (!test_and_set_bit(MLX5E_SQ_STATE_RECOVERING, &sq->state))
 					queue_work(cq->priv->wq, &sq->recover_work);
 				break;
@@ -1009,8 +1032,14 @@ INDIRECT_CALLABLE_SCOPE bool mlx5e_post_rx_mpwqes(struct mlx5e_rq *rq)
 	 * the driver when it refills the Fill Ring.
 	 * 2. Otherwise, busy poll by rescheduling the NAPI poll.
 	 */
+#ifdef HAVE_XSK_ZERO_COPY_SUPPORT
+#ifdef HAVE_NETDEV_BPF_XSK_BUFF_POOL
+	if (unlikely(alloc_err == -ENOMEM && rq->xsk_pool))
+#else
 	if (unlikely(alloc_err == -ENOMEM && rq->umem))
+#endif
 		return true;
+#endif
 
 	return false;
 }
@@ -1088,15 +1117,11 @@ static void mlx5e_lro_update_hdr(struct sk_buff *skb, struct mlx5_cqe64 *cqe,
 static inline void mlx5e_skb_set_hash(struct mlx5_cqe64 *cqe,
 				      struct sk_buff *skb)
 {
-#ifdef HAVE_SKB_SET_HASH
 	u8 cht = cqe->rss_hash_type;
 	int ht = (cht & CQE_RSS_HTYPE_L4) ? PKT_HASH_TYPE_L4 :
 		 (cht & CQE_RSS_HTYPE_IP) ? PKT_HASH_TYPE_L3 :
 					    PKT_HASH_TYPE_NONE;
 	skb_set_hash(skb, be32_to_cpu(cqe->rss_hash_result), ht);
-#else
-	skb->rxhash = be32_to_cpu(cqe->rss_hash_result);
-#endif
 }
 
 static inline bool is_last_ethertype_ip(struct sk_buff *skb, int *network_depth,
@@ -1253,16 +1278,12 @@ static inline void mlx5e_handle_csum(struct net_device *netdev,
 		goto csum_unnecessary;
 
 	if (likely(is_last_ethertype_ip(skb, &network_depth, &proto))) {
-		u8 ipproto = get_ip_proto(skb, network_depth, proto);
-
-		if (unlikely(ipproto == IPPROTO_SCTP))
+		if (unlikely(get_ip_proto(skb, network_depth, proto) == IPPROTO_SCTP))
 			goto csum_unnecessary;
 
 		stats->csum_complete++;
 		skb->ip_summed = CHECKSUM_COMPLETE;
-		skb->csum = unlikely(mlx5_ipsec_is_rx_flow(cqe)) ?
-			    mlx5e_ipsec_offload_handle_rx_csum(skb, cqe) :
-			    csum_unfold((__force __sum16)cqe->check_sum);
+		skb->csum = csum_unfold((__force __sum16)cqe->check_sum);
 
 		if (test_bit(MLX5E_RQ_STATE_CSUM_FULL, &rq->state))
 			return; /* CQE csum covers all received bytes */
@@ -1277,9 +1298,7 @@ csum_unnecessary:
 		   (cqe->hds_ip_ext & CQE_L4_OK))) {
 		skb->ip_summed = CHECKSUM_UNNECESSARY;
 		if (cqe_is_tunneled(cqe)) {
-#ifdef HAVE_SK_BUFF_CSUM_LEVEL
        		skb->csum_level = 1;
-#endif
        		skb->encapsulation = 1;
 			stats->csum_unnecessary_inner++;
 			return;
@@ -1302,14 +1321,11 @@ static inline void mlx5e_build_rx_skb(struct mlx5_cqe64 *cqe,
 	u8 lro_num_seg = be32_to_cpu(cqe->srqn) >> 24;
 	struct mlx5e_rq_stats *stats = rq->stats;
 	struct net_device *netdev = rq->netdev;
-	struct mlx5_core_dev *mdev = rq->mdev;
-	struct mlx5_eswitch *esw;
 #ifdef CONFIG_COMPAT_LRO_ENABLED_IPOIB
 	struct mlx5e_priv *priv = netdev_priv(netdev);
 	u8 l4_hdr_type;
 #endif
 
-	esw = mdev->priv.eswitch;
 	skb->mac_len = ETH_HLEN;
 
 	mlx5e_tls_handle_rx_skb(rq, skb, cqe, &cqe_bcnt);
@@ -1341,7 +1357,6 @@ static inline void mlx5e_build_rx_skb(struct mlx5_cqe64 *cqe,
 	if (unlikely(mlx5e_rx_hw_stamp(rq->tstamp)))
 		skb_hwtstamps(skb)->hwtstamp = mlx5e_cqe_ts_to_ns(rq->ptp_cyc2time,
 								  rq->clock, get_cqe_ts(cqe));
-
 	skb_record_rx_queue(skb, rq->ix);
 
 	if (likely(netdev->features & NETIF_F_RXHASH))
@@ -1353,8 +1368,7 @@ static inline void mlx5e_build_rx_skb(struct mlx5_cqe64 *cqe,
 		stats->removed_vlan_packets++;
 	}
 
-	if (!is_mdev_switchdev_mode(mdev))
-		skb->mark = be32_to_cpu(cqe->sop_drop_qpn) & MLX5E_TC_FLOW_ID_MASK;
+	skb->mark = be32_to_cpu(cqe->sop_drop_qpn) & MLX5E_TC_FLOW_ID_MASK;
 
 #ifndef CONFIG_COMPAT_LRO_ENABLED_IPOIB
 	mlx5e_handle_csum(netdev, cqe, rq, skb, !!lro_num_seg);
@@ -1372,10 +1386,8 @@ static inline void mlx5e_build_rx_skb(struct mlx5_cqe64 *cqe,
 
 	skb->protocol = eth_type_trans(skb, netdev);
 
-	if (unlikely(mlx5e_skb_is_multicast(skb))) {
+	if (unlikely(mlx5e_skb_is_multicast(skb)))
 		stats->mcast_packets++;
-		stats->mcast_bytes += cqe_bcnt;
-	}
 }
 
 static inline void mlx5e_complete_rx_cqe(struct mlx5e_rq *rq,
@@ -1414,27 +1426,32 @@ struct sk_buff *mlx5e_build_linear_skb(struct mlx5e_rq *rq, void *va,
 	return skb;
 }
 
-#ifdef HAVE_XDP_BUFF
+#ifdef HAVE_XDP_SUPPORT
 static void mlx5e_fill_xdp_buff(struct mlx5e_rq *rq, void *va, u16 headroom,
 				u32 len, struct xdp_buff *xdp)
 {
-#ifdef HAVE_XDP_BUFF_DATA_HARD_START
-	xdp->data_hard_start = va;
-#endif
-	xdp->data = va + headroom;
-#ifdef HAVE_XDP_SET_DATA_META_INVALID
-	xdp_set_data_meta_invalid(xdp);
-#endif
-	xdp->data_end = xdp->data + len;
-#ifdef HAVE_NET_XDP_H
+#ifdef HAVE_XDP_INIT_BUFF
+	xdp_init_buff(xdp, rq->buff.frame0_sz, &rq->xdp_rxq);
+	xdp_prepare_buff(xdp, va, headroom, len, false);
+#else
+	unsigned char *data = va + headroom;
+
+#ifdef HAVE_XDP_RXQ_INFO
 	xdp->rxq = &rq->xdp_rxq;
 #endif
 #ifdef HAVE_XDP_BUFF_HAS_FRAME_SZ
 	xdp->frame_sz = rq->buff.frame0_sz;
 #endif
+	xdp->data_hard_start = va;
+	xdp->data = data;
+	xdp->data_end = data + len;
+#ifdef HAVE_XDP_SET_DATA_META_INVALID
+        xdp_set_data_meta_invalid(xdp);
+#endif
+#endif
 }
 
-#if defined(HAVE_XSK_SUPPORT) && !defined(HAVE_XSK_BUFF_ALLOC)
+#if !defined(HAVE_XSK_BUFF_ALLOC) && defined(HAVE_XSK_ZERO_COPY_SUPPORT)
 void mlx5e_fill_xdp_buff_for_old_xsk(struct mlx5e_rq *rq, void *va, u16 headroom,
 				u32 len, struct xdp_buff *xdp, struct mlx5e_dma_info *di)
 {
@@ -1442,7 +1459,7 @@ void mlx5e_fill_xdp_buff_for_old_xsk(struct mlx5e_rq *rq, void *va, u16 headroom
 	xdp->handle = di->xsk.handle;
 }
 #endif
-#endif
+#endif /* HAVE_XDP_SUPPORT */
 
 static struct sk_buff *
 mlx5e_skb_from_cqe_linear(struct mlx5e_rq *rq, struct mlx5_cqe64 *cqe,
@@ -1450,7 +1467,7 @@ mlx5e_skb_from_cqe_linear(struct mlx5e_rq *rq, struct mlx5_cqe64 *cqe,
 {
 	struct mlx5e_dma_info *di = wi->di;
 	u16 rx_headroom = rq->buff.headroom;
-#ifdef HAVE_XDP_BUFF
+#ifdef HAVE_XDP_SUPPORT
 	struct xdp_buff xdp;
 #endif
 	struct sk_buff *skb;
@@ -1466,13 +1483,11 @@ mlx5e_skb_from_cqe_linear(struct mlx5e_rq *rq, struct mlx5_cqe64 *cqe,
 	net_prefetchw(va); /* xdp_frame data area */
 	net_prefetch(data);
 
-#ifdef HAVE_XDP_BUFF
+#ifdef HAVE_XDP_SUPPORT
 	mlx5e_fill_xdp_buff(rq, va, rx_headroom, cqe_bcnt, &xdp);
 	if (mlx5e_xdp_handle(rq, di, &cqe_bcnt, &xdp))
 		return NULL; /* page/packet was consumed by XDP */
-#endif
 
-#ifdef HAVE_XDP_BUFF_DATA_HARD_START
 	rx_headroom = xdp.data - xdp.data_hard_start;
 #endif
 	frag_size = MLX5_SKB_FRAG_SZ(rx_headroom + cqe_bcnt);
@@ -1500,11 +1515,7 @@ mlx5e_skb_from_cqe_nonlinear(struct mlx5e_rq *rq, struct mlx5_cqe64 *cqe,
 	/* XDP is not supported in this configuration, as incoming packets
 	 * might spread among multiple pages.
 	 */
-#ifdef HAVE_NAPI_ALLOC_SKB
 	skb = napi_alloc_skb(rq->cq.napi,
-#else
-	skb = netdev_alloc_skb_ip_align(rq->netdev,
-#endif
 			     ALIGN(MLX5E_RX_MAX_HEAD, sizeof(long)));
 	if (unlikely(!skb)) {
 		rq->stats->buff_alloc_err++;
@@ -1669,14 +1680,10 @@ static bool mlx5e_rep_lookup_and_update(struct mlx5e_rq *rq, struct sk_buff *skb
 void mlx5e_handle_rx_cqe_rep(struct mlx5e_rq *rq, struct mlx5_cqe64 *cqe,
 			     bool xmit_more)
 {
-#ifdef HAVE_SKB_VLAN_POP
-       struct net_device *netdev = rq->netdev;
-       struct mlx5e_priv *priv = netdev_priv(netdev);
-#ifdef HAVE_SKB_VLAN_POP
-       struct mlx5e_rep_priv *rpriv  = priv->ppriv;
-       struct mlx5_eswitch_rep *rep = rpriv->rep;
-#endif
-#endif
+	struct net_device *netdev = rq->netdev;
+	struct mlx5e_priv *priv = netdev_priv(netdev);
+	struct mlx5e_rep_priv *rpriv  = priv->ppriv;
+	struct mlx5_eswitch_rep *rep = rpriv->rep;
 	struct mlx5e_tc_update_priv tc_priv = {};
 	struct mlx5_wq_cyc *wq = &rq->wqe.wq;
 	struct mlx5e_wqe_frag_info *wi;
@@ -1714,10 +1721,8 @@ void mlx5e_handle_rx_cqe_rep(struct mlx5e_rq *rq, struct mlx5_cqe64 *cqe,
 	if (!mlx5e_rep_lookup_and_update(rq, skb))
 		goto free_wqe;
 
-#ifdef HAVE_SKB_VLAN_POP
 	if (rep->vlan && skb_vlan_tag_present(skb))
 		skb_vlan_pop(skb);
-#endif
 
 	/* skip rep_tc_update_skb if packet is IPsec */
 	if (!mlx5_ipsec_is_rx_flow(cqe) &&
@@ -1737,7 +1742,7 @@ wq_cyc_pop:
 	mlx5_wq_cyc_pop(wq);
 }
 
-static void mlx5e_handle_rx_cqe_mpwrq_rep(struct mlx5e_rq *rq, struct mlx5_cqe64 *cqe, 
+static void mlx5e_handle_rx_cqe_mpwrq_rep(struct mlx5e_rq *rq, struct mlx5_cqe64 *cqe,
 					 bool xmit_more)
 {
 	u16 cstrides       = mpwrq_get_cqe_consumed_strides(cqe);
@@ -1823,11 +1828,7 @@ mlx5e_skb_from_cqe_mpwrq_nonlinear(struct mlx5e_rq *rq, struct mlx5e_mpw_info *w
 	struct mlx5e_dma_info *head_di = di;
 	struct sk_buff *skb;
 
-#ifdef HAVE_NAPI_ALLOC_SKB
 	skb = napi_alloc_skb(rq->cq.napi,
-#else
-	skb = netdev_alloc_skb_ip_align(rq->netdev,
-#endif
 			     ALIGN(MLX5E_RX_MAX_HEAD, sizeof(long)));
 	if (unlikely(!skb)) {
 		rq->stats->buff_alloc_err++;
@@ -1869,7 +1870,7 @@ mlx5e_skb_from_cqe_mpwrq_linear(struct mlx5e_rq *rq, struct mlx5e_mpw_info *wi,
 	struct mlx5e_dma_info *di = &wi->umr.dma_info[page_idx];
 	u16 rx_headroom = rq->buff.headroom;
 	u32 cqe_bcnt32 = cqe_bcnt;
-#ifdef HAVE_XDP_BUFF
+#ifdef HAVE_XDP_SUPPORT
 	struct xdp_buff xdp;
 #endif
 	struct sk_buff *skb;
@@ -1877,7 +1878,7 @@ mlx5e_skb_from_cqe_mpwrq_linear(struct mlx5e_rq *rq, struct mlx5e_mpw_info *wi,
 	u32 frag_size;
 
 	/* Check packet size. Note LRO doesn't use linear SKB */
-	if (unlikely(cqe_bcnt > rq->hw_mtu)) {
+	if (unlikely(cqe_bcnt > rq->hw_mtu + rq->pet_hdr_size)) {
 		rq->stats->oversize_pkts_sw_drop++;
 		return NULL;
 	}
@@ -1891,16 +1892,14 @@ mlx5e_skb_from_cqe_mpwrq_linear(struct mlx5e_rq *rq, struct mlx5e_mpw_info *wi,
 	net_prefetchw(va); /* xdp_frame data area */
 	net_prefetch(data);
 
-#ifdef HAVE_XDP_BUFF
+#ifdef HAVE_XDP_SUPPORT
 	mlx5e_fill_xdp_buff(rq, va, rx_headroom, cqe_bcnt32, &xdp);
 	if (mlx5e_xdp_handle(rq, di, &cqe_bcnt32, &xdp)) {
 		if (__test_and_clear_bit(MLX5E_RQ_FLAG_XDP_XMIT, rq->flags))
 			__set_bit(page_idx, wi->xdp_xmit_bitmap); /* non-atomic */
 		return NULL; /* page/packet was consumed by XDP */
 	}
-#endif
 
-#ifdef HAVE_XDP_BUFF_DATA_HARD_START
 	rx_headroom = xdp.data - xdp.data_hard_start;
 #endif
 	frag_size = MLX5_SKB_FRAG_SZ(rx_headroom + cqe_bcnt32);
@@ -2026,6 +2025,7 @@ int mlx5e_poll_rx_cq(struct mlx5e_cq *cq, int budget)
 			work_done +=
 				mlx5e_decompress_cqes_start(rq, cqwq,
 							    budget - work_done);
+
 			if (work_done == budget)
 				break;
 			cqe = mlx5_cqwq_get_cqe(&cq->wq);
@@ -2033,6 +2033,7 @@ int mlx5e_poll_rx_cq(struct mlx5e_cq *cq, int budget)
 		}
 
 		mlx5_cqwq_pop(cqwq);
+
 		next_cqe = mlx5_cqwq_get_cqe(&cq->wq);
 		INDIRECT_CALL_2(rq->handle_rx_cqe, mlx5e_handle_rx_cqe_mpwrq,
 				mlx5e_handle_rx_cqe, rq, cqe,
@@ -2041,7 +2042,7 @@ int mlx5e_poll_rx_cq(struct mlx5e_cq *cq, int budget)
 	} while ((++work_done < budget) && cqe);
 
 out:
-#ifdef HAVE_XDP_BUFF
+#ifdef HAVE_XDP_SUPPORT
        if (rcu_access_pointer(rq->xdp_prog))
        	mlx5e_xdp_rx_poll_complete(rq);
 #endif
@@ -2143,7 +2144,6 @@ static inline void mlx5i_complete_rx_cqe(struct mlx5e_rq *rq,
 	if (unlikely(mlx5e_rx_hw_stamp(tstamp)))
 		skb_hwtstamps(skb)->hwtstamp = mlx5e_cqe_ts_to_ns(rq->ptp_cyc2time,
 								  rq->clock, get_cqe_ts(cqe));
-
 	skb_record_rx_queue(skb, rq->ix);
 
 	if (likely(netdev->features & NETIF_F_RXHASH))
@@ -2276,7 +2276,7 @@ int mlx5e_rq_set_handlers(struct mlx5e_rq *rq, struct mlx5e_params *params, bool
 
 	switch (rq->wq_type) {
 	case MLX5_WQ_TYPE_LINKED_LIST_STRIDING_RQ:
-#ifdef HAVE_XSK_SUPPORT
+#ifdef HAVE_XSK_ZERO_COPY_SUPPORT
 		rq->mpwqe.skb_from_cqe_mpwrq = xsk ?
 			mlx5e_xsk_skb_from_cqe_mpwrq_linear :
 			mlx5e_rx_mpwqe_is_linear_skb(mdev, params, NULL) ?
@@ -2293,28 +2293,26 @@ int mlx5e_rq_set_handlers(struct mlx5e_rq *rq, struct mlx5e_params *params, bool
 		rq->dealloc_wqe = mlx5e_dealloc_rx_mpwqe;
 
 		rq->handle_rx_cqe = priv->profile->rx_handlers->handle_rx_cqe_mpwqe;
-#ifdef CONFIG_MLX5_EN_IPSEC
 		if (mlx5_fpga_is_ipsec_device(mdev)) {
-			netdev_err(netdev, "MPWQE RQ with FPGA IPSec offload not supported\n");
+			netdev_err(netdev, "MPWQE RQ with Innova IPSec offload not supported\n");
 			return -EINVAL;
 		}
-#endif
 		if (!rq->handle_rx_cqe) {
 			netdev_err(netdev, "RX handler of MPWQE RQ is not set\n");
 			return -EINVAL;
 		}
 		break;
 	default: /* MLX5_WQ_TYPE_CYCLIC */
-#ifdef HAVE_XSK_SUPPORT
+#ifdef HAVE_XSK_ZERO_COPY_SUPPORT
                 rq->wqe.skb_from_cqe = xsk ?
-                        mlx5e_xsk_skb_from_cqe_linear :
-                        mlx5e_rx_is_linear_skb(params, NULL) ?
-                                mlx5e_skb_from_cqe_linear :
-                                mlx5e_skb_from_cqe_nonlinear;
+			mlx5e_xsk_skb_from_cqe_linear :
+			mlx5e_rx_is_linear_skb(params, NULL) ?
+			mlx5e_skb_from_cqe_linear :
+			mlx5e_skb_from_cqe_nonlinear;
 #else
-                rq->wqe.skb_from_cqe = mlx5e_rx_is_linear_skb(params, NULL) ?
-                        mlx5e_skb_from_cqe_linear :
-                        mlx5e_skb_from_cqe_nonlinear;
+		rq->wqe.skb_from_cqe = mlx5e_rx_is_linear_skb(params, NULL) ?
+			mlx5e_skb_from_cqe_linear :
+			mlx5e_skb_from_cqe_nonlinear;
 #endif
 		rq->post_wqes = mlx5e_post_rx_wqes;
 		rq->dealloc_wqe = mlx5e_dealloc_rx_wqe;
@@ -2337,7 +2335,7 @@ int mlx5e_rq_set_handlers(struct mlx5e_rq *rq, struct mlx5e_params *params, bool
 
 #ifdef HAVE_DEVLINK_TRAP_SUPPORT
 static void mlx5e_trap_handle_rx_cqe(struct mlx5e_rq *rq, struct mlx5_cqe64 *cqe,
-				     bool xmit_more)
+		bool xmit_more)
 {
 	struct mlx5e_priv *priv = netdev_priv(rq->netdev);
 	struct mlx5_wq_cyc *wq = &rq->wqe.wq;
