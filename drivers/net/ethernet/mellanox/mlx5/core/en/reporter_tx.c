@@ -3,6 +3,7 @@
 
 #include "health.h"
 #include "en/ptp.h"
+#include "en/devlink.h"
 
 static int mlx5e_wait_for_sq_flush(struct mlx5e_txqsq *sq)
 {
@@ -592,13 +593,17 @@ void mlx5e_reporter_tx_create(struct mlx5e_priv *priv)
 #ifndef HAVE_DEVLINK_HEALTH_REPORT_SUPPORT
 	priv->tx_reporter = NULL;
 #else
+#ifdef HAVE_DEVLINK_PORT_HEALTH_REPORTER_CREATE
+	struct devlink_port *dl_port = mlx5e_devlink_get_dl_port(priv);
+#endif
 	struct devlink_health_reporter *reporter;
+
 #ifndef HAVE_DEVLINK_PORT_HEALTH_REPORTER_CREATE
 	struct mlx5_core_dev *mdev = priv->mdev;
 	struct devlink *devlink;
 #endif
 #ifdef HAVE_DEVLINK_PORT_HEALTH_REPORTER_CREATE
-	reporter = devlink_port_health_reporter_create(&priv->dl_port, &mlx5_tx_reporter_ops,
+	reporter = devlink_port_health_reporter_create(dl_port, &mlx5_tx_reporter_ops,
 						       MLX5_REPORTER_TX_GRACEFUL_PERIOD, priv);
 #else
 	devlink = priv_to_devlink(mdev);

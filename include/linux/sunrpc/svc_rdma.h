@@ -42,6 +42,9 @@
 
 #ifndef SVC_RDMA_H
 #define SVC_RDMA_H
+
+#include "../../../compat/config.h"
+
 #ifdef HAVE_SVC_FILL_WRITE_VECTOR
 #include <linux/llist.h>
 #endif
@@ -226,8 +229,15 @@ extern void svc_rdma_send_error_msg(struct svcxprt_rdma *rdma,
 				    struct svc_rdma_recv_ctxt *rctxt,
 				    int status);
 extern int svc_rdma_sendto(struct svc_rqst *);
+#ifdef HAVE_XPO_READ_PAYLOAD
 extern int svc_rdma_read_payload(struct svc_rqst *rqstp, unsigned int offset,
 				 unsigned int length);
+#endif
+
+#ifdef HAVE_XPO_RESULT_PAYLOAD
+extern int svc_rdma_result_payload(struct svc_rqst *rqstp, unsigned int offset,
+				 unsigned int length);
+#endif
 
 /* svc_rdma_transport.c */
 extern struct svc_xprt_class svc_rdma_class;

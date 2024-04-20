@@ -226,7 +226,7 @@ struct mlx5_vxlan *mlx5_vxlan_create(struct mlx5_core_dev *mdev)
 	return vxlan;
 }
 
-#ifdef HAVE_UDP_TUNNEL_NIC_INFO
+#ifdef HAVE_DEVLINK_HAS_RELOAD_UP_DOWN
 void mlx5_vxlan_destroy(struct mlx5_vxlan *vxlan)
 {
 	if (!mlx5_vxlan_allowed(vxlan))

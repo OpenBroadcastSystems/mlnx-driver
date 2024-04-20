@@ -6,6 +6,8 @@
 #ifndef IB_UMEM_ODP_H
 #define IB_UMEM_ODP_H
 
+#include "../../compat/config.h"
+
 #ifdef CONFIG_INFINIBAND_ON_DEMAND_PAGING
 #include <rdma/ib_umem.h>
 #include <rdma/ib_verbs.h>

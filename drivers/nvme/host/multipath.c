@@ -300,7 +300,11 @@ static blk_qc_t nvme_ns_head_make_request(struct request_queue *q,
 		struct bio *bio)
 #endif
 {
+#ifdef HAVE_BIO_BI_DISK
 	struct nvme_ns_head *head = bio->bi_disk->private_data;
+#else
+	struct nvme_ns_head *head = bio->bi_bdev->bd_disk->private_data;
+#endif
 	struct device *dev = disk_to_dev(head->disk);
 	struct nvme_ns *ns;
 	blk_qc_t ret = BLK_QC_T_NONE;
@@ -320,11 +324,21 @@ static blk_qc_t nvme_ns_head_make_request(struct request_queue *q,
 	srcu_idx = srcu_read_lock(&head->srcu);
 	ns = nvme_find_path(head);
 	if (likely(ns)) {
+#ifdef HAVE_BIO_BI_DISK
 		bio->bi_disk = ns->disk;
+#else
+		bio_set_dev(bio, ns->disk->part0);
+#endif
 		bio->bi_opf |= REQ_NVME_MPATH;
+#ifdef 	HAVE_TRACE_BLOCK_BIO_REMAP_4_PARAM
 		trace_block_bio_remap(bio->bi_disk->queue, bio,
 				      disk_devt(ns->head->disk),
 				      bio->bi_iter.bi_sector);
+#else
+		trace_block_bio_remap(bio,
+				      disk_devt(ns->head->disk),
+				      bio->bi_iter.bi_sector);
+#endif
 #ifdef HAVE_SUBMIT_BIO_NOACCT
 		ret = submit_bio_noacct(bio);
 #else
@@ -365,7 +379,11 @@ static void nvme_requeue_work(struct work_struct *work)
 		 * Reset disk to the mpath node and resubmit to select a new
 		 * path.
 		 */
+#ifdef HAVE_BIO_BI_DISK
 		bio->bi_disk = head->disk;
+#else
+		bio_set_dev(bio, head->disk->part0);
+#endif
 #ifdef HAVE_SUBMIT_BIO_NOACCT
 		submit_bio_noacct(bio);
 #else
@@ -399,7 +417,11 @@ int nvme_mpath_alloc_disk(struct nvme_ctrl *ctrl, struct nvme_ns_head *head)
 #ifdef HAVE_BLK_ALLOC_QUEUE_NODE_3_ARGS
 	q = blk_alloc_queue_node(GFP_KERNEL, NUMA_NO_NODE, NULL);
 #else
+#ifdef HAVE_BLK_ALLOC_QUEUE_RH
+	q = blk_alloc_queue_rh(nvme_ns_head_make_request, ctrl->numa_node);
+#else
 	q = blk_alloc_queue_node(GFP_KERNEL, ctrl->numa_node);
+#endif
 #endif
 #else
 	q = blk_alloc_queue(nvme_ns_head_make_request, ctrl->numa_node);
@@ -407,7 +429,8 @@ int nvme_mpath_alloc_disk(struct nvme_ctrl *ctrl, struct nvme_ns_head *head)
 #endif /* HAVE_BLOCK_DEVICE_OPERATIONS_SUBMIT_BIO */
 	if (!q)
 		goto out;
-#ifdef HAVE_BLK_QUEUE_MAKE_REQUEST
+#if defined(HAVE_BLK_QUEUE_MAKE_REQUEST) && \
+	!defined(HAVE_BLK_ALLOC_QUEUE_RH)
 	blk_queue_make_request(q, nvme_ns_head_make_request);
 #endif
 	blk_queue_flag_set(QUEUE_FLAG_NONROT, q);

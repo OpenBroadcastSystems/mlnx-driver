@@ -707,13 +707,13 @@ static int nvme_nvm_submit_io(struct nvm_dev *dev, struct nvm_rq *rqd,
 		if (ret)
 			goto err_free_cmd;
 	}
-
 	rq->end_io_data = rqd;
-
+#ifdef HAVE_BLK_EXECUTE_RQ_NOWAIT_5_PARAM
 	blk_execute_rq_nowait(q, NULL, rq, 0, nvme_nvm_end_io);
-
+#else
+	blk_execute_rq_nowait(NULL, rq, 0, nvme_nvm_end_io);
+#endif
 	return 0;
-
 err_free_cmd:
 	kfree(cmd);
 	return ret;
@@ -773,7 +773,9 @@ static int nvme_nvm_submit_user_cmd(struct request_queue *q,
 {
 	bool write = nvme_is_write((struct nvme_command *)vcmd);
 	struct nvm_dev *dev = ns->ndev;
+#ifndef HAVE_ENUM_BIO_REMAPPED
 	struct gendisk *disk = ns->disk;
+#endif
 	struct request *rq;
 	struct bio *bio = NULL;
 	__le64 *ppa_list = NULL;
@@ -835,6 +837,8 @@ static int nvme_nvm_submit_user_cmd(struct request_queue *q,
 
 #ifdef HAVE_BIO_BI_DISK
 		bio->bi_disk = disk;
+#elif defined HAVE_ENUM_BIO_REMAPPED
+		bio_set_dev(bio, ns->disk->part0);
 #else
 		if (!disk)
 			goto submit;
@@ -847,11 +851,14 @@ static int nvme_nvm_submit_user_cmd(struct request_queue *q,
 #endif
 	}
 
-#ifndef HAVE_BIO_BI_DISK
+#if !defined HAVE_BIO_BI_DISK && !defined HAVE_ENUM_BIO_REMAPPED
 submit:
 #endif
+#ifdef HAVE_BLK_EXECUTE_RQ_4_PARAM
 	blk_execute_rq(q, NULL, rq, 0);
-
+#else
+	blk_execute_rq(NULL, rq, 0);
+#endif
 	if (nvme_req(rq)->flags & NVME_REQ_CANCELLED)
 		ret = -EINTR;
 	else if (nvme_req(rq)->status & 0x7ff)
@@ -869,7 +876,7 @@ err_meta:
 	if (meta_buf && meta_len)
 		dma_pool_free(dev->dma_pool, metadata, metadata_dma);
 err_map:
-#ifdef HAVE_BIO_BI_DISK
+#if defined HAVE_BIO_BI_DISK || defined HAVE_ENUM_BIO_REMAPPED
 	if (bio)
 		blk_rq_unmap_user(bio);
 #else
@@ -1312,3 +1319,4 @@ const struct attribute_group nvme_nvm_attr_group = {
 	.attrs		= nvm_dev_attrs,
 	.is_visible	= nvm_dev_attrs_visible,
 };
+

@@ -10,6 +10,9 @@
 
 #if !defined(_TRACE_IB_MAD_H) || defined(TRACE_HEADER_MULTI_READ)
 #define _TRACE_IB_MAD_H
+
+#include "../../../compat/config.h"
+
 #include <linux/tracepoint.h>
 #include <rdma/ib_mad.h>
 

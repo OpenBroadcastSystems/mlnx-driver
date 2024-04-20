@@ -1088,7 +1088,7 @@ static bool mlx5e_handle_int_port(struct mlx5_cqe64 *cqe,
 		skb->pkt_type = PACKET_HOST;
 #ifdef HAVE_SKB_SET_REDIRECTED
 		skb_set_redirected(skb, true);
-#endif	
+#endif
 		err = netif_receive_skb(skb);
 	}
 

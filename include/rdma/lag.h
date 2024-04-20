@@ -6,6 +6,8 @@
 #ifndef _RDMA_LAG_H_
 #define _RDMA_LAG_H_
 
+#include "../../compat/config.h"
+
 #ifdef HAVE_NET_LAG_H
 #include <net/lag.h>
 #endif

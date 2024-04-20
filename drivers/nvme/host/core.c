@@ -106,7 +106,7 @@ static int _nvme_revalidate_disk(struct gendisk *disk);
 static void nvme_put_subsystem(struct nvme_subsystem *subsys);
 static void nvme_remove_invalid_namespaces(struct nvme_ctrl *ctrl,
 					   unsigned nsid);
-
+#if defined HAVE_BD_SET_NR_SECTORS || defined HAVE_BD_SET_SIZE
 static void nvme_update_bdev_size(struct gendisk *disk)
 {
 	struct block_device *bdev = bdget_disk(disk, 0);
@@ -135,7 +135,7 @@ static void nvme_update_bdev_size(struct gendisk *disk)
 		bdput(bdev);
 	}
 }
-
+#endif
 /*
  * Prepare a queue for teardown.
  *
@@ -155,11 +155,13 @@ static void nvme_set_queue_dying(struct nvme_ns *ns)
 #else
 	blk_mq_start_stopped_hw_queues(ns->queue, true);
 #endif
-
+#if defined HAVE_BD_SET_NR_SECTORS || defined HAVE_BD_SET_SIZE
 	set_capacity(ns->disk, 0);
 	nvme_update_bdev_size(ns->disk);
+#else
+	set_capacity_and_notify(ns->disk, 0);
+#endif
 }
-
 static void nvme_queue_scan(struct nvme_ctrl *ctrl)
 {
 	/*
@@ -1166,13 +1168,14 @@ static void nvme_execute_rq_polled(struct request_queue *q,
 		struct gendisk *bd_disk, struct request *rq, int at_head)
 {
 	DECLARE_COMPLETION_ONSTACK(wait);
-
 	WARN_ON_ONCE(!test_bit(QUEUE_FLAG_POLL, &q->queue_flags));
-
 	rq->cmd_flags |= REQ_HIPRI;
 	rq->end_io_data = &wait;
+#ifdef HAVE_BLK_EXECUTE_RQ_NOWAIT_5_PARAM
 	blk_execute_rq_nowait(q, bd_disk, rq, at_head, nvme_end_sync_rq);
-
+#else
+	blk_execute_rq_nowait(bd_disk, rq, at_head, nvme_end_sync_rq);
+#endif
 	while (!completion_done(&wait)) {
 		blk_poll(q, request_to_qc_t(rq->mq_hctx, rq), true);
 		cond_resched();
@@ -1220,7 +1223,11 @@ int __nvme_submit_sync_cmd(struct request_queue *q, struct nvme_command *cmd,
 		nvme_execute_rq_polled(req->q, NULL, req, at_head);
 	else
 #endif
+#ifdef HAVE_BLK_EXECUTE_RQ_4_PARAM
 		blk_execute_rq(req->q, NULL, req, at_head);
+#else
+		blk_execute_rq(NULL, req, at_head);
+#endif
 	if (result)
 		*result = nvme_req(req)->result;
 	if (nvme_req(req)->flags & NVME_REQ_CANCELLED)
@@ -1391,9 +1398,12 @@ void nvme_execute_passthru_rq(struct request *rq)
 	struct nvme_ns *ns = rq->q->queuedata;
 	struct gendisk *disk = ns ? ns->disk : NULL;
 	u32 effects;
-
 	effects = nvme_passthru_start(ctrl, ns, cmd->common.opcode);
+#ifdef HAVE_BLK_EXECUTE_RQ_4_PARAM
 	blk_execute_rq(rq->q, disk, rq, 0);
+#else
+	blk_execute_rq(disk, rq, 0);
+#endif
 	nvme_passthru_end(ctrl, effects);
 }
 EXPORT_SYMBOL_NS_GPL(nvme_execute_passthru_rq, NVME_TARGET_PASSTHRU);
@@ -1405,7 +1415,11 @@ static int nvme_submit_user_cmd(struct request_queue *q,
 {
 	bool write = nvme_is_write(cmd);
 	struct nvme_ns *ns = q->queuedata;
+#ifdef HAVE_ENUM_BIO_REMAPPED
+	struct block_device *bdev = ns ? ns->disk->part0 : NULL;
+#else
 	struct gendisk *disk = ns ? ns->disk : NULL;
+#endif
 	struct request *req;
 	struct bio *bio = NULL;
 	void *meta = NULL;
@@ -1430,6 +1444,11 @@ static int nvme_submit_user_cmd(struct request_queue *q,
 		bio = req->bio;
 #ifdef HAVE_BIO_BI_DISK
 		bio->bi_disk = disk;
+		if (disk && meta_buffer && meta_len) {
+#elif defined HAVE_ENUM_BIO_REMAPPED
+		if (bdev)
+			bio_set_dev(bio, bdev);
+		if (bdev && meta_buffer && meta_len) {
 #else
 		if (disk) {
 			bio->bi_bdev = bdget_disk(disk, 0);
@@ -1438,8 +1457,8 @@ static int nvme_submit_user_cmd(struct request_queue *q,
 				goto out_unmap;
 			}
 		}
-#endif
 		if (disk && meta_buffer && meta_len) {
+#endif
 			meta = nvme_add_user_metadata(bio, meta_buffer, meta_len,
 					meta_seed, write);
 			if (IS_ERR(meta)) {
@@ -1465,7 +1484,7 @@ static int nvme_submit_user_cmd(struct request_queue *q,
 	}
 	kfree(meta);
  out_unmap:
-#ifdef HAVE_BIO_BI_DISK
+#if defined HAVE_BIO_BI_DISK || defined HAVE_ENUM_BIO_REMAPPED
 	if (bio)
 		blk_rq_unmap_user(bio);
 #else
@@ -1521,12 +1540,13 @@ static int nvme_keep_alive(struct nvme_ctrl *ctrl)
 
 	rq->timeout = ctrl->kato * HZ;
 	rq->end_io_data = ctrl;
-
+#ifdef HAVE_BLK_EXECUTE_RQ_NOWAIT_5_PARAM
 	blk_execute_rq_nowait(rq->q, NULL, rq, 0, nvme_keep_alive_end_io);
-
+#else
+	blk_execute_rq_nowait(NULL, rq, 0, nvme_keep_alive_end_io);
+#endif
 	return 0;
 }
-
 static void nvme_keep_alive_work(struct work_struct *work)
 {
 	struct nvme_ctrl *ctrl = container_of(to_delayed_work(work),
@@ -2457,10 +2477,14 @@ static void nvme_update_disk_info(struct gendisk *disk,
 			capacity = 0;
 	}
 
+#if defined HAVE_BD_SET_NR_SECTORS || defined HAVE_BD_SET_SIZE
 #ifdef HAVE_SET_CAPACITY_REVALIDATE_AND_NOTIFY
-	set_capacity_revalidate_and_notify(disk, capacity, false);
+        set_capacity_revalidate_and_notify(disk, capacity, false);
 #else
-	set_capacity(disk, capacity);
+        set_capacity(disk, capacity);
+#endif
+#else
+        set_capacity_and_notify(disk, capacity);
 #endif
 
 	nvme_config_discard(disk, ns);
@@ -2582,7 +2606,9 @@ static int __nvme_revalidate_disk(struct gendisk *disk, struct nvme_id_ns *id)
 		nvme_update_disk_info(ns->head->disk, ns, id);
 		blk_stack_limits(&ns->head->disk->queue->limits,
 				 &ns->queue->limits, 0);
+#if defined HAVE_BD_SET_NR_SECTORS || defined HAVE_BD_SET_SIZE
 		nvme_update_bdev_size(ns->head->disk);
+#endif
 	}
 #endif
 	return 0;
@@ -4647,8 +4673,10 @@ static void nvme_validate_ns(struct nvme_ctrl *ctrl, unsigned nsid)
 #ifdef HAVE_REVALIDATE_DISK_SIZE
 	ret = nvme_revalidate_disk(ns->disk);
 	revalidate_disk_size(ns->disk, ret == 0);
-#else
+#elif defined HAVE_BD_SET_NR_SECTORS || defined HAVE_BD_SET_SIZE
 	ret = revalidate_disk(ns->disk);
+#else
+	ret = nvme_revalidate_disk(ns->disk);
 #endif
 
 	if (ret)
@@ -5435,3 +5463,4 @@ MODULE_INFO(retpoline, "Y");
 MODULE_VERSION("1.0");
 module_init(nvme_core_init);
 module_exit(nvme_core_exit);
+
