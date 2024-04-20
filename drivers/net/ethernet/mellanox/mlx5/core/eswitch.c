@@ -67,9 +67,6 @@ struct vport_addr {
 	bool mc_promisc;
 };
 
-DEFINE_IDA(mlx5e_vport_match_ida);
-DEFINE_MUTEX(mlx5e_vport_match_ida_mutex);
-
 /* Vport context events */
 #define SRIOV_VPORT_EVENTS (MLX5_VPORT_UC_ADDR_CHANGE | \
 			    MLX5_VPORT_MC_ADDR_CHANGE | \
@@ -113,19 +110,6 @@ mlx5_eswitch_get_vport(struct mlx5_eswitch *esw, u16 vport_num)
 		return ERR_PTR(-EINVAL);
 	}
 	return vport;
-}
-
-bool mlx5_esw_host_functions_enabled(const struct mlx5_core_dev *dev)
-{
-	if (!dev->priv.eswitch)
-		return true;
-
-	return !dev->priv.eswitch->esw_funcs.host_funcs_disabled;
-}
-
-static bool is_esw_manager_vport(const struct mlx5_eswitch *esw, u16 vport_num)
-{
-	        return esw->manager_vport == vport_num;
 }
 
 static int arm_vport_context_events_cmd(struct mlx5_core_dev *dev, u16 vport,
@@ -1331,11 +1315,7 @@ static void mlx5_eswitch_get_devlink_param(struct mlx5_eswitch *esw)
 	union devlink_param_value val;
 	int err;
 
-#ifdef HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET
-	err = devl_param_driverinit_value_get(devlink,
-#else
-        err = devlink_param_driverinit_value_get(devlink,
-#endif
+	err = devlink_param_driverinit_value_get(devlink,
 						 MLX5_DEVLINK_PARAM_ID_ESW_LARGE_GROUP_NUM,
 						 &val);
 	if (!err) {
@@ -1477,10 +1457,6 @@ int mlx5_eswitch_enable_locked(struct mlx5_eswitch *esw, int num_vfs)
 	if (err)
 		goto abort;
 
-	err = mlx5_activate_mpesw_lag(esw);
-	if (err)
-		goto esw_disable;
-
 	esw->fdb_table.flags |= MLX5_ESW_FDB_CREATED;
 
 	mlx5_eswitch_event_handlers_register(esw);
@@ -1493,11 +1469,6 @@ int mlx5_eswitch_enable_locked(struct mlx5_eswitch *esw, int num_vfs)
 
 	return 0;
 
-esw_disable:
-	if (esw->mode == MLX5_ESWITCH_LEGACY)
-		esw_legacy_disable(esw);
-	else
-		esw_offloads_disable(esw);
 abort:
 	mlx5_esw_acls_ns_cleanup(esw);
 	return err;
@@ -1514,7 +1485,7 @@ abort:
 int mlx5_eswitch_enable(struct mlx5_eswitch *esw, int num_vfs)
 {
 #if defined(HAVE_DEVL_PORT_REGISTER) && \
-	!defined(HAVE_DEVL_TRAP_GROUPS_REGISTER)//forward port
+	!defined(HAVE_DEVL_TRAP_GROUPS_REGISTER)
 	struct devlink *devlink;
 #endif
 	bool toggle_lag;
@@ -1522,7 +1493,8 @@ int mlx5_eswitch_enable(struct mlx5_eswitch *esw, int num_vfs)
 
 	if (!mlx5_esw_allowed(esw))
 		return 0;
-#ifdef HAVE_DEVL_TRAP_GROUPS_REGISTER //forward port
+
+#ifdef HAVE_DEVL_TRAP_GROUPS_REGISTER
 	devl_assert_locked(priv_to_devlink(esw->dev));
 #endif
 
@@ -1532,7 +1504,7 @@ int mlx5_eswitch_enable(struct mlx5_eswitch *esw, int num_vfs)
 		mlx5_lag_disable_change(esw->dev);
 
 #if defined(HAVE_DEVL_PORT_REGISTER) && \
-	!defined(HAVE_DEVL_TRAP_GROUPS_REGISTER)//forward port
+	!defined(HAVE_DEVL_TRAP_GROUPS_REGISTER)
 	devlink = priv_to_devlink(esw->dev);
 	devl_lock(devlink);
 #endif
@@ -1550,7 +1522,7 @@ int mlx5_eswitch_enable(struct mlx5_eswitch *esw, int num_vfs)
 	}
 	up_write(&esw->mode_lock);
 #if defined(HAVE_DEVL_PORT_REGISTER) && \
-	!defined(HAVE_DEVL_TRAP_GROUPS_REGISTER)//forward port
+	!defined(HAVE_DEVL_TRAP_GROUPS_REGISTER)
 	devl_unlock(devlink);
 #endif
 
@@ -1564,7 +1536,7 @@ int mlx5_eswitch_enable(struct mlx5_eswitch *esw, int num_vfs)
 void mlx5_eswitch_disable_sriov(struct mlx5_eswitch *esw, bool clear_vf)
 {
 #if defined(HAVE_DEVL_PORT_REGISTER) && \
-	!defined(HAVE_DEVL_TRAP_GROUPS_REGISTER)//forward port
+	!defined(HAVE_DEVL_TRAP_GROUPS_REGISTER)
 	struct devlink *devlink;
 #endif
 	if (!mlx5_esw_allowed(esw))
@@ -1572,7 +1544,7 @@ void mlx5_eswitch_disable_sriov(struct mlx5_eswitch *esw, bool clear_vf)
 
 #ifdef HAVE_DEVL_TRAP_GROUPS_REGISTER
 	devl_assert_locked(priv_to_devlink(esw->dev));
-#elif defined(HAVE_DEVL_PORT_REGISTER) //forward port
+#elif defined(HAVE_DEVL_PORT_REGISTER)
 	devlink = priv_to_devlink(esw->dev);
 	devl_lock(devlink);
 #endif
@@ -1599,16 +1571,16 @@ void mlx5_eswitch_disable_sriov(struct mlx5_eswitch *esw, bool clear_vf)
 #endif
 
 #ifdef HAVE_DEVLINK_HAS_RATE_FUNCTIONS
-#ifdef HAVE_DEVL_PORT_REGISTER //forward port
+#ifdef HAVE_DEVL_PORT_REGISTER
 		devl_rate_nodes_destroy(devlink);
 #else
  		devlink_rate_nodes_destroy(devlink);
 #endif
 #endif
-#if IS_ENABLED(CONFIG_MLXDEVM)
-		mlx5_devm_rate_nodes_destroy(esw->dev);
-#endif
 	}
+	/* Destroy legacy fdb when disabling sriov in legacy mode. */
+	if (esw->mode == MLX5_ESWITCH_LEGACY)
+		mlx5_eswitch_disable_locked(esw);
 
 	esw->esw_funcs.num_vfs = 0;
 	atomic64_set(&esw->user_count, 0);
@@ -1616,7 +1588,7 @@ void mlx5_eswitch_disable_sriov(struct mlx5_eswitch *esw, bool clear_vf)
 unlock:
 	up_write(&esw->mode_lock);
 #if defined(HAVE_DEVL_PORT_REGISTER) && \
-	!defined(HAVE_DEVL_TRAP_GROUPS_REGISTER)//forward port
+	!defined(HAVE_DEVL_TRAP_GROUPS_REGISTER)
 	devl_unlock(devlink);
 #endif
 }
@@ -1630,10 +1602,11 @@ void mlx5_eswitch_disable_locked(struct mlx5_eswitch *esw)
 	struct devlink *devlink = priv_to_devlink(esw->dev);
 #endif
 
-#ifdef HAVE_LOCKUP_ASSERT_HELD_WRITE
-	lockdep_assert_held_write(&esw->mode_lock);
-#else
-	lockdep_assert_held(&esw->mode_lock);
+#ifdef HAVE_DEVLINK_HAS_RATE_FUNCTIONS
+	if (esw->mode == MLX5_ESWITCH_OFFLOADS)
+#if IS_ENABLED(CONFIG_MLXDEVM)
+		mlx5_devm_rate_nodes_destroy(esw->dev);
+#endif
 #endif
 
 	/* Notify eswitch users that it is exiting from current mode.
@@ -1642,7 +1615,6 @@ void mlx5_eswitch_disable_locked(struct mlx5_eswitch *esw)
 	mlx5_esw_mode_change_notify(esw, MLX5_ESWITCH_LEGACY);
 
 	mlx5_eswitch_event_handlers_unregister(esw);
-	mlx5_deactivate_mpesw_lag(esw);
 
 	esw_info(esw->dev, "Disable: mode(%s), nvfs(%d), active vports(%d)\n",
 		 esw->mode == MLX5_ESWITCH_LEGACY ? "LEGACY" : "OFFLOADS",
@@ -1657,44 +1629,41 @@ void mlx5_eswitch_disable_locked(struct mlx5_eswitch *esw)
 		mlx5_esw_acls_ns_cleanup(esw);
 	}
 
-	if (esw->mode == MLX5_ESWITCH_OFFLOADS) {
 #ifdef HAVE_DEVLINK_HAS_RATE_FUNCTIONS
-#ifdef HAVE_DEVL_PORT_REGISTER //forward port
+	if (esw->mode == MLX5_ESWITCH_OFFLOADS)
+#ifdef HAVE_DEVL_PORT_REGISTER
 		devl_rate_nodes_destroy(devlink);
 #else
  		devlink_rate_nodes_destroy(devlink);
 #endif
 #endif
-#if IS_ENABLED(CONFIG_MLXDEVM)
-		mlx5_devm_rate_nodes_destroy(esw->dev);
-#endif
-	}
 }
 
 void mlx5_eswitch_disable(struct mlx5_eswitch *esw)
 {
 #if defined(HAVE_DEVL_PORT_REGISTER) && \
-	!defined(HAVE_DEVL_TRAP_GROUPS_REGISTER)//forward port
+	!defined(HAVE_DEVL_TRAP_GROUPS_REGISTER)
 	struct devlink *devlink;
 #endif
 
 	if (!mlx5_esw_allowed(esw))
 		return;
 
-#ifdef HAVE_DEVL_TRAP_GROUPS_REGISTER //forward port
+#ifdef HAVE_DEVL_TRAP_GROUPS_REGISTER
 	devl_assert_locked(priv_to_devlink(esw->dev));
 #endif
 	mlx5_lag_disable_change(esw->dev);
 #if defined(HAVE_DEVL_PORT_REGISTER) && \
-	!defined(HAVE_DEVL_TRAP_GROUPS_REGISTER)//forward port
+	!defined(HAVE_DEVL_TRAP_GROUPS_REGISTER)
 	devlink = priv_to_devlink(esw->dev);
 	devl_lock(devlink);
 #endif
 	down_write(&esw->mode_lock);
 	mlx5_eswitch_disable_locked(esw);
+	esw->mode = MLX5_ESWITCH_LEGACY;
 	up_write(&esw->mode_lock);
 #if defined(HAVE_DEVL_PORT_REGISTER) && \
-	!defined(HAVE_DEVL_TRAP_GROUPS_REGISTER)//forward port
+	!defined(HAVE_DEVL_TRAP_GROUPS_REGISTER)
 	devl_unlock(devlink);
 #endif
 	mlx5_lag_enable_change(esw->dev);
@@ -1742,82 +1711,6 @@ out_free:
 	return err;
 }
 
-static void mlx5_esw_vport_matchid_free(struct mlx5_vport *vport)
-{
-	mutex_lock(&mlx5e_vport_match_ida_mutex);
-	ida_simple_remove(&mlx5e_vport_match_ida, vport->match_id);
-	mutex_unlock(&mlx5e_vport_match_ida_mutex);
-}
-
-static void mlx5_esw_vports_matchid_free(struct mlx5_eswitch *esw)
-{
-	struct mlx5_vport *vport;
-	unsigned long i;
-
-	mlx5_esw_for_each_vport(esw, i, vport)
-		mlx5_esw_vport_matchid_free(vport);
-}
-
-static int mlx5_esw_vport_matchid_alloc(struct mlx5_eswitch *esw, struct mlx5_core_dev *dev, struct mlx5_vport *vport)
-{
-	bool access_other_hca_roce;
-	int err = 0;
-	bool roce;
-
-	vport->info.vlan_proto = htons(ETH_P_8021Q);
-	vport->info.roce = true;
-	mutex_lock(&mlx5e_vport_match_ida_mutex);
-	vport->match_id = ida_simple_get(&mlx5e_vport_match_ida,
-			0, VHCA_VPORT_MATCH_ID_SIZE,
-			GFP_KERNEL);
-	mutex_unlock(&mlx5e_vport_match_ida_mutex);
-	if (vport->match_id < 0) {
-		err = -ENOSPC;
-		goto abort;
-	}
-
-	access_other_hca_roce = MLX5_CAP_GEN(dev, vhca_group_manager) &&
-		MLX5_CAP_GEN(dev, access_other_hca_roce);
-	mutex_init(&vport->ingress.offloads.vf_meter_lock);
-	mutex_init(&vport->egress.offloads.vf_meter_lock);
-	if (access_other_hca_roce &&
-			vport->vport != MLX5_VPORT_UPLINK &&
-			!mlx5_esw_is_sf_vport(esw, vport->vport)) {
-		mlx5_get_other_hca_cap_roce(dev, vport->vport,
-				&roce);
-		vport->info.roce = roce;
-	}
-	INIT_LIST_HEAD(&vport->egress.legacy.allow_vlans_rules);
-	INIT_LIST_HEAD(&vport->ingress.legacy.allow_vlans_rules);
-
-abort:
-	return err;
-}
-
-static int mlx5_esw_vports_matchid_alloc(struct mlx5_eswitch *esw, struct mlx5_core_dev *dev)
-{
-	struct mlx5_vport *vport;
-	unsigned long i;
-	int err;
-
-	mlx5_esw_for_each_vport(esw, i, vport) {
-		err =  mlx5_esw_vport_matchid_alloc(esw, dev, vport);
-		if (err)
-			goto special_err;
-	}
-
-	return 0;
-
-special_err:
-	mlx5_esw_for_each_vport(esw, i, vport) {
-		if (vport->match_id < 0)
-			break;
-		mlx5_esw_vport_matchid_free(vport);
-	}
-
-	return err;
-}
-
 static int mlx5_esw_vport_alloc(struct mlx5_eswitch *esw, struct mlx5_core_dev *dev,
 				int index, u16 vport_num)
 {
@@ -1832,6 +1725,11 @@ static int mlx5_esw_vport_alloc(struct mlx5_eswitch *esw, struct mlx5_core_dev *
 	vport->vport = vport_num;
 	vport->index = index;
 	vport->info.link_state = MLX5_VPORT_ADMIN_STATE_AUTO;
+	vport->info.vlan_proto = htons(ETH_P_8021Q);
+	mutex_init(&vport->ingress.offloads.vf_meter_lock);
+	mutex_init(&vport->egress.offloads.vf_meter_lock);
+	INIT_LIST_HEAD(&vport->egress.legacy.allow_vlans_rules);
+	INIT_LIST_HEAD(&vport->ingress.legacy.allow_vlans_rules);
 	INIT_WORK(&vport->vport_change_handler, esw_vport_change_handler);
 	err = xa_insert(&esw->vports, vport_num, vport, GFP_KERNEL);
 	if (err)
@@ -1848,6 +1746,8 @@ insert_err:
 static void mlx5_esw_vport_free(struct mlx5_eswitch *esw, struct mlx5_vport *vport)
 {
 	xa_erase(&esw->vports, vport->vport);
+	mutex_destroy(&vport->ingress.offloads.vf_meter_lock);
+	mutex_destroy(&vport->egress.offloads.vf_meter_lock);
 	kfree(vport);
 }
 
@@ -1889,7 +1789,6 @@ static int mlx5_esw_vports_init(struct mlx5_eswitch *esw)
 			idx++;
 		}
 	}
-
 	base_sf_num = mlx5_sf_start_function_id(dev);
 	for (i = 0; i < mlx5_sf_max_functions(dev); i++) {
 		err = mlx5_esw_vport_alloc(esw, dev, idx, base_sf_num + i);
@@ -1950,6 +1849,14 @@ static int mlx5_esw_ib_init(struct mlx5_core_dev *dev)
 	return 0;
 }
 
+bool mlx5_esw_host_functions_enabled(const struct mlx5_core_dev *dev)
+{
+	if (!dev->priv.eswitch)
+		return true;
+
+	return !dev->priv.eswitch->esw_funcs.host_funcs_disabled;
+}
+
 int mlx5_eswitch_init(struct mlx5_core_dev *dev)
 {
 	struct mlx5_eswitch *esw;
@@ -1981,10 +1888,6 @@ int mlx5_eswitch_init(struct mlx5_core_dev *dev)
 	if (err)
 		goto abort;
 
-	err = mlx5_esw_vports_matchid_alloc(esw, dev);
-	if (err)
-		goto matchid_err;
-
 	err = esw_offloads_init_reps(esw);
 	if (err)
 		goto reps_err;
@@ -1999,11 +1902,7 @@ int mlx5_eswitch_init(struct mlx5_core_dev *dev)
 	ida_init(&esw->offloads.vport_metadata_ida);
 	xa_init_flags(&esw->offloads.vhca_map, XA_FLAGS_ALLOC);
 	mutex_init(&esw->state_lock);
-#ifdef HAVE_LOCKDEP_UNREGISTER_KEY
-	lockdep_register_key(&esw->mode_lock_key);
-#endif
 	init_rwsem(&esw->mode_lock);
-	lockdep_set_class(&esw->mode_lock, &esw->mode_lock_key);
 	refcount_set(&esw->qos.refcnt, 0);
 
 	esw->enabled_vports = 0;
@@ -2018,6 +1917,7 @@ int mlx5_eswitch_init(struct mlx5_core_dev *dev)
 	    mlx5_esw_vport_match_metadata_supported(esw))
 		esw->flags |= MLX5_ESWITCH_VPORT_MATCH_METADATA;
 
+	dev->priv.eswitch = esw;
 	BLOCKING_INIT_NOTIFIER_HEAD(&esw->n_head);
 
 	esw->dbgfs = debugfs_create_dir("esw", mlx5_debugfs_get_dev_root(esw->dev));
@@ -2029,13 +1929,10 @@ int mlx5_eswitch_init(struct mlx5_core_dev *dev)
 	return 0;
 
 reps_err:
-	mlx5_esw_vports_matchid_free(esw);
-matchid_err:
 	mlx5_esw_vports_cleanup(esw);
 abort:
 	if (esw->work_queue)
 		destroy_workqueue(esw->work_queue);
-	dev->priv.eswitch = NULL;
 	kfree(esw);
 	return err;
 }
@@ -2088,9 +1985,6 @@ void mlx5_eswitch_cleanup(struct mlx5_eswitch *esw)
 	esw->dev->priv.eswitch = NULL;
 	destroy_workqueue(esw->work_queue);
 	WARN_ON(refcount_read(&esw->qos.refcnt));
-#ifdef HAVE_LOCKDEP_UNREGISTER_KEY
-	lockdep_unregister_key(&esw->mode_lock_key);
-#endif
 	mutex_destroy(&esw->state_lock);
 	WARN_ON(!xa_empty(&esw->offloads.vhca_map));
 	xa_destroy(&esw->offloads.vhca_map);
@@ -2099,7 +1993,6 @@ void mlx5_eswitch_cleanup(struct mlx5_eswitch *esw)
 	mutex_destroy(&esw->offloads.encap_tbl_lock);
 	mutex_destroy(&esw->offloads.decap_tbl_lock);
 	esw_offloads_cleanup_reps(esw);
-	mlx5_esw_vports_matchid_free(esw);
 	mlx5_esw_vports_cleanup(esw);
 	kfree(esw);
 }
@@ -2202,20 +2095,6 @@ mlx5_esw_set_hca_trusted(struct mlx5_eswitch *esw, u16 vport_num, bool trusted)
 	MLX5_SET(vhca_trust_level, in, vhca_id, vhca_id);
 	MLX5_SET(vhca_trust_level, in, trust_level, trusted);
 	return mlx5_core_access_reg(esw->dev, in, sz, out, sz, MLX5_REG_TRUST_LEVEL, 0, 1);
-}
-
-int mlx5_eswitch_get_vport_mac(struct mlx5_eswitch *esw,
-			       u16 vport, u8 *mac)
-{
-	struct mlx5_vport *evport = mlx5_eswitch_get_vport(esw, vport);
-
-	if (IS_ERR(evport))
-		return PTR_ERR(evport);
-
-	mutex_lock(&esw->state_lock);
-	ether_addr_copy(mac, evport->info.mac);
-	mutex_unlock(&esw->state_lock);
-	return 0;
 }
 
 static int mlx5_eswitch_update_vport_trunk(struct mlx5_eswitch *esw,
@@ -2674,12 +2553,6 @@ mlx5_eswitch_get_encap_mode(const struct mlx5_core_dev *dev)
 }
 EXPORT_SYMBOL(mlx5_eswitch_get_encap_mode);
 
-bool mlx5_eswitch_is_manager_vport(const struct mlx5_eswitch *esw, u16 vport_num)
-{
-	return mlx5_esw_allowed(esw) ? is_esw_manager_vport(esw, vport_num) : false;
-}
-EXPORT_SYMBOL_GPL(mlx5_eswitch_is_manager_vport);
-
 bool mlx5_esw_multipath_prereq(struct mlx5_core_dev *dev0,
 			       struct mlx5_core_dev *dev1)
 {
@@ -2785,8 +2658,6 @@ int mlx5_esw_try_lock(struct mlx5_eswitch *esw)
  */
 void mlx5_esw_unlock(struct mlx5_eswitch *esw)
 {
-	if (!mlx5_esw_allowed(esw))
-		return;
 	up_write(&esw->mode_lock);
 }
 

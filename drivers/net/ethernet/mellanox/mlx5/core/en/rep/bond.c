@@ -3,7 +3,9 @@
 
 #include <linux/netdevice.h>
 #include <linux/list.h>
+#ifdef HAVE_BASECODE_EXTRAS
 #include <net/bonding.h>
+#endif
 #ifdef HAVE_NET_LAG_H
 #include <net/lag.h>
 #endif

@@ -517,6 +517,7 @@ static struct attribute *smart_nic_attrs[] = {
 	&attr_regex_en.attr,
 	NULL,
 };
+
 #ifdef HAVE_KOBJ_TYPE_DEFAULT_GROUPS
 ATTRIBUTE_GROUPS(smart_nic);
 #endif
@@ -658,9 +659,6 @@ static struct attribute *regex_attrs[] = {
 	&attr_regex.attr,
 	NULL,
 };
-#ifdef HAVE_KOBJ_TYPE_DEFAULT_GROUPS
-ATTRIBUTE_GROUPS(regex);
-#endif
 
 static ssize_t regex_attr_show(struct kobject *kobj,
 			       struct attribute *attr, char *buf)
@@ -679,6 +677,10 @@ static const struct sysfs_ops regex_sysfs_ops = {
 	.show   = regex_attr_show,
 	.store  = regex_attr_store
 };
+
+#ifdef HAVE_KOBJ_TYPE_DEFAULT_GROUPS
+ATTRIBUTE_GROUPS(regex);
+#endif
 
 static struct kobj_type regex_type = {
 	.sysfs_ops     = &regex_sysfs_ops,

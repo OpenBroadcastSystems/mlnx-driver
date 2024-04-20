@@ -46,6 +46,21 @@ static struct mlx5e_tc_act *tc_acts_fdb[NUM_FLOW_ACTIONS] = {
 #ifdef HAVE_FLOW_ACTION_MPLS
 	&mlx5e_tc_act_mpls_push,
 	&mlx5e_tc_act_mpls_pop,
+	NULL, /* FLOW_ACTION_MPLS_MANGLE, */
+#endif
+#ifdef HAVE_FLOW_ACTION_GATE
+	NULL, /* FLOW_ACTION_GATE, */
+#endif
+#ifdef HAVE_FLOW_ACTION_PPPOE_PUSH
+	NULL, /* FLOW_ACTION_PPPOE_PUSH, */
+#endif
+#ifdef HAVE_FLOW_ACTION_POLICE_EXCEED
+	NULL, /* FLOW_ACTION_JUMP, */
+	NULL, /* FLOW_ACTION_PIPE, */
+#endif
+#ifdef HAVE_FLOW_ACTION_VLAN_PUSH_ETH
+	&mlx5e_tc_act_vlan,
+	&mlx5e_tc_act_vlan,
 #endif
 };
 
@@ -96,7 +111,7 @@ mlx5e_tc_act_get(enum flow_action_id act_id,
 {
 	struct mlx5e_tc_act **tc_acts;
 
-#ifdef HAVE_FLOW_ACTION_PRIORITY
+#if defined(HAVE_FLOW_ACTION_PRIORITY) && defined(HAVE_BASECODE_EXTRAS)
 	/* WA for BF kernel 5.4 where flow_action_id order is wrong, FLOW_ACTION_PRIORITY is
 	 * defined after FLOW_ACTION_MPLS_MANGLE
 	 */
@@ -130,8 +145,8 @@ mlx5e_tc_act_init_parse_state(struct mlx5e_tc_act_parse_state *parse_state,
 {
 	memset(parse_state, 0, sizeof(*parse_state));
 	parse_state->flow = flow;
-	parse_state->num_actions = flow_action->num_entries;
 	parse_state->extack = extack;
+	parse_state->flow_action = flow_action;
 }
 
 void

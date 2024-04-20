@@ -73,8 +73,10 @@ TRACE_EVENT(nvme_setup_cmd,
 #else
 		__assign_disk_name(__entry->disk, req->q->disk);
 #endif
-		memcpy(__entry->cdw10, &cmd->common.cdw10,
+#ifdef HAVE_STRUCT_GROUP
+		memcpy(__entry->cdw10, &cmd->common.cdws,
 			sizeof(__entry->cdw10));
+#endif
 	    ),
 	    TP_printk("nvme%d: %sqid=%d, cmdid=%u, nsid=%u, flags=0x%x, meta=0x%x, cmd=(%s %s)",
 		      __entry->ctrl_id, __print_disk_name(__entry->disk),

@@ -30,13 +30,18 @@
  * SOFTWARE.
  */
 
+#ifdef HAVE_ETHTOOL_NETLINK_H
+#include <linux/ethtool_netlink.h>
+#endif
+
 #include "en.h"
 #include "en/port.h"
 #include "en/params.h"
-#include "en/xsk/pool.h"
 #include "en/ptp.h"
-#include "en/rx_res.h"
 #include "lib/clock.h"
+#ifdef HAVE_BASECODE_EXTRAS
+#include "en/rx_res.h"
+#endif
 
 void mlx5e_ethtool_get_drvinfo(struct mlx5e_priv *priv,
 			       struct ethtool_drvinfo *drvinfo)
@@ -780,17 +785,36 @@ static void mlx5e_get_ethtool_stats(struct net_device *dev,
 }
 
 void mlx5e_ethtool_get_ringparam(struct mlx5e_priv *priv,
+#ifdef HAVE_STRUCT_KERNEL_ETHTOOL_RINGPARAM
+				 struct ethtool_ringparam *param,
+				 struct kernel_ethtool_ringparam *kernel_param)
+#else
 				 struct ethtool_ringparam *param)
+#endif
 {
+	/* Limitation for regular RQ. XSK RQ may clamp the queue length in
+	 * mlx5e_mpwqe_get_log_rq_size.
+	 */
+	u8 max_log_mpwrq_pkts = mlx5e_mpwrq_max_log_rq_pkts(priv->mdev,
+							    PAGE_SHIFT,
+							    MLX5E_MPWRQ_UMR_MODE_ALIGNED);
 	if (priv->shared_rq) {
 		param->rx_max_pending = 0;
 		param->rx_pending     = 0;
 	} else {
-		param->rx_max_pending = 1 << MLX5E_PARAMS_MAXIMUM_LOG_RQ_SIZE;
+		param->rx_max_pending = 1 << min_t(u8, MLX5E_PARAMS_MAXIMUM_LOG_RQ_SIZE,
+					   max_log_mpwrq_pkts);
 		param->rx_pending     = 1 << priv->channels.params.log_rq_mtu_frames;
 	}
 	param->tx_max_pending = 1 << MLX5E_PARAMS_MAXIMUM_LOG_SQ_SIZE;
 	param->tx_pending     = 1 << priv->channels.params.log_sq_size;
+
+#if defined(HAVE_STRUCT_KERNEL_ETHTOOL_RINGPARAM) && defined(HAVE_KERNEL_RINGPARAM_TCP_DATA_SPLIT)
+	kernel_param->tcp_data_split =
+		(priv->channels.params.packet_merge.type == MLX5E_PACKET_MERGE_SHAMPO) ?
+		ETHTOOL_TCP_DATA_SPLIT_ENABLED :
+		ETHTOOL_TCP_DATA_SPLIT_DISABLED;
+#endif
 }
 
 static void mlx5e_get_ringparam(struct net_device *dev,
@@ -805,7 +829,11 @@ static void mlx5e_get_ringparam(struct net_device *dev,
 {
 	struct mlx5e_priv *priv = netdev_priv(dev);
 
+#ifdef HAVE_STRUCT_KERNEL_ETHTOOL_RINGPARAM
+	mlx5e_ethtool_get_ringparam(priv, param, kernel_param);
+#else
 	mlx5e_ethtool_get_ringparam(priv, param);
+#endif
 }
 
 int mlx5e_ethtool_set_ringparam(struct mlx5e_priv *priv,
@@ -834,12 +862,14 @@ int mlx5e_ethtool_set_ringparam(struct mlx5e_priv *priv,
 			    1 << MLX5E_PARAMS_MINIMUM_LOG_RQ_SIZE);
 		return -EINVAL;
 	}
+#ifdef HAVE_BASECODE_EXTRAS
 	if (param->rx_pending > (1 << MLX5E_PARAMS_MAXIMUM_LOG_RQ_SIZE)) {
 		netdev_info(priv->netdev, "%s: rx_pending (%d) > max (%d)\n",
 			    __func__, param->rx_pending,
 			    1 << MLX5E_PARAMS_MAXIMUM_LOG_RQ_SIZE);
 		return -EINVAL;
 	}
+#endif
 
 	if (param->tx_pending < (1 << MLX5E_PARAMS_MINIMUM_LOG_SQ_SIZE)) {
 		netdev_info(priv->netdev, "%s: tx_pending (%d) < min (%d)\n",
@@ -847,12 +877,15 @@ int mlx5e_ethtool_set_ringparam(struct mlx5e_priv *priv,
 			    1 << MLX5E_PARAMS_MINIMUM_LOG_SQ_SIZE);
 		return -EINVAL;
 	}
+
+#ifdef HAVE_BASECODE_EXTRAS
 	if (param->tx_pending > (1 << MLX5E_PARAMS_MAXIMUM_LOG_SQ_SIZE)) {
 		netdev_info(priv->netdev, "%s: tx_pending (%d) > max (%d)\n",
 			    __func__, param->tx_pending,
 			    1 << MLX5E_PARAMS_MAXIMUM_LOG_SQ_SIZE);
 		return -EINVAL;
 	}
+#endif
 
 	log_rq_size = order_base_2(param->rx_pending);
 	log_sq_size = order_base_2(param->tx_pending);
@@ -898,17 +931,8 @@ void mlx5e_ethtool_get_channels(struct mlx5e_priv *priv,
 				struct ethtool_channels *ch)
 {
 	mutex_lock(&priv->state_lock);
-
 	ch->max_combined   = priv->max_nch;
 	ch->combined_count = priv->channels.params.num_channels;
-#ifdef HAVE_XSK_ZERO_COPY_SUPPORT
-	if (priv->xsk.refcnt) {
-		/* The upper half are XSK queues. */
-		ch->max_combined *= 2;
-		ch->combined_count *= 2;
-	}
-#endif
-
 	mutex_unlock(&priv->state_lock);
 }
 
@@ -955,23 +979,11 @@ int mlx5e_ethtool_set_channels(struct mlx5e_priv *priv,
 
 	mutex_lock(&priv->state_lock);
 
-	/* Don't allow changing the number of channels if there is an active
-	 * XSK, because the numeration of the XSK and regular RQs will change.
-	 */
-#ifdef HAVE_XSK_ZERO_COPY_SUPPORT
-	if (priv->xsk.refcnt) {
-		err = -EINVAL;
-		netdev_err(priv->netdev, "%s: AF_XDP is active, cannot change the number of channels\n",
-			   __func__);
-		goto out;
-	}
-#endif
-
 	/* Don't allow changing the number of channels if HTB offload is active,
 	 * because the numeration of the QoS SQs will change, while per-queue
 	 * qdiscs are attached.
 	 */
-	if (priv->htb.maj_id) {
+	if (mlx5e_selq_is_htb_enabled(&priv->selq)) {
 		err = -EINVAL;
 		netdev_err(priv->netdev, "%s: HTB offload is active, cannot change the number of channels\n",
 			   __func__);
@@ -1038,7 +1050,7 @@ static int mlx5e_set_channels(struct net_device *dev,
 }
 
 int mlx5e_ethtool_get_coalesce(struct mlx5e_priv *priv,
-#ifdef HAVE_NDO_GET_COALESCE_GET_4_PARAMS //forwardport
+#ifdef HAVE_NDO_GET_COALESCE_GET_4_PARAMS
 			       struct ethtool_coalesce *coal,
 			       struct kernel_ethtool_coalesce *kernel_coal)
 #else
@@ -2571,6 +2583,7 @@ int mlx5e_modify_rx_cqe_compression_locked(struct mlx5e_priv *priv, bool new_val
 	return 0;
 }
 
+#ifdef HAVE_BASECODE_EXTRAS
 int mlx5e_modify_tx_cqe_compression_locked(struct mlx5e_priv *priv, bool new_val)
 {
 	bool curr_val = MLX5E_GET_PFLAG(&priv->channels.params, MLX5E_PFLAG_TX_CQE_COMPRESS);
@@ -2601,6 +2614,7 @@ int mlx5e_modify_tx_cqe_compression_locked(struct mlx5e_priv *priv, bool new_val
 
 	return 0;
 }
+#endif
 
 static int set_pflag_rx_cqe_compress(struct net_device *netdev,
 				     bool enable)
@@ -2623,6 +2637,7 @@ static int set_pflag_rx_cqe_compress(struct net_device *netdev,
 	return 0;
 }
 
+#ifdef HAVE_BASECODE_EXTRAS
 static int set_pflag_tx_cqe_compress(struct net_device *netdev, bool enable)
 {
 	struct mlx5e_priv *priv = netdev_priv(netdev);
@@ -2635,6 +2650,7 @@ static int set_pflag_tx_cqe_compress(struct net_device *netdev, bool enable)
 
 	return 0;
 }
+#endif
 
 static int set_pflag_rx_striding_rq(struct net_device *netdev, bool enable)
 {
@@ -2676,6 +2692,11 @@ static int set_pflag_hwlro(struct net_device *netdev, bool enable)
 	int err = 0;
 	bool reset;
 
+
+	if (!mlx5e_check_fragmented_striding_rq_cap(priv->mdev, PAGE_SHIFT, false)) {
+		netdev_warn(netdev, "HW LRO is off[fixed], can't toggle without errors\n");
+		return -EOPNOTSUPP;
+	}
 
 	if (priv->channels.params.rq_wq_type !=
 			MLX5_WQ_TYPE_LINKED_LIST_STRIDING_RQ) {
@@ -2776,7 +2797,7 @@ static int set_pflag_tx_port_ts(struct net_device *netdev, bool enable)
 	 * the numeration of the QoS SQs will change, while per-queue qdiscs are
 	 * attached.
 	 */
-	if (priv->htb.maj_id) {
+	if (mlx5e_selq_is_htb_enabled(&priv->selq)) {
 		netdev_err(priv->netdev, "%s: HTB offload is active, cannot change the PTP state\n",
 			   __func__);
 		return -EINVAL;
@@ -2872,6 +2893,7 @@ static int set_pflag_tx_xdp_hw_checksum(struct net_device *netdev, bool new_val)
 	return err;
 }
 
+#ifdef HAVE_BASECODE_EXTRAS
 static int set_pflag_skb_xmit_more(struct net_device *netdev, bool enable)
 {
 	struct mlx5e_priv *priv = netdev_priv(netdev);
@@ -2890,12 +2912,15 @@ static int set_pflag_skb_xmit_more(struct net_device *netdev, bool enable)
 	err = mlx5e_safe_switch_params(priv, &new_params, NULL, NULL, true);
 	return err;
 }
+#endif
 
 static const struct pflag_desc mlx5e_priv_flags[MLX5E_NUM_PFLAGS] = {
 	{ "rx_cqe_moder",        set_pflag_rx_cqe_based_moder },
 	{ "tx_cqe_moder",        set_pflag_tx_cqe_based_moder },
 	{ "rx_cqe_compress",     set_pflag_rx_cqe_compress },
+#ifdef HAVE_BASECODE_EXTRAS
 	{ "tx_cqe_compress",     set_pflag_tx_cqe_compress },
+#endif
 	{ "rx_striding_rq",      set_pflag_rx_striding_rq },
 	{ "rx_no_csum_complete", set_pflag_rx_no_csum_complete },
 #ifdef HAVE_XDP_SUPPORT
@@ -2909,7 +2934,9 @@ static const struct pflag_desc mlx5e_priv_flags[MLX5E_NUM_PFLAGS] = {
 	{ "hw_lro",              set_pflag_hwlro },
 #endif
 	{ "tx_xdp_hw_checksum",  set_pflag_tx_xdp_hw_checksum},
+#ifdef HAVE_BASECODE_EXTRAS
 	{ "skb_xmit_more",       set_pflag_skb_xmit_more},
+#endif
 };
 
 static int mlx5e_handle_pflag(struct net_device *netdev,
@@ -2988,8 +3015,8 @@ int mlx5e_set_rxnfc(struct net_device *dev, struct ethtool_rxnfc *cmd)
 	return mlx5e_ethtool_set_rxnfc(priv, cmd);
 }
 
-int mlx5_query_port_status(struct mlx5_core_dev *mdev, u32 *status_opcode,
-			   u16 *monitor_opcode, char *status_message)
+#ifdef HAVE_GET_LINK_EXT_STATE
+static int query_port_status_opcode(struct mlx5_core_dev *mdev, u32 *status_opcode)
 {
 	struct mlx5_ifc_pddr_troubleshooting_page_bits *pddr_troubleshooting_page;
 	u32 in[MLX5_ST_SZ_DW(pddr_reg)] = {};
@@ -3009,22 +3036,11 @@ int mlx5_query_port_status(struct mlx5_core_dev *mdev, u32 *status_opcode,
 		return err;
 
 	pddr_troubleshooting_page = MLX5_ADDR_OF(pddr_reg, out, page_data);
-	if (status_opcode)
-		*status_opcode = MLX5_GET(pddr_troubleshooting_page, pddr_troubleshooting_page,
-					  status_opcode);
-	if (monitor_opcode)
-		*monitor_opcode = MLX5_GET(pddr_troubleshooting_page, pddr_troubleshooting_page,
-					   status_opcode.pddr_monitor_opcode);
-	if (status_message)
-		strncpy(status_message,
-			MLX5_ADDR_OF(pddr_troubleshooting_page, pddr_troubleshooting_page,
-				     status_message),
-			MLX5_FLD_SZ_BYTES(pddr_troubleshooting_page, status_message));
-
+	*status_opcode = MLX5_GET(pddr_troubleshooting_page, pddr_troubleshooting_page,
+				  status_opcode);
 	return 0;
 }
 
-#ifdef HAVE_GET_LINK_EXT_STATE
 struct mlx5e_ethtool_link_ext_state_opcode_mapping {
 	u32 status_opcode;
 	enum ethtool_link_ext_state link_ext_state;
@@ -3154,7 +3170,7 @@ mlx5e_get_link_ext_state(struct net_device *dev,
 	if (netif_carrier_ok(dev))
 		return -ENODATA;
 
-	if (mlx5_query_port_status(priv->mdev, &status_opcode, NULL, NULL) ||
+	if (query_port_status_opcode(priv->mdev, &status_opcode) ||
 	    !status_opcode)
 		return -ENODATA;
 
@@ -3209,7 +3225,7 @@ const struct ethtool_ops mlx5e_ethtool_ops = {
 #ifdef HAVE_SUPPORTED_COALESCE_PARAM
 	.supported_coalesce_params = ETHTOOL_COALESCE_USECS |
 				     ETHTOOL_COALESCE_MAX_FRAMES |
-#ifdef HAVE_NDO_GET_COALESCE_GET_4_PARAMS //forwardport
+#ifdef HAVE_NDO_GET_COALESCE_GET_4_PARAMS
 				     ETHTOOL_COALESCE_USE_ADAPTIVE |
 				     ETHTOOL_COALESCE_USE_CQE,
 #else

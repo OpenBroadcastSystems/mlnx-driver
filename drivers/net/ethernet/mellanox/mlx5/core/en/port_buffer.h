@@ -32,7 +32,9 @@
 #ifndef __MLX5_EN_PORT_BUFFER_H__
 #define __MLX5_EN_PORT_BUFFER_H__
 
+#ifdef HAVE_BASECODE_EXTRAS
 #include <linux/dcbnl.h>
+#endif
 #include "en.h"
 #include "port.h"
 
@@ -61,6 +63,7 @@ struct mlx5e_bufferx_reg {
 struct mlx5e_port_buffer {
 	u32                       port_buffer_size;
 	u32                       spare_buffer_size;
+	u32                       headroom_size;
 	struct mlx5e_bufferx_reg  buffer[MLX5E_MAX_BUFFER];
 };
 

@@ -17,7 +17,6 @@
 #define MLXFW_FSM_STATE_WAIT_TIMEOUT_MS 30000
 #define MLXFW_FSM_STATE_WAIT_ROUNDS \
 	(MLXFW_FSM_STATE_WAIT_TIMEOUT_MS / MLXFW_FSM_STATE_WAIT_CYCLE_MS)
-#define MLXFW_FSM_MAX_COMPONENT_SIZE (10 * (1 << 20))
 
 static const int mlxfw_fsm_state_errno[] = {
 	[MLXFW_FSM_STATE_ERR_ERROR] = -EIO,
@@ -356,20 +355,18 @@ static int mlxfw_flash_component(struct mlxfw_dev *mlxfw_dev,
 		return err;
 	}
 
-	comp_max_size = min_t(u32, comp_max_size, MLXFW_FSM_MAX_COMPONENT_SIZE);
 	if (comp->data_size > comp_max_size) {
 #ifdef HAVE_NETLINK_EXT_ACK
 		MLXFW_ERR_MSG(mlxfw_dev, extack,
 			      "Component size is bigger than limit", -EINVAL);
 #else
-		pr_err("%s: Component size is bigger than limit, err (%d)\n", MLXFW_ERR_PRFX , -EINVAL);
+		pr_err("%s: Component size is bigger than limit, err (%d)\n", MLXFW_ERR_PRFX, -EINVAL);
 #endif
 		return -EINVAL;
 	}
 
 	comp_max_write_size = MLXFW_ALIGN_DOWN(comp_max_write_size,
 					       comp_align_bits);
-
 #ifdef HAVE_NETLINK_EXT_ACK
 	mlxfw_dbg(mlxfw_dev, "Component update\n");
 #else
@@ -386,15 +383,17 @@ static int mlxfw_flash_component(struct mlxfw_dev *mlxfw_dev,
 				      "FSM component update failed, FW reactivate is not supported",
 				      err);
 #else
-			pr_err("%s: FSM component update failed, FW reactivate is not supported, err (%d)\n", MLXFW_ERR_PRFX , err);
+		pr_err("%s: FSM component update failed, FW reactivate is not supported, err (%d)\n",
+		       MLXFW_ERR_PRFX , err);
 #endif
 		else
 #ifdef HAVE_NETLINK_EXT_ACK
 			MLXFW_ERR_MSG(mlxfw_dev, extack,
 				      "FSM component update failed", err);
 #else
-		pr_err("%s: FSM component update failed, err (%d)\n", MLXFW_ERR_PRFX , err);
+	pr_err("%s: FSM component update failed, err (%d)\n", MLXFW_ERR_PRFX , err);
 #endif
+
 		return err;
 	}
 
@@ -406,7 +405,6 @@ static int mlxfw_flash_component(struct mlxfw_dev *mlxfw_dev,
 				   );
 	if (err)
 		goto err_out;
-
 #ifdef HAVE_NETLINK_EXT_ACK
 	mlxfw_dbg(mlxfw_dev, "Component download\n");
 #else

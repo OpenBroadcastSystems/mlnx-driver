@@ -8,7 +8,6 @@
 
 #include "../../compat/config.h"
 
-#ifdef CONFIG_INFINIBAND_ON_DEMAND_PAGING
 #include <rdma/ib_umem.h>
 #include <rdma/ib_verbs.h>
 #ifndef HAVE_MMU_INTERVAL_NOTIFIER
@@ -218,7 +217,6 @@ static inline struct ib_umem_odp *ib_umem_odp_get(struct ib_udata *udata,
 
 static inline void ib_umem_odp_release(struct ib_umem_odp *umem_odp) {}
 
-#endif /* CONFIG_INFINIBAND_ON_DEMAND_PAGING */
 #endif /* CONFIG_INFINIBAND_ON_DEMAND_PAGING */
 
 #endif /* IB_UMEM_ODP_H */

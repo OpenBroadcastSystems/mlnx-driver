@@ -31,7 +31,6 @@
  */
 
 #include <linux/kernel.h>
-#include <linux/module.h>
 #include <linux/io-mapping.h>
 #include <linux/mlx5/driver.h>
 #include "mlx5_core.h"
@@ -100,19 +99,35 @@ static struct mlx5_uars_page *alloc_uars_page(struct mlx5_core_dev *mdev,
 	int err = -ENOMEM;
 	phys_addr_t pfn;
 	int bfregs;
+#ifdef HAVE_BITMAP_ZALLOC_NODE
+	int node;
+#endif
 	int i;
 
 	bfregs = uars_per_sys_page(mdev) * MLX5_BFREGS_PER_UAR;
+#ifdef HAVE_BITMAP_ZALLOC_NODE
+	node = mdev->priv.numa_node;
+	up = kzalloc_node(sizeof(*up), GFP_KERNEL, node);
+#else
 	up = kzalloc(sizeof(*up), GFP_KERNEL);
+#endif
 	if (!up)
 		return ERR_PTR(err);
 
 	up->mdev = mdev;
+#ifdef HAVE_BITMAP_ZALLOC_NODE
+	up->reg_bitmap = bitmap_zalloc_node(bfregs, GFP_KERNEL, node);
+#else
 	up->reg_bitmap = bitmap_zalloc(bfregs, GFP_KERNEL);
+#endif
 	if (!up->reg_bitmap)
 		goto error1;
 
+#ifdef HAVE_BITMAP_ZALLOC_NODE
+	up->fp_bitmap = bitmap_zalloc_node(bfregs, GFP_KERNEL, node);
+#else
 	up->fp_bitmap = bitmap_zalloc(bfregs, GFP_KERNEL);
+#endif
 	if (!up->fp_bitmap)
 		goto error1;
 

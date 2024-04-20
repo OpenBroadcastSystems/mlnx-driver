@@ -31,6 +31,13 @@
  */
 
 #include <linux/irq.h>
+#ifdef HAVE_NDO_XSK_WAKEUP
+#ifdef HAVE_XDP_SOCK_DRV_H
+#include <net/xdp_sock_drv.h>
+#else
+#include <net/xdp_sock.h>
+#endif
+#endif
 #include "en.h"
 #include "en/txrx.h"
 #include "en/xdp.h"
@@ -39,7 +46,6 @@
 #endif
 #include "en/xsk/tx.h"
 #include "en_accel/ktls_txrx.h"
-#include "en/txrx.h"
 
 static inline bool mlx5e_channel_no_affinity_change(struct mlx5e_channel *c)
 {
@@ -96,36 +102,71 @@ void mlx5e_trigger_irq(struct mlx5e_icosq *sq)
 static bool mlx5e_napi_xsk_post(struct mlx5e_xdpsq *xsksq, struct mlx5e_rq *xskrq)
 {
 #ifdef HAVE_NDO_XSK_WAKEUP
+#ifdef HAVE_NETDEV_BPF_XSK_BUFF_POOL
+	bool need_wakeup = xsk_uses_need_wakeup(xskrq->xsk_pool);
+#else
+	bool need_wakeup = xsk_umem_uses_need_wakeup(xskrq->umem);
+#endif /*HAVE_NETDEV_BPF_XSK_BUFF_POOL */
+
 	bool busy_xsk = false, xsk_rx_alloc_err;
 
-	/* Handle the race between the application querying need_wakeup and the
-	 * driver setting it:
-	 * 1. Update need_wakeup both before and after the TX. If it goes to
-	 * "yes", it can only happen with the first update.
-	 * 2. If the application queried need_wakeup before we set it, the
-	 * packets will be transmitted anyway, even w/o a wakeup.
-	 * 3. Give a chance to clear need_wakeup after new packets were queued
-	 * for TX.
+	/* If SQ is empty, there are no TX completions to trigger NAPI, so set
+	 * need_wakeup. Do it before queuing packets for TX to avoid race
+	 * condition with userspace.
 	 */
-	mlx5e_xsk_update_tx_wakeup(xsksq);
+	if (need_wakeup && xsksq->pc == xsksq->cc)
+#ifdef HAVE_NETDEV_BPF_XSK_BUFF_POOL
+		xsk_set_tx_need_wakeup(xsksq->xsk_pool);
+#else
+		xsk_set_tx_need_wakeup(xsksq->umem);
+#endif
 	busy_xsk |= mlx5e_xsk_tx(xsksq, MLX5E_TX_XSK_POLL_BUDGET);
-	mlx5e_xsk_update_tx_wakeup(xsksq);
+	/* If we queued some packets for TX, no need for wakeup anymore. */
+	if (need_wakeup && xsksq->pc != xsksq->cc)
+#ifdef HAVE_NETDEV_BPF_XSK_BUFF_POOL
+		xsk_clear_tx_need_wakeup(xsksq->xsk_pool);
+#else
+		xsk_clear_tx_need_wakeup(xsksq->umem);
+#endif
 
+	/* If WQ is empty, RX won't trigger NAPI, so set need_wakeup. Do it
+	 * before refilling to avoid race condition with userspace.
+	 */
+	if (need_wakeup && !mlx5e_rqwq_get_cur_sz(xskrq))
+#ifdef HAVE_NETDEV_BPF_XSK_BUFF_POOL
+		xsk_set_rx_need_wakeup(xskrq->xsk_pool);
+#else
+		xsk_set_rx_need_wakeup(xskrq->umem);
+#endif
 	xsk_rx_alloc_err = INDIRECT_CALL_2(xskrq->post_wqes,
 					   mlx5e_post_rx_mpwqes,
 					   mlx5e_post_rx_wqes,
 					   xskrq);
-	busy_xsk |= mlx5e_xsk_update_rx_wakeup(xskrq, xsk_rx_alloc_err);
+	/* Ask for wakeup if WQ is not full after refill. */
+	if (!need_wakeup)
+		busy_xsk |= xsk_rx_alloc_err;
+	else if (xsk_rx_alloc_err)
+#ifdef HAVE_NETDEV_BPF_XSK_BUFF_POOL
+		xsk_set_rx_need_wakeup(xskrq->xsk_pool);
+#else
+		xsk_set_rx_need_wakeup(xskrq->umem);
+#endif
+	else
+#ifdef HAVE_NETDEV_BPF_XSK_BUFF_POOL
+		xsk_clear_rx_need_wakeup(xskrq->xsk_pool);
+#else
+		xsk_clear_rx_need_wakeup(xskrq->umem);
+#endif
+
 #else
 	bool busy_xsk = false;
 
 	busy_xsk |= mlx5e_xsk_tx(xsksq, MLX5E_TX_XSK_POLL_BUDGET);
 	busy_xsk |= xskrq->post_wqes(xskrq);
-#endif
-
+#endif /* HAVE_NDO_XSK_WAKEUP*/
 	return busy_xsk;
 }
-#endif
+#endif /* HAVE_XSK_ZERO_COPY_SUPPORT */
 
 int mlx5e_napi_poll(struct napi_struct *napi, int budget)
 {

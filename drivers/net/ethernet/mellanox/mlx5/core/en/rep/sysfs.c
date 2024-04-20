@@ -140,6 +140,12 @@ static ssize_t miss_rl_stats_clr_store(struct kobject *kobj,
 	return err ? err : count;
 }
 
+static struct kobj_attribute attr_miss_rl_stats_clr = {
+	.attr = {.name = "miss_rl_stats_clr",
+		 .mode = 0200 },
+	.store = miss_rl_stats_clr_store,
+};
+
 static ssize_t page_limit_show(struct kobject *kobj,
 			       struct kobj_attribute *attr,
 			       char *buf)
@@ -215,12 +221,6 @@ static struct kobj_attribute attr_miss_rl_dropped_bytes = {
 	.show = miss_rl_dropped_bytes_show,
 };
 
-static struct kobj_attribute attr_miss_rl_stats_clr = {
-	.attr = {.name = "miss_rl_stats_clr",
-		 .mode = 0200 },
-	.store = miss_rl_stats_clr_store,
-};
-
 static struct kobj_attribute attr_page_limit = {
 	.attr = {.name = "page_limit",
 		 .mode = 0644 },
@@ -241,14 +241,15 @@ static struct attribute *rep_attrs[] = {
 	&attr_miss_rl_stats_clr.attr,
 	NULL,
 };
-#ifdef HAVE_KOBJ_TYPE_DEFAULT_GROUPS
-ATTRIBUTE_GROUPS(rep);
-#endif
 
 static const struct sysfs_ops rep_sysfs_ops = {
 	.show   = rep_attr_show,
 	.store  = rep_attr_store
 };
+
+#ifdef HAVE_KOBJ_TYPE_DEFAULT_GROUPS
+ATTRIBUTE_GROUPS(rep);
+#endif
 
 static struct kobj_type rep_type = {
 	.sysfs_ops     = &rep_sysfs_ops,
@@ -264,6 +265,7 @@ static struct attribute *rep_paging_attrs[] = {
 	&attr_num_pages.attr,
 	NULL,
 };
+
 #ifdef HAVE_KOBJ_TYPE_DEFAULT_GROUPS
 ATTRIBUTE_GROUPS(rep_paging);
 #endif

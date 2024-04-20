@@ -57,11 +57,6 @@ struct mlx5_fpga_device {
 		u32 mkey;
 		struct mlx5_uars_page *uar;
 	} conn_res;
-
-	struct mlx5_fpga_ipsec *ipsec;
-#ifdef HAVE_UAPI_LINUX_TLS_H
-	struct mlx5_fpga_tls *tls;
-#endif
 };
 
 #define mlx5_fpga_dbg(__adev, format, ...) \

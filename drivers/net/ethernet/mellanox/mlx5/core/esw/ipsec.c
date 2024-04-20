@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0 OR Linux-OpenIB
 // Copyright (c) 2020 Mellanox Technologies.
 
-#ifdef CONFIG_MLX5_ESWITCH
 #include <linux/mlx5/driver.h>
 #include <linux/mlx5/mlx5_ifc.h>
 #include <linux/mlx5/fs.h>
 #include "lib/fs_chains.h"
 #include "esw/ipsec.h"
 #include "mlx5_core.h"
-#include "accel/ipsec_offload.h"
+#include "en_accel/ipsec.h"
 #include "../fs_core.h"
 
 #define esw_ipsec_priv(esw) ((esw)->fdb_table.offloads.esw_ipsec_priv)
@@ -789,4 +788,3 @@ void mlx5_esw_ipsec_full_offload_get_stats(struct mlx5_eswitch *esw, void *ipsec
 	mlx5_fc_query(esw->dev, esw_ipsec_tx_chk_drop_counter(esw),
 		      &stats->ipsec_full_tx_pkts_drop, &stats->ipsec_full_tx_bytes_drop);
 }
-#endif

@@ -269,7 +269,11 @@ nvme_fc_free_lport(struct kref *ref)
 		complete(&nvme_fc_unload_proceed);
 	spin_unlock_irqrestore(&nvme_fc_lock, flags);
 
+#ifdef HAVE_IDA_ALLOC
+	ida_free(&nvme_fc_local_port_cnt, lport->localport.port_num);
+#else
 	ida_simple_remove(&nvme_fc_local_port_cnt, lport->localport.port_num);
+#endif
 	ida_destroy(&lport->endp_cnt);
 
 	put_device(lport->dev);
@@ -409,7 +413,11 @@ nvme_fc_register_localport(struct nvme_fc_port_info *pinfo,
 		goto out_reghost_failed;
 	}
 
+#ifdef HAVE_IDA_ALLOC
+	idx = ida_alloc(&nvme_fc_local_port_cnt, GFP_KERNEL);
+#else
 	idx = ida_simple_get(&nvme_fc_local_port_cnt, 0, 0, GFP_KERNEL);
+#endif
 	if (idx < 0) {
 		ret = -ENOSPC;
 		goto out_fail_kfree;
@@ -449,7 +457,11 @@ nvme_fc_register_localport(struct nvme_fc_port_info *pinfo,
 	return 0;
 
 out_ida_put:
+#ifdef HAVE_IDA_ALLOC
+	ida_free(&nvme_fc_local_port_cnt, idx);
+#else
 	ida_simple_remove(&nvme_fc_local_port_cnt, idx);
+#endif
 out_fail_kfree:
 	kfree(newrec);
 out_reghost_failed:
@@ -545,7 +557,11 @@ nvme_fc_free_rport(struct kref *ref)
 	spin_unlock_irqrestore(&nvme_fc_lock, flags);
 
 	WARN_ON(!list_empty(&rport->disc_list));
+#ifdef HAVE_IDA_ALLOC
+	ida_free(&lport->endp_cnt, rport->remoteport.port_num);
+#else
 	ida_simple_remove(&lport->endp_cnt, rport->remoteport.port_num);
+#endif
 
 	kfree(rport);
 
@@ -723,7 +739,11 @@ nvme_fc_register_remoteport(struct nvme_fc_local_port *localport,
 		goto out_lport_put;
 	}
 
+#ifdef HAVE_IDA_ALLOC
+	idx = ida_alloc(&lport->endp_cnt, GFP_KERNEL);
+#else
 	idx = ida_simple_get(&lport->endp_cnt, 0, 0, GFP_KERNEL);
+#endif
 	if (idx < 0) {
 		ret = -ENOSPC;
 		goto out_kfree_rport;
@@ -1920,6 +1940,28 @@ nvme_fc_ctrl_ioerr_work(struct work_struct *work)
 	nvme_fc_error_recovery(ctrl, "transport detected io error");
 }
 
+/*
+ * nvme_fc_io_getuuid - Routine called to get the appid field
+ * associated with request by the lldd
+ * @req:IO request from nvme fc to driver
+ * Returns: UUID if there is an appid associated with VM or
+ * NULL if the user/libvirt has not set the appid to VM
+ */
+char *nvme_fc_io_getuuid(struct nvmefc_fcp_req *req)
+{
+	struct nvme_fc_fcp_op *op = fcp_req_to_fcp_op(req);
+	struct request *rq = op->rq;
+
+	if (!IS_ENABLED(CONFIG_BLK_CGROUP_FC_APPID) || !rq->bio)
+		return NULL;
+#ifdef HAVE_BLKCG_GET_FC_APPID
+	return blkcg_get_fc_appid(rq->bio);
+#else
+	return NULL;
+#endif
+}
+EXPORT_SYMBOL_GPL(nvme_fc_io_getuuid);
+
 static void
 nvme_fc_fcpio_done(struct nvmefc_fcp_req *req)
 {
@@ -2467,7 +2509,11 @@ nvme_fc_ctrl_free(struct kref *ref)
 	put_device(ctrl->dev);
 	nvme_fc_rport_put(ctrl->rport);
 
+#ifdef HAVE_IDA_ALLOC
+	ida_free(&nvme_fc_ctrl_cnt, ctrl->cnum);
+#else
 	ida_simple_remove(&nvme_fc_ctrl_cnt, ctrl->cnum);
+#endif
 	if (ctrl->ctrl.opts)
 		nvmf_free_options(ctrl->ctrl.opts);
 	kfree(ctrl);
@@ -2598,6 +2644,8 @@ __nvme_fc_abort_outstanding_ios(struct nvme_fc_ctrl *ctrl, bool start_queues)
 	blk_mq_tagset_busy_iter(&ctrl->admin_tag_set,
 				nvme_fc_terminate_exchange, &ctrl->ctrl);
 	blk_mq_tagset_wait_completed_request(&ctrl->admin_tag_set);
+	if (start_queues)
+		nvme_start_admin_queue(&ctrl->ctrl);
 }
 
 static void
@@ -3037,11 +3085,9 @@ nvme_fc_create_io_queues(struct nvme_fc_ctrl *ctrl)
 
 	ctrl->ctrl.tagset = &ctrl->tag_set;
 
-	ctrl->ctrl.connect_q = blk_mq_init_queue(&ctrl->tag_set);
-	if (IS_ERR(ctrl->ctrl.connect_q)) {
-		ret = PTR_ERR(ctrl->ctrl.connect_q);
+	ret = nvme_ctrl_init_connect_q(&(ctrl->ctrl));
+	if (ret)
 		goto out_free_tag_set;
-	}
 
 	ret = nvme_fc_create_hw_io_queues(ctrl, ctrl->ctrl.sqsize + 1);
 	if (ret)
@@ -3606,7 +3652,11 @@ nvme_fc_init_ctrl(struct device *dev, struct nvmf_ctrl_options *opts,
 		goto out_fail;
 	}
 
+#ifdef HAVE_IDA_ALLOC
+	idx = ida_alloc(&nvme_fc_ctrl_cnt, GFP_KERNEL);
+#else
 	idx = ida_simple_get(&nvme_fc_ctrl_cnt, 0, 0, GFP_KERNEL);
+#endif
 	if (idx < 0) {
 		ret = -ENOSPC;
 		goto out_free_ctrl;
@@ -3778,7 +3828,11 @@ out_free_queues:
 	kfree(ctrl->queues);
 out_free_ida:
 	put_device(ctrl->dev);
+#ifdef HAVE_IDA_ALLOC
+	ida_free(&nvme_fc_ctrl_cnt, ctrl->cnum);
+#else
 	ida_simple_remove(&nvme_fc_ctrl_cnt, ctrl->cnum);
+#endif
 out_free_ctrl:
 	kfree(ctrl);
 out_fail:
@@ -4002,13 +4056,12 @@ static int fc_parse_cgrpid(const char *buf, u64 *id)
 }
 
 /*
- * fc_update_appid: Parse and update the appid in the blkcg associated with
- * cgroupid.
- * @buf: buf contains both cgrpid and appid info
- * @count: size of the buffer
+ * Parse and update the appid in the blkcg associated with the cgroupid.
  */
-static int fc_update_appid(const char *buf, size_t count)
+static ssize_t fc_appid_store(struct device *dev,
+		struct device_attribute *attr, const char *buf, size_t count)
 {
+	size_t orig_count = count;
 	u64 cgrp_id;
 	int appid_len = 0;
 	int cgrpid_len = 0;
@@ -4033,18 +4086,7 @@ static int fc_update_appid(const char *buf, size_t count)
 	ret = blkcg_set_fc_appid(app_id, cgrp_id, sizeof(app_id));
 	if (ret < 0)
 		return ret;
-	return count;
-}
-
-static ssize_t fc_appid_store(struct device *dev,
-		struct device_attribute *attr, const char *buf, size_t count)
-{
-	int ret  = 0;
-
-	ret = fc_update_appid(buf, count);
-	if (ret < 0)
-		return -EINVAL;
-	return count;
+	return orig_count;
 }
 static DEVICE_ATTR(appid_store, 0200, NULL, fc_appid_store);
 #endif /* CONFIG_BLK_CGROUP_FC_APPID */

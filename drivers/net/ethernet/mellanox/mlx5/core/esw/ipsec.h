@@ -27,14 +27,10 @@ void mlx5_esw_ipsec_release(struct mlx5_eswitch *esw);
 void mlx5_esw_ipsec_full_offload_get_stats(struct mlx5_eswitch *esw, void *ipsec_stats);
 static inline int mlx5_is_ipsec_full_offload(struct mlx5e_priv *priv)
 {
-#ifdef CONFIG_MLX5_ESWITCH
 	struct mlx5_eswitch *esw = priv->mdev->priv.eswitch;
 
 	return esw && (mlx5_eswitch_mode(priv->mdev) == MLX5_ESWITCH_OFFLOADS) &&
 		(esw->offloads.ipsec == DEVLINK_ESWITCH_IPSEC_MODE_FULL);
-#else
-	return 0;
-#endif
 }
 
 #else /* CONFIG_MLX5_EN_IPSEC */

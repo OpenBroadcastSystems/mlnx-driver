@@ -51,10 +51,12 @@ int mlx5e_rep_setup_tc(struct net_device *dev, u32 handle,
 void mlx5e_rep_tc_receive(struct mlx5_cqe64 *cqe, struct mlx5e_rq *rq,
 			  struct sk_buff *skb);
 
+#ifdef HAVE_BASECODE_EXTRAS
 void mlx5e_rep_indr_clean_block_privs(struct mlx5e_rep_priv *rpriv);
 
 int mlx5e_rep_setup_tc_cb_egdev(enum tc_setup_type type, void *type_data,
 				void *cb_priv);
+#endif
 
 #else /* CONFIG_MLX5_CLS_ACT */
 

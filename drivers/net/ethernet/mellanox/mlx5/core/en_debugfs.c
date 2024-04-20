@@ -35,7 +35,9 @@
 #include "en.h"
 #include "en/rx_res.h"
 #include "en/rss.h"
+#ifdef HAVE_BASECODE_EXTRAS
 #include "linux/namei.h"
+#endif
 
 /* For non-default namespaces, add suffix in format "@<pci_id>" */
 /* PCI id format: "%04x:%02x:%02x.%d" pci_domain bus_num pci_slot pci_func */
@@ -183,7 +185,6 @@ void mlx5e_create_debugfs(struct mlx5e_priv *priv)
 		struct rx_res_debugfs *rx_res_dbg = kvzalloc(sizeof(*rx_res_dbg), GFP_KERNEL);
 
 		rx_res_dbg->i = i;
-		rx_res_dbg->rx_res = priv->rx_res;
 		snprintf(name, MLX5_MAX_DEBUGFS_NAME_LEN, "indir-tirn-%d", i);
 #ifdef HAVE_DEBUGFS_CREATE_FILE_UNSAFE
 		debugfs_create_file_unsafe(name, 0400, priv->dfs_root, rx_res_dbg, &fops_indir);
@@ -196,7 +197,6 @@ void mlx5e_create_debugfs(struct mlx5e_priv *priv)
 		struct rx_res_debugfs *rx_res_dbg = kvzalloc(sizeof(*rx_res_dbg), GFP_KERNEL);
 
 		rx_res_dbg->i = i;
-		rx_res_dbg->rx_res = priv->rx_res;
 		snprintf(name, MLX5_MAX_DEBUGFS_NAME_LEN, "dir-tirn-%d", i);
 #ifdef HAVE_DEBUGFS_CREATE_FILE_UNSAFE
 		debugfs_create_file_unsafe(name, 0400, priv->dfs_root, rx_res_dbg, &fops_dir);

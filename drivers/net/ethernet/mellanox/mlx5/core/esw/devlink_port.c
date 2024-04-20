@@ -2,7 +2,9 @@
 /* Copyright (c) 2020 Mellanox Technologies Ltd. */
 
 #include <linux/mlx5/driver.h>
+#ifdef HAVE_BASECODE_EXTRAS
 #include <net/devlink.h>
+#endif
 #include "eswitch.h"
 #include "mlx5_esw_devm.h"
 
@@ -143,7 +145,7 @@ int mlx5_esw_offloads_devlink_port_register(struct mlx5_eswitch *esw, u16 vport_
 
 	devlink = priv_to_devlink(dev);
 	dl_port_index = mlx5_esw_vport_to_devlink_port_index(dev, vport_num);
-#ifdef HAVE_DEVL_PORT_REGISTER //forward port
+#ifdef HAVE_DEVL_PORT_REGISTER
 	err = devl_port_register(devlink, dl_port, dl_port_index);
 #else
 	err = devlink_port_register(devlink, dl_port, dl_port_index);
@@ -153,11 +155,7 @@ int mlx5_esw_offloads_devlink_port_register(struct mlx5_eswitch *esw, u16 vport_
 
 #ifdef HAVE_DEVLINK_HAS_RATE_FUNCTIONS
 #ifdef HAVE_DEVL_PORT_REGISTER
-#ifdef HAVE_DEVL_RATE_LEAF_CREATE_GET_3_PARAMS
-	err = devl_rate_leaf_create(dl_port, vport, NULL);
-#else
 	err = devl_rate_leaf_create(dl_port, vport);
-#endif /* HAVE_DEVL_RATE_LEAF_CREATE_GET_3_PARAMS */
 #else
 	err = devlink_rate_leaf_create(dl_port, vport);
 #endif
@@ -170,7 +168,7 @@ int mlx5_esw_offloads_devlink_port_register(struct mlx5_eswitch *esw, u16 vport_
 
 #ifdef HAVE_DEVLINK_HAS_RATE_FUNCTIONS
 rate_err:
-#ifdef HAVE_DEVL_PORT_REGISTER //forward port
+#ifdef HAVE_DEVL_PORT_REGISTER
 	devl_port_unregister(dl_port);
 #else
 	devlink_port_unregister(dl_port);
@@ -198,9 +196,9 @@ void mlx5_esw_offloads_devlink_port_unregister(struct mlx5_eswitch *esw, u16 vpo
 
 #ifdef HAVE_DEVLINK_HAS_RATE_FUNCTIONS
 	if (vport->dl_port->devlink_rate) {
-		if (!test_bit(MLX5_INTERFACE_STATE_TEARDOWN, &esw->dev->intf_state))
+		if (!test_bit(MLX5_BREAK_FW_WAIT, &esw->dev->intf_state))
 			mlx5_esw_qos_vport_update_group(esw, vport, NULL, NULL);
-#ifdef HAVE_DEVL_PORT_REGISTER //forward port
+#ifdef HAVE_DEVL_PORT_REGISTER
 		devl_rate_leaf_destroy(vport->dl_port);
 #else
  		devlink_rate_leaf_destroy(vport->dl_port);
@@ -208,7 +206,7 @@ void mlx5_esw_offloads_devlink_port_unregister(struct mlx5_eswitch *esw, u16 vpo
 	}
 #endif
 
-#ifdef HAVE_DEVL_PORT_REGISTER //forward port
+#ifdef HAVE_DEVL_PORT_REGISTER
 	devl_port_unregister(vport->dl_port);
 #else
  	devlink_port_unregister(vport->dl_port);
@@ -253,7 +251,7 @@ int _mlx5_esw_devlink_sf_port_register(struct mlx5_eswitch *esw, struct devlink_
 #endif
 	devlink = priv_to_devlink(dev);
 	dl_port_index = mlx5_esw_vport_to_devlink_port_index(dev, vport_num);
-#ifdef HAVE_DEVL_PORT_REGISTER //forward port
+#ifdef HAVE_DEVL_PORT_REGISTER
 	err = devl_port_register(devlink, dl_port, dl_port_index);
 #else
 	err = devlink_port_register(devlink, dl_port, dl_port_index);
@@ -263,11 +261,7 @@ int _mlx5_esw_devlink_sf_port_register(struct mlx5_eswitch *esw, struct devlink_
 
 #ifdef HAVE_DEVLINK_HAS_RATE_FUNCTIONS
 #ifdef HAVE_DEVL_PORT_REGISTER
-#ifdef HAVE_DEVL_RATE_LEAF_CREATE_GET_3_PARAMS
-	err = devl_rate_leaf_create(dl_port, vport, NULL);
-#else
 	err = devl_rate_leaf_create(dl_port, vport);
-#endif /* HAVE_DEVL_RATE_LEAF_CREATE_GET_3_PARAMS */ 
 #else
 	err = devlink_rate_leaf_create(dl_port, vport);
 #endif
@@ -277,12 +271,13 @@ int _mlx5_esw_devlink_sf_port_register(struct mlx5_eswitch *esw, struct devlink_
 
 	vport->dl_port = dl_port;
 	return 0;
+
 #ifdef HAVE_DEVLINK_HAS_RATE_FUNCTIONS
 rate_err:
-#ifdef HAVE_DEVL_PORT_REGISTER //forward port
+#ifdef HAVE_DEVL_PORT_REGISTER
 	devl_port_unregister(dl_port);
 #else
-	devlink_port_unregister(dl_port);
+ 	devlink_port_unregister(dl_port);
 #endif
 	return err;
 #endif
@@ -320,17 +315,21 @@ void _mlx5_esw_devlink_sf_port_unregister(struct mlx5_eswitch *esw, u16 vport_nu
 	vport = mlx5_eswitch_get_vport(esw, vport_num);
 	if (IS_ERR(vport))
 		return;
+
 #ifdef HAVE_DEVLINK_HAS_RATE_FUNCTIONS
 	if (vport->dl_port->devlink_rate) {
+#if !IS_ENABLED(CONFIG_MLXDEVM)
 		mlx5_esw_qos_vport_update_group(esw, vport, NULL, NULL);
-#ifdef HAVE_DEVL_PORT_REGISTER //forward port
+#endif
+#ifdef HAVE_DEVL_PORT_REGISTER
 		devl_rate_leaf_destroy(vport->dl_port);
 #else
 		devlink_rate_leaf_destroy(vport->dl_port);
 #endif
 	}
 #endif
-#ifdef HAVE_DEVL_PORT_REGISTER //forward port
+
+#ifdef HAVE_DEVL_PORT_REGISTER
 	devl_port_unregister(vport->dl_port);
 #else
 	devlink_port_unregister(vport->dl_port);

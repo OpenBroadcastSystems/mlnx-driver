@@ -485,8 +485,10 @@ static int mlx5e_route_lookup_ipv6_get(struct mlx5e_priv *priv,
 	if (ret < 0)
 		return ret;
 #endif
+#ifdef HAVE_BASECODE_EXTRAS
 	if (!dst)
 		return -EOPNOTSUPP;
+#endif
 
 	if (!attr->ttl)
 		attr->ttl = ip6_dst_hoplimit(dst);

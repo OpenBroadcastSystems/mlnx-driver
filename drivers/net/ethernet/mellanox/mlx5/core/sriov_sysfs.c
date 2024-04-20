@@ -714,39 +714,6 @@ static ssize_t min_tx_rate_store(struct mlx5_sriov_vf *g,
 					  max_tx_rate, min_tx_rate);
 	return err ? err : count;
 }
-
-static ssize_t min_pf_tx_rate_show(struct mlx5_sriov_vf *g,
-				   struct vf_attributes *oa,
-				   char *buf)
-{
-	return sprintf(buf,
-		       "usage: write <Rate (Mbit/s)> to set PF min rate\n");
-}
-
-static ssize_t min_pf_tx_rate_store(struct mlx5_sriov_vf *g,
-				    struct vf_attributes *oa,
-				    const char *buf, size_t count)
-{
-	struct mlx5_core_dev *dev = g->dev;
-	struct mlx5_eswitch *esw = dev->priv.eswitch;
-	struct mlx5_vport *evport = mlx5_eswitch_get_vport(esw, g->vf + 1);
-	u32 min_tx_rate;
-	u32 max_tx_rate;
-	int err;
-
-	mutex_lock(&esw->state_lock);
-	max_tx_rate = evport->qos.max_rate;
-	mutex_unlock(&esw->state_lock);
-
-	err = sscanf(buf, "%u", &min_tx_rate);
-	if (err != 1)
-		return -EINVAL;
-
-	err = mlx5_eswitch_set_vport_rate(dev->priv.eswitch, g->vf,
-					  max_tx_rate, min_tx_rate);
-	return err ? err : count;
-}
-
 #define _sprintf(p, buf, format, arg...)				\
 	((PAGE_SIZE - (int)(p - buf)) <= 0 ? 0 :			\
 	scnprintf(p, PAGE_SIZE - (int)(p - buf), format, ## arg))
@@ -1160,9 +1127,6 @@ static struct attribute *vf_eth_attrs[] = {
 	&vf_attr_group.attr,
 	NULL
 };
-#ifdef HAVE_KOBJ_TYPE_DEFAULT_GROUPS
-ATTRIBUTE_GROUPS(vf_eth);
-#endif
 
 static struct attribute *vf_group_attrs[] = {
 	&vf_group_attr_max_tx_rate.attr,
@@ -1170,17 +1134,28 @@ static struct attribute *vf_group_attrs[] = {
 	&vf_group_attr_config.attr,
 	NULL
 };
-#ifdef HAVE_KOBJ_TYPE_DEFAULT_GROUPS
-ATTRIBUTE_GROUPS(vf_group);
-#endif
 
 static struct attribute *vf_paging_attrs[] = {
 	&vf_attr_page_limit.attr,
 	&vf_attr_num_pages.attr,
 	NULL
 };
+
 #ifdef HAVE_KOBJ_TYPE_DEFAULT_GROUPS
-ATTRIBUTE_GROUPS(vf_paging);
+ATTRIBUTE_GROUPS(vf_group);
+#endif
+
+static struct kobj_type vf_group = {
+	.sysfs_ops     = &vf_group_sysfs_ops,
+#ifdef HAVE_KOBJ_TYPE_DEFAULT_GROUPS
+	.default_groups = vf_group_groups
+#else
+	.default_attrs = vf_group_attrs
+#endif
+};
+
+#ifdef HAVE_KOBJ_TYPE_DEFAULT_GROUPS
+ATTRIBUTE_GROUPS(vf_eth);
 #endif
 
 static struct kobj_type vf_type_eth = {
@@ -1192,41 +1167,16 @@ static struct kobj_type vf_type_eth = {
 #endif
 };
 
+#ifdef HAVE_KOBJ_TYPE_DEFAULT_GROUPS
+ATTRIBUTE_GROUPS(vf_paging);
+#endif
+
 static struct kobj_type vf_paging = {
 	.sysfs_ops     = &vf_paging_ops,
 #ifdef HAVE_KOBJ_TYPE_DEFAULT_GROUPS
 	.default_groups = vf_paging_groups
 #else
 	.default_attrs = vf_paging_attrs
-#endif
-};
-
-static struct kobj_type vf_group = {
-	.sysfs_ops     = &vf_group_sysfs_ops,
-#ifdef HAVE_KOBJ_TYPE_DEFAULT_GROUPS
-	.default_groups = vf_group_groups
-#else
-	.default_attrs = vf_group_attrs
-#endif
-};
-
-static struct vf_attributes pf_attr_min_pf_tx_rate = \
-	__ATTR(min_tx_rate, 0644, min_pf_tx_rate_show, min_pf_tx_rate_store);
-
-static struct attribute *pf_eth_attrs[] = {
-	&pf_attr_min_pf_tx_rate.attr,
-	NULL,
-};
-#ifdef HAVE_KOBJ_TYPE_DEFAULT_GROUPS
-ATTRIBUTE_GROUPS(pf_eth);
-#endif
-
-static struct kobj_type pf_type_eth = {
-	.sysfs_ops     = &vf_sysfs_ops,
-#ifdef HAVE_KOBJ_TYPE_DEFAULT_GROUPS
-	.default_groups = pf_eth_groups
-#else
-	.default_attrs = pf_eth_attrs
 #endif
 };
 
@@ -1242,6 +1192,7 @@ static struct attribute *vf_meters_eth_attrs[] = {
 	&vf_attr_packets_dropped.attr,
 	NULL
 };
+
 #ifdef HAVE_KOBJ_TYPE_DEFAULT_GROUPS
 ATTRIBUTE_GROUPS(vf_meters_eth);
 #endif
@@ -1262,6 +1213,7 @@ static struct attribute *vf_ib_attrs[] = {
 	&vf_attr_policy.attr,
 	NULL
 };
+
 #ifdef HAVE_KOBJ_TYPE_DEFAULT_GROUPS
 ATTRIBUTE_GROUPS(vf_ib);
 #endif
@@ -1528,7 +1480,7 @@ int mlx5_create_vfs_sysfs(struct mlx5_core_dev *dev, int num_vfs)
 #endif
 		sysfs = &vf_type_ib;
 
-	sriov->vfs = kcalloc(num_vfs + 1, sizeof(*sriov->vfs), GFP_KERNEL);
+	sriov->vfs = kcalloc(num_vfs, sizeof(*sriov->vfs), GFP_KERNEL);
 	if (!sriov->vfs)
 		return -ENOMEM;
 
@@ -1543,21 +1495,6 @@ int mlx5_create_vfs_sysfs(struct mlx5_core_dev *dev, int num_vfs)
 
 		kobject_uevent(&tmp->kobj, KOBJ_ADD);
 	}
-#ifdef CONFIG_MLX5_ESWITCH
-	if (MLX5_CAP_GEN(dev, port_type) == MLX5_CAP_PORT_TYPE_ETH) {
-		tmp = &sriov->vfs[vf];
-		tmp->dev = dev;
-		tmp->vf = 0;
-		err = kobject_init_and_add(&tmp->kobj, &pf_type_eth,
-					   sriov->config, "%s", "pf");
-		if (err) {
-			--vf;
-			goto err_vf;
-		}
-
-		kobject_uevent(&tmp->kobj, KOBJ_ADD);
-	}
-#endif
 
 #ifdef CONFIG_MLX5_ESWITCH
 	err = mlx5_create_vfs_sysfs_meters(dev, num_vfs);
@@ -1601,6 +1538,9 @@ void mlx5_destroy_vfs_sysfs(struct mlx5_core_dev *dev, int num_vfs)
 	struct mlx5_sriov_vf *tmp;
 	int vf;
 
+	if (!num_vfs || !sriov || !sriov->vfs)
+		return;
+
 #ifdef CONFIG_MLX5_ESWITCH
 	if (MLX5_CAP_GEN(dev, port_type) == MLX5_CAP_PORT_TYPE_ETH) {
 		for (vf = 0; vf < num_vfs; vf++) {
@@ -1612,13 +1552,6 @@ void mlx5_destroy_vfs_sysfs(struct mlx5_core_dev *dev, int num_vfs)
 
 #ifdef CONFIG_MLX5_ESWITCH
 	mlx5_destroy_vfs_sysfs_meters(dev, num_vfs);
-#endif
-
-#ifdef CONFIG_MLX5_ESWITCH
-	if (MLX5_CAP_GEN(dev, port_type) == MLX5_CAP_PORT_TYPE_ETH && num_vfs) {
-		tmp = &sriov->vfs[num_vfs];
-		kobject_put(&tmp->kobj);
-	}
 #endif
 
 	for (vf = 0; vf < num_vfs; vf++) {

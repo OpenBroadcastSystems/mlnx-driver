@@ -38,8 +38,12 @@ static int validate_conv_zones_cb(struct blk_zone *z,
 
 bool nvmet_bdev_zns_enable(struct nvmet_ns *ns)
 {
+#ifdef HAVE_BDEV_MAX_ZONE_APPEND_SECTORS
+	u8 zasl = nvmet_zasl(bdev_max_zone_append_sectors(ns->bdev));
+#else
 	struct request_queue *q = ns->bdev->bd_disk->queue;
 	u8 zasl = nvmet_zasl(queue_max_zone_append_sectors(q));
+#endif
 	struct gendisk *bd_disk = ns->bdev->bd_disk;
 	int ret;
 
@@ -71,10 +75,11 @@ bool nvmet_bdev_zns_enable(struct nvmet_ns *ns)
 
 #ifdef HAVE_BDEV_NR_ZONES
 	ret = blkdev_report_zones(ns->bdev, 0, bdev_nr_zones(ns->bdev),
+				  validate_conv_zones_cb, NULL);
 #else
 	ret = blkdev_report_zones(ns->bdev, 0, blkdev_nr_zones(bd_disk),
-#endif
 				  validate_conv_zones_cb, NULL);
+#endif
 	if (ret < 0)
 		return false;
 
@@ -136,7 +141,11 @@ void nvmet_execute_identify_cns_cs_ns(struct nvmet_req *req)
 		goto done;
 	}
 
-	nvmet_ns_revalidate(req->ns);
+	if (nvmet_ns_revalidate(req->ns)) {
+		mutex_lock(&req->ns->subsys->lock);
+		nvmet_ns_changed(req->ns->subsys, req->ns->nsid);
+		mutex_unlock(&req->ns->subsys->lock);
+	}
 	zsze = (bdev_zone_sectors(req->ns->bdev) << 9) >>
 					req->ns->blksize_shift;
 	id_zns->lbafe[0].zsze = cpu_to_le64(zsze);
@@ -335,7 +344,7 @@ void nvmet_bdev_execute_zone_mgmt_recv(struct nvmet_req *req)
 }
 
 #ifdef HAVE_BLK_TYPES_REQ_OPF
-static inline enum req_opf zsa_req_op(u8 zsa)
+ static inline enum req_opf zsa_req_op(u8 zsa)
 #else
 static inline enum req_op zsa_req_op(u8 zsa)
 #endif
@@ -600,7 +609,11 @@ void nvmet_bdev_execute_zone_append(struct nvmet_req *req)
 {
 	sector_t sect = nvmet_lba_to_sect(req->ns, req->cmd->rw.slba);
 #ifdef HAVE_BIO_INIT_5_PARAMS
+#ifdef HAVE_BLK_OPF_T
+	const blk_opf_t opf = REQ_OP_ZONE_APPEND | REQ_SYNC | REQ_IDLE;
+#else
 	const unsigned int op = REQ_OP_ZONE_APPEND | REQ_SYNC | REQ_IDLE;
+#endif
 #endif
 	u16 status = NVME_SC_SUCCESS;
 	unsigned int total_len = 0;
@@ -632,14 +645,23 @@ void nvmet_bdev_execute_zone_append(struct nvmet_req *req)
 	if (nvmet_use_inline_bvec(req)) {
 		bio = &req->z.inline_bio;
 #ifdef HAVE_BIO_INIT_5_PARAMS
+#ifdef HAVE_BLK_OPF_T
+		bio_init(bio, req->ns->bdev, req->inline_bvec,
+			 ARRAY_SIZE(req->inline_bvec), opf);
+#else
 		bio_init(bio, req->ns->bdev, req->inline_bvec,
 			 ARRAY_SIZE(req->inline_bvec), op);
+#endif
 #else
 		bio_init(bio, req->inline_bvec, ARRAY_SIZE(req->inline_bvec));
 #endif
 	} else {
 #ifdef HAVE_BIO_INIT_5_PARAMS
+#ifdef HAVE_BLK_OPF_T
+		bio = bio_alloc(req->ns->bdev, req->sg_cnt, opf, GFP_KERNEL);
+#else
 		bio = bio_alloc(req->ns->bdev, req->sg_cnt, op, GFP_KERNEL);
+#endif
 #else
 		bio = bio_alloc(GFP_KERNEL, req->sg_cnt);
 #endif

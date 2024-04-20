@@ -251,10 +251,14 @@ static inline int ib_umem_dmabuf_map_pages(struct ib_umem_dmabuf *umem_dmabuf)
 }
 static inline void ib_umem_dmabuf_unmap_pages(struct ib_umem_dmabuf *umem_dmabuf) { }
 static inline void ib_umem_dmabuf_release(struct ib_umem_dmabuf *umem_dmabuf) { }
+#ifdef HAVE_MMU_INTERVAL_NOTIFIER
 static inline struct ib_umem *ib_umem_get_peer(struct ib_device *device,
-					       unsigned long addr, size_t size,
-					       int access,
-					       unsigned long peer_mem_flags)
+#else
+static inline struct ib_umem *ib_umem_get_peer(struct ib_udata *udata,
+#endif
+                                               unsigned long addr, size_t size,
+                                               int access,
+                                               unsigned long peer_mem_flags)
 {
 	return ERR_PTR(-EINVAL);
 }

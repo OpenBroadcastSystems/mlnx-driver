@@ -7,7 +7,9 @@
 #define pr_fmt(fmt) "mlxfw_mfa2: " fmt
 
 #include <linux/kernel.h>
+#ifdef HAVE_BASECODE_EXTRAS
 #include <linux/printk.h>
+#endif
 #include <linux/module.h>
 #include <linux/netlink.h>
 #include <linux/vmalloc.h>

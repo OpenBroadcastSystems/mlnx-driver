@@ -87,6 +87,14 @@ int nvmet_bdev_ns_enable(struct nvmet_ns *ns)
 {
 	int ret;
 
+	/*
+	 * When buffered_io namespace attribute is enabled that means user want
+	 * this block device to be used as a file, so block device can take
+	 * an advantage of cache.
+	 */
+	if (ns->buffered_io)
+		return -ENOTBLK;
+
 	ns->bdev = blkdev_get_by_path(ns->device_path,
 			FMODE_READ | FMODE_WRITE, NULL);
 	if (IS_ERR(ns->bdev)) {
@@ -226,6 +234,7 @@ static int nvmet_bdev_alloc_bip(struct nvmet_req *req, struct bio *bio,
 		pr_err("Unable to locate bio_integrity\n");
 		return -ENODEV;
 	}
+
 #ifdef HAVE_BIO_MAX_SEGS
 	bip = bio_integrity_alloc(bio, GFP_NOIO,
 					bio_max_segs(req->metadata_sg_cnt));
@@ -282,7 +291,12 @@ static void nvmet_bdev_execute_rw(struct nvmet_req *req)
 	struct scatterlist *sg;
 	struct blk_plug plug;
 	sector_t sector;
+#ifdef HAVE_BLK_OPF_T
+	blk_opf_t opf;
+	int i, rc;
+#else
 	int op, i, rc;
+#endif
 #ifndef HAVE_BLK_TYPE_OP_IS_SYNC
 	int op_flags = 0;
 #endif
@@ -299,7 +313,9 @@ static void nvmet_bdev_execute_rw(struct nvmet_req *req)
 	}
 
 	if (req->cmd->rw.opcode == nvme_cmd_write) {
-#ifdef HAVE_BLK_TYPE_OP_IS_SYNC
+#ifdef HAVE_BLK_OPF_T
+		opf = REQ_OP_WRITE | REQ_SYNC | REQ_IDLE;
+#elif defined (HAVE_BLK_TYPE_OP_IS_SYNC)
 #ifdef HAVE_REQ_IDLE
 		op = REQ_OP_WRITE | REQ_SYNC | REQ_IDLE;
 #else
@@ -308,21 +324,29 @@ static void nvmet_bdev_execute_rw(struct nvmet_req *req)
 #else
 		op = REQ_OP_WRITE;
 		op_flags = REQ_SYNC;
-#endif /* HAVE_BLK_TYPE_OP_IS_SYNC */
+#endif /* HAVE_BLK_OPF_T */
 		if (req->cmd->rw.control & cpu_to_le16(NVME_RW_FUA))
-#ifdef HAVE_BLK_TYPE_OP_IS_SYNC
+#ifdef HAVE_BLK_OPF_T
+			opf |= REQ_FUA;
+#elif defined (HAVE_BLK_TYPE_OP_IS_SYNC)
 			op |= REQ_FUA;
 #else
 			op_flags |= REQ_FUA;
 #endif
 		iter_flags = SG_MITER_TO_SG;
 	} else {
+#ifdef HAVE_BLK_OPF_T
+		opf = REQ_OP_READ;
+#else
 		op = REQ_OP_READ;
+#endif
 		iter_flags = SG_MITER_FROM_SG;
 	}
 
 	if (is_pci_p2pdma_page(sg_page(req->sg)))
-#ifdef HAVE_BLK_TYPE_OP_IS_SYNC
+#ifdef HAVE_BLK_OPF_T
+		opf |= REQ_NOMERGE;
+#elif defined (HAVE_BLK_TYPE_OP_IS_SYNC)
 		op |= REQ_NOMERGE;
 #else
 		op_flags |= REQ_NOMERGE;
@@ -333,8 +357,13 @@ static void nvmet_bdev_execute_rw(struct nvmet_req *req)
 	if (nvmet_use_inline_bvec(req)) {
 		bio = &req->b.inline_bio;
 #ifdef HAVE_BIO_INIT_5_PARAMS
+#ifdef HAVE_BLK_OPF_T
+		bio_init(bio, req->ns->bdev, req->inline_bvec,
+			 ARRAY_SIZE(req->inline_bvec), opf);
+#else
 		bio_init(bio, req->ns->bdev, req->inline_bvec,
 			 ARRAY_SIZE(req->inline_bvec), op);
+#endif
 #else
 #ifdef HAVE_BIO_INIT_3_PARAMS
 		bio_init(bio, req->inline_bvec, ARRAY_SIZE(req->inline_bvec));
@@ -346,8 +375,13 @@ static void nvmet_bdev_execute_rw(struct nvmet_req *req)
 #endif
 	} else {
 #ifdef HAVE_BIO_INIT_5_PARAMS
+#ifdef HAVE_BLK_OPF_T
+		bio = bio_alloc(req->ns->bdev, bio_max_segs(sg_cnt), opf,
+				GFP_KERNEL);
+#else
 		bio = bio_alloc(req->ns->bdev, bio_max_segs(sg_cnt), op,
 				GFP_KERNEL);
+#endif
 #else
 #ifdef HAVE_BIO_MAX_SEGS
 		bio = bio_alloc(GFP_KERNEL, bio_max_segs(sg_cnt));
@@ -362,7 +396,7 @@ static void nvmet_bdev_execute_rw(struct nvmet_req *req)
 #endif
 #else
 	bio->bi_bdev = req->ns->bdev;
-#endif
+#endif /* HAVE_BIO_BI_DISK || HAVE_ENUM_BIO_REMAPPED */
 #ifdef HAVE_STRUCT_BIO_BI_ITER
 	bio->bi_iter.bi_sector = sector;
 #else
@@ -376,8 +410,7 @@ static void nvmet_bdev_execute_rw(struct nvmet_req *req)
 #endif
 #else
 	bio_set_op_attrs(bio, op, op_flags);
-#endif
-
+#endif /* HAVE_BLK_TYPE_OP_IS_SYNC */
 #ifdef HAVE_RH7_STRUCT_BIO_AUX
 	bio_init_aux(bio, &req->bio_aux);
 #endif
@@ -402,8 +435,13 @@ static void nvmet_bdev_execute_rw(struct nvmet_req *req)
 			}
 
 #ifdef HAVE_BIO_INIT_5_PARAMS
+#ifdef HAVE_BLK_OPF_T
+			bio = bio_alloc(req->ns->bdev, bio_max_segs(sg_cnt),
+					opf, GFP_KERNEL);
+#else
 			bio = bio_alloc(req->ns->bdev, bio_max_segs(sg_cnt),
 					op, GFP_KERNEL);
+#endif
 #else
 #ifdef HAVE_BIO_MAX_SEGS
 			bio = bio_alloc(GFP_KERNEL, bio_max_segs(sg_cnt));

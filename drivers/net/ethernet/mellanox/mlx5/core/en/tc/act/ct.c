@@ -18,14 +18,8 @@ tc_act_can_offload_ct(struct mlx5e_tc_act_parse_state *parse_state,
 #endif
 	struct netlink_ext_ack *extack = parse_state->extack;
 
-	if (flow_flag_test(parse_state->flow, SAMPLE)) {
-		NL_SET_ERR_MSG_MOD(extack,
-				   "Sample action with connection tracking is not supported");
-		return false;
-	}
-
 	if (parse_state->ct && !clear_action) {
-		NL_SET_ERR_MSG_MOD(extack, "Multiple CT actions are not supoported");
+		NL_SET_ERR_MSG_MOD(extack, "Multiple CT actions are not supported");
 		return false;
 	}
 
@@ -55,6 +49,7 @@ tc_act_parse_ct(struct mlx5e_tc_act_parse_state *parse_state,
 	if (err)
 		return err;
 
+
 	if (mlx5e_is_eswitch_flow(parse_state->flow))
 		attr->esw_attr->split_count = attr->esw_attr->out_count;
 
@@ -63,7 +58,7 @@ tc_act_parse_ct(struct mlx5e_tc_act_parse_state *parse_state,
 	} else {
 		attr->flags |= MLX5_ATTR_FLAG_CT;
 		flow_flag_set(parse_state->flow, CT);
- 		parse_state->ct = true;
+		parse_state->ct = true;
 	}
 
 	return 0;
@@ -93,6 +88,7 @@ tc_act_post_parse_ct(struct mlx5e_tc_act_parse_state *parse_state,
 		/* Prevent handling of additional, redundant clear actions */
 		parse_state->ct_clear = false;
 	}
+
 	return 0;
 }
 

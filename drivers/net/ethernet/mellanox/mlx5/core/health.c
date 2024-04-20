@@ -31,7 +31,6 @@
  */
 
 #include <linux/kernel.h>
-#include <linux/module.h>
 #include <linux/random.h>
 #include <linux/vmalloc.h>
 #include <linux/hardirq.h>
@@ -359,7 +358,7 @@ int mlx5_health_wait_pci_up(struct mlx5_core_dev *dev)
 	while (mlx5_sensor_pci_not_working(dev)) {
 		if (time_after(jiffies, end))
 			return -ETIMEDOUT;
-		if (test_bit(MLX5_INTERFACE_STATE_TEARDOWN, &dev->intf_state)) {
+		if (test_bit(MLX5_BREAK_FW_WAIT, &dev->intf_state)) {
 			mlx5_core_warn(dev, "device is being removed, stop load\n");
 			return -ENODEV;
 		}
@@ -403,6 +402,13 @@ static void health_recover_work(struct work_struct *work)
 	health = container_of(work, struct mlx5_core_health, fatal_report_work);
 	priv = container_of(health, struct mlx5_priv, health);
 	dev = container_of(priv, struct mlx5_core_dev, priv);
+
+	mutex_lock(&dev->intf_state_mutex);
+	if (test_bit(MLX5_DROP_NEW_HEALTH_WORK, &health->flags)) {
+		mlx5_core_err(dev, "health works are not permitted at this stage\n");
+		return;
+	}
+	mutex_unlock(&dev->intf_state_mutex);
 
 	enter_error_state(dev, false);
 	if (mlx5_health_try_recover(dev))
@@ -770,7 +776,7 @@ static void mlx5_fw_fatal_reporter_err_work(struct work_struct *work)
 	struct mlx5_fw_reporter_ctx fw_reporter_ctx;
 	struct mlx5_core_health *health;
 	struct mlx5_core_dev *dev;
-#ifdef HAVE_DEVL_TRAP_GROUPS_REGISTER //forward port
+#ifdef HAVE_DEVL_TRAP_GROUPS_REGISTER
 	struct devlink *devlink;
 #endif
 	struct mlx5_priv *priv;
@@ -778,26 +784,25 @@ static void mlx5_fw_fatal_reporter_err_work(struct work_struct *work)
 	health = container_of(work, struct mlx5_core_health, fatal_report_work);
 	priv = container_of(health, struct mlx5_priv, health);
 	dev = container_of(priv, struct mlx5_core_dev, priv);
-
-#ifdef HAVE_DEVL_TRAP_GROUPS_REGISTER //forward port
+#ifdef HAVE_DEVL_TRAP_GROUPS_REGISTER
 	devlink = priv_to_devlink(dev);
 #endif
+
 	mutex_lock(&dev->intf_state_mutex);
 	if (test_bit(MLX5_DROP_NEW_HEALTH_WORK, &health->flags)) {
 		mlx5_core_err(dev, "health works are not permitted at this stage\n");
-		mutex_unlock(&dev->intf_state_mutex);
 		return;
-        }
+	}
 	mutex_unlock(&dev->intf_state_mutex);
 	enter_error_state(dev, false);
 	if (IS_ERR_OR_NULL(health->fw_fatal_reporter)) {
-#ifdef HAVE_DEVL_TRAP_GROUPS_REGISTER //forward port
-	devl_lock(devlink);
+#ifdef HAVE_DEVL_TRAP_GROUPS_REGISTER
+		devl_lock(devlink);
 #endif
 		if (mlx5_health_try_recover(dev))
 			mlx5_core_err(dev, "health recovery failed\n");
-#ifdef HAVE_DEVL_TRAP_GROUPS_REGISTER //forward port
-	devl_unlock(devlink);
+#ifdef HAVE_DEVL_TRAP_GROUPS_REGISTER
+		devl_unlock(devlink);
 #endif
 		return;
 	}
@@ -809,7 +814,6 @@ static void mlx5_fw_fatal_reporter_err_work(struct work_struct *work)
 		devlink_health_reporter_state_update(health->fw_fatal_reporter,
 						     DEVLINK_HEALTH_REPORTER_STATE_HEALTHY);
 #endif
-
 	if (devlink_health_report(health->fw_fatal_reporter,
 				  "FW fatal error reported", &fw_reporter_ctx) == -ECANCELED) {
 		/* If recovery wasn't performed, due to grace period,
@@ -877,18 +881,10 @@ static void mlx5_fw_reporters_destroy(struct mlx5_core_dev *dev)
 	struct mlx5_core_health *health = &dev->priv.health;
 
 	if (!IS_ERR_OR_NULL(health->fw_reporter))
-#ifdef HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET
-		devl_health_reporter_destroy(health->fw_reporter);
-#else
-	devlink_health_reporter_destroy(health->fw_reporter);
-#endif
+		devlink_health_reporter_destroy(health->fw_reporter);
 
 	if (!IS_ERR_OR_NULL(health->fw_fatal_reporter))
-#ifdef HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET
-		devl_health_reporter_destroy(health->fw_fatal_reporter);
-#else
-	devlink_health_reporter_destroy(health->fw_fatal_reporter);
-#endif
+		devlink_health_reporter_destroy(health->fw_fatal_reporter);
 }
 #endif /* HAVE_DEVLINK_HEALTH_REPORT_SUPPORT */
 

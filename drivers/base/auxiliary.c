@@ -217,10 +217,12 @@ static int auxiliary_bus_probe(struct device *dev)
 #ifdef HAVE_DEV_PM_DOMAIN_ATTACH
 	ret = dev_pm_domain_attach(dev, true);
 
+#ifdef HAVE_BASECODE_EXTRAS
 	/* In case of old kernels 4.17 and below do nothing in case of
 	 * failure of ENODEV */
 	if (ret == -ENODEV)
 		ret = 0;
+#endif
 
 	if (ret) {
 		dev_warn(dev, "Failed to attach to PM Domain : %d\n", ret);
