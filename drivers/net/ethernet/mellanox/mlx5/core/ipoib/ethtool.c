@@ -112,7 +112,7 @@ static void mlx5i_get_channels(struct net_device *dev,
 
 static int mlx5i_set_coalesce(struct net_device *netdev,
 #ifdef HAVE_NDO_GET_COALESCE_GET_4_PARAMS
-	   		      struct ethtool_coalesce *coal,
+			      struct ethtool_coalesce *coal,
 			      struct kernel_ethtool_coalesce *kernel_coal,
 			      struct netlink_ext_ack *extack)
 #else
@@ -122,7 +122,7 @@ static int mlx5i_set_coalesce(struct net_device *netdev,
 	struct mlx5e_priv *priv = mlx5i_epriv(netdev);
 
 	return mlx5e_ethtool_set_coalesce(priv,
-#ifdef HAVE_NDO_GET_COALESCE_GET_4_PARAMS //forwardport
+#ifdef HAVE_NDO_GET_COALESCE_GET_4_PARAMS
 					  coal, kernel_coal, extack);
 #else
 					  coal);
@@ -131,7 +131,7 @@ static int mlx5i_set_coalesce(struct net_device *netdev,
 
 static int mlx5i_get_coalesce(struct net_device *netdev,
 #ifdef HAVE_NDO_GET_COALESCE_GET_4_PARAMS
-	   		      struct ethtool_coalesce *coal,
+			      struct ethtool_coalesce *coal,
 			      struct kernel_ethtool_coalesce *kernel_coal,
 			      struct netlink_ext_ack *extack)
 #else
@@ -141,7 +141,7 @@ static int mlx5i_get_coalesce(struct net_device *netdev,
 	struct mlx5e_priv *priv = mlx5i_epriv(netdev);
 
 	return mlx5e_ethtool_get_coalesce(priv,
-#ifdef HAVE_NDO_GET_COALESCE_GET_4_PARAMS //forwardport
+#ifdef HAVE_NDO_GET_COALESCE_GET_4_PARAMS
 					  coal, kernel_coal);
 #else
 					  coal);
@@ -296,6 +296,37 @@ static int mlx5i_get_settings(struct net_device *netdev,
 }
 #endif
 
+#ifdef CONFIG_MLX5_EN_RXNFC
+static u32 mlx5i_flow_type_mask(u32 flow_type)
+{
+#ifdef HAVE_FLOW_RSS
+	return flow_type & ~(FLOW_EXT | FLOW_MAC_EXT | FLOW_RSS);
+#else
+	return flow_type & ~(FLOW_EXT | FLOW_MAC_EXT);
+#endif
+
+}
+
+static int mlx5i_set_rxnfc(struct net_device *dev, struct ethtool_rxnfc *cmd)
+{
+	struct mlx5e_priv *priv = mlx5i_epriv(dev);
+	struct ethtool_rx_flow_spec *fs = &cmd->fs;
+
+	if (mlx5i_flow_type_mask(fs->flow_type) == ETHER_FLOW)
+		return -EINVAL;
+
+	return mlx5e_ethtool_set_rxnfc(priv, cmd);
+}
+
+static int mlx5i_get_rxnfc(struct net_device *dev, struct ethtool_rxnfc *info,
+			   u32 *rule_locs)
+{
+	struct mlx5e_priv *priv = mlx5i_epriv(dev);
+
+	return mlx5e_ethtool_get_rxnfc(priv, info, rule_locs);
+}
+#endif
+
 const struct ethtool_ops mlx5i_ethtool_ops = {
 #ifdef HAVE_SUPPORTED_COALESCE_PARAM
 	.supported_coalesce_params = ETHTOOL_COALESCE_USECS |
@@ -314,6 +345,10 @@ const struct ethtool_ops mlx5i_ethtool_ops = {
 	.get_coalesce       = mlx5i_get_coalesce,
 	.set_coalesce       = mlx5i_set_coalesce,
 	.get_ts_info        = mlx5i_get_ts_info,
+#ifdef CONFIG_MLX5_EN_RXNFC
+	.get_rxnfc          = mlx5i_get_rxnfc,
+	.set_rxnfc          = mlx5i_set_rxnfc,
+#endif
 #ifdef HAVE_GET_SET_LINK_KSETTINGS
 	.get_link_ksettings = mlx5i_get_link_ksettings,
 #endif

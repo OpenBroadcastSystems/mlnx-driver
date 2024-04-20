@@ -1159,8 +1159,14 @@ static int mlx5e_update_trust_state_hw(struct mlx5e_priv *priv, void *context)
 static int mlx5e_set_trust_state(struct mlx5e_priv *priv, u8 trust_state)
 {
 #if defined(HAVE_NDO_SETUP_TC_TAKES_TC_SETUP_TYPE) || defined(HAVE_NDO_SETUP_TC_RH_EXTENDED)
+#ifdef HAVE_TC_MQPRIO_QOPT_OFFLOAD
+	struct tc_mqprio_qopt_offload mqprio = {.qopt.num_tc = MLX5E_MAX_NUM_TC,
+						.mode = TC_MQPRIO_MODE_DCB};
+#else
 	struct tc_mqprio_qopt mqprio = {.num_tc = MLX5E_MAX_NUM_TC};
 #endif
+#endif
+
 	struct mlx5e_params new_params;
 	bool reset = true;
 	int err;
@@ -1184,11 +1190,29 @@ static int mlx5e_set_trust_state(struct mlx5e_priv *priv, u8 trust_state)
 	/* In DSCP trust state, we need 8 send queues per channel */
 	if (priv->dcbx_dp.trust_state == MLX5_QPTS_TRUST_DSCP)
 #if defined(HAVE_NDO_SETUP_TC_TAKES_TC_SETUP_TYPE) || defined(HAVE_NDO_SETUP_TC_RH_EXTENDED)
-                mlx5e_setup_tc_mqprio(priv, &mqprio);
+       {
+	       mutex_lock(&priv->state_lock);
+	       mlx5e_setup_tc_mqprio(priv, &mqprio);
+	       mutex_unlock(&priv->state_lock);
+       }
 #else
-                mlx5e_setup_tc(priv->netdev, MLX5E_MAX_NUM_TC);
+	mlx5e_setup_tc(priv->netdev, MLX5E_MAX_NUM_TC);
 #endif
-
+	else if (priv->dcbx_dp.trust_state == MLX5_QPTS_TRUST_PCP)
+#if defined(HAVE_NDO_SETUP_TC_TAKES_TC_SETUP_TYPE) || defined(HAVE_NDO_SETUP_TC_RH_EXTENDED)
+	{
+		mutex_lock(&priv->state_lock);
+#ifdef HAVE_TC_MQPRIO_QOPT_OFFLOAD
+		mqprio.qopt.num_tc = priv->pcp_tc_num;
+#else
+		mqprio.num_tc = priv->pcp_tc_num;
+#endif
+		mlx5e_setup_tc_mqprio(priv, &mqprio);
+		mutex_unlock(&priv->state_lock);
+	}
+#else
+	mlx5e_setup_tc(priv->netdev, priv->pcp_tc_num);
+#endif
 
 	return err;
 }
@@ -1210,20 +1234,35 @@ static int mlx5e_trust_initialize(struct mlx5e_priv *priv)
 	struct mlx5_core_dev *mdev = priv->mdev;
 	int err;
 	u8 trust_state;
+
 #if defined(HAVE_NDO_SETUP_TC_TAKES_TC_SETUP_TYPE) || defined(HAVE_NDO_SETUP_TC_RH_EXTENDED)
+#ifdef HAVE_TC_MQPRIO_QOPT_OFFLOAD
+	struct tc_mqprio_qopt_offload mqprio = {.qopt.num_tc = MLX5E_MAX_NUM_TC};
+#else
 	struct tc_mqprio_qopt mqprio = {.num_tc = MLX5E_MAX_NUM_TC};
+#endif
 #endif
 	const bool take_rtnl = priv->netdev->reg_state == NETREG_REGISTERED;
 
 	if (!MLX5_DSCP_SUPPORTED(mdev)) {
 		WRITE_ONCE(priv->dcbx_dp.trust_state, MLX5_QPTS_TRUST_PCP);
- 		return 0;
+		return 0;
 	}
 
 	err = mlx5_query_trust_state(priv->mdev, &trust_state);
 	if (err)
 		return err;
 	WRITE_ONCE(priv->dcbx_dp.trust_state, trust_state);
+
+	if (priv->dcbx_dp.trust_state == MLX5_QPTS_TRUST_PCP && priv->dcbx.dscp_app_cnt) {
+		/*
+		 * Align the driver state with the register state.
+		 * Temporary state change is required to enable the app list reset.
+		 */
+		priv->dcbx_dp.trust_state = MLX5_QPTS_TRUST_DSCP;
+		mlx5e_dcbnl_delete_app(priv);
+		priv->dcbx_dp.trust_state = MLX5_QPTS_TRUST_PCP;
+	}
 
 	mlx5e_params_calc_trust_tx_min_inline_mode(priv->mdev, &priv->channels.params,
 						   priv->dcbx_dp.trust_state);

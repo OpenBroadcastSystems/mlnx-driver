@@ -325,6 +325,8 @@ static ssize_t vport_state_store(struct kobject *kobj,
 	struct mlx5_smart_nic_vport *tmp =
 		container_of(kobj, struct mlx5_smart_nic_vport, kobj);
 	struct mlx5_eswitch *esw = tmp->esw;
+	struct mlx5_vport *evport = mlx5_eswitch_get_vport(esw, tmp->vport);
+	int opmod = MLX5_VPORT_STATE_OP_MOD_ESW_VPORT;
 	enum port_state_policy policy;
 	int err;
 
@@ -332,7 +334,25 @@ static ssize_t vport_state_store(struct kobject *kobj,
 	if (err)
 		return err;
 
-	err = mlx5_eswitch_set_vport_state(esw, tmp->vport, policy);
+	if (!mlx5_esw_allowed(esw))
+		return -EPERM;
+	if (IS_ERR(evport))
+		return PTR_ERR(evport);
+
+	mutex_lock(&esw->state_lock);
+
+	err = mlx5_modify_vport_admin_state(esw->dev, opmod,
+					    tmp->vport, 1, policy);
+	if (err) {
+		mlx5_core_warn(esw->dev, "Failed to set vport %d link state, opmod = %d, err = %d",
+			       tmp->vport, opmod, err);
+		goto unlock;
+	}
+
+	evport->info.link_state = policy;
+
+unlock:
+	mutex_unlock(&esw->state_lock);
 	return err ? err : count;
 }
 
@@ -454,6 +474,9 @@ static struct attribute *smart_nic_attrs[] = {
 	&attr_regex_en.attr,
 	NULL,
 };
+#ifdef HAVE_KOBJ_TYPE_DEFAULT_GROUPS
+ATTRIBUTE_GROUPS(smart_nic);
+#endif
 
 static const struct sysfs_ops smart_nic_sysfs_ops = {
 	.show   = smart_nic_attr_show,
@@ -462,7 +485,11 @@ static const struct sysfs_ops smart_nic_sysfs_ops = {
 
 static struct kobj_type smart_nic_type = {
 	.sysfs_ops     = &smart_nic_sysfs_ops,
+#ifdef HAVE_KOBJ_TYPE_DEFAULT_GROUPS
+	.default_groups = smart_nic_groups
+#else
 	.default_attrs = smart_nic_attrs
+#endif
 };
 
 void mlx5_smartnic_sysfs_init(struct net_device *dev)
@@ -588,6 +615,9 @@ static struct attribute *regex_attrs[] = {
 	&attr_regex.attr,
 	NULL,
 };
+#ifdef HAVE_KOBJ_TYPE_DEFAULT_GROUPS
+ATTRIBUTE_GROUPS(regex);
+#endif
 
 static ssize_t regex_attr_show(struct kobject *kobj,
 			       struct attribute *attr, char *buf)
@@ -609,7 +639,11 @@ static const struct sysfs_ops regex_sysfs_ops = {
 
 static struct kobj_type regex_type = {
 	.sysfs_ops     = &regex_sysfs_ops,
+#ifdef HAVE_KOBJ_TYPE_DEFAULT_GROUPS
+	.default_groups = regex_groups
+#else
 	.default_attrs = regex_attrs
+#endif
 };
 
 int mlx5_regex_sysfs_init(struct mlx5_core_dev *dev)

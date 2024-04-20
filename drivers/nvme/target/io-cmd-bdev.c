@@ -53,6 +53,14 @@ void nvmet_bdev_set_limits(struct block_device *bdev, struct nvme_id_ns *id)
 	id->nows = to0based(ql->io_opt / ql->logical_block_size);
 }
 
+void nvmet_bdev_ns_disable(struct nvmet_ns *ns)
+{
+	if (ns->bdev) {
+		blkdev_put(ns->bdev, FMODE_WRITE | FMODE_READ);
+		ns->bdev = NULL;
+	}
+}
+
 static void nvmet_bdev_ns_enable_integrity(struct nvmet_ns *ns)
 {
 #if defined(CONFIG_BLK_DEV_INTEGRITY) && \
@@ -87,7 +95,11 @@ int nvmet_bdev_ns_enable(struct nvmet_ns *ns)
 		ns->bdev = NULL;
 		return ret;
 	}
+#ifdef HAVE_BDEV_NR_BYTES
+	ns->size = bdev_nr_bytes(ns->bdev);
+#else
 	ns->size = i_size_read(ns->bdev->bd_inode);
+#endif
 	ns->blksize_shift = blksize_bits(bdev_logical_block_size(ns->bdev));
 
 	ns->pi_type = 0;
@@ -95,24 +107,32 @@ int nvmet_bdev_ns_enable(struct nvmet_ns *ns)
 	if (IS_ENABLED(CONFIG_BLK_DEV_INTEGRITY))
 		nvmet_bdev_ns_enable_integrity(ns);
 
-	return 0;
-}
-
-void nvmet_bdev_ns_disable(struct nvmet_ns *ns)
-{
-	if (ns->bdev) {
-		blkdev_put(ns->bdev, FMODE_WRITE | FMODE_READ);
-		ns->bdev = NULL;
+#ifdef CONFIG_BLK_DEV_ZONED
+#ifdef HAVE_BIO_ADD_ZONE_APPEND_PAGE
+	if (bdev_is_zoned(ns->bdev)) {
+		if (!nvmet_bdev_zns_enable(ns)) {
+			nvmet_bdev_ns_disable(ns);
+			return -EINVAL;
+		}
+		ns->csi = NVME_CSI_ZNS;
 	}
+#endif
+#endif
+
+	return 0;
 }
 
 void nvmet_bdev_ns_revalidate(struct nvmet_ns *ns)
 {
+#ifdef HAVE_BDEV_NR_BYTES
+	ns->size = bdev_nr_bytes(ns->bdev);
+#else
 	ns->size = i_size_read(ns->bdev->bd_inode);
+#endif
 }
 
 #ifdef HAVE_BLK_STATUS_T
-static u16 blk_to_nvme_status(struct nvmet_req *req, blk_status_t blk_sts)
+u16 blk_to_nvme_status(struct nvmet_req *req, blk_status_t blk_sts)
 {
 	u16 status = NVME_SC_SUCCESS;
 
@@ -185,8 +205,7 @@ static void nvmet_bio_done(struct bio *bio, int error)
 #else
 	nvmet_req_complete(req, error ? NVME_SC_INTERNAL | NVME_SC_DNR : 0);
 #endif
-	if (bio != &req->b.inline_bio)
-		bio_put(bio);
+	nvmet_req_bio_put(req, bio);
 }
 
 #if defined(CONFIG_BLK_DEV_INTEGRITY) && \
@@ -196,11 +215,10 @@ static int nvmet_bdev_alloc_bip(struct nvmet_req *req, struct bio *bio,
 {
 	struct blk_integrity *bi;
 	struct bio_integrity_payload *bip;
-	struct block_device *bdev = req->ns->bdev;
 	int rc;
 	size_t resid, len;
 
-	bi = bdev_get_integrity(bdev);
+	bi = bdev_get_integrity(req->ns->bdev);
 	if (unlikely(!bi)) {
 		pr_err("Unable to locate bio_integrity\n");
 		return -ENODEV;
@@ -311,6 +329,10 @@ static void nvmet_bdev_execute_rw(struct nvmet_req *req)
 
 	if (nvmet_use_inline_bvec(req)) {
 		bio = &req->b.inline_bio;
+#ifdef HAVE_BIO_INIT_5_PARAMS
+		bio_init(bio, req->ns->bdev, req->inline_bvec,
+			 ARRAY_SIZE(req->inline_bvec), op);
+#else
 #ifdef HAVE_BIO_INIT_3_PARAMS
 		bio_init(bio, req->inline_bvec, ARRAY_SIZE(req->inline_bvec));
 #else
@@ -318,15 +340,23 @@ static void nvmet_bdev_execute_rw(struct nvmet_req *req)
 		bio->bi_io_vec = req->inline_bvec;
 		bio->bi_max_vecs = ARRAY_SIZE(req->inline_bvec);
 #endif
+#endif
 	} else {
+#ifdef HAVE_BIO_INIT_5_PARAMS
+		bio = bio_alloc(req->ns->bdev, bio_max_segs(sg_cnt), op,
+				GFP_KERNEL);
+#else
 #ifdef HAVE_BIO_MAX_SEGS
 		bio = bio_alloc(GFP_KERNEL, bio_max_segs(sg_cnt));
 #else
 		bio = bio_alloc(GFP_KERNEL, min(sg_cnt, BIO_MAX_PAGES));
 #endif
+#endif
 	}
 #if defined HAVE_BIO_BI_DISK || defined HAVE_ENUM_BIO_REMAPPED
+#ifndef HAVE_BIO_INIT_5_PARAMS
 	bio_set_dev(bio, req->ns->bdev);
+#endif
 #else
 	bio->bi_bdev = req->ns->bdev;
 #endif
@@ -338,7 +368,9 @@ static void nvmet_bdev_execute_rw(struct nvmet_req *req)
 	bio->bi_private = req;
 	bio->bi_end_io = nvmet_bio_done;
 #ifdef HAVE_BLK_TYPE_OP_IS_SYNC
+#ifndef HAVE_BIO_INIT_5_PARAMS
 	bio->bi_opf = op;
+#endif
 #else
 	bio_set_op_attrs(bio, op, op_flags);
 #endif
@@ -366,13 +398,20 @@ static void nvmet_bdev_execute_rw(struct nvmet_req *req)
 				}
 			}
 
+#ifdef HAVE_BIO_INIT_5_PARAMS
+			bio = bio_alloc(req->ns->bdev, bio_max_segs(sg_cnt),
+					op, GFP_KERNEL);
+#else
 #ifdef HAVE_BIO_MAX_SEGS
 			bio = bio_alloc(GFP_KERNEL, bio_max_segs(sg_cnt));
 #else
 			bio = bio_alloc(GFP_KERNEL, min(sg_cnt, BIO_MAX_PAGES));
 #endif
+#endif
 #if defined HAVE_BIO_BI_DISK || defined HAVE_ENUM_BIO_REMAPPED
+#ifndef HAVE_BIO_INIT_5_PARAMS
 			bio_set_dev(bio, req->ns->bdev);
+#endif
 #else
 			bio->bi_bdev = req->ns->bdev;
 #endif
@@ -382,7 +421,9 @@ static void nvmet_bdev_execute_rw(struct nvmet_req *req)
 			bio->bi_sector = sector;
 #endif
 #ifdef HAVE_BLK_TYPE_OP_IS_SYNC
+#ifndef HAVE_BIO_INIT_5_PARAMS
 			bio->bi_opf = op;
+#endif
 #else
 			bio_set_op_attrs(bio, op, op_flags);
 #endif
@@ -422,6 +463,10 @@ static void nvmet_bdev_execute_flush(struct nvmet_req *req)
 	if (!nvmet_check_transfer_len(req, 0))
 		return;
 
+#ifdef HAVE_BIO_INIT_5_PARAMS
+	bio_init(bio, req->ns->bdev, req->inline_bvec,
+		 ARRAY_SIZE(req->inline_bvec), REQ_OP_WRITE | REQ_PREFLUSH);
+#else
 #ifdef HAVE_BIO_INIT_3_PARAMS
 	bio_init(bio, req->inline_bvec, ARRAY_SIZE(req->inline_bvec));
 #else
@@ -429,15 +474,20 @@ static void nvmet_bdev_execute_flush(struct nvmet_req *req)
 	bio->bi_io_vec = req->inline_bvec;
 	bio->bi_max_vecs = ARRAY_SIZE(req->inline_bvec);
 #endif
+#endif
 #if defined HAVE_BIO_BI_DISK || defined HAVE_ENUM_BIO_REMAPPED
+#ifndef HAVE_BIO_INIT_5_PARAMS
 	bio_set_dev(bio, req->ns->bdev);
+#endif
 #else
 	bio->bi_bdev = req->ns->bdev;
 #endif
 	bio->bi_private = req;
 	bio->bi_end_io = nvmet_bio_done;
 #ifdef HAVE_BLK_TYPE_OP_IS_SYNC
+#ifndef HAVE_BIO_INIT_5_PARAMS
 	bio->bi_opf = REQ_OP_WRITE | REQ_PREFLUSH;
+#endif
 #else
 	bio_set_op_attrs(bio, REQ_OP_WRITE, WRITE_FLUSH);
 #endif
@@ -582,9 +632,7 @@ static void nvmet_bdev_execute_write_zeroes(struct nvmet_req *req)
 
 u16 nvmet_bdev_parse_io_cmd(struct nvmet_req *req)
 {
-	struct nvme_command *cmd = req->cmd;
-
-	switch (cmd->common.opcode) {
+	switch (req->cmd->common.opcode) {
 	case nvme_cmd_read:
 	case nvme_cmd_write:
 		req->execute = nvmet_bdev_execute_rw;

@@ -158,6 +158,15 @@ static int mlx5e_tc_tun_get_remote_ifindex(struct net_device *mirred_dev)
 {
 	const struct vxlan_dev *vxlan = netdev_priv(mirred_dev);
 	const struct vxlan_rdst *dst = &vxlan->default_dst;
+	int i;
+
+	for (i = 0; i < 5; i++) {
+		if ((int) dst->remote_ifindex >= 0)
+			break;
+		msleep(1);
+	}
+	if ((int) dst->remote_ifindex < 0)
+		return 0;
 
 	return dst->remote_ifindex;
 }

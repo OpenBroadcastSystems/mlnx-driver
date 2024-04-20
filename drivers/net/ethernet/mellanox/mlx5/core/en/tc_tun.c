@@ -13,7 +13,7 @@
 #include "rep/tc.h"
 #include "rep/neigh.h"
 #include "lag/lag.h"
-#include "lag/lag_mp.h"
+#include "lag/mp.h"
 
 struct mlx5e_tc_tun_route_attr {
 	struct net_device *out_dev;
@@ -337,7 +337,7 @@ int mlx5e_tc_tun_create_header_ipv4(struct mlx5e_priv *priv,
 	reformat_params.size = ipv4_encap_size;
 	reformat_params.data = encap_header;
 	e->pkt_reformat = mlx5_packet_reformat_alloc(priv->mdev, &reformat_params,
-						     MLX5_FLOW_NAMESPACE_FDB_KERNEL);
+						     MLX5_FLOW_NAMESPACE_FDB);
 	if (IS_ERR(e->pkt_reformat)) {
 		err = PTR_ERR(e->pkt_reformat);
 		goto destroy_neigh_entry;
@@ -442,7 +442,7 @@ int mlx5e_tc_tun_update_header_ipv4(struct mlx5e_priv *priv,
 	reformat_params.size = ipv4_encap_size;
 	reformat_params.data = encap_header;
 	e->pkt_reformat = mlx5_packet_reformat_alloc(priv->mdev, &reformat_params,
-						     MLX5_FLOW_NAMESPACE_FDB_KERNEL);
+						     MLX5_FLOW_NAMESPACE_FDB);
 	if (IS_ERR(e->pkt_reformat)) {
 		err = PTR_ERR(e->pkt_reformat);
 		goto free_encap;
@@ -466,15 +466,15 @@ static int mlx5e_route_lookup_ipv6_get(struct mlx5e_priv *priv,
 {
 	struct mlx5e_tc_tunnel *tunnel = mlx5e_get_tc_tun(dev);
 	struct net_device *route_dev;
+	struct dst_entry *dst = NULL;
 	struct net_device *out_dev;
-	struct dst_entry *dst;
 	struct neighbour *n;
 #if IS_ENABLED(CONFIG_INET) && IS_ENABLED(CONFIG_IPV6)
 	int ret;
 
 	if (tunnel && tunnel->get_remote_ifindex)
 		attr->fl.fl6.flowi6_oif = tunnel->get_remote_ifindex(dev);
-#ifdef HAVE_IPV6_DST_LOOKUP_FLOW
+#if defined(HAVE_IPV6_DST_LOOKUP_FLOW) || defined(HAVE_IPV6_DST_LOOKUP_FLOW_ADDR_CONF)
 	dst = ipv6_stub->ipv6_dst_lookup_flow(dev_net(dev), NULL, &attr->fl.fl6,
 					      NULL);
 	if (IS_ERR(dst))
@@ -485,6 +485,8 @@ static int mlx5e_route_lookup_ipv6_get(struct mlx5e_priv *priv,
 	if (ret < 0)
 		return ret;
 #endif
+	if (!dst)
+		return -EOPNOTSUPP;
 
 	if (!attr->ttl)
 		attr->ttl = ip6_dst_hoplimit(dst);
@@ -568,7 +570,7 @@ int mlx5e_tc_tun_create_header_ipv6(struct mlx5e_priv *priv,
 	e->out_dev = attr.out_dev;
 	e->route_dev_ifindex = attr.route_dev->ifindex;
 
-	/* It's importent to add the neigh to the hash table before checking
+	/* It's important to add the neigh to the hash table before checking
 	 * the neigh validity state. So if we'll get a notification, in case the
 	 * neigh changes it's validity state, we would find the relevant neigh
 	 * in the hash.
@@ -615,7 +617,7 @@ int mlx5e_tc_tun_create_header_ipv6(struct mlx5e_priv *priv,
 	reformat_params.size = ipv6_encap_size;
 	reformat_params.data = encap_header;
 	e->pkt_reformat = mlx5_packet_reformat_alloc(priv->mdev, &reformat_params,
-						     MLX5_FLOW_NAMESPACE_FDB_KERNEL);
+						     MLX5_FLOW_NAMESPACE_FDB);
 	if (IS_ERR(e->pkt_reformat)) {
 		err = PTR_ERR(e->pkt_reformat);
 		goto destroy_neigh_entry;
@@ -719,7 +721,7 @@ int mlx5e_tc_tun_update_header_ipv6(struct mlx5e_priv *priv,
 	reformat_params.size = ipv6_encap_size;
 	reformat_params.data = encap_header;
 	e->pkt_reformat = mlx5_packet_reformat_alloc(priv->mdev, &reformat_params,
-						     MLX5_FLOW_NAMESPACE_FDB_KERNEL);
+						     MLX5_FLOW_NAMESPACE_FDB);
 	if (IS_ERR(e->pkt_reformat)) {
 		err = PTR_ERR(e->pkt_reformat);
 		goto free_encap;
@@ -744,9 +746,9 @@ int mlx5e_tc_tun_route_lookup(struct mlx5e_priv *priv,
 {
 	struct mlx5_esw_flow_attr *esw_attr = flow_attr->esw_attr;
 	struct mlx5_eswitch *esw = priv->mdev->priv.eswitch;
+	struct mlx5e_tc_int_port *int_port;
 	TC_TUN_ROUTE_ATTR_INIT(attr);
 	u16 vport_num;
-	struct mlx5_esw_int_vport *int_port;
 	int err = 0;
 
 	if (flow_attr->tun_ip_version == 4) {
@@ -772,23 +774,18 @@ int mlx5e_tc_tun_route_lookup(struct mlx5e_priv *priv,
 	if (attr.route_dev->netdev_ops == &mlx5e_netdev_ops &&
 	    mlx5e_tc_is_vf_tunnel(attr.out_dev, attr.route_dev)) {
 		err = mlx5e_tc_query_route_vport(attr.out_dev, attr.route_dev, &vport_num);
-		if (err) {
-			/* route dev is not a VF of out_dev esw */
-			if (err == -EINVAL)
-				err = 0;
+		if (err)
 			goto out;
-		}
+
 		esw_attr->rx_tun_attr->vni = MLX5_GET(fte_match_param, spec->match_value,
-				misc_parameters.vxlan_vni);
+						      misc_parameters.vxlan_vni);
 		esw_attr->rx_tun_attr->decap_vport = vport_num;
-	} else if (netif_is_ovs_master(attr.route_dev)) {
-		int_port = mlx5_esw_get_int_vport(esw, attr.route_dev,
-				MLX5_ESW_INT_VPORT_INGRESS);
+	} else if (netif_is_ovs_master(attr.route_dev) && mlx5e_tc_int_port_supported(esw)) {
+		int_port = mlx5e_tc_int_port_get(mlx5e_get_int_port_priv(priv),
+						 attr.route_dev->ifindex,
+						 MLX5E_TC_INT_PORT_INGRESS);
 		if (IS_ERR(int_port)) {
 			err = PTR_ERR(int_port);
-
-			if (err == -EOPNOTSUPP)
-				err = 0;
 			goto out;
 		}
 		esw_attr->int_port = int_port;
@@ -845,12 +842,10 @@ int mlx5e_tc_tun_parse(struct net_device *filter_dev,
 #ifdef HAVE_TC_CLS_OFFLOAD_EXTACK
 	struct netlink_ext_ack *extack = f->common.extack;
 #else
-	struct netlink_ext_ack *extack;
+	struct netlink_ext_ack *extack = NULL;
 #endif
 	int err = 0;
-#ifndef HAVE_TC_CLS_OFFLOAD_EXTACK
-	extack = NULL;
-#endif
+	
 	if (!tunnel) {
 		netdev_warn(priv->netdev,
 			    "decapsulation offload is not supported for %s net device\n",

@@ -240,11 +240,11 @@ int mlx5_esw_devlink_sf_port_register(struct mlx5_eswitch *esw, struct devlink_p
 	if (err)
 		return err;
 
-#ifdef HAVE_DEVLINK_HAS_RATE_FUNCTIONS
+ #ifdef HAVE_DEVLINK_HAS_RATE_FUNCTIONS
 	err = devlink_rate_leaf_create(dl_port, vport);
 	if (err)
 		goto rate_err;
-#endif
+ #endif
 
 	vport->dl_port = dl_port;
 	return 0;
@@ -252,11 +252,12 @@ int mlx5_esw_devlink_sf_port_register(struct mlx5_eswitch *esw, struct devlink_p
 #ifdef HAVE_DEVLINK_HAS_RATE_FUNCTIONS
 rate_err:
 	devlink_port_unregister(dl_port);
+	return err;
 #endif
-#else
+#else /* defined(HAVE_DEVLINK_PORT_ATTRS_PCI_SF_SET_GET_4_PARAMS) || defined(HAVE_DEVLINK_PORT_ATTRS_PCI_SF_SET_GET_5_PARAMS) */
  
 	return -EOPNOTSUPP;
-#endif
+#endif /* defined(HAVE_DEVLINK_PORT_ATTRS_PCI_SF_SET_GET_4_PARAMS) || defined(HAVE_DEVLINK_PORT_ATTRS_PCI_SF_SET_GET_5_PARAMS) */
 }
 #endif
 
@@ -280,10 +281,10 @@ void mlx5_esw_devlink_sf_port_unregister(struct mlx5_eswitch *esw, u16 vport_num
 		mlx5_esw_qos_vport_update_group(esw, vport, NULL, NULL);
 		devlink_rate_leaf_destroy(vport->dl_port);
 	}
-#endif
+ #endif
 
 	devlink_port_unregister(vport->dl_port);
 	vport->dl_port = NULL;
-#endif
+#endif /* defined(HAVE_DEVLINK_PORT_ATTRS_PCI_SF_SET_GET_4_PARAMS) || defined(HAVE_DEVLINK_PORT_ATTRS_PCI_SF_SET_GET_5_PARAMS) */
 }
 #endif

@@ -110,6 +110,7 @@ mlx5e_ipsec_feature_check(struct sk_buff *skb, netdev_features_t features)
 	u8 inner_ipproto = 0;
 #endif
 
+
 	if (sp && sp->len && xo) {
 		struct xfrm_state *x = sp->xvec[0];
 
@@ -138,6 +139,42 @@ out_disable:
 	return features & ~(NETIF_F_CSUM_MASK | NETIF_F_GSO_MASK);
 }
 
+static inline bool
+mlx5e_ipsec_txwqe_build_eseg_csum(struct mlx5e_txqsq *sq, struct sk_buff *skb,
+#ifndef HAVE_XFRM_OFFLOAD_INNER_IPPROTO
+					struct mlx5e_accel_tx_ipsec_state *ipsec_st,
+#endif
+				  struct mlx5_wqe_eth_seg *eseg)
+{
+#ifdef HAVE_XFRM_OFFLOAD_INNER_IPPROTO
+	struct xfrm_offload *xo;
+	u32 inner_ipproto;
+#else
+	u8 inner_ipproto = ipsec_st->inner_ipproto;
+#endif
+
+	if (!mlx5e_ipsec_eseg_meta(eseg))
+		return false;
+
+#ifdef HAVE_XFRM_OFFLOAD_INNER_IPPROTO
+	xo = xfrm_offload(skb);
+	inner_ipproto = xo->inner_ipproto;
+#else
+	inner_ipproto = ipsec_st->inner_ipproto;
+#endif
+	eseg->cs_flags = MLX5_ETH_WQE_L3_CSUM;
+	if (inner_ipproto) {
+		eseg->cs_flags |= MLX5_ETH_WQE_L3_INNER_CSUM;
+		if (inner_ipproto == IPPROTO_TCP || inner_ipproto == IPPROTO_UDP)
+			eseg->cs_flags |= MLX5_ETH_WQE_L4_INNER_CSUM;
+	} else if (likely(skb->ip_summed == CHECKSUM_PARTIAL)) {
+		eseg->cs_flags |= MLX5_ETH_WQE_L4_CSUM;
+		sq->stats->csum_partial_inner++;
+	}
+
+	return true;
+}
+
 __wsum mlx5e_ipsec_offload_handle_rx_csum(struct sk_buff *skb, struct mlx5_cqe64 *cqe);
 #else
 static inline
@@ -155,6 +192,13 @@ static inline bool mlx5_ipsec_is_rx_flow(struct mlx5_cqe64 *cqe) { return false;
 static inline netdev_features_t
 mlx5e_ipsec_feature_check(struct sk_buff *skb, netdev_features_t features)
 { return features & ~(NETIF_F_CSUM_MASK | NETIF_F_GSO_MASK); }
+
+static inline bool
+mlx5e_ipsec_txwqe_build_eseg_csum(struct mlx5e_txqsq *sq, struct sk_buff *skb,
+				  struct mlx5_wqe_eth_seg *eseg)
+{
+	return false;
+}
 
 static inline __wsum mlx5e_ipsec_offload_handle_rx_csum(struct sk_buff *skb,
 							struct mlx5_cqe64 *cqe)

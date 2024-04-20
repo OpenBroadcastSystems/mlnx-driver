@@ -149,6 +149,11 @@ struct mlx5e_sw_stats {
 	u64 tx_mpwqe_pkts;
 	u64 rx_lro_packets;
 	u64 rx_lro_bytes;
+	u64 rx_gro_packets;
+	u64 rx_gro_bytes;
+	u64 rx_gro_skbs;
+	u64 rx_gro_match_packets;
+	u64 rx_gro_large_hds;
 	u64 rx_mcast_packets;
 	u64 rx_ecn_mark;
 	u64 rx_removed_vlan_packets;
@@ -159,15 +164,15 @@ struct mlx5e_sw_stats {
 	u64 rx_csum_complete_tail_slow;
 	u64 rx_csum_unnecessary_inner;
 #ifdef HAVE_XDP_SUPPORT
-       u64 rx_xdp_drop;
-       u64 rx_xdp_redirect;
-       u64 rx_xdp_tx_xmit;
-       u64 rx_xdp_tx_nops;
-       u64 rx_xdp_tx_mpwqe;
-       u64 rx_xdp_tx_inlnw;
-       u64 rx_xdp_tx_full;
-       u64 rx_xdp_tx_err;
-       u64 rx_xdp_tx_cqe;
+	u64 rx_xdp_drop;
+	u64 rx_xdp_redirect;
+	u64 rx_xdp_tx_xmit;
+	u64 rx_xdp_tx_nops;
+	u64 rx_xdp_tx_mpwqe;
+	u64 rx_xdp_tx_inlnw;
+	u64 rx_xdp_tx_full;
+	u64 rx_xdp_tx_err;
+	u64 rx_xdp_tx_cqe;
 #endif
 	u64 tx_csum_none;
 	u64 tx_csum_partial;
@@ -185,13 +190,13 @@ struct mlx5e_sw_stats {
 	u64 rx_sw_lro_no_desc;
 #endif
 #ifdef HAVE_XDP_SUPPORT
-       u64 tx_xdp_xmit;
-       u64 tx_xdp_mpwqe;
-       u64 tx_xdp_inlnw;
-       u64 tx_xdp_nops;
-       u64 tx_xdp_full;
-       u64 tx_xdp_err;
-       u64 tx_xdp_cqes;
+	u64 tx_xdp_xmit;
+	u64 tx_xdp_mpwqe;
+	u64 tx_xdp_inlnw;
+	u64 tx_xdp_nops;
+	u64 tx_xdp_full;
+	u64 tx_xdp_err;
+	u64 tx_xdp_cqes;
 #endif
 	u64 tx_cqe_compress_blks;
 	u64 tx_cqe_compress_pkts;
@@ -345,6 +350,11 @@ struct mlx5e_rq_stats {
 	u64 csum_none;
 	u64 lro_packets;
 	u64 lro_bytes;
+	u64 gro_packets;
+	u64 gro_bytes;
+	u64 gro_skbs;
+	u64 gro_match_packets;
+	u64 gro_large_hds;
 	u64 mcast_packets;
 	u64 ecn_mark;
 	u64 removed_vlan_packets;
@@ -454,6 +464,8 @@ struct mlx5e_ptp_cq_stats {
 	u64 err_cqe;
 	u64 abort;
 	u64 abort_abs_diff_ns;
+	u64 resync_cqe;
+	u64 resync_event;
 };
 
 struct mlx5e_stats {

@@ -164,7 +164,7 @@ static inline unsigned int mlx5e_accel_tx_ids_len(struct mlx5e_txqsq *sq,
 /* Part of the eseg touched by TX offloads */
 #define MLX5E_ACCEL_ESEG_LEN offsetof(struct mlx5_wqe_eth_seg, mss)
 
-static inline bool mlx5e_accel_tx_eseg(struct mlx5e_priv *priv,
+static inline void mlx5e_accel_tx_eseg(struct mlx5e_priv *priv,
 				       struct sk_buff *skb,
 				       struct mlx5_wqe_eth_seg *eseg,
 #if !defined(HAVE_XFRM_OFFLOAD_INNER_IPPROTO) && defined(CONFIG_MLX5_EN_IPSEC)
@@ -175,7 +175,7 @@ static inline bool mlx5e_accel_tx_eseg(struct mlx5e_priv *priv,
 #ifdef CONFIG_MLX5_EN_IPSEC
 	if (xfrm_offload(skb))
 #ifdef HAVE_XFRM_OFFLOAD_INNER_IPPROTO
-		mlx5e_ipsec_tx_build_eseg(priv, skb, eseg);
+       	mlx5e_ipsec_tx_build_eseg(priv, skb, eseg);
 #else
 		mlx5e_ipsec_tx_build_eseg(priv, skb, ipsec_st, eseg);
 #endif
@@ -185,8 +185,6 @@ static inline bool mlx5e_accel_tx_eseg(struct mlx5e_priv *priv,
 	if (skb->encapsulation && skb->ip_summed == CHECKSUM_PARTIAL)
 		mlx5e_tx_tunnel_accel(skb, eseg, ihs);
 #endif
-
-	return true;
 }
 
 static inline void mlx5e_accel_tx_finish(struct mlx5e_txqsq *sq,

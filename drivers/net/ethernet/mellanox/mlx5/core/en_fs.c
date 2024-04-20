@@ -435,15 +435,6 @@ static int mlx5e_vlan_rx_add_cvid(struct mlx5e_priv *priv, u16 vid)
 {
 	int err;
 
-#if (1) /* MLX5E TRUE backport*/
-
-	/* This is a WA for old kernels (<3.10) that don't delete vlan id 0
-	 * when the interface goes down.
-	 */
-	if (test_bit(vid, priv->fs.vlan->active_cvlans))
-		return 0;
-#endif
-
 	set_bit(vid, priv->fs.vlan->active_cvlans);
 
 	err = mlx5e_add_vlan_rule(priv, MLX5E_VLAN_RULE_TYPE_MATCH_CTAG_VID, vid);
@@ -892,14 +883,15 @@ static void mlx5e_set_inner_ttc_params(struct mlx5e_priv *priv,
 		ttc_params->dests[tt].type = MLX5_FLOW_DESTINATION_TYPE_TIR;
 		ttc_params->dests[tt].tir_num =
 			tt == MLX5_TT_ANY ?
-			priv->direct_tir[0].tirn :
-			priv->inner_indir_tir[tt].tirn;
-		set_bit(tt, ttc_params->dests_valid);
+				mlx5e_rx_res_get_tirn_direct(priv->rx_res, 0) :
+				mlx5e_rx_res_get_tirn_rss_inner(priv->rx_res,
+								tt);
 	}
 }
 
 void mlx5e_set_ttc_params(struct mlx5e_priv *priv,
 			  struct ttc_params *ttc_params, bool tunnel)
+
 {
 	struct mlx5_flow_table_attr *ft_attr = &ttc_params->ft_attr;
 	int tt;
@@ -914,9 +906,8 @@ void mlx5e_set_ttc_params(struct mlx5e_priv *priv,
 		ttc_params->dests[tt].type = MLX5_FLOW_DESTINATION_TYPE_TIR;
 		ttc_params->dests[tt].tir_num =
 			tt == MLX5_TT_ANY ?
-			priv->direct_tir[0].tirn :
-			priv->indir_tir[tt].tirn;
-		set_bit(tt, ttc_params->dests_valid);
+				mlx5e_rx_res_get_tirn_direct(priv->rx_res, 0) :
+				mlx5e_rx_res_get_tirn_rss(priv->rx_res, tt);
 	}
 
 	ttc_params->inner_ttc = tunnel;
@@ -928,7 +919,6 @@ void mlx5e_set_ttc_params(struct mlx5e_priv *priv,
 			MLX5_FLOW_DESTINATION_TYPE_FLOW_TABLE;
 		ttc_params->tunnel_dests[tt].ft =
 			mlx5_get_ttc_flow_table(priv->fs.inner_ttc);
-		set_bit(tt, ttc_params->tunnel_dests_valid);
 	}
 }
 

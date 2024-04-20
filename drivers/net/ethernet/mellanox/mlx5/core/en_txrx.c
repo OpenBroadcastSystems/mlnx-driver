@@ -178,11 +178,6 @@ int mlx5e_napi_poll(struct napi_struct *napi, int budget)
 		}
 	}
 
-#ifdef CONFIG_MLX5_EN_SPECIAL_SQ
-	for (i = 0; i < c->num_special_sq; i++)
-		busy |= mlx5e_poll_tx_cq(&c->special_sq[i].cq, budget);
-#endif
-
 #ifdef HAVE_XDP_SUPPORT
 	busy |= mlx5e_poll_xdpsq_cq(&c->xdpsq.cq);
 
@@ -203,13 +198,11 @@ int mlx5e_napi_poll(struct napi_struct *napi, int budget)
 	}
 
 	mlx5e_poll_ico_cq(&c->icosq.cq);
-#if defined(HAVE_XSK_ZERO_COPY_SUPPORT) || defined(HAVE_KTLS_RX_SUPPORT)
 	if (mlx5e_poll_ico_cq(&c->async_icosq.cq))
 		/* Don't clear the flag if nothing was polled to prevent
 		 * queueing more WQEs and overflowing the async ICOSQ.
 		 */
 		clear_bit(MLX5E_SQ_STATE_PENDING_XSK_TX, &c->async_icosq.state);
-#endif
 
 	/* Keep after async ICOSQ CQ poll */
 	if (unlikely(mlx5e_ktls_rx_pending_resync_list(c, budget)))
@@ -271,16 +264,9 @@ int mlx5e_napi_poll(struct napi_struct *napi, int budget)
 		}
 	}
 
-#ifdef CONFIG_MLX5_EN_SPECIAL_SQ
-	for (i = 0; i < c->num_special_sq; i++)
-		mlx5e_cq_arm(&c->special_sq[i].cq);
-#endif
-
 	mlx5e_rx_dim_cq_rearm(c->priv, rq);
 	mlx5e_cq_arm(&c->icosq.cq);
-#if defined(HAVE_XSK_ZERO_COPY_SUPPORT) || defined(HAVE_KTLS_RX_SUPPORT)
 	mlx5e_cq_arm(&c->async_icosq.cq);
-#endif
 #ifdef HAVE_XDP_SUPPORT
 	mlx5e_cq_arm(&c->xdpsq.cq);
 #endif

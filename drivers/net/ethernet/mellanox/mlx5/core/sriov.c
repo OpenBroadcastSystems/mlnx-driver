@@ -307,13 +307,6 @@ int mlx5_sriov_init(struct mlx5_core_dev *dev)
 
 	total_vfs = pci_sriov_get_totalvfs(pdev);
 
-	/* In RH6.8 and lower pci_sriov_get_totalvfs might return -EINVAL */
-	total_vfs = total_vfs < 0 ? 0 : total_vfs;
-
-
-	/* In RH6.8 and lower pci_sriov_get_totalvfs might return -EINVAL */
-	total_vfs = total_vfs < 0 ? 0 : total_vfs;
-
 	sriov->max_vfs = mlx5_get_max_vfs(dev);
 	sriov->num_vfs = pci_num_vf(pdev);
 	sriov->vfs_ctx = kcalloc(total_vfs, sizeof(*sriov->vfs_ctx), GFP_KERNEL);

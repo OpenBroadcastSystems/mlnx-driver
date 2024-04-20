@@ -157,6 +157,7 @@ static int mlx5_crdump_open(struct inode *inode, struct file *file)
 {
 	struct seq_file *seq;
 	int ret;
+
 	ret = seq_open(file, &mlx5_crdump_seq_ops);
 	if (ret)
 		return ret;
@@ -167,6 +168,7 @@ static int mlx5_crdump_open(struct inode *inode, struct file *file)
 #else
 	seq->private = PDE_DATA(inode);
 #endif
+
 	return 0;
 }
 

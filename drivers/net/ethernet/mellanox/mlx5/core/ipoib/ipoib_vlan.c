@@ -155,6 +155,7 @@ static const struct net_device_ops mlx5i_pkey_netdev_ops = {
 	.ndo_uninit              = mlx5i_pkey_dev_cleanup,
 #ifndef HAVE_NDO_CHANGE_MTU_RH74
 	.ndo_change_mtu          = mlx5i_pkey_change_mtu,
+	.ndo_do_ioctl            = mlx5i_pkey_ioctl,
 #else
 	.ndo_change_mtu_rh74     = mlx5i_pkey_change_mtu,
 #endif
@@ -309,6 +310,7 @@ static int mlx5i_pkey_init(struct mlx5_core_dev *mdev,
        netdev->features &= ~NETIF_F_LRO;
        priv->netdev->hw_features &= ~NETIF_F_LRO;
        priv->netdev->wanted_features &= ~NETIF_F_LRO;
+       priv->channels.params.lro_en = false;
 #endif
 
 	/* Override parent ndo */
@@ -376,8 +378,6 @@ static const struct mlx5e_profile mlx5i_pkey_nic_profile = {
 	.rx_handlers       = &mlx5i_rx_handlers,
 	.max_tc		   = MLX5I_MAX_NUM_TC,
 	.rq_groups	   = MLX5E_NUM_RQ_GROUPS(REGULAR),
-	.max_nch	   = mlx5i_max_nch,
-	.rx_ptp_support	   = false,
 };
 
 const struct mlx5e_profile *mlx5i_pkey_get_profile(void)

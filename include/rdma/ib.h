@@ -75,7 +75,8 @@ struct sockaddr_ib {
  */
 static inline bool ib_safe_file_access(struct file *filp)
 {
-	return filp->f_cred == current_cred() && !uaccess_kernel();
+	/* BACKPORT as a result of upstram commit 967747bbc084b93b54e66f9047d342232314cd25 */
+	return filp->f_cred == current_cred();
 }
 
 #endif /* _RDMA_IB_H */
