@@ -2950,7 +2950,11 @@ nvme_fc_complete_rq(struct request *rq)
 }
 
 #if defined(HAVE_BLK_MQ_MAP_QUEUES) && defined(HAVE_BLK_MQ_TAG_SET_HAS_MAP)
+#ifdef HAVE_BLK_MQ_OPS_MAP_QUEUES_RETURN_INT
 static int nvme_fc_map_queues(struct blk_mq_tag_set *set)
+#else
+static void nvme_fc_map_queues(struct blk_mq_tag_set *set)
+#endif
 {
 	struct nvme_fc_ctrl *ctrl = set->driver_data;
 	int i;
@@ -2970,7 +2974,9 @@ static int nvme_fc_map_queues(struct blk_mq_tag_set *set)
 		else
 			blk_mq_map_queues(map);
 	}
+#ifdef HAVE_BLK_MQ_OPS_MAP_QUEUES_RETURN_INT
 	return 0;
+#endif
 }
 #endif
 

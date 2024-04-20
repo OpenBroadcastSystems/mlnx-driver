@@ -23,7 +23,7 @@
  * vector, we fallback to the naive mapping.
  */
 #ifdef HAVE_BLK_MQ_RDMA_MAP_QUEUES_MAP
-int blk_mq_rdma_map_queues(struct blk_mq_queue_map *map,
+void blk_mq_rdma_map_queues(struct blk_mq_queue_map *map,
 		struct ib_device *dev, int first_vec)
 {
 	const struct cpumask *mask;
@@ -38,10 +38,10 @@ int blk_mq_rdma_map_queues(struct blk_mq_queue_map *map,
 			map->mq_map[cpu] = map->queue_offset + queue;
 	}
 
-	return 0;
+	return;
 
 fallback:
-	return blk_mq_map_queues(map);
+	blk_mq_map_queues(map);
 }
 #else
 int blk_mq_rdma_map_queues(struct blk_mq_tag_set *set,
@@ -66,5 +66,4 @@ fallback:
 }
 #endif
 EXPORT_SYMBOL_GPL(blk_mq_rdma_map_queues);
-
 #endif /* HAVE_BLK_MQ_TAG_SET_HAS_MAP */

@@ -2532,7 +2532,11 @@ static blk_status_t nvme_tcp_queue_rq(struct blk_mq_hw_ctx *hctx,
 	return BLK_STS_OK;
 }
 
+#ifdef HAVE_BLK_MQ_OPS_MAP_QUEUES_RETURN_INT
 static int nvme_tcp_map_queues(struct blk_mq_tag_set *set)
+#else
+static void nvme_tcp_map_queues(struct blk_mq_tag_set *set)
+#endif
 {
 #ifdef HAVE_BLK_MQ_HCTX_TYPE
 	struct nvme_tcp_ctrl *ctrl = set->driver_data;
@@ -2578,7 +2582,9 @@ static int nvme_tcp_map_queues(struct blk_mq_tag_set *set)
 	blk_mq_map_queues(set);
 #endif
 
+#ifdef HAVE_BLK_MQ_OPS_MAP_QUEUES_RETURN_INT
 	return 0;
+#endif
 }
 
 #ifdef HAVE_BLK_MQ_OPS_POLL

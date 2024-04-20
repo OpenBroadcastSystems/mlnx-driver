@@ -2778,7 +2778,11 @@ static int mlx5e_open_channel(struct mlx5e_priv *priv, int ix,
 	c->aff_mask = aff;
 	c->lag_port = mlx5e_enumerate_lag_port(priv->mdev, ix);
 
+#ifdef HAVE_NETIF_NAPI_ADD_GET_3_PARAMS //forwardport
+	netif_napi_add(netdev, &c->napi, mlx5e_napi_poll);
+#else
 	netif_napi_add(netdev, &c->napi, mlx5e_napi_poll, 64);
+#endif
 
 	err = mlx5e_open_queues(c, params, cparam);
 	if (unlikely(err))
