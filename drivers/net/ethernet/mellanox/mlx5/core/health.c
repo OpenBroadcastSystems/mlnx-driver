@@ -406,6 +406,7 @@ static void health_recover_work(struct work_struct *work)
 	mutex_lock(&dev->intf_state_mutex);
 	if (test_bit(MLX5_DROP_NEW_HEALTH_WORK, &health->flags)) {
 		mlx5_core_err(dev, "health works are not permitted at this stage\n");
+		mutex_unlock(&dev->intf_state_mutex);
 		return;
 	}
 	mutex_unlock(&dev->intf_state_mutex);
@@ -791,6 +792,7 @@ static void mlx5_fw_fatal_reporter_err_work(struct work_struct *work)
 	mutex_lock(&dev->intf_state_mutex);
 	if (test_bit(MLX5_DROP_NEW_HEALTH_WORK, &health->flags)) {
 		mlx5_core_err(dev, "health works are not permitted at this stage\n");
+		mutex_unlock(&dev->intf_state_mutex);
 		return;
 	}
 	mutex_unlock(&dev->intf_state_mutex);
@@ -822,7 +824,7 @@ static void mlx5_fw_fatal_reporter_err_work(struct work_struct *work)
 		 * requests from the kernel.
 		 */
 		mlx5_core_err(dev, "Driver is in error state. Unloading\n");
-		mlx5_unload_one(dev);
+		mlx5_unload_one(dev, false);
 	}
 }
 
@@ -881,10 +883,18 @@ static void mlx5_fw_reporters_destroy(struct mlx5_core_dev *dev)
 	struct mlx5_core_health *health = &dev->priv.health;
 
 	if (!IS_ERR_OR_NULL(health->fw_reporter))
+#ifdef HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET
+		devl_health_reporter_destroy(health->fw_reporter);
+#else
 		devlink_health_reporter_destroy(health->fw_reporter);
+#endif
 
 	if (!IS_ERR_OR_NULL(health->fw_fatal_reporter))
+#ifdef HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET
+		devl_health_reporter_destroy(health->fw_fatal_reporter);
+#else
 		devlink_health_reporter_destroy(health->fw_fatal_reporter);
+#endif
 }
 #endif /* HAVE_DEVLINK_HEALTH_REPORT_SUPPORT */
 

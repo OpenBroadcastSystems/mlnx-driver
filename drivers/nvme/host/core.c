@@ -5548,9 +5548,17 @@ void nvme_remove_namespaces(struct nvme_ctrl *ctrl)
 }
 EXPORT_SYMBOL_GPL(nvme_remove_namespaces);
 
+#ifdef HAVE_CLASS_DEV_UEVENT_CONST_DEV
+static int nvme_class_uevent(const struct device *dev, struct kobj_uevent_env *env)
+#else
 static int nvme_class_uevent(struct device *dev, struct kobj_uevent_env *env)
+#endif
 {
+#ifdef HAVE_CLASS_DEV_UEVENT_CONST_DEV
+	const struct nvme_ctrl *ctrl =
+#else
 	struct nvme_ctrl *ctrl =
+#endif
 		container_of(dev, struct nvme_ctrl, ctrl_device);
 	struct nvmf_ctrl_options *opts = ctrl->opts;
 	int ret;
@@ -5994,7 +6002,11 @@ static void nvme_stop_ns_queue(struct nvme_ns *ns)
 #endif
 #ifdef HAVE_BLK_MQ_WAIT_QUIESCE_DONE
 	} else {
+#ifdef HAVE_BLK_MQ_WAIT_QUIESCE_DONE_TAGSET
+		blk_mq_wait_quiesce_done(ns->queue->tag_set);
+#else
 		blk_mq_wait_quiesce_done(ns->queue);
+#endif
 	}
 #else
 	}
@@ -6168,7 +6180,11 @@ void nvme_stop_admin_queue(struct nvme_ctrl *ctrl)
 #endif
 #ifdef HAVE_BLK_MQ_WAIT_QUIESCE_DONE
 	else
+#ifdef HAVE_BLK_MQ_WAIT_QUIESCE_DONE_TAGSET
+		blk_mq_wait_quiesce_done(ctrl->admin_q->tag_set);
+#else
 		blk_mq_wait_quiesce_done(ctrl->admin_q);
+#endif
 #endif
 }
 EXPORT_SYMBOL_GPL(nvme_stop_admin_queue);

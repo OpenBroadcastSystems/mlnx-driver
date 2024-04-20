@@ -155,7 +155,11 @@ int mlx5_esw_offloads_devlink_port_register(struct mlx5_eswitch *esw, u16 vport_
 
 #ifdef HAVE_DEVLINK_HAS_RATE_FUNCTIONS
 #ifdef HAVE_DEVL_PORT_REGISTER
+#ifdef HAVE_DEVL_RATE_LEAF_CREATE_GET_3_PARAMS
+	err = devl_rate_leaf_create(dl_port, vport, NULL);
+#else
 	err = devl_rate_leaf_create(dl_port, vport);
+#endif /* HAVE_DEVL_RATE_LEAF_CREATE_GET_3_PARAMS */ 
 #else
 	err = devlink_rate_leaf_create(dl_port, vport);
 #endif
@@ -261,7 +265,11 @@ int _mlx5_esw_devlink_sf_port_register(struct mlx5_eswitch *esw, struct devlink_
 
 #ifdef HAVE_DEVLINK_HAS_RATE_FUNCTIONS
 #ifdef HAVE_DEVL_PORT_REGISTER
+#ifdef HAVE_DEVL_RATE_LEAF_CREATE_GET_3_PARAMS
+	err = devl_rate_leaf_create(dl_port, vport, NULL);
+#else
 	err = devl_rate_leaf_create(dl_port, vport);
+#endif /* HAVE_DEVL_RATE_LEAF_CREATE_GET_3_PARAMS */ 
 #else
 	err = devlink_rate_leaf_create(dl_port, vport);
 #endif

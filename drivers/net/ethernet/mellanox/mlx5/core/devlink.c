@@ -9,6 +9,7 @@
 #endif
 #include "fs_core.h"
 #include "eswitch.h"
+#include "lag/lag.h"
 #include "mlx5_devm.h"
 #include "esw/qos.h"
 #include "sf/dev/dev.h"
@@ -93,9 +94,11 @@ mlx5_devlink_info_get(struct devlink *devlink, struct devlink_info_req *req,
 	u32 running_fw, stored_fw;
 	int err;
 
+#ifdef HAVE_DEVLINK_INFO_DRIVER_NAME_PUT
 	err = devlink_info_driver_name_put(req, KBUILD_MODNAME);
 	if (err)
 		return err;
+#endif
 
 	err = devlink_info_version_fixed_put(req, "fw.psid", dev->board_id);
 	if (err)
@@ -158,7 +161,7 @@ static int mlx5_devlink_reload_fw_activate(struct devlink *devlink, struct netli
 	if (err)
 		return err;
 
-	mlx5_unload_one_devl_locked(dev);
+	mlx5_unload_one_devl_locked(dev, true);
 	err = mlx5_health_wait_pci_up(dev);
 	if (err)
 		NL_SET_ERR_MSG_MOD(extack, "FW activate aborted, PCI reads fail after reset");
@@ -225,9 +228,9 @@ static int mlx5_devlink_reload_down(struct devlink *devlink,
 	switch (action) {
 	case DEVLINK_RELOAD_ACTION_DRIVER_REINIT:
 #ifdef HAVE_DEVL_TRAP_GROUPS_REGISTER
-		mlx5_unload_one_devl_locked(dev);
+		mlx5_unload_one_devl_locked(dev, false);
 #else
-		mlx5_unload_one(dev);
+		mlx5_unload_one(dev, false);
 #endif
 		break;
 	case DEVLINK_RELOAD_ACTION_FW_ACTIVATE:
@@ -242,7 +245,7 @@ static int mlx5_devlink_reload_down(struct devlink *devlink,
 		ret = -EOPNOTSUPP;
 	}
 #else /* HAVE_DEVLINK_RELOAD_DOWN_SUPPORT_RELOAD_ACTION */
-	mlx5_unload_one(dev);
+	mlx5_unload_one(dev, false);
 #endif /* HAVE_DEVLINK_RELOAD_DOWN_SUPPORT_RELOAD_ACTION */
 	return ret;
 }
@@ -273,9 +276,9 @@ static int mlx5_devlink_reload_up(struct devlink *devlink,
 		/* On fw_activate action, also driver is reloaded and reinit performed */
 		*actions_performed |= BIT(DEVLINK_RELOAD_ACTION_DRIVER_REINIT);
 #ifdef HAVE_DEVL_TRAP_GROUPS_REGISTER
-		ret = mlx5_load_one_devl_locked(dev, false);
+		ret = mlx5_load_one_devl_locked(dev, true);
 #else
-		ret = mlx5_load_one(dev, false);
+		ret = mlx5_load_one(dev, true);
 #endif
 		break;
 	default:
@@ -308,7 +311,7 @@ static int mlx5_devlink_reload(struct devlink *devlink,
 {
        struct mlx5_core_dev *dev = devlink_priv(devlink);
 
-       mlx5_unload_one(dev);
+       mlx5_unload_one(dev, false);
        return load_one_and_check(dev, extack);
 }
 #endif
@@ -432,6 +435,7 @@ static const struct devlink_ops mlx5_devlink_ops = {
 #ifdef HAVE_DEVLINK_HAS_PORT_FUNCTION_HW_ADDR_GET
 	.port_function_hw_addr_get = mlx5_devlink_port_function_hw_addr_get,
 	.port_function_hw_addr_set = mlx5_devlink_port_function_hw_addr_set,
+#endif
 #ifdef HAVE_DEVLINK_HAS_RATE_FUNCTIONS
 	.rate_leaf_tx_share_set = mlx5_esw_devlink_rate_leaf_tx_share_set,
 	.rate_leaf_tx_max_set = mlx5_esw_devlink_rate_leaf_tx_max_set,
@@ -441,6 +445,11 @@ static const struct devlink_ops mlx5_devlink_ops = {
 	.rate_node_del = mlx5_esw_devlink_rate_node_del,
 	.rate_leaf_parent_set = mlx5_esw_devlink_rate_parent_set,
 #endif
+#ifdef HAVE_DEVLINK_HAS_PORT_FN_ROCE_MIG // forward port
+	.port_fn_roce_get = mlx5_devlink_port_fn_roce_get,
+	.port_fn_roce_set = mlx5_devlink_port_fn_roce_set,
+	.port_fn_migratable_get = mlx5_devlink_port_fn_migratable_get,
+	.port_fn_migratable_set = mlx5_devlink_port_fn_migratable_set,
 #endif
 #endif /* CONFIG_MLX5_ESWITCH */
 
@@ -744,6 +753,59 @@ static int mlx5_devlink_esw_pet_insert_validate(struct devlink *devlink, u32 id,
 
 	return 0;
 }
+
+static int mlx5_devlink_esw_multiport_set(struct devlink *devlink, u32 id,
+					  struct devlink_param_gset_ctx *ctx)
+{
+	struct mlx5_core_dev *dev = devlink_priv(devlink);
+
+	if (!MLX5_ESWITCH_MANAGER(dev))
+		return -EOPNOTSUPP;
+
+	if (ctx->val.vbool)
+		return mlx5_lag_mpesw_enable(dev);
+
+	mlx5_lag_mpesw_disable(dev);
+	return 0;
+}
+
+static int mlx5_devlink_esw_multiport_get(struct devlink *devlink, u32 id,
+					  struct devlink_param_gset_ctx *ctx)
+{
+	struct mlx5_core_dev *dev = devlink_priv(devlink);
+
+	if (!MLX5_ESWITCH_MANAGER(dev))
+		return -EOPNOTSUPP;
+
+	ctx->val.vbool = mlx5_lag_is_mpesw(dev);
+	return 0;
+}
+
+static int mlx5_devlink_esw_multiport_validate(struct devlink *devlink, u32 id,
+					       union devlink_param_value val,
+					       struct netlink_ext_ack *extack)
+{
+	struct mlx5_core_dev *dev = devlink_priv(devlink);
+
+	if (!MLX5_ESWITCH_MANAGER(dev)) {
+		NL_SET_ERR_MSG_MOD(extack, "E-Switch is unsupported");
+		return -EOPNOTSUPP;
+	}
+
+	if (mlx5e_esw_offloads_pet_enabled(dev->priv.eswitch)) {
+		NL_SET_ERR_MSG_MOD(extack, "Multiport E-Switch isn't supported while esw_pet_insert is enabled");
+		return -EOPNOTSUPP;
+	}
+
+	if (mlx5_eswitch_mode(dev) != MLX5_ESWITCH_OFFLOADS) {
+		NL_SET_ERR_MSG_MOD(extack,
+				   "E-Switch must be in switchdev mode");
+		return -EBUSY;
+	}
+
+	return 0;
+}
+
 #endif
 
 #ifdef HAVE_DEVLINK_RELOAD_DOWN_SUPPORT_RELOAD_ACTION
@@ -772,6 +834,77 @@ static int mlx5_devlink_eq_depth_validate(struct devlink *devlink, u32 id,
 					  struct netlink_ext_ack *extack)
 {
 	return (val.vu32 >= 64 && val.vu32 <= 4096) ? 0 : -EINVAL;
+}
+#endif
+
+#if defined(HAVE_DEVLINK_PARAM_REGISTER) || defined(HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET)
+static int
+mlx5_devlink_hairpin_num_queues_validate(struct devlink *devlink, u32 id,
+					 union devlink_param_value val,
+					 struct netlink_ext_ack *extack)
+{
+	return val.vu32 ? 0 : -EINVAL;
+}
+
+static int
+mlx5_devlink_hairpin_queue_size_validate(struct devlink *devlink, u32 id,
+					 union devlink_param_value val,
+					 struct netlink_ext_ack *extack)
+{
+	struct mlx5_core_dev *dev = devlink_priv(devlink);
+	u32 val32 = val.vu32;
+
+	if (!is_power_of_2(val32)) {
+		NL_SET_ERR_MSG_MOD(extack, "Value is not power of two");
+		return -EINVAL;
+	}
+
+	if (val32 > BIT(MLX5_CAP_GEN(dev, log_max_hairpin_num_packets))) {
+#ifdef NL_SET_ERR_MSG_FMT_MOD
+		NL_SET_ERR_MSG_FMT_MOD(
+			extack, "Maximum hairpin queue size is %lu",
+			BIT(MLX5_CAP_GEN(dev, log_max_hairpin_num_packets)));
+#else
+		NL_SET_ERR_MSG_MOD(extack, "Value exceeds maximum hairpin queue size");
+#endif
+		return -EINVAL;
+	}
+
+	return 0;
+}
+
+static void mlx5_devlink_hairpin_params_init_values(struct devlink *devlink)
+{
+	struct mlx5_core_dev *dev = devlink_priv(devlink);
+	union devlink_param_value value;
+	u32 link_speed = 0;
+	u64 link_speed64;
+
+	/* set hairpin pair per each 50Gbs share of the link */
+	mlx5_port_max_linkspeed(dev, &link_speed);
+	link_speed = max_t(u32, link_speed, 50000);
+	link_speed64 = link_speed;
+	do_div(link_speed64, 50000);
+
+	value.vu32 = link_speed64;
+#ifdef HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET
+	devl_param_driverinit_value_set(devlink,
+#else
+	devlink_param_driverinit_value_set(devlink,
+#endif
+					   MLX5_DEVLINK_PARAM_ID_HAIRPIN_NUM_QUEUES,
+					   value);
+
+	value.vu32 =
+		BIT(min_t(u32, 16 - MLX5_MPWRQ_MIN_LOG_STRIDE_SZ(dev),
+			  MLX5_CAP_GEN(dev, log_max_hairpin_num_packets)));
+#ifdef HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET
+	devl_param_driverinit_value_set(devlink,
+#else
+	devlink_param_driverinit_value_set(devlink,
+#endif
+					   MLX5_DEVLINK_PARAM_ID_HAIRPIN_QUEUE_SIZE,
+					   value);
 }
 #endif
 
@@ -838,6 +971,12 @@ static const struct devlink_param mlx5_devlink_params[] = {
 			     mlx5_devlink_esw_pet_insert_get,
 			     mlx5_devlink_esw_pet_insert_set,
 			     mlx5_devlink_esw_pet_insert_validate),
+	DEVLINK_PARAM_DRIVER(MLX5_DEVLINK_PARAM_ID_ESW_MULTIPORT,
+			     "esw_multiport", DEVLINK_PARAM_TYPE_BOOL,
+			     BIT(DEVLINK_PARAM_CMODE_RUNTIME),
+			     mlx5_devlink_esw_multiport_get,
+			     mlx5_devlink_esw_multiport_set,
+			     mlx5_devlink_esw_multiport_validate),
 #endif
 #ifdef HAVE_DEVLINK_PARAM_GENERIC_ID_IO_EQ_SIZE
 	DEVLINK_PARAM_GENERIC(IO_EQ_SIZE, BIT(DEVLINK_PARAM_CMODE_DRIVERINIT),
@@ -849,50 +988,71 @@ static const struct devlink_param mlx5_devlink_params[] = {
 
 static void mlx5_devlink_set_params_init_values(struct devlink *devlink)
 {
+#ifdef HAVE_DEVLINK_PARAM_GENERIC_ID_ENABLE_ROCE
 	struct mlx5_core_dev *dev = devlink_priv(devlink);
+#endif
 	union devlink_param_value value;
 
 #ifdef HAVE_DEVLINK_PARAM_GENERIC_ID_ENABLE_ROCE
 	value.vbool = MLX5_CAP_GEN(dev, roce);
+#ifdef HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET
+	devl_param_driverinit_value_set(devlink,
+#else
 	devlink_param_driverinit_value_set(devlink,
+#endif
 					   DEVLINK_PARAM_GENERIC_ID_ENABLE_ROCE,
 					   value);
 #endif
 
 #ifdef CONFIG_MLX5_ESWITCH
 	value.vu32 = esw_offloads_num_big_groups;
+#ifdef HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET
+	devl_param_driverinit_value_set(devlink,
+#else
 	devlink_param_driverinit_value_set(devlink,
+#endif
 					   MLX5_DEVLINK_PARAM_ID_ESW_LARGE_GROUP_NUM,
 					   value);
-
-	if (MLX5_ESWITCH_MANAGER(dev)) {
-		value.vbool = false;
-		devlink_param_driverinit_value_set(devlink,
-						   MLX5_DEVLINK_PARAM_ID_ESW_PET_INSERT,
-						   value);
-	}
 #endif
 
 #ifdef HAVE_DEVLINK_PARAM_GENERIC_ID_IO_EQ_SIZE
 	value.vu32 = MLX5_COMP_EQ_SIZE;
+#ifdef HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET
+	devl_param_driverinit_value_set(devlink,
+#else
 	devlink_param_driverinit_value_set(devlink,
+#endif
 					   DEVLINK_PARAM_GENERIC_ID_IO_EQ_SIZE,
 					   value);
 
 	value.vu32 = MLX5_NUM_ASYNC_EQE;
+#ifdef HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET
+	devl_param_driverinit_value_set(devlink,
+#else
 	devlink_param_driverinit_value_set(devlink,
+#endif
 					   DEVLINK_PARAM_GENERIC_ID_EVENT_EQ_SIZE,
 					   value);
 #endif
 }
 #endif /* defined(HAVE_DEVLINK_PARAM) && (defined(HAVE_DEVLINK_PARAMS_PUBLISHED) || defined(HAVE_DEVLINK_REGISTER_GET_1_PARAMS) */
 
-#ifdef HAVE_DEVLINK_PARAM_REGISTER
-static const struct devlink_param enable_eth_param =
-	DEVLINK_PARAM_GENERIC(ENABLE_ETH, BIT(DEVLINK_PARAM_CMODE_DRIVERINIT),
-			      NULL, NULL, NULL);
+#if defined(HAVE_DEVLINK_PARAM_REGISTER) || defined(HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET)
 
-static int mlx5_devlink_eth_param_register(struct devlink *devlink)
+static const struct devlink_param mlx5_devlink_eth_params[] = {
+	DEVLINK_PARAM_GENERIC(ENABLE_ETH, BIT(DEVLINK_PARAM_CMODE_DRIVERINIT),
+			      NULL, NULL, NULL),
+	DEVLINK_PARAM_DRIVER(MLX5_DEVLINK_PARAM_ID_HAIRPIN_NUM_QUEUES,
+			     "hairpin_num_queues", DEVLINK_PARAM_TYPE_U32,
+			     BIT(DEVLINK_PARAM_CMODE_DRIVERINIT), NULL, NULL,
+			     mlx5_devlink_hairpin_num_queues_validate),
+	DEVLINK_PARAM_DRIVER(MLX5_DEVLINK_PARAM_ID_HAIRPIN_QUEUE_SIZE,
+			     "hairpin_queue_size", DEVLINK_PARAM_TYPE_U32,
+			     BIT(DEVLINK_PARAM_CMODE_DRIVERINIT), NULL, NULL,
+			     mlx5_devlink_hairpin_queue_size_validate),
+};
+
+static int mlx5_devlink_eth_params_register(struct devlink *devlink)
 {
 	struct mlx5_core_dev *dev = devlink_priv(devlink);
 	union devlink_param_value value;
@@ -901,31 +1061,48 @@ static int mlx5_devlink_eth_param_register(struct devlink *devlink)
 	if (!mlx5_eth_supported(dev))
 		return 0;
 
-	err = devlink_param_register(devlink, &enable_eth_param);
+#ifdef HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET
+	err = devl_params_register(devlink, mlx5_devlink_eth_params,
+#else
+	err = devlink_params_register(devlink, mlx5_devlink_eth_params,
+#endif
+				      ARRAY_SIZE(mlx5_devlink_eth_params));
 	if (err)
 		return err;
 
 	value.vbool = true;
+#ifdef HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET
+	devl_param_driverinit_value_set(devlink,
+#else
 	devlink_param_driverinit_value_set(devlink,
+#endif
 					   DEVLINK_PARAM_GENERIC_ID_ENABLE_ETH,
 					   value);
 #ifdef HAVE_DEVLINK_PARAM_PUBLISH
-	devlink_param_publish(devlink, &enable_eth_param);
+	devlink_param_publish(devlink, mlx5_devlink_eth_params);
 #endif
+
+	mlx5_devlink_hairpin_params_init_values(devlink);
+
 	return 0;
 }
 
-static void mlx5_devlink_eth_param_unregister(struct devlink *devlink)
+static void mlx5_devlink_eth_params_unregister(struct devlink *devlink)
 {
 	struct mlx5_core_dev *dev = devlink_priv(devlink);
 
 	if (!mlx5_eth_supported(dev))
 		return;
-
 #ifdef HAVE_DEVLINK_PARAM_PUBLISH
-	devlink_param_unpublish(devlink, &enable_eth_param);
+	devlink_param_unpublish(devlink, mlx5_devlink_eth_params);
 #endif
-	devlink_param_unregister(devlink, &enable_eth_param);
+
+#ifdef HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET
+	devl_params_unregister(devlink, mlx5_devlink_eth_params,
+#else
+	devlink_params_unregister(devlink, mlx5_devlink_eth_params,
+#endif
+				 ARRAY_SIZE(mlx5_devlink_eth_params));
 }
 
 static int mlx5_devlink_enable_rdma_validate(struct devlink *devlink, u32 id,
@@ -940,9 +1117,11 @@ static int mlx5_devlink_enable_rdma_validate(struct devlink *devlink, u32 id,
 	return 0;
 }
 
-static const struct devlink_param enable_rdma_param =
+
+static const struct devlink_param enable_rdma_param[] = {
 	DEVLINK_PARAM_GENERIC(ENABLE_RDMA, BIT(DEVLINK_PARAM_CMODE_DRIVERINIT),
-			      NULL, NULL, mlx5_devlink_enable_rdma_validate);
+			NULL, NULL, mlx5_devlink_enable_rdma_validate),
+};
 
 static int mlx5_devlink_rdma_param_register(struct devlink *devlink)
 {
@@ -951,17 +1130,25 @@ static int mlx5_devlink_rdma_param_register(struct devlink *devlink)
 
 	if (!IS_ENABLED(CONFIG_MLX5_INFINIBAND))
 		return 0;
-
-	err = devlink_param_register(devlink, &enable_rdma_param);
+#ifdef HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET
+	err = devl_params_register(devlink, enable_rdma_param,
+#else
+	err = devlink_params_register(devlink, enable_rdma_param,
+#endif
+					ARRAY_SIZE(enable_rdma_param));
 	if (err)
 		return err;
 
 	value.vbool = true;
+#ifdef HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET
+	devl_param_driverinit_value_set(devlink,
+#else
 	devlink_param_driverinit_value_set(devlink,
+#endif
 					   DEVLINK_PARAM_GENERIC_ID_ENABLE_RDMA,
 					   value);
 #ifdef HAVE_DEVLINK_PARAM_PUBLISH
-	devlink_param_publish(devlink, &enable_rdma_param);
+	devlink_param_publish(devlink, enable_rdma_param);
 #endif
 	return 0;
 }
@@ -972,14 +1159,20 @@ static void mlx5_devlink_rdma_param_unregister(struct devlink *devlink)
 		return;
 
 #ifdef HAVE_DEVLINK_PARAM_PUBLISH
-	devlink_param_unpublish(devlink, &enable_rdma_param);
+	devlink_param_unpublish(devlink, enable_rdma_param);
 #endif
-	devlink_param_unregister(devlink, &enable_rdma_param);
+#ifdef HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET
+	devl_params_unregister(devlink, enable_rdma_param,
+#else
+	devlink_params_unregister(devlink, enable_rdma_param,
+#endif
+				ARRAY_SIZE(enable_rdma_param));
 }
 
-static const struct devlink_param enable_vnet_param =
+static const struct devlink_param enable_vnet_param[] = {
 	DEVLINK_PARAM_GENERIC(ENABLE_VNET, BIT(DEVLINK_PARAM_CMODE_DRIVERINIT),
-			      NULL, NULL, NULL);
+			NULL, NULL, NULL),
+};
 
 static int mlx5_devlink_vnet_param_register(struct devlink *devlink)
 {
@@ -990,16 +1183,25 @@ static int mlx5_devlink_vnet_param_register(struct devlink *devlink)
 	if (!mlx5_vnet_supported(dev))
 		return 0;
 
-	err = devlink_param_register(devlink, &enable_vnet_param);
+#ifdef HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET
+	err = devl_params_register(devlink, enable_vnet_param,
+#else
+	err = devlink_params_register(devlink, enable_vnet_param,
+#endif
+				   ARRAY_SIZE(enable_vnet_param));
 	if (err)
 		return err;
 
 	value.vbool = true;
+#ifdef HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET
+	devl_param_driverinit_value_set(devlink,
+#else
 	devlink_param_driverinit_value_set(devlink,
+#endif
 					   DEVLINK_PARAM_GENERIC_ID_ENABLE_VNET,
 					   value);
 #ifdef HAVE_DEVLINK_PARAM_PUBLISH
-	 devlink_param_publish(devlink, &enable_vnet_param);
+	 devlink_param_publish(devlink, enable_vnet_param);
 #endif
 	return 0;
 }
@@ -1012,16 +1214,21 @@ static void mlx5_devlink_vnet_param_unregister(struct devlink *devlink)
 		return;
 
 #ifdef HAVE_DEVLINK_PARAM_PUBLISH
-	 devlink_param_unpublish(devlink, &enable_vnet_param);
+	 devlink_param_unpublish(devlink, enable_vnet_param);
 #endif
-	devlink_param_unregister(devlink, &enable_vnet_param);
+#ifdef HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET
+	devl_params_unregister(devlink, enable_vnet_param,
+#else
+	devlink_params_unregister(devlink, enable_vnet_param,
+#endif
+				ARRAY_SIZE(enable_vnet_param));
 }
 
 static int mlx5_devlink_auxdev_params_register(struct devlink *devlink)
 {
 	int err;
 
-	err = mlx5_devlink_eth_param_register(devlink);
+	err = mlx5_devlink_eth_params_register(devlink);
 	if (err)
 		return err;
 
@@ -1037,7 +1244,7 @@ static int mlx5_devlink_auxdev_params_register(struct devlink *devlink)
 vnet_err:
 	mlx5_devlink_rdma_param_unregister(devlink);
 rdma_err:
-	mlx5_devlink_eth_param_unregister(devlink);
+	mlx5_devlink_eth_params_unregister(devlink);
 	return err;
 }
 
@@ -1045,7 +1252,7 @@ static void mlx5_devlink_auxdev_params_unregister(struct devlink *devlink)
 {
 	mlx5_devlink_vnet_param_unregister(devlink);
 	mlx5_devlink_rdma_param_unregister(devlink);
-	mlx5_devlink_eth_param_unregister(devlink);
+	mlx5_devlink_eth_params_unregister(devlink);
 }
 
 static int mlx5_devlink_max_uc_list_validate(struct devlink *devlink, u32 id,
@@ -1073,9 +1280,10 @@ static int mlx5_devlink_max_uc_list_validate(struct devlink *devlink, u32 id,
 	return 0;
 }
 
-static const struct devlink_param max_uc_list_param =
+static const struct devlink_param max_uc_list_param[] = {
 	DEVLINK_PARAM_GENERIC(MAX_MACS, BIT(DEVLINK_PARAM_CMODE_DRIVERINIT),
-			      NULL, NULL, mlx5_devlink_max_uc_list_validate);
+			      NULL, NULL, mlx5_devlink_max_uc_list_validate),
+};
 
 static int mlx5_devlink_max_uc_list_param_register(struct devlink *devlink)
 {
@@ -1086,12 +1294,21 @@ static int mlx5_devlink_max_uc_list_param_register(struct devlink *devlink)
 	if (!MLX5_CAP_GEN_MAX(dev, log_max_current_uc_list_wr_supported))
 		return 0;
 
-	err = devlink_param_register(devlink, &max_uc_list_param);
+#ifdef HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET
+	err = devl_params_register(devlink, max_uc_list_param,
+#else
+	err = devlink_params_register(devlink, max_uc_list_param,
+#endif
+				   ARRAY_SIZE(max_uc_list_param));
 	if (err)
 		return err;
 
 	value.vu32 = 1 << MLX5_CAP_GEN(dev, log_max_current_uc_list);
+#ifdef HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET
+	devl_param_driverinit_value_set(devlink,
+#else
 	devlink_param_driverinit_value_set(devlink,
+#endif
 					   DEVLINK_PARAM_GENERIC_ID_MAX_MACS,
 					   value);
 	return 0;
@@ -1105,7 +1322,12 @@ mlx5_devlink_max_uc_list_param_unregister(struct devlink *devlink)
 	if (!MLX5_CAP_GEN_MAX(dev, log_max_current_uc_list_wr_supported))
 		return;
 
-	devlink_param_unregister(devlink, &max_uc_list_param);
+#ifdef HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET
+	devl_params_unregister(devlink, max_uc_list_param,
+#else
+	devlink_params_unregister(devlink, max_uc_list_param,
+#endif
+				ARRAY_SIZE(max_uc_list_param));
 }
 #endif /* HAVE_DEVLINK_PARAM_PUBLISH */
 
@@ -1219,7 +1441,11 @@ int mlx5_devlink_register(struct devlink *devlink, struct device *pdev)
 #endif
 
 #if defined(HAVE_DEVLINK_PARAM) && (defined(HAVE_DEVLINK_PARAMS_PUBLISHED) || defined(HAVE_DEVLINK_REGISTER_GET_1_PARAMS))
+#ifdef HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET
+	err = devl_params_register(devlink, mlx5_devlink_params,
+#else
 	err = devlink_params_register(devlink, mlx5_devlink_params,
+#endif
 				      ARRAY_SIZE(mlx5_devlink_params));
 	if (err)
 #ifdef HAVE_DEVLINK_REGISTER_GET_1_PARAMS
@@ -1230,7 +1456,7 @@ int mlx5_devlink_register(struct devlink *devlink, struct device *pdev)
 
 	mlx5_devlink_set_params_init_values(devlink);
 
-#ifdef HAVE_DEVLINK_PARAM_REGISTER
+#if defined(HAVE_DEVLINK_PARAM_REGISTER) || defined(HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET)
 	err = mlx5_devlink_auxdev_params_register(devlink);
 	if (err)
 		goto auxdev_reg_err;
@@ -1259,14 +1485,18 @@ int mlx5_devlink_register(struct devlink *devlink, struct device *pdev)
 
 #ifdef HAVE_DEVLINK_TRAP_SUPPORT
 traps_reg_err:
-#ifdef HAVE_DEVLINK_PARAM_REGISTER
+#if defined(HAVE_DEVLINK_PARAM_REGISTER) || defined(HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET)
 	mlx5_devlink_max_uc_list_param_unregister(devlink);
 max_uc_list_err:
 	mlx5_devlink_auxdev_params_unregister(devlink);
 auxdev_reg_err:
 #endif /* HAVE_DEVLINK_PARAM_REGISTER */
 #endif /* HAVE_DEVLINK_TRAP_SUPPORT */
+#ifdef HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET
+	devl_params_unregister(devlink, mlx5_devlink_params,
+#else
 	devlink_params_unregister(devlink, mlx5_devlink_params,
+#endif
 				  ARRAY_SIZE(mlx5_devlink_params));
 #ifndef HAVE_DEVLINK_REGISTER_GET_1_PARAMS
 params_reg_err:
@@ -1290,11 +1520,15 @@ void mlx5_devlink_unregister(struct devlink *devlink)
 #ifdef HAVE_DEVLINK_TRAP_SUPPORT
 	mlx5_devlink_traps_unregister(devlink);
 #endif /* HAVE_DEVLINK_TRAP_SUPPORT */
-#ifdef HAVE_DEVLINK_PARAM_REGISTER
+#if defined(HAVE_DEVLINK_PARAM_REGISTER) || defined(HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET)
 	mlx5_devlink_max_uc_list_param_unregister(devlink);
 	mlx5_devlink_auxdev_params_unregister(devlink);
 #endif
+#ifdef HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET
+	devl_params_unregister(devlink, mlx5_devlink_params,
+#else
 	devlink_params_unregister(devlink, mlx5_devlink_params,
+#endif
 				  ARRAY_SIZE(mlx5_devlink_params));
 #endif /* HAVE_DEVLINK_PARAM && (HAVE_DEVLINK_PARAMS_PUBLISHED || HAVE_DEVLINK_REGISTER_GET_1_PARAMS) */
 #ifndef HAVE_DEVLINK_REGISTER_GET_1_PARAMS

@@ -6,97 +6,53 @@
 #include "en/tc_priv.h"
 #include "mlx5_core.h"
 
-/* Must be aligned with enum flow_action_id. */
 static struct mlx5e_tc_act *tc_acts_fdb[NUM_FLOW_ACTIONS] = {
-	&mlx5e_tc_act_accept,
-	&mlx5e_tc_act_drop,
-	&mlx5e_tc_act_trap,
-	&mlx5e_tc_act_goto,
-	&mlx5e_tc_act_mirred,
-	&mlx5e_tc_act_mirred,
+	[FLOW_ACTION_ACCEPT] = &mlx5e_tc_act_accept,
+	[FLOW_ACTION_DROP] = &mlx5e_tc_act_drop,
+	[FLOW_ACTION_TRAP] = &mlx5e_tc_act_trap,
+	[FLOW_ACTION_GOTO] = &mlx5e_tc_act_goto,
+	[FLOW_ACTION_REDIRECT] = &mlx5e_tc_act_mirred,
+	[FLOW_ACTION_MIRRED] = &mlx5e_tc_act_mirred,
 #ifdef HAVE_FLOW_ACTION_REDIRECT_INGRESS
-	&mlx5e_tc_act_redirect_ingress,
-	NULL, /* FLOW_ACTION_MIRRED_INGRESS, */
+	[FLOW_ACTION_REDIRECT_INGRESS] = &mlx5e_tc_act_redirect_ingress,
 #endif
-	&mlx5e_tc_act_vlan,
-	&mlx5e_tc_act_vlan,
-	&mlx5e_tc_act_vlan_mangle,
-	&mlx5e_tc_act_tun_encap,
-	&mlx5e_tc_act_tun_decap,
-	&mlx5e_tc_act_pedit,
-	&mlx5e_tc_act_pedit,
-	&mlx5e_tc_act_csum,
-	NULL, /* FLOW_ACTION_MARK, */
+	[FLOW_ACTION_VLAN_PUSH] = &mlx5e_tc_act_vlan,
+	[FLOW_ACTION_VLAN_POP] = &mlx5e_tc_act_vlan,
+	[FLOW_ACTION_VLAN_MANGLE] = &mlx5e_tc_act_vlan_mangle,
+	[FLOW_ACTION_TUNNEL_ENCAP] = &mlx5e_tc_act_tun_encap,
+	[FLOW_ACTION_TUNNEL_DECAP] = &mlx5e_tc_act_tun_decap,
+	[FLOW_ACTION_MANGLE] = &mlx5e_tc_act_pedit,
+	[FLOW_ACTION_ADD] = &mlx5e_tc_act_pedit,
+	[FLOW_ACTION_CSUM] = &mlx5e_tc_act_csum,
 #ifdef HAVE_FLOW_ACTION_PTYPE
-	&mlx5e_tc_act_ptype,
+	[FLOW_ACTION_PTYPE] = &mlx5e_tc_act_ptype,
 #endif
-#ifdef HAVE_FLOW_ACTION_PRIORITY
-	NULL, /* FLOW_ACTION_PRIORITY, */
-#endif
-	NULL, /* FLOW_ACTION_WAKE, */
-	NULL, /* FLOW_ACTION_QUEUE, */
-	&mlx5e_tc_act_sample,
-	&mlx5e_tc_act_police,
+	[FLOW_ACTION_SAMPLE] = &mlx5e_tc_act_sample,
+	[FLOW_ACTION_POLICE] = &mlx5e_tc_act_police,
 #ifdef HAVE_FLOW_ACTION_CT
-	&mlx5e_tc_act_ct,
-#endif
-#ifdef HAVE_FLOW_ACTION_CT_METADATA
-	NULL, /* FLOW_ACTION_CT_METADATA, */
+	[FLOW_ACTION_CT] = &mlx5e_tc_act_ct,
 #endif
 #ifdef HAVE_FLOW_ACTION_MPLS
-	&mlx5e_tc_act_mpls_push,
-	&mlx5e_tc_act_mpls_pop,
-	NULL, /* FLOW_ACTION_MPLS_MANGLE, */
-#endif
-#ifdef HAVE_FLOW_ACTION_GATE
-	NULL, /* FLOW_ACTION_GATE, */
-#endif
-#ifdef HAVE_FLOW_ACTION_PPPOE_PUSH
-	NULL, /* FLOW_ACTION_PPPOE_PUSH, */
-#endif
-#ifdef HAVE_FLOW_ACTION_POLICE_EXCEED
-	NULL, /* FLOW_ACTION_JUMP, */
-	NULL, /* FLOW_ACTION_PIPE, */
+	[FLOW_ACTION_MPLS_PUSH] = &mlx5e_tc_act_mpls_push,
+	[FLOW_ACTION_MPLS_POP] = &mlx5e_tc_act_mpls_pop,
 #endif
 #ifdef HAVE_FLOW_ACTION_VLAN_PUSH_ETH
-	&mlx5e_tc_act_vlan,
-	&mlx5e_tc_act_vlan,
+	[FLOW_ACTION_VLAN_PUSH_ETH] = &mlx5e_tc_act_vlan,
+	[FLOW_ACTION_VLAN_POP_ETH] = &mlx5e_tc_act_vlan,
 #endif
 };
 
-/* Must be aligned with enum flow_action_id. */
 static struct mlx5e_tc_act *tc_acts_nic[NUM_FLOW_ACTIONS] = {
-	&mlx5e_tc_act_accept,
-	&mlx5e_tc_act_drop,
-	NULL, /* FLOW_ACTION_TRAP, */
-	&mlx5e_tc_act_goto,
-	&mlx5e_tc_act_mirred_nic,
-#ifdef HAVE_FLOW_ACTION_REDIRECT_INGRESS
-	NULL, /* FLOW_ACTION_MIRRED, */
-	NULL, /* FLOW_ACTION_REDIRECT_INGRESS, */
-#endif
-	NULL, /* FLOW_ACTION_MIRRED_INGRESS, */
-	NULL, /* FLOW_ACTION_VLAN_PUSH, */
-	NULL, /* FLOW_ACTION_VLAN_POP, */
-	NULL, /* FLOW_ACTION_VLAN_MANGLE, */
-	NULL, /* FLOW_ACTION_TUNNEL_ENCAP, */
-	NULL, /* FLOW_ACTION_TUNNEL_DECAP, */
-	&mlx5e_tc_act_pedit,
-	&mlx5e_tc_act_pedit,
-	&mlx5e_tc_act_csum,
-	&mlx5e_tc_act_mark,
-#ifdef HAVE_FLOW_ACTION_PTYPE
-	NULL, /* FLOW_ACTION_PTYPE, */
-#endif
-#ifdef HAVE_FLOW_ACTION_PRIORITY
-	&mlx5e_tc_act_prio,
-#endif
-	NULL, /* FLOW_ACTION_WAKE, */
-	NULL, /* FLOW_ACTION_QUEUE, */
-	NULL, /* FLOW_ACTION_SAMPLE, */
-	NULL, /* FLOW_ACTION_POLICE, */
+	[FLOW_ACTION_ACCEPT] = &mlx5e_tc_act_accept,
+	[FLOW_ACTION_DROP] = &mlx5e_tc_act_drop,
+	[FLOW_ACTION_GOTO] = &mlx5e_tc_act_goto,
+	[FLOW_ACTION_REDIRECT] = &mlx5e_tc_act_mirred_nic,
+	[FLOW_ACTION_MANGLE] = &mlx5e_tc_act_pedit,
+	[FLOW_ACTION_ADD] = &mlx5e_tc_act_pedit,
+	[FLOW_ACTION_CSUM] = &mlx5e_tc_act_csum,
+	[FLOW_ACTION_MARK] = &mlx5e_tc_act_mark,
 #ifdef HAVE_FLOW_ACTION_CT
-	&mlx5e_tc_act_ct,
+	[FLOW_ACTION_CT] = &mlx5e_tc_act_ct,
 #endif
 };
 
@@ -111,17 +67,6 @@ mlx5e_tc_act_get(enum flow_action_id act_id,
 {
 	struct mlx5e_tc_act **tc_acts;
 
-#if defined(HAVE_FLOW_ACTION_PRIORITY) && defined(HAVE_BASECODE_EXTRAS)
-	/* WA for BF kernel 5.4 where flow_action_id order is wrong, FLOW_ACTION_PRIORITY is
-	 * defined after FLOW_ACTION_MPLS_MANGLE
-	 */
-	if (FLOW_ACTION_PRIORITY > FLOW_ACTION_WAKE) {
-		if (act_id >= FLOW_ACTION_WAKE && act_id != FLOW_ACTION_PRIORITY)
-			act_id++;
-		else if (act_id == FLOW_ACTION_PRIORITY)
-			act_id = FLOW_ACTION_WAKE;
-	}
-#endif
 	tc_acts = ns_type == MLX5_FLOW_NAMESPACE_FDB ? tc_acts_fdb : tc_acts_nic;
 
 	return tc_acts[act_id];

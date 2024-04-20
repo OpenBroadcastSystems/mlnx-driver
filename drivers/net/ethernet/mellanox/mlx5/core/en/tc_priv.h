@@ -6,6 +6,7 @@
 
 #include "en_tc.h"
 #include "en/tc/act/act.h"
+#include <uapi/linux/tc_act/tc_pedit.h>
 
 #define MLX5E_TC_FLOW_BASE (MLX5E_TC_FLAG_LAST_EXPORTED_BIT + 1)
 

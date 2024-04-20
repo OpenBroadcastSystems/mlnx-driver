@@ -7,6 +7,9 @@
 
 #ifdef HAVE_NVME_AUTH_H
 
+#ifdef pr_fmt
+#undef pr_fmt
+#endif
 #define pr_fmt(fmt) KBUILD_MODNAME ": " fmt
 #include <linux/blkdev.h>
 #include <linux/random.h>

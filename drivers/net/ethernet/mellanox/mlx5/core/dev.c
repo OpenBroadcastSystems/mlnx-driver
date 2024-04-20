@@ -115,11 +115,15 @@ bool mlx5_eth_supported(struct mlx5_core_dev *dev)
 #ifdef HAVE_DEVLINK_PARAM_GENERIC_ID_ENABLE_ETH
 static bool is_eth_enabled(struct mlx5_core_dev *dev)
 {
-#ifdef HAVE_DEVLINK_PARAM_REGISTER
+#if defined(HAVE_DEVLINK_PARAM_REGISTER) || defined(HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET)
 	union devlink_param_value val;
 	int err;
 
+#ifdef HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET
+	err = devl_param_driverinit_value_get(priv_to_devlink(dev),
+#else
 	err = devlink_param_driverinit_value_get(priv_to_devlink(dev),
+#endif
 						 DEVLINK_PARAM_GENERIC_ID_ENABLE_ETH,
 						 &val);
 	return err ? false : val.vbool;
@@ -154,11 +158,15 @@ bool mlx5_vnet_supported(struct mlx5_core_dev *dev)
 #ifdef HAVE_DEVLINK_PARAM_GENERIC_ID_ENABLE_ETH
 static bool is_vnet_enabled(struct mlx5_core_dev *dev)
 {
-#ifdef HAVE_DEVLINK_PARAM_REGISTER
+#if defined(HAVE_DEVLINK_PARAM_REGISTER) || defined(HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET)
 	union devlink_param_value val;
 	int err;
 
+#ifdef HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET
+	err = devl_param_driverinit_value_get(priv_to_devlink(dev),
+#else
 	err = devlink_param_driverinit_value_get(priv_to_devlink(dev),
+#endif
 						 DEVLINK_PARAM_GENERIC_ID_ENABLE_VNET,
 						 &val);
 	return err ? false : val.vbool;
@@ -234,11 +242,15 @@ bool mlx5_rdma_supported(struct mlx5_core_dev *dev)
 #ifdef HAVE_DEVLINK_PARAM_GENERIC_ID_ENABLE_ETH
 static bool is_ib_enabled(struct mlx5_core_dev *dev)
 {
-#ifdef HAVE_DEVLINK_PARAM_REGISTER
+#if defined(HAVE_DEVLINK_PARAM_REGISTER) || defined(HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET)
 	union devlink_param_value val;
 	int err;
 
+#ifdef HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET
+	err = devl_param_driverinit_value_get(priv_to_devlink(dev),
+#else
 	err = devlink_param_driverinit_value_get(priv_to_devlink(dev),
+#endif
 						 DEVLINK_PARAM_GENERIC_ID_ENABLE_RDMA,
 						 &val);
 	return err ? false : val.vbool;
@@ -458,7 +470,7 @@ int mlx5_attach_device(struct mlx5_core_dev *dev)
 	return ret;
 }
 
-void mlx5_detach_device(struct mlx5_core_dev *dev)
+void mlx5_detach_device(struct mlx5_core_dev *dev, bool suspend)
 {
 #if defined(HAVE_DEVL_PORT_REGISTER) && \
 	!defined(HAVE_DEVL_TRAP_GROUPS_REGISTER)
@@ -500,7 +512,7 @@ void mlx5_detach_device(struct mlx5_core_dev *dev)
 
 		adrv = to_auxiliary_drv(adev->dev.driver);
 
-		if (adrv->suspend) {
+		if (adrv->suspend && suspend) {
 			adrv->suspend(adev, pm);
 			continue;
 		}

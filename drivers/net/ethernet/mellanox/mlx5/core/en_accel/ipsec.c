@@ -530,7 +530,12 @@ static void _update_xfrm_state(struct work_struct *work)
 	mlx5_accel_esp_modify_xfrm(sa_entry, &modify_work->attrs);
 }
 
+#ifdef HAVE_XDO_XFRM_ADD_STATE_GET_EXTACK
+static int mlx5e_xfrm_add_state(struct xfrm_state *x,
+				struct netlink_ext_ack *extack)
+#else
 static int mlx5e_xfrm_add_state(struct xfrm_state *x)
+#endif
 {
 	struct mlx5e_ipsec_sa_entry *sa_entry = NULL;
 #ifdef HAVE_NET_DEVICE_REAL_DEV

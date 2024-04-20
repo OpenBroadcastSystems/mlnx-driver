@@ -158,13 +158,13 @@ static void mlx5_fw_reset_complete_reload(struct mlx5_core_dev *dev)
 	if (test_bit(MLX5_FW_RESET_FLAGS_PENDING_COMP, &fw_reset->reset_flags)) {
 		complete(&fw_reset->done);
 	} else {
-		mlx5_unload_one(dev);
 #ifdef HAVE_DEVL_TRAP_GROUPS_REGISTER
+		mlx5_unload_one(dev, false);
 		if (mlx5_health_wait_pci_up(dev))
 			mlx5_core_err(dev, "reset reload flow aborted, PCI reads still not working\n");
 		else
 #endif
-			mlx5_load_one(dev, false);
+			mlx5_load_one(dev, true);
 		devlink_remote_reload_actions_performed(priv_to_devlink(dev), 0,
 							BIT(DEVLINK_RELOAD_ACTION_DRIVER_REINIT) |
 							BIT(DEVLINK_RELOAD_ACTION_FW_ACTIVATE));
@@ -207,7 +207,7 @@ static void mlx5_sync_reset_reload_work(struct work_struct *work)
 	mlx5_sync_reset_clear_reset_requested(dev, false);
 	mlx5_enter_error_state(dev, true);
 #ifndef HAVE_DEVL_TRAP_GROUPS_REGISTER
-	mlx5_unload_one(dev);
+	mlx5_unload_one(dev, false);
 	err = mlx5_health_wait_pci_up(dev);
 	if (err) {
 		mlx5_core_err(dev, "reset reload flow aborted, PCI reads still not working\n");
@@ -224,7 +224,7 @@ static void mlx5_sync_reset_reload_work(struct work_struct *work)
 
 	mlx5_fw_reset_complete_reload(dev);
 #else /* HAVE_DEVLINK_RELOAD_DOWN_SUPPORT_RELOAD_ACTION */
-	mlx5_load_one(dev, false);
+	mlx5_load_one(dev, true);
 #endif /* HAVE_DEVLINK_RELOAD_DOWN_SUPPORT_RELOAD_ACTION */
  
 }
@@ -725,14 +725,14 @@ static void mlx5_sync_reset_now_event(struct work_struct *work)
 
 	mlx5_enter_error_state(dev, true);
 #ifndef HAVE_DEVL_TRAP_GROUPS_REGISTER
-	mlx5_unload_one(dev);
+	mlx5_unload_one(dev, false);
 #endif
 done:
 #ifdef HAVE_DEVLINK_RELOAD_DOWN_SUPPORT_RELOAD_ACTION
 	fw_reset->ret = err;
 	mlx5_fw_reset_complete_reload(dev);
 #else
-	mlx5_load_one(dev, false);
+	mlx5_load_one(dev, true);
 #endif
 }
 
@@ -820,10 +820,10 @@ int mlx5_fw_reset_wait_reset_done(struct mlx5_core_dev *dev)
 	err = fw_reset->ret;
 	if (test_and_clear_bit(MLX5_FW_RESET_FLAGS_RELOAD_REQUIRED, &fw_reset->reset_flags)) {
 #ifdef HAVE_DEVL_TRAP_GROUPS_REGISTER
-		mlx5_unload_one_devl_locked(dev);
-		mlx5_load_one_devl_locked(dev, false);
+		mlx5_unload_one_devl_locked(dev, false);
+		mlx5_load_one_devl_locked(dev, true);
 #else
-		mlx5_load_one(dev, false);
+		mlx5_load_one(dev, true);
 #endif
 	}
 out:

@@ -12,6 +12,7 @@
 #include <net/arp.h>
 #ifdef HAVE_BASECODE_EXTRAS
 #include <net/addrconf.h>
+#include <net/ipv6_stubs.h>
 #endif
 #include "neigh.h"
 #include "tc.h"

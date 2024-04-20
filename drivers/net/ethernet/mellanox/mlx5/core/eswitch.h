@@ -185,8 +185,9 @@ struct mlx5_vport_info {
 	__be16			vlan_proto;
 	u8                      spoofchk: 1;
 	u8                      trusted: 1;
+	u8                      roce_enabled: 1;
+	u8                      mig_enabled: 1;
 	u8                      offloads_trusted: 1;
-	u8			roce: 1;
 	/* the admin approved vlan list */
 	DECLARE_BITMAP(vlan_trunk_8021q_bitmap, VLAN_N_VID);
 	u32			group;
@@ -644,22 +645,6 @@ int mlx5_devlink_eswitch_encap_mode_get(struct devlink *devlink,
 #else
 					u8 *encap);
 #endif
-#ifdef HAVE_PORT_FUNCTION_HW_ADDR_GET_GET_4_PARAM
-int mlx5_devlink_port_function_hw_addr_get(
-#else
-int mlx5_devlink_port_function_hw_addr_get(struct devlink *devlink,
-#endif
- 					   struct devlink_port *port,
- 					   u8 *hw_addr, int *hw_addr_len,
- 					   struct netlink_ext_ack *extack);
-#ifdef HAVE_PORT_FUNCTION_HW_ADDR_GET_GET_4_PARAM
-int mlx5_devlink_port_function_hw_addr_set(
-#else
-int mlx5_devlink_port_function_hw_addr_set(struct devlink *devlink,
-#endif
- 					   struct devlink_port *port,
- 					   const u8 *hw_addr, int hw_addr_len,
- 					   struct netlink_ext_ack *extack);
 int mlx5_devlink_eswitch_ipsec_mode_set(struct devlink *devlink,
 					enum devlink_eswitch_ipsec_mode ipsec
 #ifdef HAVE_DEVLINK_ESWITCH_MODE_SET_EXTACK
@@ -668,6 +653,30 @@ int mlx5_devlink_eswitch_ipsec_mode_set(struct devlink *devlink,
 					);
 int mlx5_devlink_eswitch_ipsec_mode_get(struct devlink *devlink,
 					enum devlink_eswitch_ipsec_mode *ipsec);
+#ifdef HAVE_PORT_FUNCTION_HW_ADDR_GET_GET_4_PARAM
+int mlx5_devlink_port_function_hw_addr_get(
+#else
+int mlx5_devlink_port_function_hw_addr_get(struct devlink *devlink,
+#endif
+					   struct devlink_port *port,
+					   u8 *hw_addr, int *hw_addr_len,
+					   struct netlink_ext_ack *extack);
+#ifdef HAVE_PORT_FUNCTION_HW_ADDR_GET_GET_4_PARAM
+int mlx5_devlink_port_function_hw_addr_set(
+#else
+int mlx5_devlink_port_function_hw_addr_set(struct devlink *devlink,
+#endif
+					   struct devlink_port *port,
+					   const u8 *hw_addr, int hw_addr_len,
+					   struct netlink_ext_ack *extack);
+int mlx5_devlink_port_fn_roce_get(struct devlink_port *port, bool *is_enabled,
+				  struct netlink_ext_ack *extack);
+int mlx5_devlink_port_fn_roce_set(struct devlink_port *port, bool enable,
+				  struct netlink_ext_ack *extack);
+int mlx5_devlink_port_fn_migratable_get(struct devlink_port *port, bool *is_enabled,
+					struct netlink_ext_ack *extack);
+int mlx5_devlink_port_fn_migratable_set(struct devlink_port *port, bool enable,
+					struct netlink_ext_ack *extack);
 int mlx5_devlink_rate_node_tx_max_set(struct devlink *devlink,
 				      const char *group, u64 tx_max,
 				      struct netlink_ext_ack *extack);
@@ -868,7 +877,7 @@ struct mlx5_vport_tbl_attr {
 	u32 chain;
 	u16 prio;
 	u16 vport;
-	const struct esw_vport_tbl_namespace *vport_ns;
+	struct esw_vport_tbl_namespace *vport_ns;
 };
 
 struct mlx5_flow_table *
@@ -968,6 +977,12 @@ static inline int mlx5_eswitch_num_vfs(struct mlx5_eswitch *esw)
 		return esw->esw_funcs.num_vfs;
 
 	return 0;
+}
+
+static inline struct mlx5_flow_table *
+mlx5_eswitch_get_slow_fdb(struct mlx5_eswitch *esw)
+{
+	return esw->fdb_table.offloads.slow_fdb;
 }
 #else  /* CONFIG_MLX5_ESWITCH */
 /* eswitch API stubs */

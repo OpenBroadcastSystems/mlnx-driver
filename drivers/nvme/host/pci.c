@@ -317,7 +317,7 @@ struct nvme_iod {
 	bool use_sgl;
 	int aborted;
 	int npages;		/* In the PRP list. 0 means small pool in use */
-#ifndef HAVE_BIO_SPLIT_TO_LIMITS
+#ifndef HAVE_DMA_PCI_P2PDMA_SUPPORTED
 	int nents;		/* Used in scatterlist */
 #endif
 	dma_addr_t first_dma;
@@ -327,7 +327,7 @@ struct nvme_iod {
 #else
 	struct scatterlist meta_sg;
 #endif
-#ifdef HAVE_BIO_SPLIT_TO_LIMITS
+#ifdef HAVE_DMA_PCI_P2PDMA_SUPPORTED
 	struct sg_table sgt;
 #else
 	struct scatterlist *sg;
@@ -834,7 +834,7 @@ static void nvme_commit_rqs(struct blk_mq_hw_ctx *hctx)
 static void **nvme_pci_iod_list(struct request *req)
 {
 	struct nvme_iod *iod = blk_mq_rq_to_pdu(req);
-#ifdef HAVE_BIO_SPLIT_TO_LIMITS
+#ifdef HAVE_DMA_PCI_P2PDMA_SUPPORTED
 	return (void **)(iod->sgt.sgl + blk_rq_nr_phys_segments(req));
 #else
  	return (void **)(iod->sg + blk_rq_nr_phys_segments(req));
@@ -898,7 +898,7 @@ static void nvme_free_sgls(struct nvme_dev *dev, struct request *req)
 #include "nvfs-dma.h"
 #endif
 
-#ifndef HAVE_BIO_SPLIT_TO_LIMITS
+#ifndef HAVE_DMA_PCI_P2PDMA_SUPPORTED
 static void nvme_unmap_sg(struct nvme_dev *dev, struct request *req)
 {
 	struct nvme_iod *iod = blk_mq_rq_to_pdu(req);
@@ -928,7 +928,7 @@ static void nvme_unmap_data(struct nvme_dev *dev, struct request *req)
 	}
 #endif
 
-#ifdef HAVE_BIO_SPLIT_TO_LIMITS
+#ifdef HAVE_DMA_PCI_P2PDMA_SUPPORTED
 	WARN_ON_ONCE(!iod->sgt.nents);
 
 #ifdef CONFIG_NVFS
@@ -950,7 +950,7 @@ static void nvme_unmap_data(struct nvme_dev *dev, struct request *req)
 		nvme_free_sgls(dev, req);
 	else
 		nvme_free_prps(dev, req);
-#ifdef HAVE_BIO_SPLIT_TO_LIMITS
+#ifdef HAVE_DMA_PCI_P2PDMA_SUPPORTED
 	mempool_free(iod->sgt.sgl, dev->iod_mempool);
 #else
 	mempool_free(iod->sg, dev->iod_mempool);
@@ -983,7 +983,7 @@ static blk_status_t nvme_pci_setup_prps(struct nvme_dev *dev,
 #else
 	int length = nvme_map_len(req);
 #endif
-#ifdef HAVE_BIO_SPLIT_TO_LIMITS
+#ifdef HAVE_DMA_PCI_P2PDMA_SUPPORTED
 	struct scatterlist *sg = iod->sgt.sgl;
 #else
 	struct scatterlist *sg = iod->sg;
@@ -1059,7 +1059,7 @@ static blk_status_t nvme_pci_setup_prps(struct nvme_dev *dev,
 		dma_len = sg_dma_len(sg);
 	}
 done:
-#ifdef HAVE_BIO_SPLIT_TO_LIMITS
+#ifdef HAVE_DMA_PCI_P2PDMA_SUPPORTED
 	cmnd->dptr.prp1 = cpu_to_le64(sg_dma_address(iod->sgt.sgl));
 #else
 	cmnd->dptr.prp1 = cpu_to_le64(sg_dma_address(iod->sg));
@@ -1071,14 +1071,14 @@ free_prps:
 	return BLK_STS_RESOURCE;
 bad_sgl:
 #ifdef HAVE_ONCE_H
-#ifdef HAVE_BIO_SPLIT_TO_LIMITS
+#ifdef HAVE_DMA_PCI_P2PDMA_SUPPORTED
 	WARN(DO_ONCE(nvme_print_sgl, iod->sgt.sgl, iod->sgt.nents),
 #else
 	WARN(DO_ONCE(nvme_print_sgl, iod->sg, iod->nents),
 #endif
 			"Invalid SGL for payload:%d nents:%d\n",
 #ifdef HAVE_BLK_RQ_NR_PAYLOAD_BYTES
-#ifdef HAVE_BIO_SPLIT_TO_LIMITS
+#ifdef HAVE_DMA_PCI_P2PDMA_SUPPORTED
 			blk_rq_payload_bytes(req), iod->sgt.nents);
 #else
 			blk_rq_payload_bytes(req), iod->nents);
@@ -1128,7 +1128,7 @@ static void nvme_pci_sgl_set_seg(struct nvme_sgl_desc *sge,
 }
 
 static blk_status_t nvme_pci_setup_sgls(struct nvme_dev *dev,
-#ifdef HAVE_BIO_SPLIT_TO_LIMITS
+#ifdef HAVE_DMA_PCI_P2PDMA_SUPPORTED
 		struct request *req, struct nvme_rw_command *cmd)
 #else
 		struct request *req, struct nvme_rw_command *cmd, int entries)
@@ -1137,7 +1137,7 @@ static blk_status_t nvme_pci_setup_sgls(struct nvme_dev *dev,
 	struct nvme_iod *iod = blk_mq_rq_to_pdu(req);
 	struct dma_pool *pool;
 	struct nvme_sgl_desc *sg_list;
-#ifdef HAVE_BIO_SPLIT_TO_LIMITS
+#ifdef HAVE_DMA_PCI_P2PDMA_SUPPORTED
 	struct scatterlist *sg = iod->sgt.sgl;
 	unsigned int entries = iod->sgt.nents;
 #else
@@ -1244,7 +1244,7 @@ static blk_status_t nvme_map_data(struct nvme_dev *dev, struct request *req,
 {
 	struct nvme_iod *iod = blk_mq_rq_to_pdu(req);
 	blk_status_t ret = BLK_STS_RESOURCE;
-#ifdef HAVE_BIO_SPLIT_TO_LIMITS
+#ifdef HAVE_DMA_PCI_P2PDMA_SUPPORTED
 	int rc;
 #else
 	int nr_mapped;
@@ -1275,7 +1275,7 @@ static blk_status_t nvme_map_data(struct nvme_dev *dev, struct request *req,
 
 	iod->dma_len = 0;
 #endif
-#ifdef HAVE_BIO_SPLIT_TO_LIMITS
+#ifdef HAVE_DMA_PCI_P2PDMA_SUPPORTED
 	iod->sgt.sgl = mempool_alloc(dev->iod_mempool, GFP_ATOMIC);
 	if (!iod->sgt.sgl)
 		return BLK_STS_RESOURCE;
@@ -1322,7 +1322,7 @@ static blk_status_t nvme_map_data(struct nvme_dev *dev, struct request *req,
 #endif
 	iod->use_sgl = nvme_pci_use_sgls(dev, req);
 	if (iod->use_sgl)
-#ifdef HAVE_BIO_SPLIT_TO_LIMITS
+#ifdef HAVE_DMA_PCI_P2PDMA_SUPPORTED
 		ret = nvme_pci_setup_sgls(dev, req, &cmnd->rw);
 #else
 		ret = nvme_pci_setup_sgls(dev, req, &cmnd->rw, nr_mapped);
@@ -1333,7 +1333,7 @@ static blk_status_t nvme_map_data(struct nvme_dev *dev, struct request *req,
 		goto out_unmap_sg;
 	return BLK_STS_OK;
 
-#ifdef HAVE_BIO_SPLIT_TO_LIMITS
+#ifdef HAVE_DMA_PCI_P2PDMA_SUPPORTED
 out_unmap_sg:
 	dma_unmap_sgtable(dev->dev, &iod->sgt, rq_dma_dir(req), 0);
 out_free_sg:
@@ -1380,7 +1380,7 @@ static blk_status_t nvme_prep_rq(struct nvme_dev *dev, struct request *req)
 
 	iod->aborted = 0;
 	iod->npages = -1;
-#ifdef HAVE_BIO_SPLIT_TO_LIMITS
+#ifdef HAVE_DMA_PCI_P2PDMA_SUPPORTED
 
 	iod->sgt.nents = 0;
 #else
@@ -4653,7 +4653,8 @@ static const struct pci_device_id nvme_id_table[] = {
 		.driver_data = NVME_QUIRK_SINGLE_VECTOR |
 				NVME_QUIRK_128_BYTES_SQES |
 				NVME_QUIRK_SHARED_TAGS |
-				NVME_QUIRK_SKIP_CID_GEN },
+				NVME_QUIRK_SKIP_CID_GEN |
+				NVME_QUIRK_IDENTIFY_CNS },
 	{ PCI_DEVICE_CLASS(PCI_CLASS_STORAGE_EXPRESS, 0xffffff) },
 	{ 0, }
 };

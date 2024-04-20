@@ -20,9 +20,6 @@
 #include <linux/string.h>
 #include <linux/auxiliary_bus.h>
 #include <linux/acpi.h>
-#ifdef CONFIG_COMPAT_AUXILIARY_EXTERNAL_INIT
-#include "base.h"
-#endif
 
 /**
  * DOC: PURPOSE
@@ -456,12 +453,6 @@ void auxiliary_driver_unregister(struct auxiliary_driver *auxdrv)
 }
 EXPORT_SYMBOL_GPL(auxiliary_driver_unregister);
 
-#ifdef CONFIG_COMPAT_AUXILIARY_EXTERNAL_INIT
-void __init auxiliary_bus_init(void)
-{
-	WARN_ON(bus_register(&auxiliary_bus_type));
-}
-#else
 static int __init auxiliary_bus_init(void)
 {
 	return bus_register(&auxiliary_bus_type);
@@ -480,4 +471,3 @@ MODULE_DESCRIPTION("Auxiliary Bus");
 MODULE_INFO(supported, "external");
 MODULE_AUTHOR("David Ertman <david.m.ertman@intel.com>");
 MODULE_AUTHOR("Kiran Patil <kiran.patil@intel.com>");
-#endif
