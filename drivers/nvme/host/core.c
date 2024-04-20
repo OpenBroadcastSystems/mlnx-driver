@@ -2402,6 +2402,8 @@ static int __nvme_revalidate_disk(struct gendisk *disk, struct nvme_id_ns *id)
 	if (ns->lba_shift == 0)
 		ns->lba_shift = 9;
 
+	ns->noiob = le16_to_cpu(id->noiob);
+
 	switch (ns->head->ids.csi) {
 	case NVME_CSI_NVM:
 		break;
@@ -2546,6 +2548,7 @@ static int nvme_update_ns_info(struct nvme_ns *ns, struct nvme_id_ns *id)
 
 	blk_mq_freeze_queue(ns->disk->queue);
 	ns->lba_shift = id->lbaf[lbaf].ds;
+	ns->noiob = le16_to_cpu(id->noiob);
 	nvme_set_queue_limits(ns->ctrl, ns->queue);
 
 	nvme_configure_metadata(ns, id);
@@ -5445,7 +5448,11 @@ static void nvme_stop_ns_queue(struct nvme_ns *ns)
 #endif
 #ifdef HAVE_BLK_MQ_WAIT_QUIESCE_DONE
 	} else {
+#ifdef HAVE_BLK_MQ_WAIT_QUIESCE_DONE_TAGSET
+		blk_mq_wait_quiesce_done(ns->queue->tag_set);
+#else
 		blk_mq_wait_quiesce_done(ns->queue);
+#endif
 	}
 #else
 	}
@@ -5619,7 +5626,11 @@ void nvme_stop_admin_queue(struct nvme_ctrl *ctrl)
 #endif
 #ifdef HAVE_BLK_MQ_WAIT_QUIESCE_DONE
 	else
+#ifdef HAVE_BLK_MQ_WAIT_QUIESCE_DONE_TAGSET
+		blk_mq_wait_quiesce_done(ctrl->admin_q->tag_set);
+#else
 		blk_mq_wait_quiesce_done(ctrl->admin_q);
+#endif
 #endif
 }
 EXPORT_SYMBOL_GPL(nvme_stop_admin_queue);

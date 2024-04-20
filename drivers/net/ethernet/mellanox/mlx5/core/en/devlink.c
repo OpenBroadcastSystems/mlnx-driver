@@ -95,7 +95,11 @@ void mlx5e_devlink_port_type_eth_set(struct mlx5e_priv *priv)
 {
 	struct devlink_port *dl_port = mlx5e_devlink_get_dl_port(priv);
 
+#ifdef HAVE_DEVLINK_PORT_TYPE_ETH_SET_GET_1_PARAM
+	devlink_port_type_eth_set(dl_port);
+#else
 	devlink_port_type_eth_set(dl_port, priv->netdev);
+#endif
 }
 
 void mlx5e_devlink_port_unregister(struct mlx5e_priv *priv)

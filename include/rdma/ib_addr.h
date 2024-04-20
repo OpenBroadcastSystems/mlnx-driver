@@ -201,43 +201,6 @@ static inline enum ib_mtu iboe_get_mtu(int mtu)
 		return 0;
 }
 
-static inline int iboe_get_rate(struct net_device *dev)
-{
-#ifndef HAVE___ETHTOOL_GET_LINK_KSETTINGS
-	struct ethtool_cmd cmd;
-#else
-	struct ethtool_link_ksettings cmd;
-#endif
-	u32 speed;
-	int err;
-
-	rtnl_lock();
-#ifndef HAVE___ETHTOOL_GET_LINK_KSETTINGS
-	err = __ethtool_get_settings(dev, &cmd);
-#else
-	err = __ethtool_get_link_ksettings(dev, &cmd);
-#endif
-	rtnl_unlock();
-	if (err)
-		return IB_RATE_PORT_CURRENT;
-
-#ifndef HAVE___ETHTOOL_GET_LINK_KSETTINGS
-	speed = ethtool_cmd_speed(&cmd);
-#else
-	speed = cmd.base.speed;
-#endif
-	if (speed >= 40000)
-		return IB_RATE_40_GBPS;
-	else if (speed >= 30000)
-		return IB_RATE_30_GBPS;
-	else if (speed >= 20000)
-		return IB_RATE_20_GBPS;
-	else if (speed >= 10000)
-		return IB_RATE_10_GBPS;
-	else
-		return IB_RATE_PORT_CURRENT;
-}
-
 static inline int rdma_link_local_addr(struct in6_addr *addr)
 {
 	if (addr->s6_addr32[0] == htonl(0xfe800000) &&

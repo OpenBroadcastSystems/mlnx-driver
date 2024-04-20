@@ -1331,7 +1331,11 @@ static void mlx5_eswitch_get_devlink_param(struct mlx5_eswitch *esw)
 	union devlink_param_value val;
 	int err;
 
-	err = devlink_param_driverinit_value_get(devlink,
+#ifdef HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET
+	err = devl_param_driverinit_value_get(devlink,
+#else
+        err = devlink_param_driverinit_value_get(devlink,
+#endif
 						 MLX5_DEVLINK_PARAM_ID_ESW_LARGE_GROUP_NUM,
 						 &val);
 	if (!err) {
@@ -2010,6 +2014,9 @@ int mlx5_eswitch_init(struct mlx5_core_dev *dev)
 		esw->offloads.encap = DEVLINK_ESWITCH_ENCAP_MODE_BASIC;
 	else
 		esw->offloads.encap = DEVLINK_ESWITCH_ENCAP_MODE_NONE;
+	if (MLX5_ESWITCH_MANAGER(dev) &&
+	    mlx5_esw_vport_match_metadata_supported(esw))
+		esw->flags |= MLX5_ESWITCH_VPORT_MATCH_METADATA;
 
 	BLOCKING_INIT_NOTIFIER_HEAD(&esw->n_head);
 
@@ -2028,6 +2035,7 @@ matchid_err:
 abort:
 	if (esw->work_queue)
 		destroy_workqueue(esw->work_queue);
+	dev->priv.eswitch = NULL;
 	kfree(esw);
 	return err;
 }

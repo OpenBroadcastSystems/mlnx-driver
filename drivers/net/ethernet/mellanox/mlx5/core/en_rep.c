@@ -839,6 +839,7 @@ static const struct net_device_ops mlx5e_netdev_ops_rep = {
 #endif
 #endif
 #endif	/* CONFIG_MLX5_CLS_ACT */
+#ifndef HAVE_NET_DEVICE_HAS_DEVLINK_PORT
 #ifdef HAVE_NDO_GET_DEVLINK_PORT
 	.ndo_get_devlink_port    = mlx5e_rep_get_devlink_port,
 #else
@@ -851,6 +852,7 @@ static const struct net_device_ops mlx5e_netdev_ops_rep = {
 	.ndo_get_port_parent_id  = mlx5e_rep_get_port_parent_id,
 #endif
 #endif
+#endif /* HAVE_NET_DEVICE_HAS_DEVLINK_PORT */
 #if defined(HAVE_NDO_GET_STATS64) || defined(HAVE_NDO_GET_STATS64_RET_VOID)
 	.ndo_get_stats64         = mlx5e_rep_get_stats,
 #else
@@ -1709,7 +1711,11 @@ mlx5e_vport_uplink_rep_load(struct mlx5_core_dev *dev, struct mlx5_eswitch_rep *
 #ifdef HAVE_DEVLINK_PORT_ATRRS_SET_GET_SUPPORT
 	dl_port = mlx5_esw_offloads_devlink_port(dev->priv.eswitch, rpriv->rep->vport);
 	if (dl_port)
+#ifdef HAVE_DEVLINK_PORT_TYPE_ETH_SET_GET_1_PARAM
+		devlink_port_type_eth_set(dl_port);
+#else
 		devlink_port_type_eth_set(dl_port, rpriv->netdev);
+#endif
 #endif
 
 	mlx5_smartnic_sysfs_init(rpriv->netdev);
@@ -1820,7 +1826,11 @@ mlx5e_vport_vf_rep_load(struct mlx5_core_dev *dev, struct mlx5_eswitch_rep *rep)
 #ifdef HAVE_DEVLINK_PORT_ATRRS_SET_GET_SUPPORT
 	dl_port = mlx5_esw_offloads_devlink_port(dev->priv.eswitch, rpriv->rep->vport);
 	if (dl_port)
+#ifdef HAVE_DEVLINK_PORT_TYPE_ETH_SET_GET_1_PARAM
+		devlink_port_type_eth_set(dl_port);
+#else
 		devlink_port_type_eth_set(dl_port, netdev);
+#endif
 #endif
 	mlx5_devm_sf_port_type_eth_set(dev, rpriv->rep->vport, netdev);
 	return 0;

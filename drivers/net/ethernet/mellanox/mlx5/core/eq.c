@@ -704,7 +704,11 @@ static u16 async_eq_depth_devlink_param_get(struct mlx5_core_dev *dev)
 	union devlink_param_value val;
 	int err;
 
+#ifdef HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET
+	err = devl_param_driverinit_value_get(devlink,
+#else
 	err = devlink_param_driverinit_value_get(devlink,
+#endif
 						 DEVLINK_PARAM_GENERIC_ID_EVENT_EQ_SIZE,
 						 &val);
 	if (!err)
@@ -989,7 +993,11 @@ static u16 comp_eq_depth_devlink_param_get(struct mlx5_core_dev *dev)
 	union devlink_param_value val;
 	int err;
 
+#ifdef HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET
+	err = devl_param_driverinit_value_get(devlink,
+#else
 	err = devlink_param_driverinit_value_get(devlink,
+#endif
 						 DEVLINK_PARAM_GENERIC_ID_IO_EQ_SIZE,
 						 &val);
 	if (!err)

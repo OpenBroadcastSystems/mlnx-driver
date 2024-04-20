@@ -300,6 +300,12 @@ static inline u16 mlx5e_calc_min_inline(enum mlx5_inline_modes mode,
 	return min_t(u16, hlen, skb_headlen(skb));
 }
 
+#define MLX5_UNSAFE_MEMCPY_DISCLAIMER                           \
+	"This copy has been bounds-checked earlier in "         \
+	"mlx5i_sq_calc_wqe_attr() and intentionally "           \
+	"crosses a flex array boundary. Since it is "           \
+	"performance sensitive, splitting the copy is "         \
+	"undesirable."
 static inline void mlx5e_insert_vlan(void *start, struct sk_buff *skb, u16 ihs)
 {
 	struct vlan_ethhdr *vhdr = (struct vlan_ethhdr *)start;
@@ -309,11 +315,19 @@ static inline void mlx5e_insert_vlan(void *start, struct sk_buff *skb, u16 ihs)
 #ifdef HAVE_VLAN_ETHHDR_HAS_ADDRS
 	memcpy(&vhdr->addrs, skb->data, cpy1_sz);
 #else
-	memcpy(vhdr, skb->data, cpy1_sz);
+	unsafe_memcpy(vhdr, skb->data, cpy1_sz, MLX5_UNSAFE_MEMCPY_DISCLAIMER);
 #endif
 	vhdr->h_vlan_proto = skb->vlan_proto;
 	vhdr->h_vlan_TCI = cpu_to_be16(skb_vlan_tag_get(skb));
-	memcpy(&vhdr->h_vlan_encapsulated_proto, skb->data + cpy1_sz, cpy2_sz);
+#ifdef HAVE_STRUCT_HOP_JUMBO_HDR
+        unsafe_memcpy(&vhdr->h_vlan_encapsulated_proto,
+                      skb->data + cpy1_sz,
+                      cpy2_sz,
+                      MLX5_UNSAFE_MEMCPY_DISCLAIMER);
+#else
+        memcpy(&vhdr->h_vlan_encapsulated_proto, skb->data + cpy1_sz, cpy2_sz);
+#endif
+
 }
 
 static inline void
@@ -629,7 +643,13 @@ mlx5e_sq_xmit_wqe(struct mlx5e_txqsq *sq, struct sk_buff *skb,
 			stats->added_vlan_packets++;
 		} else {
 			eseg->inline_hdr.sz |= cpu_to_be16(attr->ihs);
+#ifdef HAVE_STRUCT_HOP_JUMBO_HDR
+			unsafe_memcpy(eseg->inline_hdr.start, skb->data, attr->ihs, MLX5_UNSAFE_MEMCPY_DISCLAIMER);
+#else
 			memcpy(eseg->inline_hdr.start, skb->data, attr->ihs);
+#endif
+
+
 		}
 		dseg += wqe_attr->ds_cnt_inl;
 	} else if (skb_vlan_tag_present(skb)) {
@@ -1203,7 +1223,12 @@ void mlx5i_sq_xmit(struct mlx5e_txqsq *sq, struct sk_buff *skb,
 	eseg->mss = attr.mss;
 
 	if (attr.ihs) {
+#ifdef HAVE_STRUCT_HOP_JUMBO_HDR
+		unsafe_memcpy(eseg->inline_hdr.start, skb->data, attr.ihs, MLX5_UNSAFE_MEMCPY_DISCLAIMER);
+#else
 		memcpy(eseg->inline_hdr.start, skb->data, attr.ihs);
+#endif
+
 		eseg->inline_hdr.sz = cpu_to_be16(attr.ihs);
 		dseg += wqe_attr.ds_cnt_inl;
 	}

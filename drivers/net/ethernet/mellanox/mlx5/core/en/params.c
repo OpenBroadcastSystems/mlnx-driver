@@ -563,12 +563,7 @@ void mlx5e_build_aso_cq_param(struct mlx5_core_dev *mdev,
 
 static u8 rq_end_pad_mode(struct mlx5_core_dev *mdev, struct mlx5e_params *params)
 {
-#ifdef HAVE_PCIE_RELAXED_ORDERING_ENABLED
-	bool ro = pcie_relaxed_ordering_enabled(mdev->pdev) &&
-		MLX5_CAP_GEN(mdev, relaxed_ordering_write);
-#else
 	bool ro = MLX5_CAP_GEN(mdev, relaxed_ordering_write);
-#endif
 
 #ifdef CONFIG_COMPAT_LRO_ENABLED_IPOIB
 	return ro && IS_HW_LRO(params)?

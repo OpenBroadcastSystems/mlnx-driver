@@ -4280,13 +4280,13 @@ static int verify_offload_pedit_fields(struct mlx5e_priv *priv,
 }
 
 static int alloc_tc_pedit_action(struct mlx5e_priv *priv, int namespace,
-				 struct mlx5e_tc_flow_parse_attr *parse_attr,
-				 u32 *action_flags,
-				 struct netlink_ext_ack *extack)
+		struct mlx5e_tc_flow_parse_attr *parse_attr,
+		u32 *action_flags,
+		struct netlink_ext_ack *extack)
 {
+#if defined(HAVE_TCF_PEDIT_TCFP_KEYS_EX) || defined(HAVE_TCF_PEDIT_PARMS_TCFP_KEYS_EX)
 	int err;
 
-#ifdef HAVE_TCF_PEDIT_TCFP_KEYS_EX
 	err = offload_pedit_fields(priv, namespace, parse_attr, action_flags, extack);
 	if (err)
 		goto out_dealloc_parsed_actions;
@@ -4295,14 +4295,14 @@ static int alloc_tc_pedit_action(struct mlx5e_priv *priv, int namespace,
 	if (err)
 		goto out_dealloc_parsed_actions;
 
-#else /* HAVE_TCF_PEDIT_TCFP_KEYS_EX */
-	return -EOPNOTSUPP;
-#endif /* HAVE_TCF_PEDIT_TCFP_KEYS_EX */
 	return 0;
 
 out_dealloc_parsed_actions:
 	mlx5e_mod_hdr_dealloc(&parse_attr->mod_hdr_acts);
 	return err;
+#else /* HAVE_TCF_PEDIT_TCFP_KEYS_EX || HAVE_TCF_PEDIT_PARMS_TCFP_KEYS_EX */
+	return -EOPNOTSUPP;
+#endif /* HAVE_TCF_PEDIT_TCFP_KEYS_EX || HAVE_TCF_PEDIT_PARMS_TCFP_KEYS_EX */
 }
 
 struct ip_ttl_word {

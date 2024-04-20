@@ -8,6 +8,9 @@
 #ifdef HAVE_FIB_INFO_NH
 #include <net/nexthop.h>
 #endif
+#ifdef HAVE_IPV6_STUBS_H
+#include <net/ipv6_stubs.h>
+#endif
 #include "tc_tun_encap.h"
 #include "en_tc.h"
 #include "tc_tun.h"

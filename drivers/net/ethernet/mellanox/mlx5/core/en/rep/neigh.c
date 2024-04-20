@@ -11,6 +11,9 @@
 #include <net/netevent.h>
 #include <net/arp.h>
 #include <net/addrconf.h>
+#ifdef HAVE_IPV6_STUBS_H
+#include <net/ipv6_stubs.h>
+#endif
 #include "neigh.h"
 #include "tc.h"
 #include "en_rep.h"

@@ -625,7 +625,12 @@ static void mlx5e_xfrm_fs_del_rule(struct mlx5e_priv *priv,
 				      &sa_entry->ipsec_rule);
 }
 
+#ifdef HAVE_XDO_XFRM_ADD_STATE_GET_EXTACK
+static int mlx5e_xfrm_add_state(struct xfrm_state *x,
+		struct netlink_ext_ack *extack)
+#else
 static int mlx5e_xfrm_add_state(struct xfrm_state *x)
+#endif
 {
 	struct mlx5e_ipsec_sa_entry *sa_entry = NULL;
 #ifdef HAVE_NET_DEVICE_REAL_DEV

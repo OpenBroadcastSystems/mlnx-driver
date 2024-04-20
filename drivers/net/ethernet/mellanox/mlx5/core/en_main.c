@@ -2727,6 +2727,7 @@ static int mlx5e_open_channel(struct mlx5e_priv *priv, int ix,
 #endif
 			      struct mlx5e_channel **cp)
 {
+	int cpu = cpumask_first(mlx5_comp_irq_get_affinity_mask(priv->mdev, ix));
 	struct net_device *netdev = priv->netdev;
 #ifdef HAVE_XSK_ZERO_COPY_SUPPORT
 	struct mlx5e_xsk_param xsk;
@@ -2735,7 +2736,6 @@ static int mlx5e_open_channel(struct mlx5e_priv *priv, int ix,
 	struct mlx5e_channel *c;
 	unsigned int irq;
 	int err;
-	int cpu;
 
 	err = mlx5_vector2irqn(priv->mdev, ix, &irq);
 	if (err)
@@ -2752,7 +2752,6 @@ static int mlx5e_open_channel(struct mlx5e_priv *priv, int ix,
 	aff = irq_desc_get_irq_data(irq_to_desc(irq))->affinity;
 #endif
 #endif
-	cpu = cpumask_first(aff);
 
 	err = mlx5e_channel_stats_alloc(priv, ix, cpu);
 	if (err)
@@ -6164,6 +6163,7 @@ const struct net_device_ops mlx5e_netdev_ops = {
 #ifdef HAVE_NDO_GET_VF_STATS
 	.ndo_get_vf_stats	 = mlx5e_get_vf_stats,
 #endif
+#ifndef HAVE_NET_DEVICE_HAS_DEVLINK_PORT
 #ifdef HAVE_NDO_GET_DEVLINK_PORT
 	.ndo_get_devlink_port    = mlx5e_get_devlink_port,
 #else
@@ -6176,6 +6176,7 @@ const struct net_device_ops mlx5e_netdev_ops = {
 	.ndo_get_port_parent_id  = mlx5e_get_port_parent_id,
 #endif
 #endif
+#endif /* HAVE_NET_DEVICE_HAS_DEVLINK_PORT */
 #ifdef HAVE_NDO_HAS_OFFLOAD_STATS_GETS_NET_DEVICE
 	.ndo_has_offload_stats   = mlx5e_has_offload_stats,
 #elif defined(HAVE_NDO_HAS_OFFLOAD_STATS_EXTENDED)

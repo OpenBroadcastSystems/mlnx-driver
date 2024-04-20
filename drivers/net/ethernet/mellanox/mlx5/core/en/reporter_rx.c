@@ -794,16 +794,19 @@ void mlx5e_reporter_rx_create(struct mlx5e_priv *priv)
 #endif
 	struct devlink_health_reporter *reporter;
 
-#ifdef HAVE_DEVLINK_PORT_HEALTH_REPORTER_CREATE 
+#ifdef HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET
+	reporter = devl_port_health_reporter_create(dl_port, &mlx5_rx_reporter_ops,
+			MLX5E_REPORTER_RX_GRACEFUL_PERIOD, priv);
+#elif defined(HAVE_DEVLINK_PORT_HEALTH_REPORTER_CREATE)
 	reporter = devlink_port_health_reporter_create(dl_port, &mlx5_rx_reporter_ops,
-						       MLX5E_REPORTER_RX_GRACEFUL_PERIOD, priv);
-#else
+			MLX5E_REPORTER_RX_GRACEFUL_PERIOD, priv);
+#else /* HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET */
 	reporter = devlink_health_reporter_create(devlink,
-							&mlx5_rx_reporter_ops,
+			&mlx5_rx_reporter_ops,
 #ifdef HAVE_DEVLINK_HEALTH_REPORTER_CREATE_5_ARGS
-							MLX5E_REPORTER_RX_GRACEFUL_PERIOD,
+			MLX5E_REPORTER_RX_GRACEFUL_PERIOD,
 #endif
-							true, priv);
+			true, priv);
 #endif
 	if (IS_ERR(reporter)) {
 		netdev_warn(priv->netdev, "Failed to create rx reporter, err = %ld\n",
@@ -820,11 +823,15 @@ void mlx5e_reporter_rx_destroy(struct mlx5e_priv *priv)
 		return;
 
 #ifdef HAVE_DEVLINK_HEALTH_REPORT_SUPPORT
-#ifdef HAVE_DEVLINK_PORT_HEALTH_REPORTER_CREATE
+
+#ifdef HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET
+	devl_health_reporter_destroy(priv->rx_reporter);
+#elif defined(HAVE_DEVLINK_PORT_HEALTH_REPORTER_DESTROY)
 	devlink_port_health_reporter_destroy(priv->rx_reporter);
 #else
 	devlink_health_reporter_destroy(priv->rx_reporter);
-#endif /* HAVE_DEVLINK_PORT_HEALTH_REPORTER_CREATE  */
+#endif /* HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET  */
+
 #endif /* HAVE_DEVLINK_HEALTH_REPORT_SUPPORT */
 	priv->rx_reporter = NULL;
 }
