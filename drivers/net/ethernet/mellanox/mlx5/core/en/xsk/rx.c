@@ -16,6 +16,16 @@
 
 /* RX data path */
 
+#ifdef HAVE_XSK_BUFF_ALLOC
+static struct mlx5e_xdp_buff *xsk_buff_to_mxbuf(struct xdp_buff *xdp)
+{
+	/* mlx5e_xdp_buff shares its layout with xdp_buff_xsk
+	 * and private mlx5e_xdp_buff fields fall into xdp_buff_xsk->cb
+	 */
+	return (struct mlx5e_xdp_buff *)xdp;
+}
+#endif
+
 #ifndef HAVE_XSK_BUFF_ALLOC
 bool mlx5e_xsk_pages_enough_umem(struct mlx5e_rq *rq, int count)
 {
@@ -91,7 +101,8 @@ void mlx5e_xsk_zca_free(struct zero_copy_allocator *zca, unsigned long handle)
 }
 
 void mlx5e_fill_xdp_buff_for_old_xsk(struct mlx5e_rq *rq, void *va, u16 headroom,
-		u32 len, struct xdp_buff *xdp, struct mlx5e_alloc_unit *au);
+				     u32 len, struct xdp_buff *xdp,
+				     struct mlx5e_alloc_unit *au);
 #endif /* HAVE_XSK_BUFF_ALLOC */
 #ifdef HAVE_XSK_BUFF_ALLOC_BATCH
 int mlx5e_xsk_alloc_rx_mpwqe(struct mlx5e_rq *rq, u16 ix)
@@ -146,6 +157,7 @@ int mlx5e_xsk_alloc_rx_mpwqe(struct mlx5e_rq *rq, u16 ix)
 
 	if (likely(rq->mpwqe.umr_mode == MLX5E_MPWRQ_UMR_MODE_ALIGNED)) {
 		for (i = 0; i < batch; i++) {
+			struct mlx5e_xdp_buff *mxbuf = xsk_buff_to_mxbuf(wi->alloc_units[i].xsk);
 			dma_addr_t addr =
 #if defined(HAVE_PAGE_POOL_GET_DMA_ADDR) && defined(HAVE_XSK_BUFF_GET_FRAME_DMA)
 				xsk_buff_xdp_get_frame_dma(wi->alloc_units[i].xsk);
@@ -156,20 +168,24 @@ int mlx5e_xsk_alloc_rx_mpwqe(struct mlx5e_rq *rq, u16 ix)
 			umr_wqe->inline_mtts[i] = (struct mlx5_mtt) {
 				.ptag = cpu_to_be64(addr | MLX5_EN_WR),
 			};
+			mxbuf->rq = rq;
 		}
 	} else if (unlikely(rq->mpwqe.umr_mode == MLX5E_MPWRQ_UMR_MODE_UNALIGNED)) {
 		for (i = 0; i < batch; i++) {
+			struct mlx5e_xdp_buff *mxbuf = xsk_buff_to_mxbuf(wi->alloc_units[i].xsk);
 			dma_addr_t addr = xsk_buff_xdp_get_frame_dma(wi->alloc_units[i].xsk);
 
 			umr_wqe->inline_ksms[i] = (struct mlx5_ksm) {
 				.key = rq->mkey_be,
 				.va = cpu_to_be64(addr),
 			};
+			mxbuf->rq = rq;
 		}
 	} else if (likely(rq->mpwqe.umr_mode == MLX5E_MPWRQ_UMR_MODE_TRIPLE)) {
 		u32 mapping_size = 1 << (rq->mpwqe.page_shift - 2);
 
 		for (i = 0; i < batch; i++) {
+			struct mlx5e_xdp_buff *mxbuf = xsk_buff_to_mxbuf(wi->alloc_units[i].xsk);
 			dma_addr_t addr = xsk_buff_xdp_get_frame_dma(wi->alloc_units[i].xsk);
 
 			umr_wqe->inline_ksms[i << 2] = (struct mlx5_ksm) {
@@ -188,6 +204,7 @@ int mlx5e_xsk_alloc_rx_mpwqe(struct mlx5e_rq *rq, u16 ix)
 				.key = rq->mkey_be,
 				.va = cpu_to_be64(rq->wqe_overflow.addr),
 			};
+			mxbuf->rq = rq;
 		}
 	} else {
 		__be32 pad_size = cpu_to_be32((1 << rq->mpwqe.page_shift) -
@@ -195,6 +212,7 @@ int mlx5e_xsk_alloc_rx_mpwqe(struct mlx5e_rq *rq, u16 ix)
 		__be32 frame_size = cpu_to_be32(rq->xsk_pool->chunk_size);
 
 		for (i = 0; i < batch; i++) {
+			struct mlx5e_xdp_buff *mxbuf = xsk_buff_to_mxbuf(wi->alloc_units[i].xsk);
 			dma_addr_t addr = xsk_buff_xdp_get_frame_dma(wi->alloc_units[i].xsk);
 
 			umr_wqe->inline_klms[i << 1] = (struct mlx5_klm) {
@@ -207,8 +225,10 @@ int mlx5e_xsk_alloc_rx_mpwqe(struct mlx5e_rq *rq, u16 ix)
 				.va = cpu_to_be64(rq->wqe_overflow.addr),
 				.bcount = pad_size,
 			};
+			mxbuf->rq = rq;
 		}
 	}
+
 #ifdef HAVE_XDP_SUPPORT
 	bitmap_zero(wi->xdp_xmit_bitmap, rq->mpwqe.pages_per_wqe);
 #endif
@@ -351,102 +371,115 @@ static struct sk_buff *mlx5e_xsk_construct_skb(struct mlx5e_rq *rq, struct xdp_b
 }
 
 struct sk_buff *mlx5e_xsk_skb_from_cqe_mpwrq_linear(struct mlx5e_rq *rq,
-						    struct mlx5e_mpw_info *wi,
-						    u16 cqe_bcnt,
-						    u32 head_offset,
-						    u32 page_idx)
+		struct mlx5e_mpw_info *wi,
+		struct mlx5_cqe64 *cqe,
+		u16 cqe_bcnt,
+		u32 head_offset,
+		u32 page_idx)
 {
 #ifdef HAVE_XSK_BUFF_ALLOC
-	struct xdp_buff *xdp = wi->alloc_units[page_idx].xsk;
+	struct mlx5e_xdp_buff *mxbuf = xsk_buff_to_mxbuf(wi->alloc_units[page_idx].xsk);
 #else
-	struct xdp_buff xdp_old;
-	struct xdp_buff *xdp = &xdp_old;
-	struct mlx5e_alloc_unit *au = &wi->alloc_units[page_idx];
-	u16 rx_headroom = rq->buff.headroom - rq->buff.umem_headroom;
+	 struct xdp_buff xdp_old;
+	 struct xdp_buff *xdp = &xdp_old;
+	 struct mlx5e_alloc_unit *au = &wi->alloc_units[page_idx];
+	 u16 rx_headroom = rq->buff.headroom - rq->buff.umem_headroom;
 #ifdef HAVE_PAGE_POOL_GET_DMA_ADDR
-	dma_addr_t addr;
+	 dma_addr_t addr;
 #endif
-	void *va, *data;
-	u32 frag_size;
+	 void *va, *data;
+	 u32 frag_size;
 #endif
-#if !defined(HAVE_XSK_BUFF_SET_SIZE) || !defined(HAVE_XSK_BUFF_ALLOC)
-	u32 cqe_bcnt32 = cqe_bcnt;
+#ifndef HAVE_XSK_BUFF_ALLOC
+	 u32 cqe_bcnt32 = cqe_bcnt;
 #endif
 	struct bpf_prog *prog;
 
-	/* Check packet size. Note LRO doesn't use linear SKB */
-	if (unlikely(cqe_bcnt > rq->hw_mtu + rq->pet_hdr_size)) {
-		rq->stats->oversize_pkts_sw_drop++;
-		return NULL;
-	}
+        /* Check packet size. Note LRO doesn't use linear SKB */
+        if (unlikely(cqe_bcnt > rq->hw_mtu + rq->pet_hdr_size)) {
+                rq->stats->oversize_pkts_sw_drop++;
+                return NULL;
+        }
+		/* head_offset is not used in this function, because xdp->data and the
+         * DMA address point directly to the necessary place. Furthermore, in
+         * the current implementation, UMR pages are mapped to XSK frames, so
+         * head_offset should always be 0.
+         */
+        WARN_ON_ONCE(head_offset);
 
-	/* head_offset is not used in this function, because xdp->data and the
-	 * DMA address point directly to the necessary place. Furthermore, in
-	 * the current implementation, UMR pages are mapped to XSK frames, so
-	 * head_offset should always be 0.
-	 */
-	WARN_ON_ONCE(head_offset);
 #ifdef HAVE_XSK_BUFF_ALLOC
-#ifdef HAVE_XSK_BUFF_SET_SIZE
-	xsk_buff_set_size(xdp, cqe_bcnt);
-#else
-	xdp_set_data_meta_invalid(xdp);
-	xdp->data_end = xdp->data + cqe_bcnt32;
-#endif
+        /* mxbuf->rq is set on allocation, but cqe is per-packet so set it here */
+        mxbuf->cqe = cqe;
+        xsk_buff_set_size(&mxbuf->xdp, cqe_bcnt);
 #ifdef HAVE_XSK_BUFF_DMA_SYNC_FOR_CPU_2_PARAMS
-	xsk_buff_dma_sync_for_cpu(xdp, rq->xsk_pool);
+        xsk_buff_dma_sync_for_cpu(&mxbuf->xdp, rq->xsk_pool);
 #else
-	xsk_buff_dma_sync_for_cpu(xdp);
+	xsk_buff_dma_sync_for_cpu(&mxbuf->xdp);
 #endif
 #else
 	va        = au->xsk.data;
 	data      = va + rx_headroom;
 	frag_size = rq->buff.headroom + cqe_bcnt32;
-
 #ifdef HAVE_PAGE_POOL_GET_DMA_ADDR
 	addr = page_pool_get_dma_addr(au->page);
 	dma_sync_single_for_cpu(rq->pdev, addr, frag_size, DMA_BIDIRECTIONAL);
 #else
 	dma_sync_single_for_cpu(rq->pdev, au->addr, frag_size, DMA_BIDIRECTIONAL);
 #endif
-	mlx5e_fill_xdp_buff_for_old_xsk(rq, va, rx_headroom, cqe_bcnt32, xdp, au);
+	mlx5e_fill_xdp_buff_for_old_xsk(rq, va, rx_headroom, cqe_bcnt, xdp, au);
 #endif
+#ifdef HAVE_XSK_BUFF_ALLOC
+        net_prefetch(mxbuf->xdp.data);
+#else
 	net_prefetch(xdp->data);
+#endif
 
-	/* Possible flows:
-	 * - XDP_REDIRECT to XSKMAP:
-	 *   The page is owned by the userspace from now.
-	 * - XDP_TX and other XDP_REDIRECTs:
-	 *   The page was returned by ZCA and recycled.
-	 * - XDP_DROP:
-	 *   Recycle the page.
-	 * - XDP_PASS:
-	 *   Allocate an SKB, copy the data and recycle the page.
-	 *
-	 * Pages to be recycled go to the Reuse Ring on MPWQE deallocation. Its
-	 * size is the same as the Driver RX Ring's size, and pages for WQEs are
-	 * allocated first from the Reuse Ring, so it has enough space.
-	 */
+        /* Possible flows:
+         * - XDP_REDIRECT to XSKMAP:
+         *   The page is owned by the userspace from now.
+         * - XDP_TX and other XDP_REDIRECTs:
+         *   The page was returned by ZCA and recycled.
+         * - XDP_DROP:
+         *   Recycle the page.
+         * - XDP_PASS:
+         *   Allocate an SKB, copy the data and recycle the page.
+         *
+         * Pages to be recycled go to the Reuse Ring on MPWQE deallocation. Its
+         * size is the same as the Driver RX Ring's size, and pages for WQEs are
+         * allocated first from the Reuse Ring, so it has enough space.
+         */
 
-	prog = rcu_dereference(rq->xdp_prog);
-	if (likely(prog && mlx5e_xdp_handle(rq, NULL, prog, xdp))) {
-		if (likely(__test_and_clear_bit(MLX5E_RQ_FLAG_XDP_XMIT, rq->flags)))
-			__set_bit(page_idx, wi->xdp_xmit_bitmap); /* non-atomic */
-		return NULL; /* page/packet was consumed by XDP */
-	}
+        prog = rcu_dereference(rq->xdp_prog);
+        if (likely(prog &&
+#ifdef HAVE_XSK_BUFF_ALLOC
+		   mlx5e_xdp_handle(rq, &wi->alloc_units[page_idx], prog, mxbuf
+#else
+		   mlx5e_xdp_handle_old(rq, &wi->alloc_units[page_idx], prog, xdp
+#endif
+		))) {
+                if (likely(__test_and_clear_bit(MLX5E_RQ_FLAG_XDP_XMIT, rq->flags)))
+                        __set_bit(page_idx, wi->xdp_xmit_bitmap); /* non-atomic */
+                return NULL; /* page/packet was consumed by XDP */
+        }
 
-	/* XDP_PASS: copy the data from the UMEM to a new SKB and reuse the
-	 * frame. On SKB allocation failure, NULL is returned.
-	 */
-	return mlx5e_xsk_construct_skb(rq, xdp);
+        /* XDP_PASS: copy the data from the UMEM to a new SKB and reuse the
+         * frame. On SKB allocation failure, NULL is returned.
+         */
+        return mlx5e_xsk_construct_skb(rq,
+#ifdef HAVE_XSK_BUFF_ALLOC
+				       &mxbuf->xdp);
+#else
+					xdp);
+#endif
 }
 
 struct sk_buff *mlx5e_xsk_skb_from_cqe_linear(struct mlx5e_rq *rq,
-					      struct mlx5e_wqe_frag_info *wi,
-					      u32 cqe_bcnt)
+                                              struct mlx5e_wqe_frag_info *wi,
+                                              struct mlx5_cqe64 *cqe,
+                                              u32 cqe_bcnt)
 {
 #ifdef HAVE_XSK_BUFF_ALLOC
-	struct xdp_buff *xdp = wi->au->xsk;
+        struct mlx5e_xdp_buff *mxbuf = xsk_buff_to_mxbuf(wi->au->xsk);
 #else
 	struct xdp_buff xdp_old;
 	struct xdp_buff *xdp = &xdp_old;
@@ -458,25 +491,22 @@ struct sk_buff *mlx5e_xsk_skb_from_cqe_linear(struct mlx5e_rq *rq,
 	void *va, *data;
 	u32 frag_size;
 #endif
-	struct bpf_prog *prog;
+        struct bpf_prog *prog;
 
-	/* wi->offset is not used in this function, because xdp->data and the
-	 * DMA address point directly to the necessary place. Furthermore, the
-	 * XSK allocator allocates frames per packet, instead of pages, so
-	 * wi->offset should always be 0.
-	 */
-	WARN_ON_ONCE(wi->offset);
+        /* wi->offset is not used in this function, because xdp->data and the
+         * DMA address point directly to the necessary place. Furthermore, the
+         * XSK allocator allocates frames per packet, instead of pages, so
+         * wi->offset should always be 0.
+         */
+        WARN_ON_ONCE(wi->offset);
 #ifdef HAVE_XSK_BUFF_ALLOC
-#ifdef HAVE_XSK_BUFF_SET_SIZE
-	xsk_buff_set_size(xdp, cqe_bcnt);
-#else
-	xdp_set_data_meta_invalid(xdp);
-	xdp->data_end = xdp->data + cqe_bcnt;
-#endif
+        /* mxbuf->rq is set on allocation, but cqe is per-packet so set it here */
+        mxbuf->cqe = cqe;
+        xsk_buff_set_size(&mxbuf->xdp, cqe_bcnt);
 #ifdef HAVE_XSK_BUFF_DMA_SYNC_FOR_CPU_2_PARAMS
-	xsk_buff_dma_sync_for_cpu(xdp, rq->xsk_pool);
+        xsk_buff_dma_sync_for_cpu(&mxbuf->xdp, rq->xsk_pool);
 #else
-	xsk_buff_dma_sync_for_cpu(xdp);
+	xsk_buff_dma_sync_for_cpu(&mxbuf->xdp);
 #endif
 #else
 	va        = au->xsk.data;
@@ -490,16 +520,31 @@ struct sk_buff *mlx5e_xsk_skb_from_cqe_linear(struct mlx5e_rq *rq,
 #endif
 	mlx5e_fill_xdp_buff_for_old_xsk(rq, va, rx_headroom, cqe_bcnt, xdp, au);
 #endif
-	net_prefetch(xdp->data);
+#ifdef HAVE_XSK_BUFF_ALLOC
+        net_prefetch(mxbuf->xdp.data);
+#else
+        net_prefetch(xdp->data);
+#endif
 
-	prog = rcu_dereference(rq->xdp_prog);
-	if (likely(prog && mlx5e_xdp_handle(rq, NULL, prog, xdp)))
-		return NULL; /* page/packet was consumed by XDP */
+        prog = rcu_dereference(rq->xdp_prog);
+        if (likely(prog &&
+#ifdef HAVE_XSK_BUFF_ALLOC
+		   mlx5e_xdp_handle(rq, wi->au, prog, mxbuf
+#else
+		   mlx5e_xdp_handle_old(rq, wi->au, prog, xdp
+#endif
+				       )))
+                return NULL; /* page/packet was consumed by XDP */
 
-	/* XDP_PASS: copy the data from the UMEM to a new SKB. The frame reuse
-	 * will be handled by mlx5e_put_rx_frag.
-	 * On SKB allocation failure, NULL is returned.
-	 */
-	return mlx5e_xsk_construct_skb(rq, xdp);
+        /* XDP_PASS: copy the data from the UMEM to a new SKB. The frame reuse
+         * will be handled by mlx5e_free_rx_wqe.
+         * On SKB allocation failure, NULL is returned.
+         */
+        return mlx5e_xsk_construct_skb(rq,
+#ifdef HAVE_XSK_BUFF_ALLOC
+					&mxbuf->xdp);
+#else
+					xdp);
+#endif
 }
 #endif /* HAVE_XSK_ZERO_COPY_SUPPORT*/

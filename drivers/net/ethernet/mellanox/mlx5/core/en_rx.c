@@ -68,7 +68,6 @@
 #include "en/params.h"
 #include "devlink.h"
 #include "en/devlink.h"
-#include "esw/ipsec.h"
 
 #ifdef HAVE_BASECODE_EXTRAS
 static inline void mlx5e_set_skb_driver_xmit_more(struct sk_buff *skb,
@@ -82,10 +81,12 @@ static inline void mlx5e_set_skb_driver_xmit_more(struct sk_buff *skb,
 
 static struct sk_buff *
 mlx5e_skb_from_cqe_mpwrq_linear(struct mlx5e_rq *rq, struct mlx5e_mpw_info *wi,
-				u16 cqe_bcnt, u32 head_offset, u32 page_idx);
+				struct mlx5_cqe64 *cqe, u16 cqe_bcnt, u32 head_offset,
+				u32 page_idx);
 static struct sk_buff *
 mlx5e_skb_from_cqe_mpwrq_nonlinear(struct mlx5e_rq *rq, struct mlx5e_mpw_info *wi,
-				   u16 cqe_bcnt, u32 head_offset, u32 page_idx);
+				   struct mlx5_cqe64 *cqe, u16 cqe_bcnt, u32 head_offset,
+				   u32 page_idx);
 static void mlx5e_handle_rx_cqe(struct mlx5e_rq *rq, struct mlx5_cqe64 *cqe
 #ifdef HAVE_BASECODE_EXTRAS
 				, bool xmit_more
@@ -112,17 +113,31 @@ const struct mlx5e_rx_handlers mlx5e_rx_handlers_nic = {
 #endif
 };
 
-static inline bool mlx5e_rx_hw_stamp(struct hwtstamp_config *config)
-{
-	return config->rx_filter == HWTSTAMP_FILTER_ALL;
-}
-
 static inline void mlx5e_read_cqe_slot(struct mlx5_cqwq *wq,
 				       u32 cqcc, void *data)
 {
 	u32 ci = mlx5_cqwq_ctr2ix(wq, cqcc);
 
 	memcpy(data, mlx5_cqwq_get_wqe(wq, ci), sizeof(struct mlx5_cqe64));
+}
+
+static void mlx5e_read_enhanced_title_slot(struct mlx5e_rq *rq,
+					   struct mlx5_cqe64 *cqe)
+{
+	struct mlx5e_cq_decomp *cqd = &rq->cqd;
+	struct mlx5_cqe64 *title = &cqd->title;
+
+	memcpy(title, cqe, sizeof(struct mlx5_cqe64));
+
+	if (likely(test_bit(MLX5E_RQ_STATE_MINI_CQE_HW_STRIDX, &rq->state)))
+		return;
+
+	if (rq->wq_type == MLX5_WQ_TYPE_LINKED_LIST_STRIDING_RQ)
+		cqd->wqe_counter = mpwrq_get_cqe_stride_index(title) +
+			mpwrq_get_cqe_consumed_strides(title);
+	else
+		cqd->wqe_counter =
+			mlx5_wq_cyc_ctr2ix(&rq->wqe.wq, be16_to_cpu(title->wqe_counter) + 1);
 }
 
 static inline void mlx5e_read_title_slot(struct mlx5e_rq *rq,
@@ -211,6 +226,51 @@ static inline void mlx5e_decompress_cqe_no_hash(struct mlx5e_rq *rq,
 	cqd->title.rss_hash_result = 0;
 }
 
+static u32 mlx5e_decompress_enhanced_cqe(struct mlx5e_rq *rq,
+					 struct mlx5_cqwq *wq,
+					 struct mlx5_cqe64 *cqe,
+					 int budget_rem)
+{
+	struct mlx5e_cq_decomp *cqd = &rq->cqd;
+	u32 cqcc, left;
+	u32 i;
+
+	left = get_cqe_enhanced_num_mini_cqes(cqe);
+	/* Here we avoid breaking the cqe compression session in the middle
+	 * in case budget is not sufficient to handle all of it. In this case
+	 * we return work_done == budget_rem to give 'busy' napi indication.
+	 */
+	if (unlikely(left > budget_rem))
+		return budget_rem;
+
+	cqcc = wq->cc;
+	cqd->mini_arr_idx = 0;
+	memcpy(cqd->mini_arr, cqe, sizeof(struct mlx5_cqe64));
+	for (i = 0; i < left; i++, cqd->mini_arr_idx++, cqcc++) {
+		mlx5e_decompress_cqe_no_hash(rq, wq, cqcc);
+#ifdef HAVE_SHAMPO_SUPPORT
+		INDIRECT_CALL_3(rq->handle_rx_cqe, mlx5e_handle_rx_cqe_mpwrq,
+				mlx5e_handle_rx_cqe, mlx5e_handle_rx_cqe_mpwrq_shampo,
+				rq, &cqd->title
+#ifdef HAVE_BASECODE_EXTRAS
+				, i < left - 1
+#endif
+				);
+#else
+		INDIRECT_CALL_2(rq->handle_rx_cqe, mlx5e_handle_rx_cqe_mpwrq,
+				mlx5e_handle_rx_cqe, rq, &cqd->title
+#ifdef HAVE_BASECODE_EXTRAS
+				, i < left - 1
+#endif
+				);
+#endif
+	}
+	wq->cc = cqcc;
+	rq->stats->cqe_compress_pkts += left;
+
+	return left;
+}
+
 static inline u32 mlx5e_decompress_cqes_cont(struct mlx5e_rq *rq,
 					     struct mlx5_cqwq *wq,
 					     int update_owner_only,
@@ -282,8 +342,15 @@ static inline u32 mlx5e_decompress_cqes_start(struct mlx5e_rq *rq,
 #endif
 	cqd->mini_arr_idx++;
 
-	return mlx5e_decompress_cqes_cont(rq, wq, 1, budget_rem) - 1;
+	return mlx5e_decompress_cqes_cont(rq, wq, 1, budget_rem);
 }
+
+#ifndef HAVE_DEV_PAGE_IS_REUSABLE
+static inline bool mlx5e_page_is_reserved(struct page *page)
+{
+	return page_is_pfmemalloc(page) || page_to_nid(page) != numa_mem_id();
+}
+#endif
 
 static inline void mlx5e_rx_cache_page_swap(struct mlx5e_page_cache *cache,
 					    u32 a, u32 b)
@@ -400,13 +467,6 @@ static inline bool mlx5e_rx_cache_extend(struct mlx5e_rq *rq)
 	return true;
 }
 
-#ifndef HAVE_DEV_PAGE_IS_REUSABLE
-static inline bool mlx5e_page_is_reserved(struct page *page)
-{
-	return page_is_pfmemalloc(page) || page_to_nid(page) != numa_mem_id();
-}
-#endif
-
 static inline bool mlx5e_rx_cache_put(struct mlx5e_rq *rq, struct mlx5e_alloc_unit *au)
 {
 	struct mlx5e_page_cache *cache = &rq->page_cache;
@@ -418,14 +478,18 @@ static inline bool mlx5e_rx_cache_put(struct mlx5e_rq *rq, struct mlx5e_alloc_un
 			return false;
 		}
 	}
+
 #ifdef HAVE_DEV_PAGE_IS_REUSABLE
 	if (!dev_page_is_reusable(au->page)) {
-#else
-	if (unlikely(mlx5e_page_is_reserved(au->page))) {
-#endif
 		stats->cache_waive++;
 		return false;
 	}
+#else
+	if (unlikely(mlx5e_page_is_reserved(au->page))) {
+		stats->cache_waive++;
+		return false;
+	}
+#endif
 
 	cache->page_cache[++cache->head] = *au;
 #if !defined(HAVE_PAGE_POOL_GET_DMA_ADDR) || !defined(HAVE_XSK_BUFF_GET_FRAME_DMA)
@@ -462,6 +526,7 @@ static inline bool mlx5e_rx_cache_get(struct mlx5e_rq *rq, struct mlx5e_alloc_un
 #ifdef HAVE_PAGE_POOL_GET_DMA_ADDR
 	dma_addr_t addr;
 #endif
+
 	if (unlikely(mlx5e_rx_cache_is_empty(cache)))
 		goto err_no_page;
 
@@ -472,8 +537,9 @@ static inline bool mlx5e_rx_cache_get(struct mlx5e_rq *rq, struct mlx5e_alloc_un
 	if (mlx5e_rx_cache_page_busy(cache, cache->head))
 		goto err_no_page;
 
-       stats->cache_reuse++;
+
 	*au = cache->page_cache[cache->head--];
+	stats->cache_reuse++;
 
 #ifdef HAVE_PAGE_POOL_GET_DMA_ADDR
 	addr = page_pool_get_dma_addr(au->page);
@@ -483,11 +549,10 @@ static inline bool mlx5e_rx_cache_get(struct mlx5e_rq *rq, struct mlx5e_alloc_un
 	dma_sync_single_for_device(rq->pdev, au->addr, PAGE_SIZE, rq->buff.map_dir);
 #endif
 
-
 	if (unlikely(page_ref_count(au->page) <= PAGE_REF_THRSD))
 		page_ref_elev(au);
 
-       return true;
+	return true;
 
 err_no_page:
 	stats->cache_alloc++;
@@ -525,11 +590,11 @@ static inline int mlx5e_page_alloc_pool(struct mlx5e_rq *rq, struct mlx5e_alloc_
 #else
 		mlx5e_put_page(au->page);
 #endif
-
 		page_ref_sub(au->page, au->refcnt_bias);
 		au->page = NULL;
 		return -ENOMEM;
 	}
+
 #ifdef HAVE_PAGE_DMA_ADDR
 #ifdef HAVE_PAGE_POOL_GET_DMA_ADDR
 	page_pool_set_dma_addr(au->page, addr);
@@ -546,6 +611,7 @@ static inline int mlx5e_page_alloc_pool(struct mlx5e_rq *rq, struct mlx5e_alloc_
 #ifndef HAVE_XSK_BUFF_ALLOC_BATCH
 static inline int mlx5e_page_alloc(struct mlx5e_rq *rq, struct mlx5e_alloc_unit *au)
 {
+
 #ifdef HAVE_XSK_ZERO_COPY_SUPPORT
 #ifdef HAVE_XSK_BUFF_ALLOC
 #ifdef HAVE_NETDEV_BPF_XSK_BUFF_POOL
@@ -607,12 +673,14 @@ void mlx5e_page_release_dynamic(struct mlx5e_rq *rq, struct mlx5e_alloc_unit *au
 	if (likely(recycle)) {
 		if (mlx5e_rx_cache_put(rq, au))
 			return;
+
 #ifdef HAVE_PAGE_DMA_ADDR
 		mlx5e_page_dma_unmap(rq, au->page);
 #else
 		mlx5e_page_dma_unmap(rq, au);
 #endif
-		page_ref_sub(au->page, au->refcnt_bias);
+		if (au->refcnt_bias)
+			page_ref_sub(au->page, au->refcnt_bias);
 		page_pool_recycle_direct(rq->page_pool, au->page);
 	} else {
 #ifdef HAVE_PAGE_DMA_ADDR
@@ -621,12 +689,10 @@ void mlx5e_page_release_dynamic(struct mlx5e_rq *rq, struct mlx5e_alloc_unit *au
 		mlx5e_page_dma_unmap(rq, au);
 #endif
 #ifdef HAVE_PAGE_POOL_RELEASE_PAGE
-		/* This call to page_pool_release_page should be part of
-		 * the base code, not backport, in the next rebase.
-		 */
 		page_pool_release_page(rq->page_pool, au->page);
 #endif
-		page_ref_sub(au->page, au->refcnt_bias);
+		if (au->refcnt_bias)
+			page_ref_sub(au->page, au->refcnt_bias);
 		mlx5e_put_page(au->page);
 	}
 #else
@@ -651,21 +717,21 @@ static inline void mlx5e_page_release(struct mlx5e_rq *rq,
 #ifdef HAVE_NETDEV_BPF_XSK_BUFF_POOL
 	if (rq->xsk_pool)
 #else
-	if (rq->umem)
+		if (rq->umem)
 #endif
 
-		/* The `recycle` parameter is ignored, and the page is always
-		 * put into the Reuse Ring, because there is no way to return
-		 * the page to the userspace when the interface goes down.
-		 */
+			/* The `recycle` parameter is ignored, and the page is always
+			 * put into the Reuse Ring, because there is no way to return
+			 * the page to the userspace when the interface goes down.
+			 *                                                    */
 #ifdef HAVE_XSK_BUFF_ALLOC
-		xsk_buff_free(au->xsk);
+			xsk_buff_free(au->xsk);
 #else
-		mlx5e_xsk_page_release(rq, au);
+			mlx5e_xsk_page_release(rq, au);
 #endif
-	else
+		else
 #endif /* HAVE_XSK_ZERO_COPY */
-		mlx5e_page_release_dynamic(rq, au, recycle);
+			mlx5e_page_release_dynamic(rq, au, recycle);
 }
 
 static inline int mlx5e_get_rx_frag(struct mlx5e_rq *rq,
@@ -689,7 +755,7 @@ static inline void mlx5e_put_rx_frag(struct mlx5e_rq *rq,
 				     bool recycle)
 {
 	if (frag->last_in_page)
-		mlx5e_page_release(rq, frag->au, recycle);
+		mlx5e_page_release_dynamic(rq, frag->au, recycle);
 }
 
 static inline struct mlx5e_wqe_frag_info *get_frag(struct mlx5e_rq *rq, u16 ix)
@@ -713,20 +779,20 @@ static int mlx5e_alloc_rx_wqe(struct mlx5e_rq *rq, struct mlx5e_rx_wqe_cyc *wqe,
 			goto free_frags;
 
 		headroom = i == 0 ? rq->buff.headroom : 0;
-         addr =
+	 	addr = 
 #if defined(HAVE_PAGE_POOL_GET_DMA_ADDR) && defined(HAVE_XSK_BUFF_GET_FRAME_DMA)
 #ifdef HAVE_XSK_ZERO_COPY_SUPPORT
 #ifdef HAVE_NETDEV_BPF_XSK_BUFF_POOL
-          rq->xsk_pool ?
-		xsk_buff_xdp_get_frame_dma(frag->au->xsk) :
+		rq->xsk_pool ?
+			xsk_buff_xdp_get_frame_dma(frag->au->xsk) :
 #else
-	  rq->umem ?
-		xsk_buff_xdp_get_frame_dma(frag->au->xsk) :
+			rq->umem ?
+			xsk_buff_xdp_get_frame_dma(frag->au->xsk) :
 #endif
 #endif /* HAVE_XSK_ZERO_COPY_SUPPORT*/
-                                     page_pool_get_dma_addr(frag->au->page);
+			page_pool_get_dma_addr(frag->au->page);
 #else
-         frag->au->addr;
+		frag->au->addr;
 #endif
 		wqe->data[i].addr = cpu_to_be64(addr + frag->offset + headroom);
 	}
@@ -745,6 +811,19 @@ static inline void mlx5e_free_rx_wqe(struct mlx5e_rq *rq,
 				     bool recycle)
 {
 	int i;
+
+#ifdef HAVE_XDP_SUPPORT
+#ifdef HAVE_NETDEV_BPF_XSK_BUFF_POOL
+	if (rq->xsk_pool) {
+		/* The `recycle` parameter is ignored, and the page is always
+		 * put into the Reuse Ring, because there is no way to return
+		 * the page to the userspace when the interface goes down.
+		 */
+		xsk_buff_free(wi->au->xsk);
+		return;
+	}
+#endif
+#endif
 
 	for (i = 0; i < rq->wqe.info.num_frags; i++, wi++)
 		mlx5e_put_rx_frag(rq, wi, recycle);
@@ -790,8 +869,8 @@ mlx5e_add_skb_frag(struct mlx5e_rq *rq, struct sk_buff *skb,
 				rq->buff.map_dir);
 #endif
 
-
 	au->refcnt_bias--;
+
 	skb_add_rx_frag(skb, skb_shinfo(skb)->nr_frags,
 			au->page, frag_offset, len, truesize);
 }
@@ -810,20 +889,6 @@ mlx5e_copy_skb_header(struct mlx5e_rq *rq, struct sk_buff *skb,
 	skb_copy_to_linear_data(skb, from, len);
 }
 
-static void mlx5e_mpwqe_page_release(struct mlx5e_rq *rq,
-				     struct mlx5e_alloc_unit *au,
-				     bool recycle)
-{
-#ifdef CONFIG_PPC
-	if (au->page) {
-		mlx5e_page_release(rq, au, recycle);
-		au->page = NULL;
-	}
-#else
-	mlx5e_page_release(rq, au, recycle);
-#endif
-}
-
 static void
 mlx5e_free_rx_mpwqe(struct mlx5e_rq *rq, struct mlx5e_mpw_info *wi, bool recycle)
 {
@@ -838,15 +903,28 @@ mlx5e_free_rx_mpwqe(struct mlx5e_rq *rq, struct mlx5e_mpw_info *wi, bool recycle
 
 	no_xdp_xmit = bitmap_empty(wi->xdp_xmit_bitmap, rq->mpwqe.pages_per_wqe);
 
-	for (i = 0; i < rq->mpwqe.pages_per_wqe; i++)
-		if (no_xdp_xmit || !test_bit(i, wi->xdp_xmit_bitmap))
-			mlx5e_mpwqe_page_release(rq, &alloc_units[i], recycle);
+#ifdef HAVE_NETDEV_BPF_XSK_BUFF_POOL
+	if (rq->xsk_pool) {
+		/* The `recycle` parameter is ignored, and the page is always
+		 * put into the Reuse Ring, because there is no way to return
+		 * the page to the userspace when the interface goes down.
+		 */
+		for (i = 0; i < rq->mpwqe.pages_per_wqe; i++)
+			if (no_xdp_xmit || !test_bit(i, wi->xdp_xmit_bitmap))
+				xsk_buff_free(alloc_units[i].xsk);
+	} else
+#endif
+	{
+		for (i = 0; i < rq->mpwqe.pages_per_wqe; i++)
+			if (no_xdp_xmit || !test_bit(i, wi->xdp_xmit_bitmap))
+				mlx5e_page_release_dynamic(rq, &alloc_units[i], recycle);
+	}
 #else
 	struct mlx5e_alloc_unit *alloc_units = &wi->alloc_units[0];
 	int i;
 
 	for (i = 0; i < rq->mpwqe.pages_per_wqe; i++, alloc_units++)
-		mlx5e_mpwqe_page_release(rq, alloc_units, recycle);
+		mlx5e_page_release_dynamic(rq, alloc_units, recycle);
 #endif
 }
 
@@ -923,8 +1001,8 @@ static int mlx5e_build_shampo_hd_umr(struct mlx5e_rq *rq,
 	int headroom, i;
 
 	headroom = rq->buff.headroom;
-	new_entries = klm_entries - (shampo->pi & (MLX5_UMR_KLM_ALIGNMENT - 1));
-	entries = ALIGN(klm_entries, MLX5_UMR_KLM_ALIGNMENT);
+	new_entries = klm_entries - (shampo->pi & (MLX5_UMR_KLM_NUM_ENTRIES_ALIGNMENT - 1));
+	entries = ALIGN(klm_entries, MLX5_UMR_KLM_NUM_ENTRIES_ALIGNMENT);
 	wqe_bbs = MLX5E_KLM_UMR_WQEBBS(entries);
 	pi = mlx5e_icosq_get_next_pi(sq, wqe_bbs);
 	umr_wqe = mlx5_wq_cyc_get_wqe(&sq->wq, pi);
@@ -933,7 +1011,7 @@ static int mlx5e_build_shampo_hd_umr(struct mlx5e_rq *rq,
 	for (i = 0; i < entries; i++, index++) {
 		dma_info = &shampo->info[index];
 		if (i >= klm_entries || (index < shampo->pi && shampo->pi - index <
-					 MLX5_UMR_KLM_ALIGNMENT))
+					 MLX5_UMR_KLM_NUM_ENTRIES_ALIGNMENT))
 			goto update_klm;
 		header_offset = (index & (MLX5E_SHAMPO_WQ_HEADER_PER_PAGE - 1)) <<
 			MLX5E_SHAMPO_LOG_MAX_HEADER_ENTRY_SIZE;
@@ -948,8 +1026,7 @@ static int mlx5e_build_shampo_hd_umr(struct mlx5e_rq *rq,
 #ifdef HAVE_PAGE_POOL_GET_DMA_ADDR
 				page_pool_get_dma_addr(au.page);
 #else
-				au.addr;
-
+ 				au.addr;
 #endif
 		} else {
 			dma_info->addr = addr + header_offset;
@@ -987,7 +1064,7 @@ err_unmap:
 			};
 
 			dma_info->addr = ALIGN_DOWN(dma_info->addr, PAGE_SIZE);
-			mlx5e_page_release(rq, &au, true);
+			mlx5e_page_release_dynamic(rq, &au, true);
 		}
 	}
 	rq->stats->buff_alloc_err++;
@@ -1008,8 +1085,8 @@ static int mlx5e_alloc_rx_hd_mpwqe(struct mlx5e_rq *rq)
 	if (!klm_entries)
 		return 0;
 
-	klm_entries += (shampo->pi & (MLX5_UMR_KLM_ALIGNMENT - 1));
-	index = ALIGN_DOWN(shampo->pi, MLX5_UMR_KLM_ALIGNMENT);
+	klm_entries += (shampo->pi & (MLX5_UMR_KLM_NUM_ENTRIES_ALIGNMENT - 1));
+	index = ALIGN_DOWN(shampo->pi, MLX5_UMR_KLM_NUM_ENTRIES_ALIGNMENT);
 	entries_before = shampo->hd_per_wq - index;
 
 	if (unlikely(entries_before < klm_entries))
@@ -1080,11 +1157,11 @@ static int mlx5e_alloc_rx_mpwqe(struct mlx5e_rq *rq, u16 ix)
 			if (unlikely(err))
 				goto err_unmap;
 			/* Unaligned means XSK. */
-                 addr =
+			addr =
 #if defined(HAVE_PAGE_POOL_GET_DMA_ADDR) && defined(HAVE_XSK_BUFF_GET_FRAME_DMA)
-                 xsk_buff_xdp_get_frame_dma(au->xsk);
+				xsk_buff_xdp_get_frame_dma(au->xsk);
 #else
-                 au->addr;
+				au->addr;
 #endif
 			umr_wqe->inline_ksms[i] = (struct mlx5_ksm) {
 				.key = rq->mkey_be,
@@ -1098,7 +1175,7 @@ static int mlx5e_alloc_rx_mpwqe(struct mlx5e_rq *rq, u16 ix)
 			err = mlx5e_page_alloc(rq, au);
 			if (unlikely(err))
 				goto err_unmap;
-                 addr =
+			addr =
 #if defined(HAVE_PAGE_POOL_GET_DMA_ADDR) && defined(HAVE_XSK_BUFF_GET_FRAME_DMA)
 #ifdef HAVE_XSK_ZERO_COPY_SUPPORT
 #ifdef HAVE_NETDEV_BPF_XSK_BUFF_POOL
@@ -1111,13 +1188,13 @@ static int mlx5e_alloc_rx_mpwqe(struct mlx5e_rq *rq, u16 ix)
 #endif
 				page_pool_get_dma_addr(au->page);
 #else
-                 au->addr;
+			au->addr;
 #endif
 		umr_wqe->inline_mtts[i] = (struct mlx5_mtt) {
 			.ptag = cpu_to_be64(addr | MLX5_EN_WR),
 		};
+		}
 	}
-}
 #else
 	for (i = 0; i < rq->mpwqe.pages_per_wqe; i++, au++) {
 		dma_addr_t addr;
@@ -1182,7 +1259,7 @@ if (!rq->mpwqe.umr_mode)
 err_unmap:
 	while (--i >= 0) {
 		au--;
-		mlx5e_mpwqe_page_release(rq, au, true);
+		mlx5e_page_release_dynamic(rq, au, true);
 	}
 
 err:
@@ -1220,7 +1297,7 @@ void mlx5e_shampo_dealloc_hd(struct mlx5e_rq *rq, u16 len, u16 start, bool close
 			};
 
 			deleted_page = hd_info->page;
-			mlx5e_page_release(rq, &au, false);
+			mlx5e_page_release_dynamic(rq, &au, false);
 		}
 	}
 
@@ -1486,7 +1563,7 @@ INDIRECT_CALLABLE_SCOPE bool mlx5e_post_rx_mpwqes(struct mlx5e_rq *rq)
 	i = missing;
 	do {
 		alloc_err =
-#if defined(HAVE_XSK_BUFF_ALLOC_BATCH) && defined (HAVE_XSK_ZERO_COPY_SUPPORT)
+#ifdef HAVE_XSK_BUFF_ALLOC_BATCH
 #ifdef HAVE_NETDEV_BPF_XSK_BUFF_POOL
 			rq->xsk_pool ?
 			mlx5e_xsk_alloc_rx_mpwqe(rq, head) :
@@ -1958,7 +2035,8 @@ static inline void mlx5e_build_rx_skb(struct mlx5_cqe64 *cqe,
 		mlx5e_ktls_handle_rx_skb(rq, skb, cqe, &cqe_bcnt);
 
 	if (unlikely(mlx5_ipsec_is_rx_flow(cqe)))
-		mlx5e_ipsec_offload_handle_rx_skb(netdev, skb, cqe);
+		mlx5e_ipsec_offload_handle_rx_skb(netdev, skb,
+						  be32_to_cpu(cqe->ft_metadata));
 
 	if (unlikely(mlx5e_macsec_is_rx_flow(cqe)))
 		mlx5e_macsec_offload_handle_rx_skb(netdev, skb, cqe);
@@ -2062,7 +2140,11 @@ struct sk_buff *mlx5e_build_linear_skb(struct mlx5e_rq *rq, void *va,
 				       u32 frag_size, u16 headroom,
 				       u32 cqe_bcnt, u32 metasize)
 {
+#ifdef HAVE_NAPI_BUILD_SKB
+	struct sk_buff *skb = napi_build_skb(va, frag_size);
+#else
 	struct sk_buff *skb = build_skb(va, frag_size);
+#endif
 
 	if (unlikely(!skb)) {
 		rq->stats->buff_alloc_err++;
@@ -2080,30 +2162,44 @@ struct sk_buff *mlx5e_build_linear_skb(struct mlx5e_rq *rq, void *va,
 	return skb;
 }
 
-static void mlx5e_fill_xdp_buff(struct mlx5e_rq *rq, void *va, u16 headroom,
-				u32 len, struct xdp_buff *xdp)
+static void mlx5e_fill_mxbuf(struct mlx5e_rq *rq, struct mlx5_cqe64 *cqe,
+			     void *va, u16 headroom, u32 len,
+			     struct mlx5e_xdp_buff *mxbuf)
 {
 #ifdef HAVE_XDP_RXQ_INFO
-	xdp_init_buff(xdp, rq->buff.frame0_sz, &rq->xdp_rxq);
+	xdp_init_buff(&mxbuf->xdp, rq->buff.frame0_sz, &rq->xdp_rxq);
 #else
-	xdp_init_buff(xdp, rq->buff.frame0_sz);
+	xdp_init_buff(&mxbuf->xdp, rq->buff.frame0_sz);
 #endif
-	xdp_prepare_buff(xdp, va, headroom, len, true);
+	xdp_prepare_buff(&mxbuf->xdp, va, headroom, len, true);
+	mxbuf->cqe = cqe;
+	mxbuf->rq = rq;
 }
 
 #if defined(HAVE_XDP_SUPPORT) && !defined(HAVE_XSK_BUFF_ALLOC) && defined(HAVE_XSK_ZERO_COPY_SUPPORT)
+static void mlx5e_fill_xdp_buff(struct mlx5e_rq *rq, void *va, u16 headroom, u32 len,
+				struct xdp_buff *xdp)
+ {
+ #ifdef HAVE_XDP_RXQ_INFO
+         xdp_init_buff(xdp, rq->buff.frame0_sz, &rq->xdp_rxq);
+ #else
+         xdp_init_buff(xdp, rq->buff.frame0_sz);
+ #endif
+         xdp_prepare_buff(xdp, va, headroom, len, true);
+ }
+
 void mlx5e_fill_xdp_buff_for_old_xsk(struct mlx5e_rq *rq, void *va, u16 headroom,
-				u32 len, struct xdp_buff *xdp, struct mlx5e_alloc_unit *au)
+				     u32 len, struct xdp_buff *xdp,
+				     struct mlx5e_alloc_unit *au)
 {
 	mlx5e_fill_xdp_buff(rq, va, headroom, len, xdp);
 	xdp->handle = au->xsk.handle;
 }
 #endif
 
-
 static struct sk_buff *
 mlx5e_skb_from_cqe_linear(struct mlx5e_rq *rq, struct mlx5e_wqe_frag_info *wi,
-			  u32 cqe_bcnt)
+			  struct mlx5_cqe64 *cqe, u32 cqe_bcnt)
 {
 	struct mlx5e_alloc_unit *au = wi->au;
 	u16 rx_headroom = rq->buff.headroom;
@@ -2111,11 +2207,11 @@ mlx5e_skb_from_cqe_linear(struct mlx5e_rq *rq, struct mlx5e_wqe_frag_info *wi,
 	struct bpf_prog *prog;
 #endif
 	struct sk_buff *skb;
+	u32 metasize = 0;
+	void *va, *data;
 #ifdef HAVE_PAGE_POOL_GET_DMA_ADDR
 	dma_addr_t addr;
 #endif
-	u32 metasize = 0;
-	void *va, *data;
 	u32 frag_size;
 
 	va             = page_address(au->page) + wi->offset;
@@ -2135,18 +2231,18 @@ mlx5e_skb_from_cqe_linear(struct mlx5e_rq *rq, struct mlx5e_wqe_frag_info *wi,
 #ifdef HAVE_XDP_SUPPORT
 	prog = rcu_dereference(rq->xdp_prog);
 	if (prog) {
-		struct xdp_buff xdp;
+		struct mlx5e_xdp_buff mxbuf;
 
 		net_prefetchw(va); /* xdp_frame data area */
-		mlx5e_fill_xdp_buff(rq, va, rx_headroom, cqe_bcnt, &xdp);
-		if (mlx5e_xdp_handle(rq, au, prog, &xdp))
+		mlx5e_fill_mxbuf(rq, cqe, va, rx_headroom, cqe_bcnt, &mxbuf);
+		if (mlx5e_xdp_handle(rq, au, prog, &mxbuf))
 			return NULL; /* page/packet was consumed by XDP */
 
-		rx_headroom = xdp.data - xdp.data_hard_start;
+		rx_headroom = mxbuf.xdp.data - mxbuf.xdp.data_hard_start;
 #ifdef HAVE_SKB_METADATA_SET
-		metasize = xdp.data - xdp.data_meta;
+		metasize = mxbuf.xdp.data - mxbuf.xdp.data_meta;
 #endif
-		cqe_bcnt = xdp.data_end - xdp.data;
+		cqe_bcnt = mxbuf.xdp.data_end - mxbuf.xdp.data;
 	}
 #endif
 	frag_size = MLX5_SKB_FRAG_SZ(rx_headroom + cqe_bcnt);
@@ -2162,18 +2258,18 @@ mlx5e_skb_from_cqe_linear(struct mlx5e_rq *rq, struct mlx5e_wqe_frag_info *wi,
 
 static struct sk_buff *
 mlx5e_skb_from_cqe_nonlinear(struct mlx5e_rq *rq, struct mlx5e_wqe_frag_info *wi,
-			     u32 cqe_bcnt)
+			     struct mlx5_cqe64 *cqe, u32 cqe_bcnt)
 {
 	struct mlx5e_rq_frag_info *frag_info = &rq->wqe.info.arr[0];
 	struct mlx5e_wqe_frag_info *head_wi = wi;
 	struct mlx5e_alloc_unit *au = wi->au;
 	u16 rx_headroom = rq->buff.headroom;
 	struct skb_shared_info *sinfo;
+	struct mlx5e_xdp_buff mxbuf;
 	u32 frag_consumed_bytes;
 #ifdef HAVE_XDP_SUPPORT
 	struct bpf_prog *prog;
 #endif
-	struct xdp_buff xdp;
 	struct sk_buff *skb;
 #ifdef HAVE_PAGE_POOL_GET_DMA_ADDR
 	dma_addr_t addr;
@@ -2202,15 +2298,15 @@ mlx5e_skb_from_cqe_nonlinear(struct mlx5e_rq *rq, struct mlx5e_wqe_frag_info *wi
 	net_prefetchw(va); /* xdp_frame data area */
 	net_prefetch(va + rx_headroom);
 
-	mlx5e_fill_xdp_buff(rq, va, rx_headroom, frag_consumed_bytes, &xdp);
+	mlx5e_fill_mxbuf(rq, cqe, va, rx_headroom, frag_consumed_bytes, &mxbuf);
 #ifndef HAVE_XDP_BUFF_HAS_FRAME_SZ
 #ifndef HAVE_XDP_BUFF_DATA_HARD_START
-	sinfo = xdp_get_shared_info_from_buff(&xdp, rq->buff.frame0_sz, va);
+	sinfo = xdp_get_shared_info_from_buff(&mxbuf.xdp, rq->buff.frame0_sz, va);
 #else
-	sinfo = xdp_get_shared_info_from_buff(&xdp, rq->buff.frame0_sz);
+	sinfo = xdp_get_shared_info_from_buff(&mxbuf.xdp, rq->buff.frame0_sz);
 #endif
 #else
-	sinfo = xdp_get_shared_info_from_buff(&xdp);
+	sinfo = xdp_get_shared_info_from_buff(&mxbuf.xdp);
 #endif
 	truesize = 0;
 
@@ -2235,7 +2331,7 @@ mlx5e_skb_from_cqe_nonlinear(struct mlx5e_rq *rq, struct mlx5e_wqe_frag_info *wi
 #endif
 
 #ifdef HAVE_XDP_HAS_FRAGS
-		if (!xdp_buff_has_frags(&xdp)) {
+		if (!xdp_buff_has_frags(&mxbuf.xdp)) {
 #else
 		if (!has_frags) {
 #endif
@@ -2245,7 +2341,7 @@ mlx5e_skb_from_cqe_nonlinear(struct mlx5e_rq *rq, struct mlx5e_wqe_frag_info *wi
 			sinfo->nr_frags = 0;
 #ifdef HAVE_XDP_HAS_FRAGS
 			sinfo->xdp_frags_size = 0;
-			xdp_buff_set_frags_flag(&xdp);
+			xdp_buff_set_frags_flag(&mxbuf.xdp);
 #else
 			frag_size = 0;
 			has_frags = true;
@@ -2259,7 +2355,7 @@ mlx5e_skb_from_cqe_nonlinear(struct mlx5e_rq *rq, struct mlx5e_wqe_frag_info *wi
 
 		if (page_is_pfmemalloc(au->page))
 #ifdef HAVE_XDP_HAS_FRAGS
-			xdp_buff_set_frag_pfmemalloc(&xdp);
+			xdp_buff_set_frag_pfmemalloc(&mxbuf.xdp);
 #else
 			frag_pfmemalloc = true;
 #endif
@@ -2269,16 +2365,15 @@ mlx5e_skb_from_cqe_nonlinear(struct mlx5e_rq *rq, struct mlx5e_wqe_frag_info *wi
 		frag_size += frag_consumed_bytes;
 #endif
 		truesize += frag_info->frag_stride;
+
 		cqe_bcnt -= frag_consumed_bytes;
 		frag_info++;
 		wi++;
 	}
 
-	au = head_wi->au;
-
 #ifdef HAVE_XDP_SUPPORT
 	prog = rcu_dereference(rq->xdp_prog);
-	if (prog && mlx5e_xdp_handle(rq, au, prog, &xdp)) {
+	if (prog && mlx5e_xdp_handle(rq, wi->au, prog, &mxbuf)) {
 		if (test_bit(MLX5E_RQ_FLAG_XDP_XMIT, rq->flags)) {
 			int i;
 
@@ -2287,28 +2382,28 @@ mlx5e_skb_from_cqe_nonlinear(struct mlx5e_rq *rq, struct mlx5e_wqe_frag_info *wi
 		}
 		return NULL; /* page/packet was consumed by XDP */
 	}
+
 #endif
 #ifdef HAVE_XDP_SET_DATA_META_INVALID
-	metasize = xdp.data - xdp.data_meta;
+	metasize = mxbuf.xdp.data - mxbuf.xdp.data_meta;
 #else
 	metasize = 0;
 #endif
 #ifdef HAVE_XDP_BUFF_DATA_HARD_START
-	hard_start = xdp.data_hard_start;
+	hard_start = mxbuf.xdp.data_hard_start;
 #else
 	hard_start = va;
 #endif
 	skb = mlx5e_build_linear_skb(rq, hard_start, rq->buff.frame0_sz,
-				     xdp.data - hard_start,
-				     xdp.data_end - xdp.data,
+				     mxbuf.xdp.data - hard_start,
+				     mxbuf.xdp.data_end - mxbuf.xdp.data,
 				     metasize);
 	if (unlikely(!skb))
 		return NULL;
 
-	au->refcnt_bias--;
-
+	head_wi->au->refcnt_bias--;
 #ifdef HAVE_XDP_HAS_FRAGS
-	if (unlikely(xdp_buff_has_frags(&xdp))) {
+	if (xdp_buff_has_frags(&mxbuf.xdp)) {
 #else
 	if (unlikely(has_frags)) {
 #endif
@@ -2318,14 +2413,15 @@ mlx5e_skb_from_cqe_nonlinear(struct mlx5e_rq *rq, struct mlx5e_wqe_frag_info *wi
 		xdp_update_skb_shared_info(skb, wi - head_wi - 1,
 #ifdef HAVE_XDP_HAS_FRAGS
 					   sinfo->xdp_frags_size, truesize,
-					   xdp_buff_is_frag_pfmemalloc(&xdp));
+					   xdp_buff_is_frag_pfmemalloc(&mxbuf.xdp));
 #else
 					   frag_size, truesize, frag_pfmemalloc);
 #endif
 
-		for (i = 0, wi = head_wi + 1; i < sinfo->nr_frags; i++, wi++) {
-			au = wi->au;
-			au->refcnt_bias--;
+		for (i = 0; i < sinfo->nr_frags; i++) {
+			skb_frag_t *frag = &sinfo->frags[i];
+
+			page_ref_inc(skb_frag_page(frag));
 		}
 	}
 
@@ -2379,12 +2475,12 @@ void mlx5e_handle_rx_cqe(struct mlx5e_rq *rq, struct mlx5_cqe64 *cqe
 			      mlx5e_skb_from_cqe_linear,
 			      mlx5e_skb_from_cqe_nonlinear,
 			      mlx5e_xsk_skb_from_cqe_linear,
-			      rq, wi, cqe_bcnt);
+			      rq, wi, cqe, cqe_bcnt);
 #else
 	skb = INDIRECT_CALL_2(rq->wqe.skb_from_cqe,
 			      mlx5e_skb_from_cqe_linear,
 			      mlx5e_skb_from_cqe_nonlinear,
-			      rq, wi, cqe_bcnt);
+			      rq, wi, cqe, cqe_bcnt);
 #endif
 	if (!skb) {
 		/* probably for XDP */
@@ -2404,7 +2500,7 @@ void mlx5e_handle_rx_cqe(struct mlx5e_rq *rq, struct mlx5_cqe64 *cqe
 #endif
 
 	if (mlx5e_cqe_regb_chain(cqe))
-		if (!mlx5e_tc_update_skb(cqe, skb)) {
+		if (!mlx5e_tc_update_skb_nic(cqe, skb)) {
 			dev_kfree_skb_any(skb);
 			goto free_wqe;
 		}
@@ -2510,7 +2606,7 @@ void mlx5e_handle_rx_cqe_rep(struct mlx5e_rq *rq, struct mlx5_cqe64 *cqe
 	skb = INDIRECT_CALL_2(rq->wqe.skb_from_cqe,
 			      mlx5e_skb_from_cqe_linear,
 			      mlx5e_skb_from_cqe_nonlinear,
-			      rq, wi, cqe_bcnt);
+			      rq, wi, cqe, cqe_bcnt);
 	if (!skb) {
 		/* probably for XDP */
 		if (__test_and_clear_bit(MLX5E_RQ_FLAG_XDP_XMIT, rq->flags)) {
@@ -2576,7 +2672,7 @@ static void mlx5e_handle_rx_cqe_mpwrq_rep(struct mlx5e_rq *rq, struct mlx5_cqe64
 	skb = INDIRECT_CALL_2(rq->mpwqe.skb_from_cqe_mpwrq,
 			      mlx5e_skb_from_cqe_mpwrq_linear,
 			      mlx5e_skb_from_cqe_mpwrq_nonlinear,
-			      rq, wi, cqe_bcnt, head_offset, page_idx);
+			      rq, wi, cqe, cqe_bcnt, head_offset, page_idx);
 	if (!skb)
 		goto mpwrq_cqe_out;
 
@@ -2630,7 +2726,8 @@ mlx5e_fill_skb_data(struct sk_buff *skb, struct mlx5e_rq *rq,
 
 static struct sk_buff *
 mlx5e_skb_from_cqe_mpwrq_nonlinear(struct mlx5e_rq *rq, struct mlx5e_mpw_info *wi,
-				   u16 cqe_bcnt, u32 head_offset, u32 page_idx)
+				   struct mlx5_cqe64 *cqe, u16 cqe_bcnt, u32 head_offset,
+				   u32 page_idx)
 {
 	struct mlx5e_alloc_unit *au = &wi->alloc_units[page_idx];
 	u16 headlen = min_t(u16, MLX5E_RX_MAX_HEAD, cqe_bcnt);
@@ -2641,6 +2738,7 @@ mlx5e_skb_from_cqe_mpwrq_nonlinear(struct mlx5e_rq *rq, struct mlx5e_mpw_info *w
 #ifdef HAVE_PAGE_POOL_GET_DMA_ADDR
 	dma_addr_t addr;
 #endif
+
 	skb = napi_alloc_skb(rq->cq.napi,
 			     ALIGN(MLX5E_RX_MAX_HEAD, sizeof(long)));
 	if (unlikely(!skb)) {
@@ -2675,7 +2773,8 @@ mlx5e_skb_from_cqe_mpwrq_nonlinear(struct mlx5e_rq *rq, struct mlx5e_mpw_info *w
 
 static struct sk_buff *
 mlx5e_skb_from_cqe_mpwrq_linear(struct mlx5e_rq *rq, struct mlx5e_mpw_info *wi,
-				u16 cqe_bcnt, u32 head_offset, u32 page_idx)
+				struct mlx5_cqe64 *cqe, u16 cqe_bcnt, u32 head_offset,
+				u32 page_idx)
 {
 	struct mlx5e_alloc_unit *au = &wi->alloc_units[page_idx];
 	u16 rx_headroom = rq->buff.headroom;
@@ -2713,21 +2812,21 @@ mlx5e_skb_from_cqe_mpwrq_linear(struct mlx5e_rq *rq, struct mlx5e_mpw_info *wi,
 #ifdef HAVE_XDP_SUPPORT
 	prog = rcu_dereference(rq->xdp_prog);
 	if (prog) {
-		struct xdp_buff xdp;
+		struct mlx5e_xdp_buff mxbuf;
 
 		net_prefetchw(va); /* xdp_frame data area */
-		mlx5e_fill_xdp_buff(rq, va, rx_headroom, cqe_bcnt, &xdp);
-		if (mlx5e_xdp_handle(rq, au, prog, &xdp)) {
+		mlx5e_fill_mxbuf(rq, cqe, va, rx_headroom, cqe_bcnt, &mxbuf);
+		if (mlx5e_xdp_handle(rq, au, prog, &mxbuf)) {
 			if (__test_and_clear_bit(MLX5E_RQ_FLAG_XDP_XMIT, rq->flags))
 				__set_bit(page_idx, wi->xdp_xmit_bitmap); /* non-atomic */
 			return NULL; /* page/packet was consumed by XDP */
 		}
 
-		rx_headroom = xdp.data - xdp.data_hard_start;
+		rx_headroom = mxbuf.xdp.data - mxbuf.xdp.data_hard_start;
 #ifdef HAVE_SKB_METADATA_SET
-		metasize = xdp.data - xdp.data_meta;
+		metasize = mxbuf.xdp.data - mxbuf.xdp.data_meta;
 #endif
-		cqe_bcnt = xdp.data_end - xdp.data;
+		cqe_bcnt = mxbuf.xdp.data_end - mxbuf.xdp.data;
 	}
 #endif
 	frag_size = MLX5_SKB_FRAG_SZ(rx_headroom + cqe_bcnt);
@@ -2845,7 +2944,7 @@ mlx5e_free_rx_shampo_hd_entry(struct mlx5e_rq *rq, u16 header_index)
 		};
 
 		shampo->info[header_index].addr = ALIGN_DOWN(addr, PAGE_SIZE);
-		mlx5e_page_release(rq, &au, true);
+		mlx5e_page_release_dynamic(rq, &au, true);
 	}
 	bitmap_clear(shampo->bitmap, header_index, 1);
 }
@@ -2899,8 +2998,8 @@ static void mlx5e_handle_rx_cqe_mpwrq_shampo(struct mlx5e_rq *rq, struct mlx5_cq
 		if (likely(head_size))
 			*skb = mlx5e_skb_from_cqe_shampo(rq, wi, cqe, header_index);
 		else
-			*skb = mlx5e_skb_from_cqe_mpwrq_nonlinear(rq, wi, cqe_bcnt, data_offset,
-								  page_idx);
+			*skb = mlx5e_skb_from_cqe_mpwrq_nonlinear(rq, wi, cqe, cqe_bcnt,
+								  data_offset, page_idx);
 		if (unlikely(!*skb))
 			goto free_hd_entry;
 
@@ -2983,24 +3082,26 @@ void mlx5e_handle_rx_cqe_mpwrq(struct mlx5e_rq *rq, struct mlx5_cqe64 *cqe
 			      mlx5e_skb_from_cqe_mpwrq_linear,
 			      mlx5e_skb_from_cqe_mpwrq_nonlinear,
 			      mlx5e_xsk_skb_from_cqe_mpwrq_linear,
-			      rq, wi, cqe_bcnt, head_offset, page_idx);
+			      rq, wi, cqe, cqe_bcnt, head_offset,
+			      page_idx);
 #else
 	skb = INDIRECT_CALL_2(rq->mpwqe.skb_from_cqe_mpwrq,
 			      mlx5e_skb_from_cqe_mpwrq_linear,
 			      mlx5e_skb_from_cqe_mpwrq_nonlinear,
-			      rq, wi, cqe_bcnt, head_offset, page_idx);
+			      rq, wi, cqe, cqe_bcnt, head_offset,
+			      page_idx);
 #endif
 	if (!skb)
 		goto mpwrq_cqe_out;
-
-	mlx5e_complete_rx_cqe(rq, cqe, cqe_bcnt, skb);
 
 #ifdef HAVE_BASECODE_EXTRAS
 	mlx5e_set_skb_driver_xmit_more(skb, rq, xmit_more);
 #endif
 
+	mlx5e_complete_rx_cqe(rq, cqe, cqe_bcnt, skb);
+
 	if (mlx5e_cqe_regb_chain(cqe))
-		if (!mlx5e_tc_update_skb(cqe, skb)) {
+		if (!mlx5e_tc_update_skb_nic(cqe, skb)) {
 			dev_kfree_skb_any(skb);
 			goto mpwrq_cqe_out;
 		}
@@ -3022,12 +3123,114 @@ mpwrq_cqe_out:
 	mlx5_wq_ll_pop(wq, cqe->wqe_id, &wqe->next.next_wqe_index);
 }
 
+static int mlx5e_rx_cq_process_enhanced_cqe_comp(struct mlx5e_rq *rq,
+						 struct mlx5_cqwq *cqwq,
+						 int budget_rem)
+{
+	struct mlx5_cqe64 *cqe, *title_cqe = NULL;
+	struct mlx5e_cq_decomp *cqd = &rq->cqd;
+	int work_done = 0;
+
+	cqe = mlx5_cqwq_get_cqe_enahnced_comp(cqwq);
+	if (!cqe)
+		return work_done;
+
+	if (cqd->last_cqe_title &&
+	    (mlx5_get_cqe_format(cqe) == MLX5_COMPRESSED)) {
+		rq->stats->cqe_compress_blks++;
+		cqd->last_cqe_title = false;
+	}
+
+	do {
+		if (mlx5_get_cqe_format(cqe) == MLX5_COMPRESSED) {
+			if (title_cqe) {
+				mlx5e_read_enhanced_title_slot(rq, title_cqe);
+				title_cqe = NULL;
+				rq->stats->cqe_compress_blks++;
+			}
+			work_done +=
+				mlx5e_decompress_enhanced_cqe(rq, cqwq, cqe,
+							      budget_rem - work_done);
+			continue;
+		}
+		title_cqe = cqe;
+		mlx5_cqwq_pop(cqwq);
+#ifdef HAVE_SHAMPO_SUPPORT
+		INDIRECT_CALL_3(rq->handle_rx_cqe, mlx5e_handle_rx_cqe_mpwrq,
+				mlx5e_handle_rx_cqe, mlx5e_handle_rx_cqe_mpwrq_shampo,
+				rq, cqe
+#ifdef HAVE_BASECODE_EXTRAS
+				, work_done < budget_rem - 1
+#endif
+				);
+#else
+		INDIRECT_CALL_2(rq->handle_rx_cqe, mlx5e_handle_rx_cqe_mpwrq,
+				mlx5e_handle_rx_cqe, rq, cqe
+#ifdef HAVE_BASECODE_EXTRAS
+				, work_done < budget_rem - 1
+#endif
+				);
+#endif
+
+		work_done++;
+	} while (work_done < budget_rem &&
+		 (cqe = mlx5_cqwq_get_cqe_enahnced_comp(cqwq)));
+
+	/* last cqe might be title on next poll bulk */
+	if (title_cqe) {
+		mlx5e_read_enhanced_title_slot(rq, title_cqe);
+		cqd->last_cqe_title = true;
+	}
+
+	return work_done;
+}
+
+static int mlx5e_rx_cq_process_basic_cqe_comp(struct mlx5e_rq *rq,
+					      struct mlx5_cqwq *cqwq,
+					      int budget_rem)
+{
+	struct mlx5_cqe64 *cqe;
+	int work_done = 0;
+
+	if (rq->cqd.left)
+		work_done += mlx5e_decompress_cqes_cont(rq, cqwq, 0, budget_rem);
+
+	while (work_done < budget_rem && (cqe = mlx5_cqwq_get_cqe(cqwq))) {
+		if (mlx5_get_cqe_format(cqe) == MLX5_COMPRESSED) {
+			work_done +=
+				mlx5e_decompress_cqes_start(rq, cqwq,
+							    budget_rem - work_done);
+			continue;
+		}
+
+		mlx5_cqwq_pop(cqwq);
+#ifdef HAVE_SHAMPO_SUPPORT
+		INDIRECT_CALL_3(rq->handle_rx_cqe, mlx5e_handle_rx_cqe_mpwrq,
+				mlx5e_handle_rx_cqe, mlx5e_handle_rx_cqe_mpwrq_shampo,
+				rq, cqe
+#ifdef HAVE_BASECODE_EXTRAS
+				, work_done < budget_rem - 1
+#endif
+				);
+#else
+		INDIRECT_CALL_2(rq->handle_rx_cqe, mlx5e_handle_rx_cqe_mpwrq,
+				mlx5e_handle_rx_cqe, rq, cqe
+#ifdef HAVE_BASECODE_EXTRAS
+				, work_done < budget_rem - 1
+#endif
+				);
+#endif
+		work_done++;
+	}
+
+	return work_done;
+}
+
 int mlx5e_poll_rx_cq(struct mlx5e_cq *cq, int budget)
 {
 	struct mlx5e_rq *rq = container_of(cq, struct mlx5e_rq, cq);
 	struct mlx5_cqwq *cqwq = &cq->wq;
-	struct mlx5_cqe64 *cqe, *next_cqe;
-	int work_done = 0;
+	int work_done;
 #ifdef CONFIG_COMPAT_LRO_ENABLED_IPOIB
 	struct mlx5e_priv *priv;
 #ifdef CONFIG_MLX5_CORE_IPOIB
@@ -3041,55 +3244,16 @@ int mlx5e_poll_rx_cq(struct mlx5e_cq *cq, int budget)
 	if (unlikely(!test_bit(MLX5E_RQ_STATE_ENABLED, &rq->state)))
 		return 0;
 
-	if (rq->cqd.left) {
-		work_done += mlx5e_decompress_cqes_cont(rq, cqwq, 0, budget);
-		if (work_done >= budget)
-			goto out;
-	}
+	if (test_bit(MLX5E_RQ_STATE_MINI_CQE_ENHANCED, &rq->state))
+		work_done = mlx5e_rx_cq_process_enhanced_cqe_comp(rq, cqwq,
+								  budget);
+	else
+		work_done = mlx5e_rx_cq_process_basic_cqe_comp(rq, cqwq,
+							       budget);
 
-	cqe = mlx5_cqwq_get_cqe(cqwq);
-	if (!cqe) {
-		if (unlikely(work_done))
-			goto out;
+	if (work_done == 0)
 		return 0;
-	}
 
-	do {
-		if (mlx5_get_cqe_format(cqe) == MLX5_COMPRESSED) {
-			work_done +=
-				mlx5e_decompress_cqes_start(rq, cqwq,
-							    budget - work_done);
-#ifdef HAVE_BASECODE_EXTRAS
-			if (work_done == budget)
-				break;
-#endif
-			cqe = mlx5_cqwq_get_cqe(&cq->wq);
-			continue;
-		}
-
-		mlx5_cqwq_pop(cqwq);
-
-		next_cqe = mlx5_cqwq_get_cqe(&cq->wq);
-#ifdef HAVE_SHAMPO_SUPPORT
-		INDIRECT_CALL_3(rq->handle_rx_cqe, mlx5e_handle_rx_cqe_mpwrq,
-				mlx5e_handle_rx_cqe, mlx5e_handle_rx_cqe_mpwrq_shampo,
-				rq, cqe
-#ifdef HAVE_BASECODE_EXTRAS
-				, next_cqe && (work_done & 0xf)
-#endif
-				);
-#else
-		INDIRECT_CALL_2(rq->handle_rx_cqe, mlx5e_handle_rx_cqe_mpwrq,
-                                mlx5e_handle_rx_cqe, rq, cqe
-#ifdef HAVE_BASECODE_EXTRAS
-                                , next_cqe && (work_done & 0xf)
-#endif
-				);
-#endif
-		cqe = next_cqe;
-	} while ((++work_done < budget) && cqe);
-
-out:
 #ifdef HAVE_SHAMPO_SUPPORT
 	if (test_bit(MLX5E_RQ_STATE_SHAMPO, &rq->state) && rq->hw_gro_data->skb)
 		mlx5e_shampo_flush_skb(rq, NULL, false);
@@ -3246,7 +3410,7 @@ void mlx5i_handle_rx_cqe(struct mlx5e_rq *rq, struct mlx5_cqe64 *cqe
 	skb = INDIRECT_CALL_2(rq->wqe.skb_from_cqe,
 			      mlx5e_skb_from_cqe_linear,
 			      mlx5e_skb_from_cqe_nonlinear,
-			      rq, wi, cqe_bcnt);
+			      rq, wi, cqe, cqe_bcnt);
 	if (!skb)
 		goto wq_free_wqe;
 
@@ -3352,10 +3516,8 @@ static void mlx5e_trap_handle_rx_cqe(struct mlx5e_rq *rq, struct mlx5_cqe64 *cqe
 #endif
 				     )
 {
-	struct mlx5e_priv *priv = netdev_priv(rq->netdev);
 	struct mlx5_wq_cyc *wq = &rq->wqe.wq;
 	struct mlx5e_wqe_frag_info *wi;
-	struct devlink_port *dl_port;
 	struct sk_buff *skb;
 	u32 cqe_bcnt;
 	u16 trap_id;
@@ -3371,15 +3533,19 @@ static void mlx5e_trap_handle_rx_cqe(struct mlx5e_rq *rq, struct mlx5_cqe64 *cqe
 		goto free_wqe;
 	}
 
-	skb = mlx5e_skb_from_cqe_nonlinear(rq, wi, cqe_bcnt);
+	skb = mlx5e_skb_from_cqe_nonlinear(rq, wi, cqe, cqe_bcnt);
 	if (!skb)
 		goto free_wqe;
 
 	mlx5e_complete_rx_cqe(rq, cqe, cqe_bcnt, skb);
 	skb_push(skb, ETH_HLEN);
 
-	dl_port = mlx5e_devlink_get_dl_port(priv);
-	mlx5_devlink_trap_report(rq->mdev, trap_id, skb, dl_port);
+	mlx5_devlink_trap_report(rq->mdev, trap_id, skb,
+#ifdef HAVE_NET_DEVICE_DEVLINK_PORT
+				 rq->netdev->devlink_port);
+#else
+				 mlx5e_devlink_get_dl_port(netdev_priv(rq->netdev)));
+#endif
 	dev_kfree_skb_any(skb);
 
 free_wqe:

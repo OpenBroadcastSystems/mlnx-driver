@@ -36,7 +36,6 @@ struct ib_umem {
 	u32 is_dmabuf : 1;
 	/* Placing at the end of the bitfield list is ABI preserving on LE */
 	u32 is_peer : 1;
-	struct work_struct	work;
 #ifdef HAVE_SG_APPEND_TABLE
 	struct sg_append_table sgt_append;
 #else

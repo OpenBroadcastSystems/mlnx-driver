@@ -223,19 +223,29 @@ static void nvmet_passthru_execute_cmd_work(struct work_struct *w)
 {
 	struct nvmet_req *req = container_of(w, struct nvmet_req, p.work);
 	struct request *rq = req->p.rq;
+	struct nvme_ctrl *ctrl = nvme_req(rq)->ctrl;
+	struct nvme_ns *ns = rq->q->queuedata;
+	u32 effects;
 #if defined(HAVE_BLK_EXECUTE_RQ_2_PARAM) || defined(HAVE_BLK_EXECUTE_RQ_3_PARAM)
+#ifndef HAVE_BLK_EXECUTE_RQ_2_PARAM
+	struct gendisk *disk = ns ? ns->disk : NULL;
+#endif
 	u16 status;
 #else
 	int status;
 #endif
 
+	effects = nvme_passthru_start(ctrl, ns, req->cmd->common.opcode);
 #if defined(HAVE_BLK_EXECUTE_RQ_2_PARAM) || defined(HAVE_BLK_EXECUTE_RQ_3_PARAM)
-	status = nvme_execute_passthru_rq(rq);
+#ifdef HAVE_BLK_EXECUTE_RQ_2_PARAM
+	status = nvme_execute_rq(rq, false);
 #else
-	nvme_execute_passthru_rq(rq);
+	status = nvme_execute_rq(disk, rq, false);
+#endif
+#else
+	nvme_execute_rq(rq);
 	status = nvme_req(rq)->status;
 #endif
-
 	if (status == NVME_SC_SUCCESS &&
 	    req->cmd->common.opcode == nvme_admin_identify) {
 		switch (req->cmd->identify.cns) {
@@ -259,8 +269,10 @@ static void nvmet_passthru_execute_cmd_work(struct work_struct *w)
 	req->cqe->result = nvme_req(rq)->result;
 	nvmet_req_complete(req, status);
 	blk_mq_free_request(rq);
-}
 
+	if (effects)
+		nvme_passthru_end(ctrl, ns, effects, req->cmd, status);
+}
 
 #ifdef HAVE_RQ_END_IO_RET
 static enum rq_end_io_ret nvmet_passthru_req_done(struct request *rq,
@@ -388,14 +400,13 @@ static void nvmet_passthru_execute_cmd(struct nvmet_req *req)
 	}
 
 	/*
-	 * If there are effects for the command we are about to execute, or
-	 * an end_req function we need to use nvme_execute_passthru_rq()
-	 * synchronously in a work item seeing the end_req function and
-	 * nvme_passthru_end() can't be called in the request done callback
-	 * which is typically in interrupt context.
+	 * If a command needs post-execution fixups, or there are any
+	 * non-trivial effects, make sure to execute the command synchronously
+	 * in a workqueue so that nvme_passthru_end gets called.
 	 */
 	effects = nvme_command_effects(ctrl, ns, req->cmd->common.opcode);
-	if (req->p.use_workqueue || effects) {
+	if (req->p.use_workqueue ||
+	    (effects & ~(NVME_CMD_EFFECTS_CSUPP | NVME_CMD_EFFECTS_LBCC))) {
 		INIT_WORK(&req->p.work, nvmet_passthru_execute_cmd_work);
 		req->p.rq = rq;
 		queue_work(nvmet_wq, &req->p.work);

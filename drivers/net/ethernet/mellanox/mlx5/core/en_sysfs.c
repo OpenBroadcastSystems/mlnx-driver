@@ -831,6 +831,7 @@ static ssize_t mlx5e_store_prio2buffer(struct device *device,
 		}
 	}
 
+	priv->dcbx.manual_buffer = true;
 	err = mlx5e_port_manual_buffer_config(priv, changed, dev->mtu, NULL, NULL, prio2buffer);
 	if (err)
 		return err;
@@ -856,7 +857,7 @@ static ssize_t mlx5e_show_buffer_size(struct device *device,
 	len += sprintf(buf + len, "Port buffer size = %d\n", port_buffer.port_buffer_size);
 	len += sprintf(buf + len, "Spare buffer size = %d\n", port_buffer.spare_buffer_size);
 	len += sprintf(buf + len, "Buffer\tSize\txoff_threshold\txon_threshold\n");
-	for (i = 0; i < MLX5E_MAX_BUFFER; i++)
+	for (i = 0; i < MLX5E_MAX_NETWORK_BUFFER; i++)
 		len += sprintf(buf + len, "%d\t%d\t%d\t\t%d\n", i,
 			       port_buffer.buffer[i].size,
 			       port_buffer.buffer[i].xoff,
@@ -872,7 +873,7 @@ static ssize_t mlx5e_store_buffer_size(struct device *device,
 	struct net_device *dev = to_net_dev(device);
 	struct mlx5e_priv *priv = netdev_priv(dev);
 	struct mlx5e_port_buffer port_buffer;
-	u32 buffer_size[MLX5E_MAX_BUFFER];
+	u32 buffer_size[MLX5E_MAX_NETWORK_BUFFER];
 	unsigned int temp;
 	char *options;
 	char *p;
@@ -881,27 +882,28 @@ static ssize_t mlx5e_store_buffer_size(struct device *device,
 	int err;
 
 	options = kstrdup(buf, GFP_KERNEL);
-	while ((p = strsep(&options, ",")) != NULL && i < MLX5E_MAX_BUFFER) {
+	while ((p = strsep(&options, ",")) != NULL && i < MLX5E_MAX_NETWORK_BUFFER) {
 		if (sscanf(p, "%u", &temp) != 1)
 			continue;
 		buffer_size[i] = temp;
 		i++;
 	}
 
-	if (i != MLX5E_MAX_BUFFER)
+	if (i != MLX5E_MAX_NETWORK_BUFFER)
 		return -EINVAL;
 
 	err = mlx5e_port_query_buffer(priv, &port_buffer);
 	if (err)
 		return err;
 
-	for (i = 0; i < MLX5E_MAX_BUFFER; i++) {
+	for (i = 0; i < MLX5E_MAX_NETWORK_BUFFER; i++) {
 		if (port_buffer.buffer[i].size != buffer_size[i]) {
 			changed = MLX5E_PORT_BUFFER_SIZE;
 			break;
 		}
 	}
 
+	priv->dcbx.manual_buffer = true;
 	err = mlx5e_port_manual_buffer_config(priv, changed, dev->mtu, NULL, buffer_size, NULL);
 	if (err)
 		return err;
@@ -1064,8 +1066,12 @@ static ssize_t name##_show(struct device *d,				\
 {									\
 	struct net_device *dev = to_net_dev(d);				\
 	struct mlx5e_priv *priv = netdev_priv(dev);			\
-	struct mlx5e_pport_stats *pstats = &priv->stats.pport;		\
+	struct mlx5e_pport_stats *pstats;				\
 									\
+	mutex_lock(&priv->state_lock);					\
+	mlx5e_stats_update(priv);					\
+	mutex_unlock(&priv->state_lock);				\
+	pstats = &priv->stats.pport;					\
 	return sprintf(buf, "%llu\n",					\
 			PPORT_802_3_GET(pstats, cnt));			\
 }									\
@@ -1261,7 +1267,7 @@ static struct kobj_type prio_hp_sysfs = {
 
 int create_prio_hp_sysfs(struct mlx5e_priv *priv, int prio)
 {
-	struct mlx5e_tc_table *tc = priv->fs->tc;
+	struct mlx5e_tc_table *tc = mlx5e_fs_get_tc(priv->fs);
 	struct mlx5_prio_hp *prio_hp = tc->prio_hp;
 	int err;
 
@@ -1282,11 +1288,15 @@ static ssize_t prio_hp_num_store(struct device *device, struct device_attribute 
 				 const char *buf, size_t count)
 {
 	struct mlx5e_priv *priv = netdev_priv(to_net_dev(device));
-	struct mlx5e_tc_table *tc = priv->fs->tc;
+	struct mlx5e_tc_table *tc = mlx5e_fs_get_tc(priv->fs);
 	struct net_device *peer_dev;
 	char ifname[IFNAMSIZ];
 	int num_hp;
 	int err;
+
+	/* Some profiles don't support hp due to lack of tc support*/
+	 if (!tc)
+		 return -EOPNOTSUPP;
 
 	err = sscanf(buf, "%d %15s", &num_hp, ifname);
 	if (err != 2)
@@ -1330,8 +1340,12 @@ static ssize_t prio_hp_num_show(struct device *device, struct device_attribute *
 				char *buf)
 {
 	struct mlx5e_priv *priv = netdev_priv(to_net_dev(device));
-	struct mlx5e_tc_table *tc = priv->fs->tc;
+	struct mlx5e_tc_table *tc = mlx5e_fs_get_tc(priv->fs);
 	ssize_t result;
+
+	/* Some profiles don't support hp due to lack of tc support*/
+	 if (!tc)
+		 return -EOPNOTSUPP;
 
 	mutex_lock(&priv->state_lock);
 	result = sprintf(buf, "%d\n", tc->num_prio_hp);
@@ -1344,11 +1358,15 @@ static ssize_t hp_oob_cnt_mode_store(struct device *device, struct device_attrib
 				     const char *buf, size_t count)
 {
 	struct mlx5e_priv *priv = netdev_priv(to_net_dev(device));
-	struct mlx5e_tc_table *tc = priv->fs->tc;
+	struct mlx5e_tc_table *tc = mlx5e_fs_get_tc(priv->fs);
 	struct net_device *peer_dev;
 	char ifname[IFNAMSIZ];
 	char mode[5];
 	int err;
+
+	/* Some profiles don't support hp due to lack of tc support*/
+	 if (!tc)
+		 return -EOPNOTSUPP;
 
 	err = sscanf(buf, "%s %15s", mode, ifname);
 	if (err != 2)
@@ -1392,8 +1410,12 @@ static ssize_t hp_oob_cnt_mode_show(struct device *device, struct device_attribu
 				    char *buf)
 {
 	struct mlx5e_priv *priv = netdev_priv(to_net_dev(device));
-	struct mlx5e_tc_table *tc = priv->fs->tc;
+	struct mlx5e_tc_table *tc = mlx5e_fs_get_tc(priv->fs);
 	ssize_t result;
+
+	/* Some profiles don't support hp due to lack of tc support*/
+	 if (!tc)
+		 return -EOPNOTSUPP;
 
 	mutex_lock(&priv->state_lock);
 	result = sprintf(buf, "%s\n", tc->hp_oob ? "on" : "off");
@@ -1406,8 +1428,13 @@ static ssize_t hp_oob_cnt_show(struct device *device, struct device_attribute *a
 			       char *buf)
 {
 	struct mlx5e_priv *priv = netdev_priv(to_net_dev(device));
+	struct mlx5e_tc_table *tc = mlx5e_fs_get_tc(priv->fs);
 	ssize_t result;
 	u64 oob_cnt;
+
+	/* Some profiles don't support hp due to lack of tc support*/
+	 if (!tc)
+		 return -EOPNOTSUPP;
 
 	mutex_lock(&priv->state_lock);
 	mlx5e_hairpin_oob_cnt_get(priv, &oob_cnt);
@@ -1426,9 +1453,13 @@ static ssize_t pp_burst_size_store(struct device *device, struct device_attribut
 				   const char *buf, size_t count)
 {
 	struct mlx5e_priv *priv = netdev_priv(to_net_dev(device));
-	struct mlx5e_tc_table *tc = priv->fs->tc;
+	struct mlx5e_tc_table *tc = mlx5e_fs_get_tc(priv->fs);
 	int burst_size;
 	int err;
+
+	/* Some profiles don't support hp due to lack of tc support*/
+	 if (!tc)
+		 return -EOPNOTSUPP;
 
 	if (!MLX5_CAP_QOS(priv->mdev, packet_pacing_burst_bound)) {
 		netdev_warn(priv->netdev, "Packet pacing burst size config is not supported by the device\n");
@@ -1457,8 +1488,12 @@ static ssize_t pp_burst_size_show(struct device *device, struct device_attribute
 				  char *buf)
 {
 	struct mlx5e_priv *priv = netdev_priv(to_net_dev(device));
-	struct mlx5e_tc_table *tc = priv->fs->tc;
+	struct mlx5e_tc_table *tc = mlx5e_fs_get_tc(priv->fs);
 	ssize_t result;
+
+	/* Some profiles don't support hp due to lack of tc support*/
+	 if (!tc)
+		 return -EOPNOTSUPP;
 
 	mutex_lock(&priv->state_lock);
 	result = sprintf(buf, "%d\n", tc->max_pp_burst_size);

@@ -770,25 +770,23 @@ void mlx5e_reporter_rx_create(struct mlx5e_priv *priv)
 #ifndef HAVE_DEVLINK_PORT_HEALTH_REPORTER_CREATE
 	struct devlink *devlink = priv_to_devlink(priv->mdev);
 #endif
-#ifdef HAVE_DEVLINK_PORT_HEALTH_REPORTER_CREATE 
-	struct devlink_port *dl_port = mlx5e_devlink_get_dl_port(priv);
-#endif
-	struct devlink_health_reporter *reporter;
+ 	struct devlink_health_reporter *reporter;
 
-#ifdef HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET
-	reporter = devl_port_health_reporter_create(dl_port, &mlx5_rx_reporter_ops,
+#ifdef HAVE_DEVLINK_PORT_HEALTH_REPORTER_CREATE
+#ifdef HAVE_NET_DEVICE_DEVLINK_PORT
+	reporter = devlink_port_health_reporter_create(priv->netdev->devlink_port, &mlx5_rx_reporter_ops,
+#else
+	reporter = devlink_port_health_reporter_create(mlx5e_devlink_get_dl_port(priv), &mlx5_rx_reporter_ops,
+#endif
 						       MLX5E_REPORTER_RX_GRACEFUL_PERIOD, priv);
-#elif defined(HAVE_DEVLINK_PORT_HEALTH_REPORTER_CREATE)
-	reporter = devlink_port_health_reporter_create(dl_port, &mlx5_rx_reporter_ops,
-						       MLX5E_REPORTER_RX_GRACEFUL_PERIOD, priv);
-#else /* HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET */
+#else /* HAVE_DEVLINK_PORT_HEALTH_REPORTER_CREATE */
 	reporter = devlink_health_reporter_create(devlink,
 							&mlx5_rx_reporter_ops,
 #ifdef HAVE_DEVLINK_HEALTH_REPORTER_CREATE_5_ARGS
 							MLX5E_REPORTER_RX_GRACEFUL_PERIOD,
 #endif
 							true, priv);
-#endif /* HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET */
+#endif /* HAVE_DEVLINK_PORT_HEALTH_REPORTER_CREATE */
 	if (IS_ERR(reporter)) {
 		netdev_warn(priv->netdev, "Failed to create rx reporter, err = %ld\n",
 			    PTR_ERR(reporter));
@@ -804,15 +802,11 @@ void mlx5e_reporter_rx_destroy(struct mlx5e_priv *priv)
 		return;
 
 #ifdef HAVE_DEVLINK_HEALTH_REPORT_SUPPORT
-
-#ifdef HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET
-	devl_health_reporter_destroy(priv->rx_reporter);
-#elif defined(HAVE_DEVLINK_PORT_HEALTH_REPORTER_DESTROY)
+#ifdef HAVE_DEVLINK_PORT_HEALTH_REPORTER_DESTROY
 	devlink_port_health_reporter_destroy(priv->rx_reporter);
 #else
 	devlink_health_reporter_destroy(priv->rx_reporter);
-#endif /* HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET  */
-
+#endif /* HAVE_DEVLINK_PORT_HEALTH_REPORTER_DESTROY */
 #endif /* HAVE_DEVLINK_HEALTH_REPORT_SUPPORT */
 	priv->rx_reporter = NULL;
 }

@@ -125,6 +125,45 @@ void nvme_failover_req(struct request *req)
 	kblockd_schedule_work(&ns->head->requeue_work);
 }
 
+#if defined HAVE_BDEV_START_IO_ACCT || defined HAVE_BDEV_START_IO_ACCT_3_PARAM
+void nvme_mpath_start_request(struct request *rq)
+{
+	struct nvme_ns *ns = rq->q->queuedata;
+	struct gendisk *disk = ns->head->disk;
+
+	if (!blk_queue_io_stat(disk->queue) || blk_rq_is_passthrough(rq))
+		return;
+
+	nvme_req(rq)->flags |= NVME_MPATH_IO_STATS;
+#ifdef HAVE_BDEV_START_IO_ACCT_3_PARAM
+	nvme_req(rq)->start_time = bdev_start_io_acct(disk->part0, req_op(rq),
+						      jiffies);
+#else
+	nvme_req(rq)->start_time = bdev_start_io_acct(disk->part0,
+					blk_rq_bytes(rq) >> SECTOR_SHIFT,
+					req_op(rq), jiffies);
+#endif
+}
+EXPORT_SYMBOL_GPL(nvme_mpath_start_request);
+
+void nvme_mpath_end_request(struct request *rq)
+{
+	struct nvme_ns *ns = rq->q->queuedata;
+
+	if (!(nvme_req(rq)->flags & NVME_MPATH_IO_STATS))
+		return;
+
+#ifdef HAVE_BDEV_START_IO_ACCT_3_PARAM
+	bdev_end_io_acct(ns->head->disk->part0, req_op(rq),
+			 blk_rq_bytes(rq) >> SECTOR_SHIFT,
+			 nvme_req(rq)->start_time);
+#else
+	bdev_end_io_acct(ns->head->disk->part0, req_op(rq),
+		nvme_req(rq)->start_time);
+#endif
+}
+#endif
+
 void nvme_kick_requeue_lists(struct nvme_ctrl *ctrl)
 {
 	struct nvme_ns *ns;
@@ -384,6 +423,8 @@ static blk_qc_t nvme_ns_head_make_request(struct request_queue *q,
 	 */
 #ifdef HAVE_BIO_SPLIT_TO_LIMITS
 	bio = bio_split_to_limits(bio);
+	if (!bio)
+		return;
 #else
 #ifdef HAVE_BLK_QUEUE_SPLIT_1_PARAM
  	blk_queue_split(&bio);
@@ -404,7 +445,7 @@ static blk_qc_t nvme_ns_head_make_request(struct request_queue *q,
 #ifdef HAVE_TRACE_BLOCK_BIO_REMAP_4_PARAM
 		trace_block_bio_remap(bio->bi_disk->queue, bio,
 				      disk_devt(ns->head->disk),
-				      bio->bi_iter.bi_sector);
+       			      bio->bi_iter.bi_sector);
 #else
 		trace_block_bio_remap(bio, disk_devt(ns->head->disk),
  				      bio->bi_iter.bi_sector);
@@ -511,6 +552,9 @@ static const struct file_operations nvme_ns_head_chr_fops = {
 	.compat_ioctl	= compat_ptr_ioctl,
 #ifdef HAVE_FILE_OPERATIONS_URING_CMD
 	.uring_cmd	= nvme_ns_head_chr_uring_cmd,
+#endif
+#ifdef HAVE_FILE_OPERATIONS_URING_CMD_IOPOLL
+	.uring_cmd_iopoll = nvme_ns_head_chr_uring_cmd_iopoll,
 #endif
 };
 
@@ -629,6 +673,9 @@ int nvme_mpath_alloc_disk(struct nvme_ctrl *ctrl, struct nvme_ns_head *head)
 #ifdef HAVE_BLK_ALLOC_DISK
 	blk_queue_flag_set(QUEUE_FLAG_NONROT, head->disk->queue);
 	blk_queue_flag_set(QUEUE_FLAG_NOWAIT, head->disk->queue);
+#if defined HAVE_BDEV_START_IO_ACCT || defined HAVE_BDEV_START_IO_ACCT_3_PARAM
+	blk_queue_flag_set(QUEUE_FLAG_IO_STAT, head->disk->queue);
+#endif
 	/*
 	 * This assumes all controllers that refer to a namespace either
 	 * support poll queues or not.  That is not a strict guarantee,
@@ -1036,11 +1083,6 @@ void nvme_mpath_remove_disk(struct nvme_ns_head *head)
 {
 	if (!head->disk)
 		return;
-#ifdef HAVE_BLK_MARK_DISK_DEAD
-	blk_mark_disk_dead(head->disk);
-#else
-	blk_set_queue_dying(head->disk->queue);
-#endif
 	/* make sure all pending bios are cleaned up */
 	kblockd_schedule_work(&head->requeue_work);
 	flush_work(&head->requeue_work);

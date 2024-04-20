@@ -35,7 +35,7 @@ static char *steering_mode_to_str[] = {
 	[DEVLINK_ESWITCH_STEERING_MODE_SMFS] = "smfs",
 };
 
-#ifdef HAVE_XFRM_OFFLOAD_FULL
+#ifdef HAVE_XFRM_OFFLOAD_PACKET
 static char *ipsec_to_str[] = {
 	[DEVLINK_ESWITCH_IPSEC_MODE_NONE] = "none",
 	[DEVLINK_ESWITCH_IPSEC_MODE_FULL] = "full",
@@ -137,7 +137,7 @@ static struct devlink_compat_op devlink_compat_ops[] =  {
 		.compat_name = "steering_mode",
 	},
 /* only for kernel linux-5.4.0-1020.21.g8ebdd1f-bluefield*/
-#ifdef HAVE_XFRM_OFFLOAD_FULL
+#ifdef HAVE_XFRM_OFFLOAD_PACKET
 	{
 		.read_enum_ipsec = mlx5_devlink_eswitch_ipsec_mode_get,
 		.write_enum_ipsec = mlx5_devlink_eswitch_ipsec_mode_set,
@@ -146,6 +146,7 @@ static struct devlink_compat_op devlink_compat_ops[] =  {
 		.compat_name = "ipsec_mode",
 	},
 #endif
+
 	{
 		.read_vport_match_mode = mlx5_devlink_eswitch_vport_match_mode_get,
 		.write_vport_match_mode = mlx5_devlink_eswitch_vport_match_mode_set,

@@ -102,7 +102,7 @@ static int mlx5e_init_xsk_rq(struct mlx5e_channel *c,
 		return err;
 
 #ifdef HAVE_XDP_RXQ_INFO_REG_4_PARAMS
-	return  xdp_rxq_info_reg(&rq->xdp_rxq, rq->netdev, rq_xdp_ix, 0);
+	return xdp_rxq_info_reg(&rq->xdp_rxq, rq->netdev, rq_xdp_ix, c->napi.napi_id);
 #else
 	return  xdp_rxq_info_reg(&rq->xdp_rxq, rq->netdev, rq_xdp_ix);
 #endif

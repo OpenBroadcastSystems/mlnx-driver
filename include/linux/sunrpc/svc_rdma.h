@@ -227,6 +227,9 @@ extern void svc_rdma_flush_recv_queues(struct svcxprt_rdma *rdma);
 #ifdef HAVE_SVC_RDMA_RELEASE_RQST
 extern void svc_rdma_release_rqst(struct svc_rqst *rqstp);
 #endif
+#ifdef HAVE_XPO_RELEASE_CTXT
+extern void svc_rdma_release_ctxt(struct svc_xprt *xprt, void *ctxt);
+#endif
 extern int svc_rdma_recvfrom(struct svc_rqst *);
 
 /* svc_rdma_rw.c */

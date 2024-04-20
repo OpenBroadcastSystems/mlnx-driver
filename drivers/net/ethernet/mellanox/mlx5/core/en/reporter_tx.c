@@ -81,6 +81,10 @@ static int mlx5e_tx_reporter_err_cqe_recover(void *ctx)
 	sq->stats->recover++;
 	clear_bit(MLX5E_SQ_STATE_RECOVERING, &sq->state);
 	mlx5e_activate_txqsq(sq);
+	if (sq->channel)
+		mlx5e_trigger_napi_icosq(sq->channel);
+	else
+		mlx5e_trigger_napi_sched(sq->cq.napi);
 
 	return 0;
 out:
@@ -610,22 +614,20 @@ void mlx5e_reporter_tx_create(struct mlx5e_priv *priv)
 #ifndef HAVE_DEVLINK_HEALTH_REPORT_SUPPORT
 	priv->tx_reporter = NULL;
 #else
-#ifdef HAVE_DEVLINK_PORT_HEALTH_REPORTER_CREATE
-	struct devlink_port *dl_port = mlx5e_devlink_get_dl_port(priv);
-#endif
 	struct devlink_health_reporter *reporter;
 
 #ifndef HAVE_DEVLINK_PORT_HEALTH_REPORTER_CREATE
 	struct mlx5_core_dev *mdev = priv->mdev;
 	struct devlink *devlink;
 #endif
-#ifdef HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET
-	reporter = devl_port_health_reporter_create(dl_port, &mlx5_tx_reporter_ops,
+#ifdef HAVE_DEVLINK_PORT_HEALTH_REPORTER_CREATE
+#ifdef HAVE_NET_DEVICE_DEVLINK_PORT
+	reporter = devlink_port_health_reporter_create(priv->netdev->devlink_port, &mlx5_tx_reporter_ops,
+#else
+	reporter = devlink_port_health_reporter_create(mlx5e_devlink_get_dl_port(priv), &mlx5_tx_reporter_ops,
+#endif
 						       MLX5_REPORTER_TX_GRACEFUL_PERIOD, priv);
-#elif defined(HAVE_DEVLINK_PORT_HEALTH_REPORTER_CREATE)
-	reporter = devlink_port_health_reporter_create(dl_port, &mlx5_tx_reporter_ops,
-						       MLX5_REPORTER_TX_GRACEFUL_PERIOD, priv);
-#else /* HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET */
+#else /* HAVE_DEVLINK_PORT_HEALTH_REPORTER_CREATE */
 	devlink = priv_to_devlink(mdev);
 	reporter =
 		 devlink_health_reporter_create(devlink, &mlx5_tx_reporter_ops,
@@ -633,7 +635,7 @@ void mlx5e_reporter_tx_create(struct mlx5e_priv *priv)
 				MLX5_REPORTER_TX_GRACEFUL_PERIOD,
 #endif
 				true, priv);
-#endif /* HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET */
+#endif /* HAVE_DEVLINK_PORT_HEALTH_REPORTER_CREATE */
 	if (IS_ERR(reporter)) {
 		netdev_warn(priv->netdev,
 			    "Failed to create tx reporter, err = %ld\n",
@@ -651,9 +653,7 @@ void mlx5e_reporter_tx_destroy(struct mlx5e_priv *priv)
 
 #ifdef HAVE_DEVLINK_HEALTH_REPORT_SUPPORT
 
-#ifdef HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET
-	devl_health_reporter_destroy(priv->tx_reporter);
-#elif defined(HAVE_DEVLINK_PORT_HEALTH_REPORTER_DESTROY)
+#ifdef HAVE_DEVLINK_PORT_HEALTH_REPORTER_DESTROY
 	devlink_port_health_reporter_destroy(priv->tx_reporter);
 #else
 	devlink_health_reporter_destroy(priv->tx_reporter);

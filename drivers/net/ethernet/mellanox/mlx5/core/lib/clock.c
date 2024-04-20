@@ -462,8 +462,8 @@ static int mlx5_ptp_adjphase(struct ptp_clock_info *ptp, s32 delta)
 }
 #endif
 
-#if defined(HAVE_PTP_CLOCK_INFO_NDO_ADJFREQ) || defined(HAVE_PTP_CLOCK_INFO_NDO_ADJFINE)
-static int mlx5_ptp_adjfreq_real_time(struct mlx5_core_dev *mdev, s32 freq)
+#if (defined(HAVE_PTP_CLOCK_INFO_NDO_ADJFREQ) || defined(HAVE_PTP_CLOCK_INFO_NDO_ADJFINE))
+static int mlx5_ptp_freq_adj_real_time(struct mlx5_core_dev *mdev, long scaled_ppm)
 {
 	u32 in[MLX5_ST_SZ_DW(mtutc_reg)] = {};
 
@@ -471,7 +471,20 @@ static int mlx5_ptp_adjfreq_real_time(struct mlx5_core_dev *mdev, s32 freq)
 		return 0;
 
 	MLX5_SET(mtutc_reg, in, operation, MLX5_MTUTC_OPERATION_ADJUST_FREQ_UTC);
-	MLX5_SET(mtutc_reg, in, freq_adjustment, freq);
+
+#ifdef HAVE_ADJUST_BY_SCALED_PPM
+	if (MLX5_CAP_MCAM_FEATURE(mdev, mtutc_freq_adj_units)) {
+		MLX5_SET(mtutc_reg, in, freq_adj_units,
+			 MLX5_MTUTC_FREQ_ADJ_UNITS_SCALED_PPM);
+		MLX5_SET(mtutc_reg, in, freq_adjustment, scaled_ppm);
+	} else {
+		MLX5_SET(mtutc_reg, in, freq_adj_units, MLX5_MTUTC_FREQ_ADJ_UNITS_PPB);
+		MLX5_SET(mtutc_reg, in, freq_adjustment, scaled_ppm_to_ppb(scaled_ppm));
+	}
+#else
+		MLX5_SET(mtutc_reg, in, freq_adjustment, scaled_ppm);
+#endif
+
 
 	return mlx5_set_mtutc(mdev, in, sizeof(in));
 }
@@ -490,7 +503,7 @@ static int mlx5_ptp_adjfreq(struct ptp_clock_info *ptp, s32 delta)
 	int err;
 
 	mdev = container_of(clock, struct mlx5_core_dev, clock);
-	err = mlx5_ptp_adjfreq_real_time(mdev, delta);
+	err = mlx5_ptp_freq_adj_real_time(mdev, delta);
 	if (err)
 		return err;
 
@@ -525,11 +538,13 @@ static int mlx5_ptp_adjfine(struct ptp_clock_info *ptp, long scaled_ppm)
 	int err;
 
 	mdev = container_of(clock, struct mlx5_core_dev, clock);
-	err = mlx5_ptp_adjfreq_real_time(mdev, scaled_ppm_to_ppb(scaled_ppm));
+
+	err = mlx5_ptp_freq_adj_real_time(mdev, scaled_ppm);
 	if (err)
 		return err;
 
 	mult = (u32)adjust_by_scaled_ppm(timer->nominal_c_mult, scaled_ppm);
+
 	write_seqlock_irqsave(&clock->lock, flags);
 	timecounter_read(&timer->tc);
 	timer->cycles.mult = mult;
@@ -948,6 +963,9 @@ static const struct ptp_clock_info mlx5_ptp_clock_info = {
 #if defined(HAVE_PTP_CLOCK_INFO_NDO_ADJFINE) && defined(HAVE_ADJUST_BY_SCALED_PPM)
 	.adjfine	= mlx5_ptp_adjfine,
 #endif
+#ifdef HAVE_PTP_CLOCK_INFO_ADJPHASE
+	.adjphase	= mlx5_ptp_adjphase,
+#endif
 	.adjtime	= mlx5_ptp_adjtime,
 #ifdef HAVE_GETTIMEX64
 	.gettimex64	= mlx5_ptp_gettimex,
@@ -961,9 +979,6 @@ static const struct ptp_clock_info mlx5_ptp_clock_info = {
 	.settime        = mlx5_ptp_settime,
 #endif
 #endif /*HAVE_GETTIMEX64*/
-#ifdef HAVE_PTP_CLOCK_INFO_ADJPHASE
-	.adjphase	= mlx5_ptp_adjphase,
-#endif
 	.enable		= NULL,
 	.verify		= NULL,
 };

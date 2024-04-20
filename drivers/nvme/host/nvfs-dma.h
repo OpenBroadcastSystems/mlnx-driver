@@ -74,11 +74,12 @@ static blk_status_t nvme_nvfs_map_data(struct nvme_dev *dev, struct request *req
                 if (!iod->sgt.sgl) {
 #else
                 iod->sg = mempool_alloc(dev->iod_mempool, GFP_ATOMIC);
-                 if (!iod->sg) {
+                if (!iod->sg) {
 #endif
                         nvfs_put_ops();
                         return BLK_STS_RESOURCE;
                 }
+
 #ifdef HAVE_DMA_PCI_P2PDMA_SUPPORTED
                sg_init_table(iod->sgt.sgl, blk_rq_nr_phys_segments(req));
                // associates bio pages to scatterlist
@@ -114,14 +115,13 @@ static blk_status_t nvme_nvfs_map_data(struct nvme_dev *dev, struct request *req
 #ifdef HAVE_DMA_PCI_P2PDMA_SUPPORTED
                                iod->sgt.sgl,
                                iod->sgt.orig_nents,
+#else
+                               iod->sg,
+                               iod->nents,
+#endif
                                dma_dir,
                                DMA_ATTR_NO_WARN);
-#else
-                                iod->sg,
-                                iod->nents,
-                                dma_dir,
-                                DMA_ATTR_NO_WARN);
-#endif
+
 
                if (unlikely((nr_mapped == NVFS_IO_ERR))) {
 #ifdef HAVE_DMA_PCI_P2PDMA_SUPPORTED
@@ -129,9 +129,9 @@ static blk_status_t nvme_nvfs_map_data(struct nvme_dev *dev, struct request *req
                        nvfs_put_ops();
                        pr_err("%s: failed to dma map sglist=:%d\n", __func__, iod->sgt.nents);
 #else
-                        mempool_free(iod->sg, dev->iod_mempool);
-                        nvfs_put_ops();
-                        pr_err("%s: failed to dma map sglist=:%d\n", __func__, iod->nents);
+		       mempool_free(iod->sg, dev->iod_mempool);
+		       nvfs_put_ops();
+		       pr_err("%s: failed to dma map sglist=:%d\n", __func__, iod->nents);
 #endif
                        return BLK_STS_IOERR;
                }
@@ -140,26 +140,27 @@ static blk_status_t nvme_nvfs_map_data(struct nvme_dev *dev, struct request *req
 #ifdef HAVE_DMA_PCI_P2PDMA_SUPPORTED
                        mempool_free(iod->sgt.sgl, dev->iod_mempool);
 #else
-                        mempool_free(iod->sg, dev->iod_mempool);
+		       mempool_free(iod->sg, dev->iod_mempool);
 #endif
                        nvfs_put_ops();
                        BUG();
                }
 
 #ifdef HAVE_DMA_PCI_P2PDMA_SUPPORTED
-               iod->sgt.nents = nr_mapped;
+	       iod->sgt.nents = nr_mapped;
 # else
-                iod->nents = nr_mapped;
+	       iod->nents = nr_mapped;
 #endif
-               iod->use_sgl = nvme_pci_use_sgls(dev, req);
-               if (iod->use_sgl) { // TBD: not tested on SGL mode supporting drive
+
 #ifdef HAVE_DMA_PCI_P2PDMA_SUPPORTED
-                        ret = nvme_pci_setup_sgls(dev, req, &cmnd->rw);
+                if (nvme_pci_use_sgls(dev, req, iod->sgt.nents)) { // TBD: not tested on SGL mode supporting drive
+		       ret = nvme_pci_setup_sgls(dev, req, &cmnd->rw);
 #else
-                        ret = nvme_pci_setup_sgls(dev, req, &cmnd->rw, nr_mapped);
+                if (nvme_pci_use_sgls(dev, req, nr_mapped)) { // TBD: not tested on SGL mode supporting drive
+		       ret = nvme_pci_setup_sgls(dev, req, &cmnd->rw, nr_mapped);
 #endif
-               } else {
-                       // push dma address to hw registers
+	       } else {
+		       // push dma address to hw registers
                        ret = nvme_pci_setup_prps(dev, req, &cmnd->rw);
                }
 

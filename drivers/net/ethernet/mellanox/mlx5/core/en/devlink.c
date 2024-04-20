@@ -4,50 +4,117 @@
 #include "en/devlink.h"
 #include "eswitch.h"
 
-#if defined(HAVE_DEVLINK_PORT_ATRRS_SET_GET_2_PARAMS) || defined(HAVE_DEVLINK_PORT_ATRRS_SET_GET_7_PARAMS)
-static void
+static const struct devlink_ops mlx5e_devlink_ops = {
+};
+
+struct mlx5e_dev *mlx5e_create_devlink(struct device *dev,
+				       struct mlx5_core_dev *mdev)
+{
+	struct mlx5e_dev *mlx5e_dev;
+	struct devlink *devlink;
+
+#ifdef HAVE_DEVLINK_ALLOC_NS
+	devlink = devlink_alloc_ns(&mlx5e_devlink_ops, sizeof(*mlx5e_dev),
+				   devlink_net(priv_to_devlink(mdev)), dev);
+#else
+#ifdef HAVE_DEVLINK_ALLOC_GET_3_PARAMS
+	devlink = devlink_alloc(&mlx5e_devlink_ops, sizeof(*mlx5e_dev), dev);
+#else
+	devlink = devlink_alloc(&mlx5e_devlink_ops, sizeof(*mlx5e_dev));
+#endif
+
+#endif
+	if (!devlink)
+		return ERR_PTR(-ENOMEM);
+#ifdef HAVE_DEVLINK_REGISTER_GET_1_PARAMS
+	devlink_register(devlink);
+#else
+	devlink_register(devlink, dev);
+#endif
+	return devlink_priv(devlink);
+}
+
+void mlx5e_destroy_devlink(struct mlx5e_dev *mlx5e_dev)
+{
+	struct devlink *devlink = priv_to_devlink(mlx5e_dev);
+
+	devlink_unregister(devlink);
+	devlink_free(devlink);
+}
+
+void
 mlx5e_devlink_get_port_parent_id(struct mlx5_core_dev *dev, struct netdev_phys_item_id *ppid)
 {
 	u64 parent_id;
 
 	parent_id = mlx5_query_nic_system_image_guid(dev);
+	/* Set a different but still unique switch id for non-PF vports.
+	 * Do this by increasing the value at the 24th reserved bit.
+	 */
+	if (!mlx5_core_is_pf(dev))
+		parent_id |= BIT(24);
 	ppid->id_len = sizeof(parent_id);
 	memcpy(ppid->id, &parent_id, sizeof(parent_id));
 }
-#endif
 
 #ifdef HAVE_DEVLINK_PORT_ATRRS_SET_GET_SUPPORT
+#ifdef HAVE_DEVLINK_PER_AUXDEV
+int mlx5e_devlink_port_register(struct mlx5e_dev *mlx5e_dev,
+				struct mlx5_core_dev *mdev)
+#else
 int mlx5e_devlink_port_register(struct mlx5e_priv *priv)
+#endif 
 {
+#ifdef HAVE_DEVLINK_PORT_ATRRS_SET_GET_2_PARAMS
+	struct devlink_port_attrs attrs = {};
+	struct netdev_phys_item_id ppid = {};
+#endif
+	unsigned int dl_port_index;
+#ifdef HAVE_DEVLINK_PER_AUXDEV
+	struct devlink *devlink = priv_to_devlink(mlx5e_dev);
+#else
 	struct devlink *devlink = priv_to_devlink(priv->mdev);
 	struct devlink_port *dl_port;
-	unsigned int dl_port_index;
 #ifdef HAVE_DEVL_PORT_REGISTER
 	int ret;
 #endif
 #ifdef HAVE_DEVLINK_PORT_ATRRS_SET_GET_2_PARAMS
-	struct devlink_port_attrs attrs = {};
-	struct netdev_phys_item_id ppid = {};
+	struct mlx5_core_dev *mdev =  priv->mdev;
+#endif
+#endif /* HAVE_DEVLINK_PER_AUXDEV */
 
-	if (mlx5_core_is_pf(priv->mdev)) {
+#ifdef HAVE_DEVLINK_PORT_ATRRS_SET_GET_2_PARAMS
+	if (mlx5_core_is_pf(mdev)) {
 		attrs.flavour = DEVLINK_PORT_FLAVOUR_PHYSICAL;
-		attrs.phys.port_number = mlx5_get_dev_index(priv->mdev);
-		if (MLX5_ESWITCH_MANAGER(priv->mdev)) {
-			mlx5e_devlink_get_port_parent_id(priv->mdev, &ppid);
+		attrs.phys.port_number = mlx5_get_dev_index(mdev);
+		if (MLX5_ESWITCH_MANAGER(mdev)) {
+			mlx5e_devlink_get_port_parent_id(mdev, &ppid);
 			memcpy(attrs.switch_id.id, ppid.id, ppid.id_len);
 			attrs.switch_id.id_len = ppid.id_len;
 		}
-		dl_port_index = mlx5_esw_vport_to_devlink_port_index(priv->mdev,
+		dl_port_index = mlx5_esw_vport_to_devlink_port_index(mdev,
 								     MLX5_VPORT_UPLINK);
 	} else {
-		attrs.flavour = DEVLINK_PORT_FLAVOUR_VIRTUAL;
-		dl_port_index = mlx5_esw_vport_to_devlink_port_index(priv->mdev, 0);
+		if (MLX5_ESWITCH_MANAGER(mdev)) {
+			mlx5e_devlink_get_port_parent_id(mdev, &ppid);
+			memcpy(attrs.switch_id.id, ppid.id, ppid.id_len);
+			attrs.switch_id.id_len = ppid.id_len;
+			attrs.flavour = DEVLINK_PORT_FLAVOUR_PHYSICAL;
+			attrs.phys.port_number = mdev->priv.sfnum;
+		} else {
+			attrs.flavour = DEVLINK_PORT_FLAVOUR_VIRTUAL;
+		}
+		dl_port_index = mlx5_esw_vport_to_devlink_port_index(mdev, 0);
 	}
 
+#ifdef HAVE_DEVLINK_PER_AUXDEV
+	devlink_port_attrs_set(&mlx5e_dev->dl_port, &attrs);
+#else
 	dl_port = mlx5e_devlink_get_dl_port(priv);
 	memset(dl_port, 0, sizeof(*dl_port));
 	devlink_port_attrs_set(dl_port, &attrs);
-#else
+#endif
+#else /* HAVE_DEVLINK_PORT_ATRRS_SET_GET_2_PARAMS */
 	dl_port = mlx5e_devlink_get_dl_port(priv);
 	memset(dl_port, 0, sizeof(*dl_port));
 	if (mlx5_core_is_pf(priv->mdev)) {
@@ -77,7 +144,12 @@ int mlx5e_devlink_port_register(struct mlx5e_priv *priv)
 #endif
 		);
 	}
-#endif
+#endif /* HAVE_DEVLINK_PORT_ATRRS_SET_GET_2_PARAMS */ 
+
+#ifdef HAVE_DEVLINK_PER_AUXDEV
+	return devlink_port_register(devlink, &mlx5e_dev->dl_port,
+				     dl_port_index);
+#else
 #ifdef HAVE_DEVL_PORT_REGISTER
 	if (!(priv->mdev->priv.flags & MLX5_PRIV_FLAGS_MLX5E_LOCKED_FLOW))
 		devl_lock(devlink);
@@ -88,10 +160,11 @@ int mlx5e_devlink_port_register(struct mlx5e_priv *priv)
 	return ret;
 #else
 	return devlink_port_register(devlink, dl_port, dl_port_index);
-#endif
+#endif /* HAVE_DEVL_PORT_REGISTER */
+#endif /* HAVE_DEVLINK_PER_AUXDEV */
 }
 
-#ifndef HAVE_NETDEV_DEVLINK_PORT
+#ifndef HAVE_DEVLINK_PER_AUXDEV
 void mlx5e_devlink_port_type_eth_set(struct mlx5e_priv *priv)
 {
 	struct devlink_port *dl_port = mlx5e_devlink_get_dl_port(priv);
@@ -101,10 +174,17 @@ void mlx5e_devlink_port_type_eth_set(struct mlx5e_priv *priv)
 	devlink_port_type_eth_set(dl_port, priv->netdev);
 #endif
 }
-#endif
+#endif /* HAVE_DEVL_PORT_REGISTER */
 
+#ifdef HAVE_DEVLINK_PER_AUXDEV
+void mlx5e_devlink_port_unregister(struct mlx5e_dev *mlx5e_dev)
+#else
 void mlx5e_devlink_port_unregister(struct mlx5e_priv *priv)
+#endif
 {
+#ifdef HAVE_DEVLINK_PER_AUXDEV
+	devlink_port_unregister(&mlx5e_dev->dl_port);
+#else
 	struct devlink_port *dl_port = mlx5e_devlink_get_dl_port(priv);
 #ifdef HAVE_DEVL_PORT_REGISTER
 	struct devlink *devlink = priv_to_devlink(priv->mdev);
@@ -116,9 +196,11 @@ void mlx5e_devlink_port_unregister(struct mlx5e_priv *priv)
 		devl_unlock(devlink);
 #else
 	devlink_port_unregister(dl_port);
-#endif
+#endif /* HAVE_DEVL_PORT_REGISTER */
+#endif /* HAVE_DEVLINK_PER_AUXDEV */
 }
 
+#ifdef HAVE_NDO_GET_DEVLINK_PORT
 struct devlink_port *mlx5e_get_devlink_port(struct net_device *dev)
 {
 	struct mlx5e_priv *priv = netdev_priv(dev);
@@ -129,3 +211,4 @@ struct devlink_port *mlx5e_get_devlink_port(struct net_device *dev)
 	return mlx5e_devlink_get_dl_port(priv);
 }
 #endif
+#endif  /* HAVE_DEVLINK_PORT_ATRRS_SET_GET_SUPPORT */

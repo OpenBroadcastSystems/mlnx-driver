@@ -157,7 +157,6 @@ static int mlx5e_tc_tun_parse_vxlan_gbp_option(struct mlx5e_priv *priv,
 	if (memchr_inv(&enc_opts.mask->data, 0, sizeof(enc_opts.mask->data)) &&
 	    !MLX5_CAP_ESW_FT_FIELD_SUPPORT_2(priv->mdev, tunnel_header_0_1)) {
 #ifdef HAVE_TC_CLS_OFFLOAD_EXTACK
-		/* forwardport */
 		NL_SET_ERR_MSG_MOD(extack, "Matching on VxLAN GBP is not supported");
 #endif
 		netdev_warn(priv->netdev, "Matching on VxLAN GBP is not supported\n");
