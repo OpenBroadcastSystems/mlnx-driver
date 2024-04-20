@@ -17,9 +17,11 @@ static int
 fill_meter_params_from_act(const struct flow_action_entry *act,
 			   struct mlx5e_flow_meter_params *params)
 {
-#ifdef HAVE_FLOW_ACTION_POLICE_RATE_BYTES_PS
+#if defined(HAVE_FLOW_ACTION_POLICE_INDEX) || defined(HAVE_FLOW_ACTION_HW_INDEX)
 #ifdef HAVE_FLOW_ACTION_HW_INDEX
 	params->index = act->hw_index;
+#else
+	params->index = act->police.index;
 #endif
 	if (act->police.rate_bytes_ps) {
 		params->mode = MLX5_RATE_LIMIT_BPS;
@@ -35,8 +37,10 @@ fill_meter_params_from_act(const struct flow_action_entry *act,
 	} else {
 		return -EOPNOTSUPP;
 	}
-#endif
 	return 0;
+#else
+	return -EOPNOTSUPP;
+#endif
 }
 
 static int
