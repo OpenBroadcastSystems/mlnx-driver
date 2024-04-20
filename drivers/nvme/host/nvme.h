@@ -744,8 +744,10 @@ static __always_inline void nvme_complete_batch(struct io_comp_batch *iob,
 #endif
 
 blk_status_t nvme_host_path_error(struct request *req);
-#ifdef HAVE_BLK_MQ_BUSY_TAG_ITER_FN_BOOL
+#ifdef HAVE_BLK_MQ_BUSY_TAG_ITER_FN_BOOL_3_PARAMS
 bool nvme_cancel_request(struct request *req, void *data, bool reserved);
+#elif defined HAVE_BLK_MQ_BUSY_TAG_ITER_FN_BOOL_2_PARAMS
+bool nvme_cancel_request(struct request *req, void *data);
 #else
 void nvme_cancel_request(struct request *req, void *data, bool reserved);
 #endif

@@ -139,8 +139,11 @@ int mlx5_devm_sf_port_fn_state_get(struct mlxdevm_port *port,
 	memset(&devport, 0, sizeof(devport));
 	devport.devlink = devlink;
 	devport.index = port->index;
-
+#ifdef HAVE_PORT_FUNCTION_STATE_GET_4_PARAM
 	ret = mlx5_devlink_sf_port_fn_state_get(&devport, &dl_state, &dl_opstate, extack);
+#else
+	ret = mlx5_devlink_sf_port_fn_state_get(devlink, &devport, &dl_state, &dl_opstate, extack);
+#endif
 	if (!ret) {
 		*state = devlink_to_mlxdevm_state(dl_state);
 		*opstate = devlink_to_mlxdevm_opstate(dl_opstate);
@@ -161,7 +164,12 @@ int mlx5_devm_sf_port_fn_state_set(struct mlxdevm_port *port,
 	devport.devlink = devlink;
 	devport.index = port->index;
 	dl_state = mlxdevm_to_devlink_state(state);
+#ifdef HAVE_PORT_FUNCTION_STATE_GET_4_PARAM
 	return mlx5_devlink_sf_port_fn_state_set(&devport, dl_state, extack);
+#else
+	return mlx5_devlink_sf_port_fn_state_set(devlink, &devport, dl_state,
+						 extack);
+#endif
 }
 
 int mlx5_devm_sf_port_fn_hw_addr_get(struct mlxdevm_port *port,

@@ -395,10 +395,14 @@ static blk_qc_t nvme_ns_head_make_request(struct request_queue *q,
 	 * different queue via blk_steal_bios(), so we need to use the bio_split
 	 * pool from the original queue to allocate the bvecs from.
 	 */
+#ifdef HAVE_BIO_SPLIT_TO_LIMITS
+	bio = bio_split_to_limits(bio);
+#else
 #ifdef HAVE_BLK_QUEUE_SPLIT_1_PARAM
 	blk_queue_split(&bio);
 #else
 	blk_queue_split(q, &bio);
+#endif
 #endif
 
 	srcu_idx = srcu_read_lock(&head->srcu);
@@ -988,7 +992,11 @@ void nvme_mpath_add_disk(struct nvme_ns *ns, struct nvme_id_ns *id)
 
 #ifdef CONFIG_BLK_DEV_ZONED
 	if (blk_queue_is_zoned(ns->queue) && ns->head->disk)
+#ifdef HAVE_GENDISK_CONV_ZONES_BITMAP
+		ns->head->disk->nr_zones = ns->disk->nr_zones;
+#else
 		ns->head->disk->queue->nr_zones = ns->queue->nr_zones;
+#endif
 #endif
 }
 
@@ -1024,7 +1032,11 @@ void nvme_mpath_remove_disk(struct nvme_ns_head *head)
 	kblockd_schedule_work(&head->requeue_work);
 	flush_work(&head->requeue_work);
 #ifdef HAVE_BLK_ALLOC_DISK
+#ifdef HAVE_BLK_CLEANUP_DISK
 	blk_cleanup_disk(head->disk);
+#else
+	put_disk(head->disk);
+#endif
 #else
 	blk_cleanup_queue(head->disk->queue);
 	if (!test_bit(NVME_NSHEAD_DISK_LIVE, &head->flags))

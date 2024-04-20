@@ -93,7 +93,7 @@ enable_vfs_hca:
 		mlx5_core_warn(dev, "failed to create SRIOV sysfs (%d)\n", err);
 #ifdef CONFIG_MLX5_CORE_EN
 		if (MLX5_ESWITCH_MANAGER(dev))
-			mlx5_eswitch_disable(dev->priv.eswitch, true);
+			mlx5_eswitch_disable(dev->priv.eswitch);
 #endif
 		return err;
 	}
@@ -151,8 +151,7 @@ mlx5_device_disable_sriov(struct mlx5_core_dev *dev, int num_vfs, bool clear_vf)
 		sriov->vfs_ctx[vf].enabled = 0;
 	}
 
-	if (MLX5_ESWITCH_MANAGER(dev))
-		mlx5_eswitch_disable(dev->priv.eswitch, clear_vf);
+	mlx5_eswitch_disable_sriov(dev->priv.eswitch, clear_vf);
 
 	mlx5_destroy_vfs_sysfs(dev, num_vfs);
 
@@ -163,6 +162,9 @@ mlx5_device_disable_sriov(struct mlx5_core_dev *dev, int num_vfs, bool clear_vf)
 static int mlx5_sriov_enable(struct pci_dev *pdev, int num_vfs)
 {
 	struct mlx5_core_dev *dev  = pci_get_drvdata(pdev);
+#ifdef HAVE_DEVL_TRAP_GROUPS_REGISTER //forward port
+	struct devlink *devlink = priv_to_devlink(dev);
+#endif
 	int err;
 
 	if (num_vfs && pci_num_vf(dev->pdev)) {
@@ -175,7 +177,13 @@ static int mlx5_sriov_enable(struct pci_dev *pdev, int num_vfs)
 		return -EBUSY;
 	}
 
+#ifdef HAVE_DEVL_TRAP_GROUPS_REGISTER //forward port
+	devl_lock(devlink);
+#endif
 	err = mlx5_device_enable_sriov(dev, num_vfs);
+#ifdef HAVE_DEVL_TRAP_GROUPS_REGISTER //forward port
+	devl_unlock(devlink);
+#endif
 	if (err) {
 		mlx5_core_warn(dev, "mlx5_device_enable_sriov failed : %d\n", err);
 		return err;
@@ -192,10 +200,19 @@ static int mlx5_sriov_enable(struct pci_dev *pdev, int num_vfs)
 static void mlx5_sriov_disable(struct pci_dev *pdev)
 {
 	struct mlx5_core_dev *dev  = pci_get_drvdata(pdev);
+#ifdef HAVE_DEVL_TRAP_GROUPS_REGISTER //forward port
+	struct devlink *devlink = priv_to_devlink(dev);
+#endif
 	int num_vfs = pci_num_vf(dev->pdev);
 
 	pci_disable_sriov(pdev);
+#ifdef HAVE_DEVL_TRAP_GROUPS_REGISTER //forward port
+	devl_lock(devlink);
+#endif
 	mlx5_device_disable_sriov(dev, num_vfs, true);
+#ifdef HAVE_DEVL_TRAP_GROUPS_REGISTER //forward port
+	devl_unlock(devlink);
+#endif
 }
 
 int mlx5_core_sriov_configure(struct pci_dev *pdev, int num_vfs)

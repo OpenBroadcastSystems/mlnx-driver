@@ -568,9 +568,9 @@ void mlx5_tracer_print_trace(struct tracer_string_format *str_frmt,
 			     struct mlx5_core_dev *dev,
 			     u64 trace_timestamp)
 {
-	struct mlx5_fw_tracer *tracer = dev->tracer;
+	char	tmp[512];
 
-	sprintf(tracer->ready_string, str_frmt->string,
+	snprintf(tmp, sizeof(tmp), str_frmt->string,
 		 str_frmt->params[0],
 		 str_frmt->params[1],
 		 str_frmt->params[2],
@@ -581,15 +581,15 @@ void mlx5_tracer_print_trace(struct tracer_string_format *str_frmt,
 
 #ifndef MLX_DISABLE_TRACEPOINTS
 	trace_mlx5_fw(dev->tracer, trace_timestamp, str_frmt->lost,
-			str_frmt->event_id, tracer->ready_string);
+		      str_frmt->event_id, tmp);
 #else
 	pr_debug("%s %llu %d %d %s\n", dev_name(&dev->pdev->dev),
 		 trace_timestamp, str_frmt->lost,
-		 str_frmt->event_id, tracer->ready_string);
+		 str_frmt->event_id, tmp);
 #endif
 
 	mlx5_fw_tracer_save_trace(dev->tracer, trace_timestamp,
-				  str_frmt->lost, str_frmt->event_id, tracer->ready_string);
+				  str_frmt->lost, str_frmt->event_id, tmp);
 
 	/* remove it from hash */
 	mlx5_tracer_clean_message(str_frmt);

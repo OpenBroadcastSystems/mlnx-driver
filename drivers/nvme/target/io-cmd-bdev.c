@@ -11,6 +11,9 @@
 #ifdef HAVE_BLK_INTEGRITY_H
 #include <linux/blk-integrity.h>
 #endif
+#ifdef HAVE_NET_MEMREMAP_H
+#include <linux/memremap.h>
+#endif
 #include <linux/module.h>
 #include "nvmet.h"
 
@@ -520,6 +523,12 @@ static u16 nvmet_bdev_discard_range(struct nvmet_req *req,
 	struct nvmet_ns *ns = req->ns;
 	int ret;
 
+#ifdef HAVE___BLKDEV_ISSUE_DISCARD_5_PARAM
+	ret = __blkdev_issue_discard(ns->bdev,
+			nvmet_lba_to_sect(ns, range->slba),
+			le32_to_cpu(range->nlb) << (ns->blksize_shift - 9),
+			GFP_KERNEL, bio);
+#else
 #ifdef HAVE___BLKDEV_ISSUE_DISCARD
 	ret = __blkdev_issue_discard(ns->bdev,
 			nvmet_lba_to_sect(ns, range->slba),
@@ -530,6 +539,7 @@ static u16 nvmet_bdev_discard_range(struct nvmet_req *req,
 			nvmet_lba_to_sect(ns, range->slba),
 			le32_to_cpu(range->nlb) << (ns->blksize_shift - 9),
 			GFP_KERNEL, 0);
+#endif
 #endif
 	if (ret && ret != -EOPNOTSUPP) {
 		req->error_slba = le64_to_cpu(range->slba);

@@ -153,7 +153,17 @@ static int mlx5_devlink_reload_fw_activate(struct devlink *devlink, struct netli
 	if (err)
 		return err;
 
-	return mlx5_fw_reset_wait_reset_done(dev);
+	err = mlx5_fw_reset_wait_reset_done(dev);
+#ifdef HAVE_DEVL_TRAP_GROUPS_REGISTER //forward port
+	if (err)
+		return err;
+
+	mlx5_unload_one_devl_locked(dev);
+	err = mlx5_health_wait_pci_up(dev);
+	if (err)
+		NL_SET_ERR_MSG_MOD(extack, "FW activate aborted, PCI reads fail after reset");
+#endif
+	return err;
 }
 
 static int mlx5_devlink_trigger_fw_live_patch(struct devlink *devlink,
@@ -177,7 +187,7 @@ static int mlx5_devlink_trigger_fw_live_patch(struct devlink *devlink,
 #endif
 
 #ifdef HAVE_DEVLINK_HAS_RELOAD_UP_DOWN
-static int mlx5_devlink_reload_down(struct devlink *devlink, 
+static int mlx5_devlink_reload_down(struct devlink *devlink,
 #ifdef HAVE_DEVLINK_RELOAD_DOWN_SUPPORT_RELOAD_ACTION
 				    bool netns_change,
 				    enum devlink_reload_action action,
@@ -190,6 +200,7 @@ static int mlx5_devlink_reload_down(struct devlink *devlink,
 	struct mlx5_core_dev *dev = devlink_priv(devlink);
 	struct pci_dev *pdev = dev->pdev;
 	bool sf_dev_allocated;
+	int ret = 0;
 #ifdef CONFIG_MLX5_ESWITCH
 	u16 mode = 0;
 
@@ -223,24 +234,30 @@ static int mlx5_devlink_reload_down(struct devlink *devlink,
 #ifdef HAVE_DEVLINK_RELOAD_DOWN_SUPPORT_RELOAD_ACTION
 	switch (action) {
 	case DEVLINK_RELOAD_ACTION_DRIVER_REINIT:
+#ifdef HAVE_DEVL_TRAP_GROUPS_REGISTER //forward port
+		mlx5_unload_one_devl_locked(dev);
+#else
 		mlx5_unload_one(dev);
-		return 0;
+#endif
+		break;
 	case DEVLINK_RELOAD_ACTION_FW_ACTIVATE:
 		if (limit == DEVLINK_RELOAD_LIMIT_NO_RESET)
-			return mlx5_devlink_trigger_fw_live_patch(devlink, extack);
-		return mlx5_devlink_reload_fw_activate(devlink, extack);
+			ret = mlx5_devlink_trigger_fw_live_patch(devlink, extack);
+		else
+			ret = mlx5_devlink_reload_fw_activate(devlink, extack);
+		break;
 	default:
 		/* Unsupported action should not get to this function */
 		WARN_ON(1);
-		return -EOPNOTSUPP;
+		ret = -EOPNOTSUPP;
 	}
-#else
+#else /* HAVE_DEVLINK_RELOAD_DOWN_SUPPORT_RELOAD_ACTION */
 	mlx5_unload_one(dev);
-	return 0;
 #endif /* HAVE_DEVLINK_RELOAD_DOWN_SUPPORT_RELOAD_ACTION */
+	return ret;
 }
 
-static int mlx5_devlink_reload_up(struct devlink *devlink, 
+static int mlx5_devlink_reload_up(struct devlink *devlink,
 #ifdef HAVE_DEVLINK_RELOAD_DOWN_SUPPORT_RELOAD_ACTION
 				  enum devlink_reload_action action,
 				  enum devlink_reload_limit limit, u32 *actions_performed,
@@ -248,28 +265,39 @@ static int mlx5_devlink_reload_up(struct devlink *devlink,
 				  struct netlink_ext_ack *extack)
 {
 	struct mlx5_core_dev *dev = devlink_priv(devlink);
+	int ret = 0;
 
 #ifdef HAVE_DEVLINK_RELOAD_DOWN_SUPPORT_RELOAD_ACTION
 	*actions_performed = BIT(action);
 	switch (action) {
 	case DEVLINK_RELOAD_ACTION_DRIVER_REINIT:
-		return mlx5_load_one(dev, false);
+#ifdef HAVE_DEVL_TRAP_GROUPS_REGISTER //forward port
+		ret = mlx5_load_one_devl_locked(dev, false);
+#else
+		ret = mlx5_load_one(dev, false);
+#endif
+		break;
 	case DEVLINK_RELOAD_ACTION_FW_ACTIVATE:
 		if (limit == DEVLINK_RELOAD_LIMIT_NO_RESET)
 			break;
 		/* On fw_activate action, also driver is reloaded and reinit performed */
 		*actions_performed |= BIT(DEVLINK_RELOAD_ACTION_DRIVER_REINIT);
-		return mlx5_load_one(dev, false);
+#ifdef HAVE_DEVL_TRAP_GROUPS_REGISTER //forward port
+		ret = mlx5_load_one_devl_locked(dev, false);
+#else
+		ret = mlx5_load_one(dev, false);
+#endif
+		break;// ROY NEED BASE
 	default:
 		/* Unsupported action should not get to this function */
 		WARN_ON(1);
-		return -EOPNOTSUPP;
+		ret = -EOPNOTSUPP;
 	}
 
-	return 0;
-#else
-	return mlx5_load_one(dev, false);
+#else /* HAVE_DEVLINK_RELOAD_DOWN_SUPPORT_RELOAD_ACTION*/
+	ret = mlx5_load_one(dev, false);
 #endif /* HAVE_DEVLINK_RELOAD_DOWN_SUPPORT_RELOAD_ACTION */
+	return ret;
 }
 #endif /* HAVE_DEVLINK_HAS_RELOAD_UP_DOWN */
 
@@ -422,14 +450,15 @@ static const struct devlink_ops mlx5_devlink_ops = {
 #endif
 #endif /* CONFIG_MLX5_ESWITCH */
 
-#if !IS_ENABLED(CONFIG_MLXDEVM)
 #if defined(CONFIG_MLX5_SF_MANAGER) && \
-	(defined(HAVE_DEVLINK_PORT_ATTRS_PCI_SF_SET_GET_4_PARAMS) || defined(HAVE_DEVLINK_PORT_ATTRS_PCI_SF_SET_GET_5_PARAMS))
+   (defined(HAVE_DEVLINK_PORT_ATTRS_PCI_SF_SET_GET_4_PARAMS) || defined(HAVE_DEVLINK_PORT_ATTRS_PCI_SF_SET_GET_5_PARAMS))
 	.port_new = mlx5_devlink_sf_port_new,
 	.port_del = mlx5_devlink_sf_port_del,
+#endif
+#if defined(CONFIG_MLX5_SF_MANAGER) && \
+    defined(HAVE_DEVLINK_HAS_PORT_FUNCTION_STATE_GET)
 	.port_fn_state_get = mlx5_devlink_sf_port_fn_state_get,
 	.port_fn_state_set = mlx5_devlink_sf_port_fn_state_set,
-#endif
 #endif
 #ifdef HAVE_DEVLINK_HAS_FLASH_UPDATE
 	.flash_update = mlx5_devlink_flash_update,
@@ -1140,33 +1169,57 @@ static int mlx5_devlink_traps_register(struct devlink *devlink)
 	int err;
 
 #ifdef HAVE_DEVLINK_TRAP_GROUPS_REGISTER
+#ifdef HAVE_DEVL_TRAP_GROUPS_REGISTER //forward port
+	err = devl_trap_groups_register(devlink, mlx5_trap_groups_arr,
+					ARRAY_SIZE(mlx5_trap_groups_arr));
+#else
 	err = devlink_trap_groups_register(devlink, mlx5_trap_groups_arr,
 					   ARRAY_SIZE(mlx5_trap_groups_arr));
+#endif /* HAVE_DEVL_TRAP_GROUPS_REGISTER */
 	if (err)
 		return err;
-#endif
+#endif /* HAVE_DEVLINK_TRAP_GROUPS_REGISTER */
 
+#ifdef HAVE_DEVL_TRAP_GROUPS_REGISTER //forward port
+	err = devl_traps_register(devlink, mlx5_traps_arr, ARRAY_SIZE(mlx5_traps_arr),
+				  &core_dev->priv);
+#else
 	err = devlink_traps_register(devlink, mlx5_traps_arr, ARRAY_SIZE(mlx5_traps_arr),
 				     &core_dev->priv);
+#endif
 #ifdef HAVE_DEVLINK_TRAP_GROUPS_REGISTER
 	if (err)
 		goto err_trap_group;
 	return 0;
 
 err_trap_group:
+#ifdef HAVE_DEVL_TRAP_GROUPS_REGISTER //forward port
+	devl_trap_groups_unregister(devlink, mlx5_trap_groups_arr,
+				    ARRAY_SIZE(mlx5_trap_groups_arr));
+#else
 	devlink_trap_groups_unregister(devlink, mlx5_trap_groups_arr,
 				       ARRAY_SIZE(mlx5_trap_groups_arr));
-#endif
+#endif /* HAVE_DEVL_TRAP_GROUPS_REGISTER */
+#endif /* HAVE_DEVLINK_TRAP_GROUPS_REGISTER */
 	return err;
 }
 
 static void mlx5_devlink_traps_unregister(struct devlink *devlink)
 {
+#ifdef HAVE_DEVL_TRAP_GROUPS_REGISTER //forward port
+	devl_traps_unregister(devlink, mlx5_traps_arr, ARRAY_SIZE(mlx5_traps_arr));
+#else
 	devlink_traps_unregister(devlink, mlx5_traps_arr, ARRAY_SIZE(mlx5_traps_arr));
+#endif
 #ifdef HAVE_DEVLINK_TRAP_GROUPS_REGISTER
+#ifdef HAVE_DEVL_TRAP_GROUPS_REGISTER //forward port
+	devl_trap_groups_unregister(devlink, mlx5_trap_groups_arr,
+				    ARRAY_SIZE(mlx5_trap_groups_arr));
+#else
 	devlink_trap_groups_unregister(devlink, mlx5_trap_groups_arr,
 				       ARRAY_SIZE(mlx5_trap_groups_arr));
-#endif
+#endif /* HAVE_DEVL_TRAP_GROUPS_REGISTER */
+#endif /* HAVE_DEVLINK_TRAP_GROUPS_REGISTER */
 }
 #endif /* HAVE_DEVLINK_TRAP_SUPPORT */
 

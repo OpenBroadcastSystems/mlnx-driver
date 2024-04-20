@@ -143,12 +143,20 @@ int mlx5_esw_offloads_devlink_port_register(struct mlx5_eswitch *esw, u16 vport_
 
 	devlink = priv_to_devlink(dev);
 	dl_port_index = mlx5_esw_vport_to_devlink_port_index(dev, vport_num);
+#ifdef HAVE_DEVL_PORT_REGISTER //forward port
+	err = devl_port_register(devlink, dl_port, dl_port_index);
+#else
 	err = devlink_port_register(devlink, dl_port, dl_port_index);
+#endif
 	if (err)
 		goto reg_err;
 
 #ifdef HAVE_DEVLINK_HAS_RATE_FUNCTIONS
+#ifdef HAVE_DEVL_PORT_REGISTER //forward port
+	err = devl_rate_leaf_create(dl_port, vport);
+#else
 	err = devlink_rate_leaf_create(dl_port, vport);
+#endif
 	if (err)
 		goto rate_err;
 #endif
@@ -158,7 +166,11 @@ int mlx5_esw_offloads_devlink_port_register(struct mlx5_eswitch *esw, u16 vport_
 
 #ifdef HAVE_DEVLINK_HAS_RATE_FUNCTIONS
 rate_err:
+#ifdef HAVE_DEVL_PORT_REGISTER //forward port
+	devl_port_unregister(dl_port);
+#else
 	devlink_port_unregister(dl_port);
+#endif
 #endif
 reg_err:
 	mlx5_esw_dl_port_free(dl_port);
@@ -182,15 +194,23 @@ void mlx5_esw_offloads_devlink_port_unregister(struct mlx5_eswitch *esw, u16 vpo
 
 #ifdef HAVE_DEVLINK_HAS_RATE_FUNCTIONS
 	if (vport->dl_port->devlink_rate) {
-		if (refcount_read(&esw->qos.refcnt))
+		if (!test_bit(MLX5_INTERFACE_STATE_TEARDOWN, &esw->dev->intf_state))
 			mlx5_esw_qos_vport_update_group(esw, vport, NULL, NULL);
-		devlink_rate_leaf_destroy(vport->dl_port);
+#ifdef HAVE_DEVL_PORT_REGISTER //forward port
+		devl_rate_leaf_destroy(vport->dl_port);
+#else
+ 		devlink_rate_leaf_destroy(vport->dl_port);
+#endif
 	}
 #endif
 
-	devlink_port_unregister(vport->dl_port);
-	mlx5_esw_dl_port_free(vport->dl_port);
-	vport->dl_port = NULL;
+#ifdef HAVE_DEVL_PORT_REGISTER //forward port
+	devl_port_unregister(vport->dl_port);
+#else
+ 	devlink_port_unregister(vport->dl_port);
+#endif
+ 	mlx5_esw_dl_port_free(vport->dl_port);
+ 	vport->dl_port = NULL;
 #endif
 }
 
@@ -202,14 +222,7 @@ struct devlink_port *mlx5_esw_offloads_devlink_port(struct mlx5_eswitch *esw, u1
 	return IS_ERR(vport) ? ERR_CAST(vport) : vport->dl_port;
 }
 
-#if IS_ENABLED(CONFIG_MLXDEVM)
-int mlx5_esw_devlink_sf_port_register(struct mlx5_eswitch *esw, struct devlink_port *dl_port,
-				      u16 vport_num, u32 controller, u32 sfnum)
-{
-	return mlx5_devm_sf_port_register(esw->dev, vport_num, controller, sfnum);
-}
-#else
-int mlx5_esw_devlink_sf_port_register(struct mlx5_eswitch *esw, struct devlink_port *dl_port,
+int _mlx5_esw_devlink_sf_port_register(struct mlx5_eswitch *esw, struct devlink_port *dl_port,
 				      u16 vport_num, u32 controller, u32 sfnum)
 {
 #if defined(HAVE_DEVLINK_PORT_ATTRS_PCI_SF_SET_GET_4_PARAMS) || defined(HAVE_DEVLINK_PORT_ATTRS_PCI_SF_SET_GET_5_PARAMS)
@@ -236,22 +249,31 @@ int mlx5_esw_devlink_sf_port_register(struct mlx5_eswitch *esw, struct devlink_p
 #endif
 	devlink = priv_to_devlink(dev);
 	dl_port_index = mlx5_esw_vport_to_devlink_port_index(dev, vport_num);
+#ifdef HAVE_DEVL_PORT_REGISTER //forward port
+	err = devl_port_register(devlink, dl_port, dl_port_index);
+#else
 	err = devlink_port_register(devlink, dl_port, dl_port_index);
+#endif
 	if (err)
 		return err;
-
- #ifdef HAVE_DEVLINK_HAS_RATE_FUNCTIONS
+#ifdef HAVE_DEVLINK_HAS_RATE_FUNCTIONS
+#ifdef HAVE_DEVL_PORT_REGISTER //forward port
+	err = devl_rate_leaf_create(dl_port, vport);
+#else
 	err = devlink_rate_leaf_create(dl_port, vport);
+#endif
 	if (err)
 		goto rate_err;
- #endif
-
+#endif
 	vport->dl_port = dl_port;
 	return 0;
-
 #ifdef HAVE_DEVLINK_HAS_RATE_FUNCTIONS
 rate_err:
+#ifdef HAVE_DEVL_PORT_REGISTER //forward port
+	devl_port_unregister(dl_port);
+#else
 	devlink_port_unregister(dl_port);
+#endif
 	return err;
 #endif
 #else /* defined(HAVE_DEVLINK_PORT_ATTRS_PCI_SF_SET_GET_4_PARAMS) || defined(HAVE_DEVLINK_PORT_ATTRS_PCI_SF_SET_GET_5_PARAMS) */
@@ -259,15 +281,28 @@ rate_err:
 	return -EOPNOTSUPP;
 #endif /* defined(HAVE_DEVLINK_PORT_ATTRS_PCI_SF_SET_GET_4_PARAMS) || defined(HAVE_DEVLINK_PORT_ATTRS_PCI_SF_SET_GET_5_PARAMS) */
 }
+
+int mlx5_esw_devlink_sf_port_register(struct mlx5_eswitch *esw,
+				      struct devlink_port *dl_port,
+				      u16 vport_num, u32 controller,
+				      u32 sfnum)
+{
+	int err = 0;
+
+#if defined(HAVE_DEVLINK_PORT_ATTRS_PCI_SF_SET_GET_4_PARAMS) || defined(HAVE_DEVLINK_PORT_ATTRS_PCI_SF_SET_GET_5_PARAMS)
+	err = _mlx5_esw_devlink_sf_port_register(esw, dl_port, vport_num,
+						 controller, sfnum);
+	if (err)
+		return err;
 #endif
 
 #if IS_ENABLED(CONFIG_MLXDEVM)
-void mlx5_esw_devlink_sf_port_unregister(struct mlx5_eswitch *esw, u16 vport_num)
-{
-	mlx5_devm_sf_port_unregister(esw->dev, vport_num);
+	err = mlx5_devm_sf_port_register(esw->dev, vport_num, controller, sfnum, dl_port);
+#endif
+	return err;
 }
-#else
-void mlx5_esw_devlink_sf_port_unregister(struct mlx5_eswitch *esw, u16 vport_num)
+
+void _mlx5_esw_devlink_sf_port_unregister(struct mlx5_eswitch *esw, u16 vport_num)
 {
 #if defined(HAVE_DEVLINK_PORT_ATTRS_PCI_SF_SET_GET_4_PARAMS) || defined(HAVE_DEVLINK_PORT_ATTRS_PCI_SF_SET_GET_5_PARAMS)
 	struct mlx5_vport *vport;
@@ -275,16 +310,32 @@ void mlx5_esw_devlink_sf_port_unregister(struct mlx5_eswitch *esw, u16 vport_num
 	vport = mlx5_eswitch_get_vport(esw, vport_num);
 	if (IS_ERR(vport))
 		return;
-
 #ifdef HAVE_DEVLINK_HAS_RATE_FUNCTIONS
 	if (vport->dl_port->devlink_rate) {
 		mlx5_esw_qos_vport_update_group(esw, vport, NULL, NULL);
+#ifdef HAVE_DEVL_PORT_REGISTER //forward port
+		devl_rate_leaf_destroy(vport->dl_port);
+#else
 		devlink_rate_leaf_destroy(vport->dl_port);
+#endif
 	}
- #endif
-
+#endif
+#ifdef HAVE_DEVL_PORT_REGISTER //forward port
+	devl_port_unregister(vport->dl_port);
+#else
 	devlink_port_unregister(vport->dl_port);
+#endif
 	vport->dl_port = NULL;
 #endif /* defined(HAVE_DEVLINK_PORT_ATTRS_PCI_SF_SET_GET_4_PARAMS) || defined(HAVE_DEVLINK_PORT_ATTRS_PCI_SF_SET_GET_5_PARAMS) */
 }
+
+void mlx5_esw_devlink_sf_port_unregister(struct mlx5_eswitch *esw,
+					 u16 vport_num)
+{
+#if defined(HAVE_DEVLINK_PORT_ATTRS_PCI_SF_SET_GET_4_PARAMS) || defined(HAVE_DEVLINK_PORT_ATTRS_PCI_SF_SET_GET_5_PARAMS)
+	_mlx5_esw_devlink_sf_port_unregister(esw, vport_num);
 #endif
+#if IS_ENABLED(CONFIG_MLXDEVM)
+	mlx5_devm_sf_port_unregister(esw->dev, vport_num);
+#endif
+}

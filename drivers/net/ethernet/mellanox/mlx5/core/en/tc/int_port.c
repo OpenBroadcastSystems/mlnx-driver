@@ -30,8 +30,12 @@ struct mlx5e_tc_int_port_priv {
 
 bool mlx5e_tc_int_port_supported(const struct mlx5_eswitch *esw)
 {
+#ifdef HAVE_FLOW_BLOCK_OFFLOAD
 	return mlx5_eswitch_vport_match_metadata_enabled(esw) &&
 	       MLX5_CAP_GEN(esw->dev, reg_c_preserve);
+#else
+	return false;
+#endif
 }
 
 u32 mlx5e_tc_int_port_get_metadata(struct mlx5e_tc_int_port *int_port)

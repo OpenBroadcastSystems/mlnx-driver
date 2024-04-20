@@ -31,7 +31,7 @@ static struct mlx5e_tc_act *tc_acts_fdb[NUM_FLOW_ACTIONS] = {
 	&mlx5e_tc_act_ptype,
 #endif
 #ifdef HAVE_FLOW_ACTION_PRIORITY
-	&mlx5e_tc_act_prio,
+	NULL, /* FLOW_ACTION_PRIORITY, */
 #endif
 	NULL, /* FLOW_ACTION_WAKE, */
 	NULL, /* FLOW_ACTION_QUEUE, */
@@ -74,7 +74,7 @@ static struct mlx5e_tc_act *tc_acts_nic[NUM_FLOW_ACTIONS] = {
 	NULL, /* FLOW_ACTION_PTYPE, */
 #endif
 #ifdef HAVE_FLOW_ACTION_PRIORITY
-	NULL, /* FLOW_ACTION_PRIORITY, */
+	&mlx5e_tc_act_prio,
 #endif
 	NULL, /* FLOW_ACTION_WAKE, */
 	NULL, /* FLOW_ACTION_QUEUE, */

@@ -36,7 +36,7 @@ MLNX_EN_PATCH_PARAMS=
 kernelver=${kernelver:-`uname -r`}
 kernel_source_dir=${kernel_source_dir:-"/lib/modules/$kernelver/build"}
 PACKAGE_NAME=${PACKAGE_NAME:-"mlnx-en"}
-PACKAGE_VERSION=${PACKAGE_VERSION:-"5.7"}
+PACKAGE_VERSION=${PACKAGE_VERSION:-"5.8"}
 
 echo STRIP_MODS=\${STRIP_MODS:-"yes"}
 echo kernelver=\${kernelver:-\$\(uname -r\)}
@@ -53,9 +53,7 @@ if [ $with_mlxfw -eq 1 ]; then
 else
 	MLNX_EN_PATCH_PARAMS="$MLNX_EN_PATCH_PARAMS --without-mlxfw"
 fi
-if [ $with_mlxdevm -eq 1 ]; then
-	modules="$modules net/mlxdevm/mlxdevm"
-fi
+modules="$modules net/mlxdevm/mlxdevm"
 modules="$modules drivers/base/auxiliary"
 
 echo 'i=0'

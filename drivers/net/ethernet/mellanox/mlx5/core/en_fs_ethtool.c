@@ -442,9 +442,6 @@ static int flow_get_tirn(struct mlx5e_priv *priv,
 {
 #ifdef HAVE_FLOW_RSS
 	if (fs->flow_type & FLOW_RSS) {
-#else
-	if (fs->flow_type) {
-#endif
 		struct mlx5e_packet_merge_param pkt_merge_param;
 		struct mlx5e_rss *rss;
 		u32 flow_type;
@@ -466,7 +463,9 @@ static int flow_get_tirn(struct mlx5e_priv *priv,
 			return err;
 		eth_rule->rss = rss;
 		mlx5e_rss_refcnt_inc(eth_rule->rss);
-	} else {
+	} else
+#endif
+	{
 		struct mlx5e_params *params = &priv->channels.params;
 		enum mlx5e_rq_group group;
 		u16 ix;
@@ -477,6 +476,8 @@ static int flow_get_tirn(struct mlx5e_priv *priv,
 			mlx5e_rx_res_get_tirn_xsk(priv->rx_res, ix) :
 			mlx5e_rx_res_get_tirn_direct(priv->rx_res, ix);
 	}
+
+
 
 	return 0;
 }

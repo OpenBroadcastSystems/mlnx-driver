@@ -48,9 +48,11 @@
 #include "en/ipsec_aso.h"
 #include "../esw/ipsec.h"
 
+#ifdef HAVE_XFRM_STATE_OFFLOAD
 #ifndef XFRM_OFFLOAD_FULL
 #define XFRM_OFFLOAD_FULL 4
 #endif
+#endif /* HAVE_XFRM_STATE_OFFLOAD */
 
 struct mlx5e_ipsec_async_work {
 	struct delayed_work dwork;
@@ -325,7 +327,11 @@ initialize_lifetime_limit(struct mlx5e_ipsec_sa_entry *sa_entry,
 	hard_limit = x->lft.hard_packet_limit;
 	soft_limit = (x->lft.soft_packet_limit == IPSEC_NO_LIMIT)
 			? 0 : x->lft.soft_packet_limit;
+#ifdef HAVE_XFRM_STATE_OFFLOAD
 	if (!(x->xso.flags & XFRM_OFFLOAD_FULL) ||
+#else
+	if (
+#endif
 	    (hard_limit <= soft_limit) ||
 	    (hard_limit == IPSEC_NO_LIMIT)) {
 		attrs->soft_packet_limit = IPSEC_NO_LIMIT;
@@ -425,7 +431,11 @@ mlx5e_ipsec_build_accel_xfrm_attrs(struct mlx5e_ipsec_sa_entry *sa_entry,
 	attrs->keymat_type = MLX5_ACCEL_ESP_KEYMAT_AES_GCM;
 
 	/* action */
+#ifndef HAVE_XFRM_STATE_OFFLOAD
+	attrs->action = (!(x->xso.dir == XFRM_DEV_OFFLOAD_IN)) ?
+#else
 	attrs->action = (!(x->xso.flags & XFRM_OFFLOAD_INBOUND)) ?
+#endif
 			MLX5_ACCEL_ESP_ACTION_ENCRYPT :
 			MLX5_ACCEL_ESP_ACTION_DECRYPT;
 	/* flags */
@@ -434,9 +444,11 @@ mlx5e_ipsec_build_accel_xfrm_attrs(struct mlx5e_ipsec_sa_entry *sa_entry,
 			MLX5_ACCEL_ESP_FLAGS_TUNNEL;
 
 /* Valid till stack changes accepted */
+#ifdef HAVE_XFRM_STATE_OFFLOAD
 #define XFRM_OFFLOAD_FULL 4
 	if (x->xso.flags & XFRM_OFFLOAD_FULL)
 		attrs->flags |= MLX5_ACCEL_ESP_FLAGS_FULL_OFFLOAD;
+#endif
 
 	/* spi */
 	attrs->spi = x->id.spi;
@@ -539,7 +551,16 @@ static inline int mlx5e_xfrm_validate_state(struct xfrm_state *x)
 		netdev_info(netdev, "IPv6 xfrm state offload is not supported by this device\n");
 		return -EINVAL;
 	}
+
+#ifdef HAVE_XFRM_STATE_OFFLOAD
 	if (x->xso.flags & XFRM_OFFLOAD_FULL) {
+#else
+/* For XFRM_OFFLOAD_INBOUND it can be replaced using “xso->dir ==  XFRM_DEV_OFFLOAD_IN“,
+ * And for XFRM_OFFLOAD_FULL, these can be replaced with if (0) (as if not supported) as this flag exists anyway only in BlueField
+ * kernel.
+ */
+	if ( 0 ) {
+#endif
 		if (!(mlx5_accel_ipsec_device_caps(mdev) & MLX5_ACCEL_IPSEC_CAP_FULL_OFFLOAD)) {
 			netdev_info(netdev, "IPsec full offload is not supported by this device.\n");
 			return -EINVAL;
@@ -567,6 +588,7 @@ static inline int mlx5e_xfrm_validate_state(struct xfrm_state *x)
 #endif
 	}
 
+#ifdef HAVE_XFRM_STATE_OFFLOAD
 	if ((x->xso.flags & XFRM_OFFLOAD_FULL) &&
 	    ((x->lft.hard_byte_limit != XFRM_INF) ||
 	     (x->lft.soft_byte_limit != XFRM_INF))) {
@@ -577,6 +599,7 @@ static inline int mlx5e_xfrm_validate_state(struct xfrm_state *x)
 				x->lft.soft_byte_limit);
 		return -EINVAL;
 	}
+#endif
 
 	return 0;
 }
@@ -661,7 +684,11 @@ static int mlx5e_xfrm_add_state(struct xfrm_state *x)
 	if (err)
 		goto err_hw_ctx;
 
+#ifndef HAVE_XFRM_STATE_OFFLOAD
+	if (x->xso.dir == XFRM_DEV_OFFLOAD_IN) {
+#else
 	if (x->xso.flags & XFRM_OFFLOAD_INBOUND) {
+#endif
 		err = mlx5e_ipsec_sadb_rx_add(sa_entry, sa_handle);
 		if (err)
 			goto err_add_rule;
@@ -696,7 +723,11 @@ static void mlx5e_xfrm_del_state(struct xfrm_state *x)
 	if (!sa_entry || sa_entry->is_removed)
 		return;
 
+#ifndef HAVE_XFRM_STATE_OFFLOAD
+	if (x->xso.dir == XFRM_DEV_OFFLOAD_IN)
+#else
 	if (x->xso.flags & XFRM_OFFLOAD_INBOUND)
+#endif
 		mlx5e_ipsec_sadb_rx_del(sa_entry);
 	else
 		mlx5e_ipsec_sadb_tx_del(sa_entry);

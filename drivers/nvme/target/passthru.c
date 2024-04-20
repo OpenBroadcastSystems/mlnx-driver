@@ -391,15 +391,20 @@ static void nvmet_passthru_execute_cmd(struct nvmet_req *req)
 		schedule_work(&req->p.work);
 	} else {
 		rq->end_io_data = req;
+#ifdef HAVE_BLK_EXECUTE_RQ_NOWAIT_2_PARAM
+		rq->end_io = nvmet_passthru_req_done;
+		blk_execute_rq_nowait(rq, false);
+#else
 #ifdef HAVE_BLK_EXECUTE_RQ_NOWAIT_5_PARAM
 		blk_execute_rq_nowait(rq->q, ns ? ns->disk : NULL, rq, 0,
 				      nvmet_passthru_req_done);
 #else
-#ifdef HAVE_BLK_EXECUTE_RQ_2_PARAM
+#ifdef HAVE_BLK_EXECUTE_RQ_NOWAIT_3_PARAM
 		blk_execute_rq_nowait(rq, false, nvmet_passthru_req_done);
 #else
 		blk_execute_rq_nowait(ns ? ns->disk : NULL, rq, 0,
 				      nvmet_passthru_req_done);
+#endif
 #endif
 #endif
 	}

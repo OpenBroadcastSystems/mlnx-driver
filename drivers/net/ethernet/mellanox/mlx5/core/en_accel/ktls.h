@@ -7,13 +7,13 @@
 #include "en.h"
 
 #if defined CONFIG_MLX5_EN_TLS && defined HAVE_KTLS_STRUCTS
-
 void mlx5e_ktls_build_netdev(struct mlx5e_priv *priv);
+bool mlx5e_accel_is_ktls_rx(struct mlx5_core_dev *mdev);
 #else
-
 static inline void mlx5e_ktls_build_netdev(struct mlx5e_priv *priv)
 {
 }
+static inline bool mlx5e_accel_is_ktls_rx(struct mlx5_core_dev *mdev) { return false; }
 #endif
 
 #if defined(CONFIG_MLX5_EN_TLS) && defined(HAVE_KTLS_RX_SUPPORT)
@@ -60,11 +60,6 @@ static inline bool mlx5e_accel_is_ktls_tx(struct mlx5_core_dev *mdev)
 		mlx5_accel_is_ktls_tx(mdev);
 }
 
-static inline bool mlx5e_accel_is_ktls_rx(struct mlx5_core_dev *mdev)
-{
-	return !is_kdump_kernel() &&
-		mlx5_accel_is_ktls_rx(mdev);
-}
 
 static inline bool mlx5e_accel_is_ktls_device(struct mlx5_core_dev *mdev)
 {
@@ -73,7 +68,6 @@ static inline bool mlx5e_accel_is_ktls_device(struct mlx5_core_dev *mdev)
 }
 #else
 static inline bool mlx5e_accel_is_ktls_tx(struct mlx5_core_dev *mdev) { return false; }
-static inline bool mlx5e_accel_is_ktls_rx(struct mlx5_core_dev *mdev) { return false; }
 static inline bool mlx5e_accel_is_ktls_device(struct mlx5_core_dev *mdev) { return false; }
 #endif
 #endif /* __MLX5E_TLS_H__ */

@@ -434,8 +434,10 @@ blk_status_t nvme_host_path_error(struct request *req)
 }
 EXPORT_SYMBOL_GPL(nvme_host_path_error);
 
-#ifdef HAVE_BLK_MQ_BUSY_TAG_ITER_FN_BOOL
+#ifdef HAVE_BLK_MQ_BUSY_TAG_ITER_FN_BOOL_3_PARAMS
 bool nvme_cancel_request(struct request *req, void *data, bool reserved)
+#elif defined HAVE_BLK_MQ_BUSY_TAG_ITER_FN_BOOL_2_PARAMS
+bool nvme_cancel_request(struct request *req, void *data)
 #else
 void nvme_cancel_request(struct request *req, void *data, bool reserved)
 #endif
@@ -1619,13 +1621,18 @@ static void nvme_keep_alive_work(struct work_struct *work)
 
 	rq->timeout = ctrl->kato * HZ;
 	rq->end_io_data = ctrl;
+#ifdef HAVE_BLK_EXECUTE_RQ_NOWAIT_2_PARAM
+	rq->end_io = nvme_keep_alive_end_io;
+	blk_execute_rq_nowait(rq, false);
+#else
 #ifdef HAVE_BLK_EXECUTE_RQ_NOWAIT_5_PARAM
 	blk_execute_rq_nowait(rq->q, NULL, rq, 0, nvme_keep_alive_end_io);
 #else
-#ifdef HAVE_BLK_EXECUTE_RQ_2_PARAM
+#ifdef HAVE_BLK_EXECUTE_RQ_NOWAIT_3_PARAM
 	blk_execute_rq_nowait(rq, false, nvme_keep_alive_end_io);
 #else
 	blk_execute_rq_nowait(NULL, rq, 0, nvme_keep_alive_end_io);
+#endif
 #endif
 #endif
 }
@@ -2063,7 +2070,11 @@ static void nvme_config_discard(struct gendisk *disk, struct nvme_ns *ns)
 	u32 size = queue_logical_block_size(queue);
 
 	if (ctrl->max_discard_sectors == 0) {
+#ifdef HAVE_QUEUE_FLAG_DISCARD
 		blk_queue_flag_clear(QUEUE_FLAG_DISCARD, queue);
+#else
+		blk_queue_max_discard_sectors(queue, 0);
+#endif
 		return;
 	}
 
@@ -2088,7 +2099,11 @@ static void nvme_config_discard(struct gendisk *disk, struct nvme_ns *ns)
 	queue->limits.discard_granularity = size;
 
 	/* If discard is already enabled, don't reset queue limits */
+#ifdef HAVE_QUEUE_FLAG_DISCARD
 	if (blk_queue_flag_test_and_set(QUEUE_FLAG_DISCARD, queue))
+#else
+	if (queue->limits.max_discard_sectors)
+#endif
 		return;
 
 	blk_queue_max_discard_sectors(queue, ctrl->max_discard_sectors);
@@ -2527,8 +2542,10 @@ static int nvme_update_ns_info(struct nvme_ns *ns, struct nvme_id_ns *id)
 
 	if (ns->head->ids.csi == NVME_CSI_ZNS) {
 		ret = nvme_update_zone_info(ns, lbaf);
-		if (ret)
-			goto out_unfreeze;
+		if (ret) {
+			blk_mq_unfreeze_queue(ns->disk->queue);
+			goto out;
+		}
 	}
 
 	set_disk_ro(ns->disk, (id->nsattr & NVME_NS_ATTR_RO) ||
@@ -2540,7 +2557,7 @@ static int nvme_update_ns_info(struct nvme_ns *ns, struct nvme_id_ns *id)
 	if (blk_queue_is_zoned(ns->queue)) {
 		ret = nvme_revalidate_zones(ns);
 		if (ret && !nvme_first_scan(ns->disk))
-			return ret;
+			goto out;
 	}
 #endif
 
@@ -2560,9 +2577,9 @@ static int nvme_update_ns_info(struct nvme_ns *ns, struct nvme_id_ns *id)
 #endif
 		blk_mq_unfreeze_queue(ns->head->disk->queue);
 	}
-	return 0;
 
-out_unfreeze:
+	ret = 0;
+out:
 	/*
 	 * If probing fails due an unsupported feature, hide the block device,
 	 * but still allow other access.
@@ -2572,7 +2589,6 @@ out_unfreeze:
 		set_bit(NVME_NS_READY, &ns->flags);
 		ret = 0;
 	}
-	blk_mq_unfreeze_queue(ns->disk->queue);
 	return ret;
 }
 #endif //defined HAVE_BD_SET_NR_SECTORS || defined HAVE_BD_SET_SIZE || defined HAVE_REVALIDATE_DISK_SIZE
@@ -4707,7 +4723,11 @@ static void nvme_alloc_ns(struct nvme_ctrl *ctrl, unsigned nsid,
 	nvme_put_ns_head(ns->head);
 #ifdef HAVE_BLK_MQ_ALLOC_DISK
  out_cleanup_disk:
+#ifdef HAVE_BLK_CLEANUP_DISK
 	blk_cleanup_disk(disk);
+#else
+	put_disk(disk);
+#endif
 #else
  out_free_queue:
 	blk_cleanup_queue(ns->queue);
@@ -4753,7 +4773,9 @@ static void nvme_ns_remove(struct nvme_ns *ns)
 	if (!nvme_ns_head_multipath(ns->head))
 		nvme_cdev_del(&ns->cdev, &ns->cdev_device);
 	del_gendisk(ns->disk);
+#ifndef HAVE_BLK_MQ_DESTROY_QUEUE
 	blk_cleanup_queue(ns->queue);
+#endif
 
 	down_write(&ns->ctrl->namespaces_rwsem);
 	list_del_init(&ns->list);

@@ -22,6 +22,9 @@ int mlx5e_devlink_port_register(struct mlx5e_priv *priv)
 	struct devlink *devlink = priv_to_devlink(priv->mdev);
 	struct devlink_port *dl_port;
 	unsigned int dl_port_index;
+#ifdef HAVE_DEVL_PORT_REGISTER //forward port
+	int ret;
+#endif
 #ifdef HAVE_DEVLINK_PORT_ATRRS_SET_GET_2_PARAMS
 	struct devlink_port_attrs attrs = {};
 	struct netdev_phys_item_id ppid = {};
@@ -75,7 +78,17 @@ int mlx5e_devlink_port_register(struct mlx5e_priv *priv)
 		);
 	}
 #endif
+#ifdef HAVE_DEVL_PORT_REGISTER //forward port
+	if (!(priv->mdev->priv.flags & MLX5_PRIV_FLAGS_MLX5E_LOCKED_FLOW))
+		devl_lock(devlink);
+	ret = devl_port_register(devlink, dl_port, dl_port_index);
+	if (!(priv->mdev->priv.flags & MLX5_PRIV_FLAGS_MLX5E_LOCKED_FLOW))
+		devl_unlock(devlink);
+
+	return ret;
+#else
 	return devlink_port_register(devlink, dl_port, dl_port_index);
+#endif
 }
 
 void mlx5e_devlink_port_type_eth_set(struct mlx5e_priv *priv)
@@ -88,8 +101,17 @@ void mlx5e_devlink_port_type_eth_set(struct mlx5e_priv *priv)
 void mlx5e_devlink_port_unregister(struct mlx5e_priv *priv)
 {
 	struct devlink_port *dl_port = mlx5e_devlink_get_dl_port(priv);
+#ifdef HAVE_DEVL_PORT_REGISTER //forward port
+	struct devlink *devlink = priv_to_devlink(priv->mdev);
 
+	if (!(priv->mdev->priv.flags & MLX5_PRIV_FLAGS_MLX5E_LOCKED_FLOW))
+		devl_lock(devlink);
+	devl_port_unregister(dl_port);
+	if (!(priv->mdev->priv.flags & MLX5_PRIV_FLAGS_MLX5E_LOCKED_FLOW))
+		devl_unlock(devlink);
+#else
 	devlink_port_unregister(dl_port);
+#endif
 }
 
 struct devlink_port *mlx5e_get_devlink_port(struct net_device *dev)

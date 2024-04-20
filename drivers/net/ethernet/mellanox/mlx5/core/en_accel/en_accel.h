@@ -39,6 +39,7 @@
 #include "en_accel/ipsec_rxtx.h"
 #include "en_accel/tls.h"
 #include "en_accel/tls_rxtx.h"
+#include <en_accel/macsec.h>
 #include "en.h"
 #include "en/txrx.h"
 
@@ -138,6 +139,15 @@ static inline bool mlx5e_accel_tx_begin(struct net_device *dev,
 	}
 #endif
 
+#ifdef CONFIG_MLX5_EN_MACSEC
+	if (unlikely(mlx5e_macsec_skb_is_offload(skb))) {
+		struct mlx5e_priv *priv = netdev_priv(dev);
+
+		if (unlikely(!mlx5e_macsec_handle_tx_skb(priv->macsec, skb)))
+			return false;
+	}
+#endif
+
 	return true;
 }
 
@@ -175,10 +185,15 @@ static inline void mlx5e_accel_tx_eseg(struct mlx5e_priv *priv,
 #ifdef CONFIG_MLX5_EN_IPSEC
 	if (xfrm_offload(skb))
 #ifdef HAVE_XFRM_OFFLOAD_INNER_IPPROTO
-       	mlx5e_ipsec_tx_build_eseg(priv, skb, eseg);
+		mlx5e_ipsec_tx_build_eseg(priv, skb, eseg);
 #else
 		mlx5e_ipsec_tx_build_eseg(priv, skb, ipsec_st, eseg);
 #endif
+#endif
+
+#ifdef CONFIG_MLX5_EN_MACSEC
+	if (unlikely(mlx5e_macsec_skb_is_offload(skb)))
+		mlx5e_macsec_tx_build_eseg(priv->macsec, skb, eseg);
 #endif
 
 #if IS_ENABLED(CONFIG_GENEVE)

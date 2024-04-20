@@ -62,7 +62,7 @@ do
 	esac
 done
 
-EXTRA_OPTIONS="--with-mlx5-ipsec --with-gds --without-gds --with-sf-cfg-drv"
+EXTRA_OPTIONS="--with-mlx5-macsec --with-mlx5-ipsec --with-gds --without-gds --with-sf-cfg-drv"
 for option in $EXTRA_OPTIONS; do
 	if echo "$configure_options" | grep -q -- "$option"; then
 		echo "#:# ExtraOption $option"

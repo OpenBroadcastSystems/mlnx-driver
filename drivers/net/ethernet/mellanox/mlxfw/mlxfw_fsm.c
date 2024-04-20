@@ -658,6 +658,10 @@ int mlxfw_firmware_flash(struct mlxfw_dev *mlxfw_dev,
 #endif
 	mlxfw_status_notify(mlxfw_dev, "Firmware flash done", NULL, 0, 0);
 	mlxfw_mfa2_file_fini(mfa2_file);
+
+#ifdef HAVE_DEVLINK_FLASH_UPDATE_END_NOTIFY
+	devlink_flash_update_end_notify(mlxfw_dev->devlink);
+#endif
 	return 0;
 
 err_state_wait_activate_to_locked:
@@ -669,6 +673,9 @@ err_state_wait_idle_to_locked:
 	mlxfw_dev->ops->fsm_release(mlxfw_dev, fwhandle);
 err_fsm_lock:
 	mlxfw_mfa2_file_fini(mfa2_file);
+#ifdef HAVE_DEVLINK_FLASH_UPDATE_END_NOTIFY
+	devlink_flash_update_end_notify(mlxfw_dev->devlink);
+#endif
 	return err;
 }
 EXPORT_SYMBOL(mlxfw_firmware_flash);
