@@ -5,7 +5,7 @@
 #ifdef HAVE_FIB_NOTIFIER_HEADER_FILE
 #include <net/fib_notifier.h>
 #endif
-#ifdef HAVE_NET_NEXTHOP_H
+#ifdef HAVE_FIB_INFO_NH
 #include <net/nexthop.h>
 #endif
 #include "tc_tun_encap.h"
@@ -1601,14 +1601,16 @@ mlx5e_init_fib_work_ipv4(struct mlx5e_priv *priv,
 	struct mlx5e_tc_fib_event_data *fib_work;
 	struct mlx5e_route_entry *r;
 	struct mlx5e_route_key key;
-#if defined(HAVE_NET_NEXTHOP_H) && defined(HAVE_FIB_INFO_NH)
-	struct net_device *fib_dev_tmp;
+#ifdef HAVE_FIB_INFO_NH
+	struct net_device *fib_dev;
 #endif
 
 	fen_info = container_of(info, struct fib_entry_notifier_info, info);
-#if defined(HAVE_NET_NEXTHOP_H) && defined(HAVE_FIB_INFO_NH)
-	fib_dev_tmp = fib_info_nh(fen_info->fi, 0)->fib_nh_dev;
-	if (!fib_dev_tmp || fib_dev_tmp->netdev_ops != &mlx5e_netdev_ops ||
+#ifdef HAVE_FIB_INFO_NH
+	if (fen_info->fi->nh)
+		return NULL;
+	fib_dev = fib_info_nh(fen_info->fi, 0)->fib_nh_dev;
+	if (!fib_dev || fib_dev->netdev_ops != &mlx5e_netdev_ops ||
 	    fen_info->dst_len != 32)
 		return NULL;
 #endif

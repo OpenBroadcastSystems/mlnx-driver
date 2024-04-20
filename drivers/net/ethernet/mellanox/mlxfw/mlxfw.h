@@ -22,7 +22,11 @@ struct mlxfw_dev {
 static inline
 struct device *mlxfw_dev_dev(struct mlxfw_dev *mlxfw_dev)
 {
+#ifdef HAVE_DEVLINK_TO_DEV
+	return devlink_to_dev(mlxfw_dev->devlink);
+#else
 	return mlxfw_dev->devlink->dev;
+#endif
 }
 #endif
 

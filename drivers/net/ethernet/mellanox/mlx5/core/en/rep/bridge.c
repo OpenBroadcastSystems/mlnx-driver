@@ -522,7 +522,11 @@ void mlx5e_rep_bridge_init(struct mlx5e_priv *priv)
 	}
 
 	br_offloads->netdev_nb.notifier_call = mlx5_esw_bridge_switchdev_port_event;
+#ifdef HAVE_UNREGISTER_NETDEVICE_NOTIFIER_NET
+	err = register_netdevice_notifier_net(&init_net, &br_offloads->netdev_nb);
+#else
 	err = register_netdevice_notifier(&br_offloads->netdev_nb);
+#endif
 	if (err) {
 		esw_warn(mdev, "Failed to register bridge offloads netdevice notifier (err=%d)\n",
 			 err);
@@ -540,7 +544,9 @@ err_register_swdev_blk:
 err_register_swdev:
 	destroy_workqueue(br_offloads->wq);
 err_alloc_wq:
+	rtnl_lock();
 	mlx5_esw_bridge_cleanup(esw);
+	rtnl_unlock();
 }
 
 void mlx5e_rep_bridge_cleanup(struct mlx5e_priv *priv)
@@ -555,7 +561,11 @@ void mlx5e_rep_bridge_cleanup(struct mlx5e_priv *priv)
 		return;
 
 	cancel_delayed_work_sync(&br_offloads->update_work);
+#ifdef HAVE_UNREGISTER_NETDEVICE_NOTIFIER_NET
+	unregister_netdevice_notifier_net(&init_net, &br_offloads->netdev_nb);
+#else
 	unregister_netdevice_notifier(&br_offloads->netdev_nb);
+#endif
 	unregister_switchdev_blocking_notifier(&br_offloads->nb_blk);
 	unregister_switchdev_notifier(&br_offloads->nb);
 	destroy_workqueue(br_offloads->wq);

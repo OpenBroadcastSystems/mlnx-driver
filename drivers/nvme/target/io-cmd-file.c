@@ -12,6 +12,7 @@
 #include <linux/uio.h>
 #include <linux/falloc.h>
 #include <linux/file.h>
+#include <linux/fs.h>
 #include "nvmet.h"
 
 #define NVMET_MAX_MPOOL_BVEC		16
@@ -22,7 +23,7 @@ int nvmet_file_ns_revalidate(struct nvmet_ns *ns)
 	struct kstat stat;
 	int ret;
 
-#ifdef VFS_GETATTR_HAS_4_PARAMS
+#ifdef HAVE_VFS_GETATTR_HAS_4_PARAMS
 	ret = vfs_getattr(&ns->file->f_path, &stat, STATX_SIZE,
 			  AT_STATX_FORCE_SYNC);
 #else
@@ -137,7 +138,11 @@ static ssize_t nvmet_file_submit_bvec(struct nvmet_req *req, loff_t pos,
 	return call_iter(iocb, &iter);
 }
 
+#ifdef HAVE_FS_KIOCB_KI_COMPLETE_2_ARG
+static void nvmet_file_io_done(struct kiocb *iocb, long ret)
+#else
 static void nvmet_file_io_done(struct kiocb *iocb, long ret, long ret2)
+#endif
 {
 	struct nvmet_req *req = container_of(iocb, struct nvmet_req, f.iocb);
 	u16 status = NVME_SC_SUCCESS;
@@ -238,7 +243,11 @@ static bool nvmet_file_execute_io(struct nvmet_req *req, int ki_flags)
 	}
 
 complete:
+#ifdef HAVE_FS_KIOCB_KI_COMPLETE_2_ARG
+	nvmet_file_io_done(&req->f.iocb, ret);
+#else
 	nvmet_file_io_done(&req->f.iocb, ret, 0);
+#endif
 	return true;
 }
 
@@ -283,7 +292,10 @@ static void nvmet_file_execute_rw(struct nvmet_req *req)
 	if (req->ns->buffered_io) {
 #ifdef HAVE_IOCB_NOWAIT
 		if (likely(!req->f.mpool_alloc) &&
-				nvmet_file_execute_io(req, IOCB_NOWAIT))
+#ifdef HAVE_FMODE_NOWAIT
+		    (req->ns->file->f_mode & FMODE_NOWAIT) &&
+#endif
+		    nvmet_file_execute_io(req, IOCB_NOWAIT))
 			return;
 #endif
 		nvmet_file_submit_buffered_io(req);

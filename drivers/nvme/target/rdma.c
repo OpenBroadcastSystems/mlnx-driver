@@ -8,6 +8,9 @@
 #endif
 #define pr_fmt(fmt) KBUILD_MODNAME ": " fmt
 #include <linux/atomic.h>
+#ifdef HAVE_BLK_INTEGRITY_H
+#include <linux/blk-integrity.h>
+#endif
 #include <linux/ctype.h>
 #include <linux/delay.h>
 #include <linux/err.h>

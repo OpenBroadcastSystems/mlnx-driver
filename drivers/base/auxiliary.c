@@ -100,7 +100,11 @@ static int auxiliary_bus_probe(struct device *dev)
 	return ret;
 }
 
+#ifdef HAVE_BUS_TYPE_REMOVE_RETURN_VOID
+static void auxiliary_bus_remove(struct device *dev)
+#else
 static int auxiliary_bus_remove(struct device *dev)
+#endif
 {
 	struct auxiliary_driver *auxdrv = to_auxiliary_drv(dev->driver);
 	struct auxiliary_device *auxdev = to_auxiliary_dev(dev);
@@ -113,7 +117,9 @@ static int auxiliary_bus_remove(struct device *dev)
 	acpi_dev_pm_detach(dev, true);
 #endif
 
+#ifndef HAVE_BUS_TYPE_REMOVE_RETURN_VOID
 	return 0;
+#endif
 }
 
 static void auxiliary_bus_shutdown(struct device *dev)
@@ -233,12 +239,7 @@ EXPORT_SYMBOL_GPL(__auxiliary_device_add);
  * if it does.  If the callback returns non-zero, this function will
  * return to the caller and not iterate over any more devices.
  */
-#ifdef HAVE_LINUX_DEVICE_BUS_H
-struct auxiliary_device *auxiliary_find_device(struct device *start,
-					       const void *data,
-					       int (*match)(struct device *dev, const void *data))
-#else
-#ifdef HAVE_BUS_FIND_DEVICE_GET_CONST
+#if defined(HAVE_LINUX_DEVICE_BUS_H) || defined(HAVE_BUS_FIND_DEVICE_GET_CONST)
 struct auxiliary_device *
 auxiliary_find_device(struct device *start,
 		      const void *data,
@@ -248,8 +249,7 @@ struct auxiliary_device *
 auxiliary_find_device(struct device *start,
 		      void *data,
 		      int (*match)(struct device *dev, void *data))
-#endif /* HAVE_BUS_FIND_DEVICE_GET_CONST */
-#endif /* HAVE_LINUX_DEVICE_BUS_H */
+#endif /* HAVE_BUS_FIND_DEVICE_GET_CONST || HAVE_LINUX_DEVICE_BUS_H */
 {
 	struct device *dev;
 

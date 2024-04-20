@@ -89,29 +89,16 @@ void mlx5e_devlink_port_unregister(struct mlx5e_priv *priv)
 {
 	struct devlink_port *dl_port = mlx5e_devlink_get_dl_port(priv);
 
-#ifdef HAVE_DEVLINK_PORT_HAS_REGISTERED
-	if (dl_port->registered)
-#endif
-		devlink_port_unregister(dl_port);
+	devlink_port_unregister(dl_port);
 }
 
 struct devlink_port *mlx5e_get_devlink_port(struct net_device *dev)
 {
 	struct mlx5e_priv *priv = netdev_priv(dev);
-#ifdef HAVE_DEVLINK_PORT_HAS_REGISTERED
-	struct devlink_port *port;
-#endif
 
 	if (!netif_device_present(dev))
 		return NULL;
 
-#ifdef HAVE_DEVLINK_PORT_HAS_REGISTERED
-	port = mlx5e_devlink_get_dl_port(priv);
-	if (port->registered)
-		return port;
-	return NULL;
-#else
 	return mlx5e_devlink_get_dl_port(priv);
-#endif
 }
 #endif

@@ -55,7 +55,10 @@ static int mlx5_sf_dev_probe(struct auxiliary_device *adev, const struct auxilia
 		mlx5_core_warn(mdev, "mlx5_init_one err=%d\n", err);
 		goto init_one_err;
 	}
-#ifdef HAVE_DEVLINK_RELOAD_ENABLE
+#ifdef HAVE_DEVLINK_REGISTER_GET_1_PARAMS //forwardport
+	devlink_register(devlink);
+#endif
+#if defined(HAVE_DEVLINK_RELOAD_ENABLE) && !defined(HAVE_DEVLINK_SET_FEATURES)
 	devlink_reload_enable(devlink);
 #endif
 	return 0;
@@ -76,8 +79,11 @@ static void mlx5_sf_dev_remove(struct auxiliary_device *adev)
 
 	set_bit(MLX5_INTERFACE_STATE_TEARDOWN, &sf_dev->mdev->intf_state);
 	devlink = priv_to_devlink(sf_dev->mdev);
-#ifdef HAVE_DEVLINK_RELOAD_DISABLE
+#if defined(HAVE_DEVLINK_RELOAD_DISABLE) && !defined(HAVE_DEVLINK_SET_FEATURES)
 	devlink_reload_disable(devlink);
+#endif
+#ifdef HAVE_DEVLINK_REGISTER_GET_1_PARAMS //forwardport
+	devlink_unregister(devlink);
 #endif
 	mlx5_uninit_one(sf_dev->mdev);
 

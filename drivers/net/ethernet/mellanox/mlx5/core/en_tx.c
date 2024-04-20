@@ -212,10 +212,10 @@ fallback:
 }
 #endif
 
-#ifdef NDO_SELECT_QUEUE_HAS_3_PARMS_NO_FALLBACK
+#ifdef HAVE_NDO_SELECT_QUEUE_HAS_3_PARMS_NO_FALLBACK
 u16 mlx5e_select_queue(struct net_device *dev, struct sk_buff *skb,
 		       struct net_device *sb_dev)
-#elif defined(NDO_SELECT_QUEUE_HAS_ACCEL_PRIV) || defined(HAVE_SELECT_QUEUE_FALLBACK_T)
+#elif defined(HAVE_SELECT_QUEUE_FALLBACK_T)
 u16 mlx5e_select_queue(struct net_device *dev, struct sk_buff *skb,
 #ifdef HAVE_SELECT_QUEUE_FALLBACK_T
 #ifdef HAVE_SELECT_QUEUE_NET_DEVICE
@@ -227,7 +227,7 @@ u16 mlx5e_select_queue(struct net_device *dev, struct sk_buff *skb,
 #else
 		       void *accel_priv)
 #endif
-#else /* NDO_SELECT_QUEUE_HAS_ACCEL_PRIV || HAVE_SELECT_QUEUE_FALLBACK_T */
+#else /* HAVE_SELECT_QUEUE_FALLBACK_T */
 u16 mlx5e_select_queue(struct net_device *dev, struct sk_buff *skb)
 #endif
 {
@@ -255,7 +255,7 @@ u16 mlx5e_select_queue(struct net_device *dev, struct sk_buff *skb)
 			if (unlikely(mlx5e_use_ptpsq(skb)))
 				return mlx5e_select_ptpsq(dev, skb, selq);
 
-#ifdef NDO_SELECT_QUEUE_HAS_3_PARMS_NO_FALLBACK
+#ifdef HAVE_NDO_SELECT_QUEUE_HAS_3_PARMS_NO_FALLBACK
 		txq_ix = netdev_pick_tx(dev, skb, NULL);
 #elif defined (HAVE_SELECT_QUEUE_FALLBACK_T_3_PARAMS)
 		txq_ix = fallback(dev, skb, NULL);
@@ -280,7 +280,7 @@ u16 mlx5e_select_queue(struct net_device *dev, struct sk_buff *skb)
 			}
 		}
 #endif
-#ifdef NDO_SELECT_QUEUE_HAS_3_PARMS_NO_FALLBACK
+#ifdef HAVE_NDO_SELECT_QUEUE_HAS_3_PARMS_NO_FALLBACK
 		txq_ix = netdev_pick_tx(dev, skb, NULL);
 #elif defined (HAVE_SELECT_QUEUE_FALLBACK_T_3_PARAMS)
 		txq_ix = fallback(dev, skb, NULL);
@@ -373,17 +373,23 @@ static inline void mlx5e_insert_vlan(void *start, struct sk_buff *skb, u16 ihs)
  * need to set L3 checksum flag for IPsec
  */
 static void ipsec_txwqe_build_eseg_csum(struct mlx5e_txqsq *sq, struct sk_buff *skb,
+#ifndef HAVE_XFRM_OFFLOAD_INNER_IPPROTO
+					struct mlx5e_accel_tx_ipsec_state *ipsec_st,
+#endif
 					struct mlx5_wqe_eth_seg *eseg)
 {
 #ifdef HAVE_XFRM_OFFLOAD_INNER_IPPROTO
 	struct xfrm_offload *xo = xfrm_offload(skb);
-	u8 inner_ipproto = xo->inner_ipproto;
+	u32 inner_ipproto = xo->inner_ipproto;
 #else
-	u8 inner_ipproto = 0;
+	u8 inner_ipproto = ipsec_st->inner_ipproto;
 #endif
+
 	eseg->cs_flags = MLX5_ETH_WQE_L3_CSUM;
 	if (inner_ipproto) {
-		eseg->cs_flags |= MLX5_ETH_WQE_L4_INNER_CSUM | MLX5_ETH_WQE_L3_INNER_CSUM;
+		eseg->cs_flags |= MLX5_ETH_WQE_L3_INNER_CSUM;
+		if (inner_ipproto == IPPROTO_TCP || inner_ipproto == IPPROTO_UDP)
+				eseg->cs_flags |= MLX5_ETH_WQE_L4_INNER_CSUM;
 		if (likely(skb->ip_summed == CHECKSUM_PARTIAL))
 			sq->stats->csum_partial_inner++;
 	} else if (likely(skb->ip_summed == CHECKSUM_PARTIAL)) {
@@ -400,7 +406,11 @@ mlx5e_txwqe_build_eseg_csum(struct mlx5e_txqsq *sq, struct sk_buff *skb,
 {
 #ifdef CONFIG_MLX5_EN_IPSEC
 	if (unlikely(mlx5e_ipsec_eseg_meta(eseg))) {
+#ifdef HAVE_XFRM_OFFLOAD_INNER_IPPROTO
 		ipsec_txwqe_build_eseg_csum(sq, skb, eseg);
+#else
+		ipsec_txwqe_build_eseg_csum(sq, skb, &accel->ipsec, eseg);
+#endif
 		return;
 	}
 #endif
@@ -886,7 +896,11 @@ static bool mlx5e_txwqe_build_eseg(struct mlx5e_priv *priv, struct mlx5e_txqsq *
 				   struct sk_buff *skb, struct mlx5e_accel_tx_state *accel,
 				   struct mlx5_wqe_eth_seg *eseg, u16 ihs)
 {
+#if !defined(HAVE_XFRM_OFFLOAD_INNER_IPPROTO) && defined(CONFIG_MLX5_EN_IPSEC)
+	if (unlikely(!mlx5e_accel_tx_eseg(priv, skb, eseg, &accel->ipsec, ihs)))
+#else
 	if (unlikely(!mlx5e_accel_tx_eseg(priv, skb, eseg, ihs)))
+#endif
 		return false;
 
 	mlx5e_txwqe_build_eseg_csum(sq, skb, accel, eseg);

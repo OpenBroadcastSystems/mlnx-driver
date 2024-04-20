@@ -66,7 +66,6 @@ enum mlx5_an_status {
 #define MLX5_EEPROM_PAGE_LENGTH		256
 #define MLX5_EEPROM_HIGH_PAGE_LENGTH	128
 
-#ifdef HAVE_GET_MODULE_EEPROM_BY_PAGE
 struct mlx5_module_eeprom_query_params {
 	u16 size;
 	u16 offset;
@@ -75,7 +74,6 @@ struct mlx5_module_eeprom_query_params {
 	u32 bank;
 	u32 module_number;
 };
-#endif
 
 enum mlx5e_link_mode {
 	MLX5E_1000BASE_CX_SGMII	 = 0,

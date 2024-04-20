@@ -21,11 +21,7 @@
 #ifdef MLX_CONFIG_ITEM_TYPE_CONST
 #undef MLX_CONFIG_ITEM_TYPE_CONST
 #endif
-#ifdef CONFIG_GROUP_INIT_TYPE_NAME_PARAM_3_IS_CONST
-#define MLX_CONFIG_ITEM_TYPE_CONST const
-#else
 #define MLX_CONFIG_ITEM_TYPE_CONST
-#endif
 
 static MLX_CONFIG_ITEM_TYPE_CONST struct config_item_type nvmet_host_type;
 static MLX_CONFIG_ITEM_TYPE_CONST struct config_item_type nvmet_subsys_type;
@@ -449,6 +445,35 @@ static ssize_t nvmet_param_offload_queue_size_store(struct config_item *item,
 
 CONFIGFS_ATTR(nvmet_, param_offload_queue_size);
 
+static ssize_t nvmet_param_offload_passthrough_sqe_rw_show(
+		struct config_item *item,
+		char *page)
+{
+	struct nvmet_port *port = to_nvmet_port(item);
+
+	return snprintf(page, PAGE_SIZE, "%d\n",
+			port->offload_passthrough_sqe_rw);
+}
+
+static ssize_t nvmet_param_offload_passthrough_sqe_rw_store(
+		struct config_item *item, const char *page, size_t count)
+{
+	struct nvmet_port *port = to_nvmet_port(item);
+	bool enable;
+
+	if (nvmet_is_port_enabled(port, __func__))
+		return -EACCES;
+
+	if (strtobool(page, &enable))
+		return -EINVAL;
+
+	port->offload_passthrough_sqe_rw = enable;
+
+	return count;
+}
+
+CONFIGFS_ATTR(nvmet_, param_offload_passthrough_sqe_rw);
+
 /*
  * Namespace structures & file operation functions below
  */
@@ -766,7 +791,7 @@ nvmet_ns_offload_cmds(struct nvmet_ns *ns, char *page,
 	u64 cmds;
 
 	mutex_lock(&subsys->lock);
-	if (subsys->offloadble && offload_cmds) {
+	if (subsys->offloadble && offload_cmds && ns->enabled) {
 		cmds = offload_cmds(ns);
 		valid = true;
 	}
@@ -924,7 +949,8 @@ nvmet_offload_ctx_stat_show(struct config_item *item, char *page)
 	struct nvmet_ns_counters counters;
 
 	mutex_lock(&subsys->lock);
-	if (subsys->offloadble && subsys->offload_query_counters) {
+	if (subsys->offloadble && subsys->offload_query_counters &&
+	    ctx->ns->enabled) {
 		subsys->offload_query_counters(ctx->ctx, &counters);
 		valid = true;
 	}
@@ -1208,7 +1234,7 @@ out_free_link:
 	return ret;
 }
 
-#ifndef CONFIGFS_DROP_LINK_RETURNS_INT
+#ifndef HAVE_CONFIGFS_DROP_LINK_RETURNS_INT
 static void nvmet_port_subsys_drop_link(struct config_item *parent,
 		struct config_item *target)
 #else
@@ -1226,7 +1252,7 @@ static int nvmet_port_subsys_drop_link(struct config_item *parent,
 			goto found;
 	}
 	up_write(&nvmet_config_sem);
-#ifndef CONFIGFS_DROP_LINK_RETURNS_INT
+#ifndef HAVE_CONFIGFS_DROP_LINK_RETURNS_INT
 	return;
 #else
 	return -EINVAL;
@@ -1245,7 +1271,7 @@ found:
 		nvmet_uninit_offload_subsystem_port_attrs(subsys);
 	up_write(&nvmet_config_sem);
 	kfree(p);
-#ifdef CONFIGFS_DROP_LINK_RETURNS_INT
+#ifdef HAVE_CONFIGFS_DROP_LINK_RETURNS_INT
 	return 0;
 #endif
 }
@@ -1302,7 +1328,7 @@ out_free_link:
 	return ret;
 }
 
-#ifndef CONFIGFS_DROP_LINK_RETURNS_INT
+#ifndef HAVE_CONFIGFS_DROP_LINK_RETURNS_INT
 static void nvmet_allowed_hosts_drop_link(struct config_item *parent,
 		struct config_item *target)
 #else
@@ -1321,7 +1347,7 @@ static int nvmet_allowed_hosts_drop_link(struct config_item *parent,
 			goto found;
 	}
 	up_write(&nvmet_config_sem);
-#ifndef CONFIGFS_DROP_LINK_RETURNS_INT
+#ifndef HAVE_CONFIGFS_DROP_LINK_RETURNS_INT
 	return;
 #else
 	return -EINVAL;
@@ -1333,7 +1359,7 @@ found:
 
 	up_write(&nvmet_config_sem);
 	kfree(p);
-#ifdef CONFIGFS_DROP_LINK_RETURNS_INT
+#ifdef HAVE_CONFIGFS_DROP_LINK_RETURNS_INT
 	return 0;
 #endif
 }
@@ -2014,6 +2040,7 @@ static struct configfs_attribute *nvmet_port_attrs[] = {
 	&nvmet_attr_param_offload_queues,
 	&nvmet_attr_param_offload_srq_size,
 	&nvmet_attr_param_offload_queue_size,
+	&nvmet_attr_param_offload_passthrough_sqe_rw,
 #ifdef CONFIG_BLK_DEV_INTEGRITY
 #ifdef HAVE_BLKDEV_BIO_INTEGRITY_BYTES
 	&nvmet_attr_param_pi_enable,
@@ -2167,8 +2194,10 @@ static struct configfs_subsystem nvmet_configfs_subsystem = {
 void nvmet_offload_ctx_configfs_del(struct nvmet_offload_ctx *ctx)
 {
 #ifdef HAVE_CONFIGFS_REGISTER_GROUP
-	if (d_inode(ctx->group.cg_item.ci_dentry))
+	if (d_inode(ctx->group.cg_item.ci_dentry)) {
+		pr_info("Removing offload ctx %d from configfs\n", ctx->id);
 		configfs_unregister_group(&ctx->group);
+	}
 #endif
 }
 EXPORT_SYMBOL_GPL(nvmet_offload_ctx_configfs_del);
@@ -2176,7 +2205,6 @@ EXPORT_SYMBOL_GPL(nvmet_offload_ctx_configfs_del);
 int nvmet_offload_ctx_configfs_create(struct nvmet_offload_ctx *ctx)
 {
 	int res = 0;
-
 #ifdef HAVE_CONFIGFS_REGISTER_GROUP
 	char name[CONFIGFS_ITEM_NAME_LEN];
 

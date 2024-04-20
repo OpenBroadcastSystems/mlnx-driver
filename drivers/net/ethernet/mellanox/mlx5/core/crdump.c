@@ -162,7 +162,11 @@ static int mlx5_crdump_open(struct inode *inode, struct file *file)
 		return ret;
 
 	seq = file->private_data;
+#ifdef HAVE_PDE_DATA
+	seq->private = pde_data(inode);
+#else
 	seq->private = PDE_DATA(inode);
+#endif
 	return 0;
 }
 

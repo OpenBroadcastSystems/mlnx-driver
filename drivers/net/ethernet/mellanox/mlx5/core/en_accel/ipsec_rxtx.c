@@ -135,6 +135,9 @@ static int mlx5e_ipsec_remove_trailer(struct sk_buff *skb, struct xfrm_state *x)
 
 static void mlx5e_ipsec_set_swp(struct sk_buff *skb,
 				struct mlx5_wqe_eth_seg *eseg, u8 mode,
+#ifndef HAVE_XFRM_OFFLOAD_INNER_IPPROTO
+				struct mlx5e_accel_tx_ipsec_state *ipsec_st,
+#endif
 				struct xfrm_offload *xo)
 {
 	/* Tunnel Mode:
@@ -150,12 +153,11 @@ static void mlx5e_ipsec_set_swp(struct sk_buff *skb,
 	 * SWP:      OutL3                   InL3  InL4
 	 * Pkt: MAC  IP     ESP  UDP  VXLAN  IP    L4
 	 */
-#ifdef HAVE_XFRM_OFFLOAD_INNER_IPPROTO
-	u8 inner_ipproto = xo->inner_ipproto;
-#else
-	u8 inner_ipproto = 0;
+#ifndef HAVE_XFRM_OFFLOAD_INNER_IPPROTO
+	struct ethhdr *eth;
 #endif
-
+	u8 inner_ipproto = 0;
+	struct xfrm_state *x;
 	/* Shared settings */
 	eseg->swp_outer_l3_offset = skb_network_offset(skb) / 2;
 	if (skb->protocol == htons(ETH_P_IPV6))
@@ -163,18 +165,78 @@ static void mlx5e_ipsec_set_swp(struct sk_buff *skb,
 
 	/* Tunnel mode */
 	if (mode == XFRM_MODE_TUNNEL) {
+#ifdef HAVE_XFRM_OFFLOAD_INNER_IPPROTO
+		inner_ipproto = xo->inner_ipproto;
+#endif
+		/* Backport code to support kernels that don't have IPsec Tunnel mode Fix:
+		 * 45a98ef4922d net/xfrm: IPsec tunnel mode fix inner_ipproto setting in sec_path
+		 */
+		if (!inner_ipproto) {
+			x = xfrm_input_state(skb);
+			switch (x->props.family) {
+			case AF_INET:
+				inner_ipproto = ((struct iphdr *)(skb->data + skb_inner_network_offset(skb)))->protocol;
+				break;
+			case AF_INET6:
+				inner_ipproto = ((struct ipv6hdr *)(skb->data + skb_inner_network_offset(skb)))->nexthdr;
+				break;
+			default:
+				break;
+			}
+		}
+
+#ifdef HAVE_XFRM_OFFLOAD_INNER_IPPROTO
+		xo->inner_ipproto = inner_ipproto;
+#else
+		ipsec_st->inner_ipproto = inner_ipproto;
+#endif
 		eseg->swp_inner_l3_offset = skb_inner_network_offset(skb) / 2;
-		eseg->swp_inner_l4_offset = skb_inner_transport_offset(skb) / 2;
 		if (xo->proto == IPPROTO_IPV6)
 			eseg->swp_flags |= MLX5_ETH_WQE_SWP_INNER_L3_IPV6;
-		if (inner_ip_hdr(skb)->protocol == IPPROTO_UDP)
+
+		switch (inner_ipproto) {
+		case IPPROTO_UDP:
 			eseg->swp_flags |= MLX5_ETH_WQE_SWP_INNER_L4_UDP;
+			fallthrough;
+		case IPPROTO_TCP:
+			/* IP | ESP | IP | [TCP | UDP] */
+			eseg->swp_inner_l4_offset = skb_inner_transport_offset(skb) / 2;
+			break;
+		default:
+			break;
+		}
+
 		return;
 	}
 
 	/* Transport mode */
 	if (mode != XFRM_MODE_TRANSPORT)
 		return;
+
+#ifdef HAVE_XFRM_OFFLOAD_INNER_IPPROTO
+	inner_ipproto = xo->inner_ipproto;
+#else
+	if (skb->inner_protocol_type != ENCAP_TYPE_ETHER){
+		return;
+	}
+
+	if (skb->inner_protocol_type == ENCAP_TYPE_IPPROTO) {
+		inner_ipproto = skb->inner_ipproto;
+	} else {
+		eth = (struct ethhdr *)skb_inner_mac_header(skb);
+		switch (ntohs(eth->h_proto)) {
+		case ETH_P_IP:
+			inner_ipproto = ((struct iphdr *)(skb->data + skb_inner_network_offset(skb)))->protocol;;
+			break;
+		case ETH_P_IPV6:
+			inner_ipproto = ((struct ipv6hdr *)(skb->data + skb_inner_network_offset(skb)))->nexthdr;
+			break;
+		default:
+			break;
+		}
+	}
+	ipsec_st->inner_ipproto = inner_ipproto;
+#endif
 
 	if (!inner_ipproto) {
 		switch (xo->proto) {
@@ -205,7 +267,6 @@ static void mlx5e_ipsec_set_swp(struct sk_buff *skb,
 			break;
 		}
 	}
-
 }
 
 void mlx5e_ipsec_set_iv_esn(struct sk_buff *skb, struct xfrm_state *x,
@@ -331,17 +392,20 @@ static int mlx5e_ipsec_set_state(struct mlx5e_priv *priv,
 }
 
 void mlx5e_ipsec_tx_build_eseg(struct mlx5e_priv *priv, struct sk_buff *skb,
+#ifndef HAVE_XFRM_OFFLOAD_INNER_IPPROTO
+			       struct mlx5e_accel_tx_ipsec_state *ipsec_st,
+#endif
 			       struct mlx5_wqe_eth_seg *eseg)
 {
 	struct xfrm_offload *xo = xfrm_offload(skb);
 	struct xfrm_encap_tmpl  *encap;
 	struct xfrm_state *x;
-#ifdef SECPATH_SET_RETURN_POINTER
+#ifdef HAVE_SECPATH_SET_RETURN_POINTER
 	struct sec_path *sp;
 #endif
 	u8 l3_proto;
 
-#ifdef SECPATH_SET_RETURN_POINTER
+#ifdef HAVE_SECPATH_SET_RETURN_POINTER
 	sp = skb_sec_path(skb);
 	if (unlikely(sp->len != 1))
 		return;
@@ -356,7 +420,11 @@ void mlx5e_ipsec_tx_build_eseg(struct mlx5e_priv *priv, struct sk_buff *skb,
 		      skb->protocol != htons(ETH_P_IPV6))))
 		return;
 
+#ifdef HAVE_XFRM_OFFLOAD_INNER_IPPROTO
 	mlx5e_ipsec_set_swp(skb, eseg, x->props.mode, xo);
+#else
+	mlx5e_ipsec_set_swp(skb, eseg, x->props.mode, ipsec_st, xo);
+#endif
 
 	l3_proto = (x->props.family == AF_INET) ?
 		   ((struct iphdr *)skb_network_header(skb))->protocol :
@@ -387,11 +455,11 @@ bool mlx5e_ipsec_handle_tx_skb(struct net_device *netdev,
 	struct mlx5e_ipsec_sa_entry *sa_entry;
 	struct mlx5e_ipsec_metadata *mdata = NULL;
 	struct xfrm_state *x;
-#ifdef SECPATH_SET_RETURN_POINTER
+#ifdef HAVE_SECPATH_SET_RETURN_POINTER
 	struct sec_path *sp;
 #endif
 
-#ifdef SECPATH_SET_RETURN_POINTER
+#ifdef HAVE_SECPATH_SET_RETURN_POINTER
 	sp = skb_sec_path(skb);
 	if (unlikely(sp->len != 1)) {
 #else
@@ -449,12 +517,12 @@ mlx5e_ipsec_build_sp(struct net_device *netdev, struct sk_buff *skb,
 	struct mlx5e_priv *priv = netdev_priv(netdev);
 	struct xfrm_offload *xo;
 	struct xfrm_state *xs;
-#ifdef SECPATH_SET_RETURN_POINTER
+#ifdef HAVE_SECPATH_SET_RETURN_POINTER
 	struct sec_path *sp;
 #endif
 	u32 sa_handle;
 
-#ifdef SECPATH_SET_RETURN_POINTER
+#ifdef HAVE_SECPATH_SET_RETURN_POINTER
 	sp = secpath_set(skb);
 	if (unlikely(!sp)) {
 #else
@@ -472,7 +540,7 @@ mlx5e_ipsec_build_sp(struct net_device *netdev, struct sk_buff *skb,
 		return NULL;
 	}
 
-#ifdef SECPATH_SET_RETURN_POINTER
+#ifdef HAVE_SECPATH_SET_RETURN_POINTER
 	sp = skb_sec_path(skb);
 	sp->xvec[sp->len++] = xs;
 	sp->olen++;
@@ -539,7 +607,7 @@ handle_rx_skb_full(struct mlx5e_priv *priv,
 		   struct mlx5_cqe64 *cqe)
 {
 	struct xfrm_state *xs;
-#ifdef SECPATH_SET_RETURN_POINTER
+#ifdef HAVE_SECPATH_SET_RETURN_POINTER
 	struct sec_path *sp;
 #endif
 	struct iphdr *v4_hdr;
@@ -555,7 +623,7 @@ handle_rx_skb_full(struct mlx5e_priv *priv,
 	if (!xs)
 		return;
 
-#ifdef SECPATH_SET_RETURN_POINTER
+#ifdef HAVE_SECPATH_SET_RETURN_POINTER
        sp = secpath_set(skb);
        if (unlikely(!sp))
 #else
@@ -564,7 +632,7 @@ handle_rx_skb_full(struct mlx5e_priv *priv,
 #endif
 		return;
 
-#ifdef SECPATH_SET_RETURN_POINTER
+#ifdef HAVE_SECPATH_SET_RETURN_POINTER
 	sp->xvec[sp->len++] = xs;
 #else
 	skb->sp->xvec[skb->sp->len++] = xs;
@@ -580,13 +648,13 @@ handle_rx_skb_inline(struct mlx5e_priv *priv,
 	u32 ipsec_meta_data = be32_to_cpu(cqe->ft_metadata);
 	struct xfrm_offload *xo;
 	struct xfrm_state *xs;
-#ifdef SECPATH_SET_RETURN_POINTER
+#ifdef HAVE_SECPATH_SET_RETURN_POINTER
 	struct sec_path *sp;
 #endif
 	u32  sa_handle;
 
 	sa_handle = MLX5_IPSEC_METADATA_HANDLE(ipsec_meta_data);
-#ifdef SECPATH_SET_RETURN_POINTER
+#ifdef HAVE_SECPATH_SET_RETURN_POINTER
 	sp = secpath_set(skb);
 	if (unlikely(!sp)) {
 #else
@@ -603,7 +671,7 @@ handle_rx_skb_inline(struct mlx5e_priv *priv,
 		return;
 	}
 
-#ifdef SECPATH_SET_RETURN_POINTER
+#ifdef HAVE_SECPATH_SET_RETURN_POINTER
 	sp = skb_sec_path(skb);
 	sp->xvec[sp->len++] = xs;
 	sp->olen++;

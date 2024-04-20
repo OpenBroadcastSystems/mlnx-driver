@@ -37,6 +37,13 @@
 
 %global IS_RHEL_VENDOR "%{_vendor}" == "redhat" || ("%{_vendor}" == "bclinux") || ("%{_vendor}" == "openEuler")
 
+# MarinerOS 1.0 sets -fPIE in the hardening cflags
+# (in the gcc specs file).
+# This seems to break only this package and not other kernel packages.
+%if "%{_vendor}" == "mariner"
+%global _hardened_cflags %{nil}
+%endif
+
 %{!?MEMTRACK: %global MEMTRACK 0}
 %{!?MLX4: %global MLX4 1}
 %{!?MLX5: %global MLX5 1}
@@ -74,8 +81,8 @@
 %endif
 
 %{!?_name: %global _name mlnx-en}
-%{!?_version: %global _version 5.5}
-%{!?_release: %global _release 1.0.3.0.gf3bf963}
+%{!?_version: %global _version 5.6}
+%{!?_release: %global _release 1.0.3.0.g568f868}
 %global _kmp_rel %{_release}%{?_kmp_build_num}%{?_dist}
 
 Name: %{_name}
@@ -95,7 +102,7 @@ BuildRoot: %{?build_root:%{build_root}}%{!?build_root:/var/tmp/MLNX_EN}
 Summary: mlnx-en kernel module(s)
 %description
 ConnectX Ehternet device driver
-The driver sources are located at: http://www.mellanox.com/downloads/Drivers/mlnx-en-5.5-1.0.3.tgz
+The driver sources are located at: http://www.mellanox.com/downloads/Drivers/mlnx-en-5.6-1.0.3.tgz
 
 %package doc
 Summary: Documentation for the Mellanox Ethernet Driver for Linux
@@ -103,7 +110,7 @@ Group: System/Kernel
 
 %description doc
 Documentation for the Mellanox Ethernet Driver for Linux
-The driver sources are located at: http://www.mellanox.com/downloads/Drivers/mlnx-en-5.5-1.0.3.tgz
+The driver sources are located at: http://www.mellanox.com/downloads/Drivers/mlnx-en-5.6-1.0.3.tgz
 
 %package sources
 Summary: Sources for the Mellanox Ethernet Driver for Linux
@@ -111,7 +118,7 @@ Group: System Environment/Libraries
 
 %description sources
 Sources for the Mellanox Ethernet Driver for Linux
-The driver sources are located at: http://www.mellanox.com/downloads/Drivers/mlnx-en-5.5-1.0.3.tgz
+The driver sources are located at: http://www.mellanox.com/downloads/Drivers/mlnx-en-5.6-1.0.3.tgz
 
 %package utils
 Summary: Utilities for the Mellanox Ethernet Driver for Linux
@@ -120,21 +127,21 @@ Requires: mlnx-tools >= 5.2.0
 
 %description utils
 Utilities for the Mellanox Ethernet Driver for Linux
-The driver sources are located at: http://www.mellanox.com/downloads/Drivers/mlnx-en-5.5-1.0.3.tgz
+The driver sources are located at: http://www.mellanox.com/downloads/Drivers/mlnx-en-5.6-1.0.3.tgz
 
 %package KMP
 Summary: mlnx-en kernel module(s)
 Group: System/Kernel
 %description KMP
 mlnx-en kernel module(s)
-The driver sources are located at: http://www.mellanox.com/downloads/Drivers/mlnx-en-5.5-1.0.3.tgz
+The driver sources are located at: http://www.mellanox.com/downloads/Drivers/mlnx-en-5.6-1.0.3.tgz
 
 # build KMP rpms?
 %if "%{KMP}" == "1"
-%global kernel_release() $(make -C %{1} kernelrelease | grep -v make | tail -1)
+%global kernel_release() $(make -s -C %{1} kernelrelease M=$PWD)
 BuildRequires: %kernel_module_package_buildreqs
 BuildRequires: /usr/bin/perl
-%(echo "Requires: mlnx-en-utils" > ${RPM_BUILD_ROOT}/preamble)
+%(touch > ${RPM_BUILD_ROOT}/preamble)
 %kernel_module_package -f %{SOURCE1} %flav -p ${RPM_BUILD_ROOT}/preamble -r %{_kmp_rel}
 %else # not KMP
 %global kernel_source() %{KSRC}
@@ -149,12 +156,11 @@ Requires: pciutils
 Requires: grep
 Requires: procps
 Requires: module-init-tools
-Requires: mlnx-en-utils
 Group: System Environment/Base
 Summary: Ethernet NIC Driver
 %description -n mlnx_en
 ConnectX Ehternet device driver
-The driver sources are located at: http://www.mellanox.com/downloads/Drivers/mlnx-en-5.5-1.0.3.tgz
+The driver sources are located at: http://www.mellanox.com/downloads/Drivers/mlnx-en-5.6-1.0.3.tgz
 %endif #end if "%{KMP}" == "1"
 
 #
@@ -356,7 +362,7 @@ fi
 is_euler=`grep 'NAME=".*Euler' /etc/os-release 2>/dev/null || :`
 is_kylin=`grep 'NAME=".*Kylin' /etc/os-release 2>/dev/null || :`
 if [ $1 -eq 1 ]; then # 1 : This package is being installed
-    if [[ -f /etc/redhat-release || -f /etc/rocks-release || "$is_euler" != '' || "$is_kylin" != '' ]]; then
+    if [[ -f /etc/redhat-release || -f /etc/rocks-release || -f /etc/UnionTech-release || "$is_euler" != '' || "$is_kylin" != '' ]]; then
         /sbin/chkconfig mlnx-en.d off >/dev/null 2>&1 || true
         /usr/bin/systemctl disable mlnx-en.d >/dev/null 2>&1 || true
         /sbin/chkconfig --del mlnx-en.d >/dev/null 2>&1 || true
@@ -405,7 +411,7 @@ if [ $1 = 0 ]; then  # 1 : Erase, not upgrade
     /sbin/chkconfig mlnx-en.d off >/dev/null 2>&1 || true
     /usr/bin/systemctl disable mlnx-en.d >/dev/null 2>&1 || true
 
-    if [[ -f /etc/redhat-release || -f /etc/rocks-release || "$is_euler" != '' || "$is_kylin" != '' ]]; then
+    if [[ -f /etc/redhat-release || -f /etc/rocks-release || -f /etc/UnionTech-release || "$is_euler" != '' || "$is_kylin" != '' ]]; then
         /sbin/chkconfig --del mlnx-en.d  >/dev/null 2>&1 || true
     fi
     if [ -f /etc/SuSE-release ] || [ -f /etc/SUSE-brand ]; then

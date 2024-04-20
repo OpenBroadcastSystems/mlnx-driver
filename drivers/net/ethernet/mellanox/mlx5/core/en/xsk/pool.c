@@ -19,8 +19,9 @@ static int mlx5e_xsk_map_pool(struct mlx5e_priv *priv,
 #endif
 {
 	struct device *dev = mlx5_core_dma_dev(priv->mdev);
+
 #ifdef HAVE_NETDEV_BPF_XSK_BUFF_POOL
-	return xsk_pool_dma_map(pool, dev, 0);
+	return xsk_pool_dma_map(pool, dev, DMA_ATTR_SKIP_CPU_SYNC);
 #elif defined(HAVE_XSK_BUFF_ALLOC)
 	return xsk_buff_dma_map(umem, dev, 0);
 #else
@@ -56,7 +57,7 @@ static void mlx5e_xsk_unmap_pool(struct mlx5e_priv *priv,
 #endif
 {
 #ifdef HAVE_NETDEV_BPF_XSK_BUFF_POOL
-	return xsk_pool_dma_unmap(pool, 0);
+	return xsk_pool_dma_unmap(pool, DMA_ATTR_SKIP_CPU_SYNC);
 #elif defined(HAVE_XSK_BUFF_ALLOC)
 	return xsk_buff_dma_unmap(umem, 0);
 #else

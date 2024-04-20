@@ -438,12 +438,17 @@ static inline int mlx5e_page_alloc_pool(struct mlx5e_rq *rq,
 	dma_info->refcnt_bias = 0;
 	page_ref_elev(dma_info);
 
+#ifdef HAVE_XSK_ZERO_COPY_SUPPORT
+	dma_info->addr = dma_map_page_attrs(rq->pdev, dma_info->page, 0, PAGE_SIZE,
+					    rq->buff.map_dir, DMA_ATTR_SKIP_CPU_SYNC);
+#else
 	dma_info->addr = dma_map_page(rq->pdev, dma_info->page, 0,
 				      PAGE_SIZE, rq->buff.map_dir);
+#endif
 	if (unlikely(dma_mapping_error(rq->pdev, dma_info->addr))) {
 #ifdef HAVE_NET_PAGE_POOL_H
-       	page_ref_sub(dma_info->page, dma_info->refcnt_bias);
-       	page_pool_recycle_direct(rq->page_pool, dma_info->page);
+	       	page_ref_sub(dma_info->page, dma_info->refcnt_bias);
+       		page_pool_recycle_direct(rq->page_pool, dma_info->page);
 #else
 		mlx5e_put_page(dma_info);
 #endif
@@ -471,7 +476,12 @@ static inline int mlx5e_page_alloc(struct mlx5e_rq *rq,
 
 void mlx5e_page_dma_unmap(struct mlx5e_rq *rq, struct mlx5e_dma_info *dma_info)
 {
+#ifdef HAVE_XSK_ZERO_COPY_SUPPORT
+	dma_unmap_page_attrs(rq->pdev, dma_info->addr, PAGE_SIZE, rq->buff.map_dir,
+			     DMA_ATTR_SKIP_CPU_SYNC);
+#else
 	dma_unmap_page(rq->pdev, dma_info->addr, PAGE_SIZE, rq->buff.map_dir);
+#endif
 }
 
 void mlx5e_page_release_dynamic(struct mlx5e_rq *rq,
@@ -1003,8 +1013,7 @@ INDIRECT_CALLABLE_SCOPE bool mlx5e_post_rx_mpwqes(struct mlx5e_rq *rq)
 	if (unlikely(rq->mpwqe.umr_in_progress > rq->mpwqe.umr_last_bulk))
 		rq->stats->congst_umr++;
 
-#define UMR_WQE_BULK (2)
-	if (likely(missing < UMR_WQE_BULK))
+	if (likely(missing < rq->mpwqe.min_wqe_bulk))
 		return false;
 
 	head = rq->mpwqe.actual_wq_head;
@@ -1263,7 +1272,8 @@ static inline void mlx5e_handle_csum(struct net_device *netdev,
 	}
 
 	/* True when explicitly set via priv flag, or XDP prog is loaded */
-	if (test_bit(MLX5E_RQ_STATE_NO_CSUM_COMPLETE, &rq->state))
+	if (test_bit(MLX5E_RQ_STATE_NO_CSUM_COMPLETE, &rq->state) ||
+	    get_cqe_tls_offload(cqe))
 		goto csum_unnecessary;
 
 	/* CQE csum doesn't cover padding octets in short ethernet
@@ -1346,11 +1356,7 @@ static inline void mlx5e_build_rx_skb(struct mlx5_cqe64 *cqe,
 		/* Flush GRO to avoid OOO packets, since GSO bypasses the
 		 * GRO queue. This was fixed in dev_gro_receive() in kernel 4.10
 		 */
-#ifdef NAPI_GRO_FLUSH_2_PARAMS
 		napi_gro_flush(rq->cq.napi, false);
-#else
-		napi_gro_flush(rq->cq.napi);
-#endif
 #endif
 	}
 

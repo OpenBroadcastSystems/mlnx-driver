@@ -148,11 +148,13 @@ static const struct net_device_ops mlx5i_pkey_netdev_ops = {
 	.ndo_stop                = mlx5i_pkey_close,
 	.ndo_init                = mlx5i_pkey_dev_init,
 #if defined(HAVE_NDO_GET_STATS64) || defined(HAVE_NDO_GET_STATS64_RET_VOID)
-       .ndo_get_stats64         = mlx5i_get_stats,
+	.ndo_get_stats64         = mlx5i_get_stats,
+#else
+	.ndo_get_stats           = mlx5i_get_stats,
 #endif
-       .ndo_uninit              = mlx5i_pkey_dev_cleanup,
+	.ndo_uninit              = mlx5i_pkey_dev_cleanup,
 #ifndef HAVE_NDO_CHANGE_MTU_RH74
-       .ndo_change_mtu          = mlx5i_pkey_change_mtu,
+	.ndo_change_mtu          = mlx5i_pkey_change_mtu,
 #else
 	.ndo_change_mtu_rh74     = mlx5i_pkey_change_mtu,
 #endif

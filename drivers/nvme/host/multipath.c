@@ -303,7 +303,11 @@ static bool nvme_available_path(struct nvme_ns_head *head)
 }
 
 #ifdef HAVE_BLOCK_DEVICE_OPERATIONS_SUBMIT_BIO
+#ifdef HAVE_BIO_BI_COOKIE
+static void nvme_ns_head_submit_bio(struct bio *bio)
+#else
 static blk_qc_t nvme_ns_head_submit_bio(struct bio *bio)
+#endif
 #else
 static blk_qc_t nvme_ns_head_make_request(struct request_queue *q,
 	struct bio *bio)
@@ -316,7 +320,9 @@ static blk_qc_t nvme_ns_head_make_request(struct request_queue *q,
 #endif
 	struct device *dev = disk_to_dev(head->disk);
 	struct nvme_ns *ns;
+#ifndef HAVE_BIO_BI_COOKIE
 	blk_qc_t ret = BLK_QC_T_NONE;
+#endif
 	int srcu_idx;
 
 	/*
@@ -348,7 +354,11 @@ static blk_qc_t nvme_ns_head_make_request(struct request_queue *q,
 				      bio->bi_iter.bi_sector);
 #endif
 #ifdef HAVE_SUBMIT_BIO_NOACCT
+#ifdef HAVE_BIO_BI_COOKIE
+		submit_bio_noacct(bio);
+#else
 		ret = submit_bio_noacct(bio);
+#endif
 #else
 		ret = direct_make_request(bio);
 #endif
@@ -366,7 +376,9 @@ static blk_qc_t nvme_ns_head_make_request(struct request_queue *q,
 	}
 
 	srcu_read_unlock(&head->srcu, srcu_idx);
+#ifndef HAVE_BIO_BI_COOKIE
 	return ret;
+#endif
 }
 
 static int nvme_ns_head_open(struct block_device *bdev, fmode_t mode)
@@ -537,7 +549,9 @@ int nvme_mpath_alloc_disk(struct nvme_ctrl *ctrl, struct nvme_ns_head *head)
 #ifndef HAVE_BLK_ALLOC_DISK
 	head->disk->queue = q;
 #endif
+#ifdef HAVE_GENHD_FL_EXT_DEVT
 	head->disk->flags = GENHD_FL_EXT_DEVT;
+#endif
 	sprintf(head->disk->disk_name, "nvme%dn%d",
 			ctrl->subsys->instance, head->instance);
 
@@ -565,14 +579,26 @@ out:
 static void nvme_mpath_set_live(struct nvme_ns *ns)
 {
 	struct nvme_ns_head *head = ns->head;
+#ifdef HAVE_DEVICE_ADD_DISK_RETURN
+	int rc;
+#endif
 
 	if (!head->disk)
 		return;
 
 #ifdef HAVE_DEVICE_ADD_DISK_3_ARGS
 	if (!test_and_set_bit(NVME_NSHEAD_DISK_LIVE, &head->flags)) {
+#ifdef HAVE_DEVICE_ADD_DISK_RETURN
+		rc = device_add_disk(&head->subsys->dev, head->disk,
+				     nvme_ns_id_attr_groups);
+		if (rc) {
+			clear_bit(NVME_NSHEAD_DISK_LIVE, &ns->flags);
+			return;
+		}
+#else
 		device_add_disk(&head->subsys->dev, head->disk,
 				nvme_ns_id_attr_groups);
+#endif
 		nvme_add_ns_head_cdev(head);
 	}
 #else
@@ -899,7 +925,11 @@ void nvme_mpath_remove_disk(struct nvme_ns_head *head)
 {
 	if (!head->disk)
 		return;
+#ifdef HAVE_BLK_MARK_DISK_DEAD
+	blk_mark_disk_dead(head->disk);
+#else
 	blk_set_queue_dying(head->disk->queue);
+#endif
 	/* make sure all pending bios are cleaned up */
 	kblockd_schedule_work(&head->requeue_work);
 	flush_work(&head->requeue_work);
@@ -962,7 +992,7 @@ int nvme_mpath_init_identify(struct nvme_ctrl *ctrl, struct nvme_id_ctrl *id)
 	}
 	if (ana_log_size > ctrl->ana_log_size) {
 		nvme_mpath_stop(ctrl);
-		kfree(ctrl->ana_log_buf);
+		nvme_mpath_uninit(ctrl);
 		ctrl->ana_log_buf = kmalloc(ana_log_size, GFP_KERNEL);
 		if (!ctrl->ana_log_buf)
 			return -ENOMEM;
@@ -982,5 +1012,6 @@ void nvme_mpath_uninit(struct nvme_ctrl *ctrl)
 {
 	kfree(ctrl->ana_log_buf);
 	ctrl->ana_log_buf = NULL;
+	ctrl->ana_log_size = 0;
 }
 #endif /* HAVE_BLK_TYPES_REQ_DRV */

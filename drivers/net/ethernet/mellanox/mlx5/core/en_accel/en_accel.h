@@ -166,11 +166,19 @@ static inline unsigned int mlx5e_accel_tx_ids_len(struct mlx5e_txqsq *sq,
 
 static inline bool mlx5e_accel_tx_eseg(struct mlx5e_priv *priv,
 				       struct sk_buff *skb,
-				       struct mlx5_wqe_eth_seg *eseg, u16 ihs)
+				       struct mlx5_wqe_eth_seg *eseg,
+#if !defined(HAVE_XFRM_OFFLOAD_INNER_IPPROTO) && defined(CONFIG_MLX5_EN_IPSEC)
+				       struct mlx5e_accel_tx_ipsec_state *ipsec_st,
+#endif
+				       u16 ihs)
 {
 #ifdef CONFIG_MLX5_EN_IPSEC
 	if (xfrm_offload(skb))
+#ifdef HAVE_XFRM_OFFLOAD_INNER_IPPROTO
 		mlx5e_ipsec_tx_build_eseg(priv, skb, eseg);
+#else
+		mlx5e_ipsec_tx_build_eseg(priv, skb, ipsec_st, eseg);
+#endif
 #endif
 
 #if IS_ENABLED(CONFIG_GENEVE)
