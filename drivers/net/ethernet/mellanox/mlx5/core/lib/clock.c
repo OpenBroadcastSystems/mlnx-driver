@@ -425,6 +425,7 @@ static int mlx5_ptp_adjtime(struct ptp_clock_info *ptp, s64 delta)
 	return 0;
 }
 
+#if defined(HAVE_PTP_CLOCK_INFO_NDO_ADJFREQ) || defined(HAVE_PTP_CLOCK_INFO_NDO_ADJFINE)
 static int mlx5_ptp_adjfreq_real_time(struct mlx5_core_dev *mdev, s32 freq)
 {
 	u32 in[MLX5_ST_SZ_DW(mtutc_reg)] = {};
@@ -437,7 +438,9 @@ static int mlx5_ptp_adjfreq_real_time(struct mlx5_core_dev *mdev, s32 freq)
 
 	return mlx5_set_mtutc(mdev, in, sizeof(in));
 }
+#endif
 
+#ifdef HAVE_PTP_CLOCK_INFO_NDO_ADJFREQ
 static int mlx5_ptp_adjfreq(struct ptp_clock_info *ptp, s32 delta)
 {
 	struct mlx5_clock *clock = container_of(ptp, struct mlx5_clock, ptp_info);
@@ -472,6 +475,33 @@ static int mlx5_ptp_adjfreq(struct ptp_clock_info *ptp, s32 delta)
 
 	return 0;
 }
+#endif
+
+#if defined(HAVE_PTP_CLOCK_INFO_NDO_ADJFINE) && defined(HAVE_ADJUST_BY_SCALED_PPM)
+static int mlx5_ptp_adjfine(struct ptp_clock_info *ptp, long scaled_ppm)
+{
+	struct mlx5_clock *clock = container_of(ptp, struct mlx5_clock, ptp_info);
+	struct mlx5_timer *timer = &clock->timer;
+	struct mlx5_core_dev *mdev;
+	unsigned long flags;
+	u32 mult;
+	int err;
+
+	mdev = container_of(clock, struct mlx5_core_dev, clock);
+	err = mlx5_ptp_adjfreq_real_time(mdev, scaled_ppm_to_ppb(scaled_ppm));
+	if (err)
+		return err;
+
+	mult = (u32)adjust_by_scaled_ppm(timer->nominal_c_mult, scaled_ppm);
+	write_seqlock_irqsave(&clock->lock, flags);
+	timecounter_read(&timer->tc);
+	timer->cycles.mult = mult;
+	mlx5_update_clock_info_page(mdev);
+	write_sequnlock_irqrestore(&clock->lock, flags);
+
+	return 0;
+}
+#endif
 
 #ifndef PTP_STRICT_FLAGS
 #define PTP_STRICT_FLAGS   (1<<3)
@@ -875,7 +905,12 @@ static const struct ptp_clock_info mlx5_ptp_clock_info = {
 	.n_per_out	= 0,
 	.n_pins		= 0,
 	.pps		= 0,
+#ifdef HAVE_PTP_CLOCK_INFO_NDO_ADJFREQ
 	.adjfreq	= mlx5_ptp_adjfreq,
+#endif
+#if defined(HAVE_PTP_CLOCK_INFO_NDO_ADJFINE) && defined(HAVE_ADJUST_BY_SCALED_PPM)
+	.adjfine	= mlx5_ptp_adjfine,
+#endif
 	.adjtime	= mlx5_ptp_adjtime,
 #ifdef HAVE_GETTIMEX64
 	.gettimex64	= mlx5_ptp_gettimex,

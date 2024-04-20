@@ -450,14 +450,26 @@ static blk_qc_t nvme_ns_head_make_request(struct request_queue *q,
 #endif
 }
 
+#ifdef HAVE_GENDISK_OPEN_MODE
+static int nvme_ns_head_open(struct gendisk *disk, blk_mode_t mode)
+#else
 static int nvme_ns_head_open(struct block_device *bdev, fmode_t mode)
+#endif
 {
+#ifdef HAVE_GENDISK_OPEN_MODE
+	if (!nvme_tryget_ns_head(disk->private_data))
+#else
 	if (!nvme_tryget_ns_head(bdev->bd_disk->private_data))
+#endif
 		return -ENXIO;
 	return 0;
 }
 
+#ifdef HAVE_GENDISK_OPEN_MODE
+static void nvme_ns_head_release(struct gendisk *disk)
+#else
 static void nvme_ns_head_release(struct gendisk *disk, fmode_t mode)
+#endif
 {
 	nvme_put_ns_head(disk->private_data);
 }

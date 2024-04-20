@@ -7375,13 +7375,16 @@ static int mlx5e_probe(struct auxiliary_device *adev,
 
 	mlx5e_rep_set_sysfs_attr(netdev);
 
+#ifdef HAVE_NETDEV_DEVLINK_PORT
+	 SET_NETDEV_DEVLINK_PORT(netdev, mlx5e_devlink_get_dl_port(priv));
+#endif
 	err = register_netdev(netdev);
 	if (err) {
 		mlx5_core_err(mdev, "register_netdev failed, %d\n", err);
 		goto err_resume;
 	}
 
-#ifdef HAVE_DEVLINK_PORT_ATRRS_SET_GET_SUPPORT
+#if defined(HAVE_DEVLINK_PORT_ATRRS_SET_GET_SUPPORT) && !defined(HAVE_NETDEV_DEVLINK_PORT)
 	mlx5e_devlink_port_type_eth_set(priv);
 #endif
 

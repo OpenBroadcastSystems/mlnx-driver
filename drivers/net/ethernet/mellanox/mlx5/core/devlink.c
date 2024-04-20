@@ -455,7 +455,9 @@ static const struct devlink_ops mlx5_devlink_ops = {
 #if defined(CONFIG_MLX5_SF_MANAGER) && \
    (defined(HAVE_DEVLINK_PORT_ATTRS_PCI_SF_SET_GET_4_PARAMS) || defined(HAVE_DEVLINK_PORT_ATTRS_PCI_SF_SET_GET_5_PARAMS))
 	.port_new = mlx5_devlink_sf_port_new,
+#ifndef HAVE_DEVLINK_PORT_OPS
 	.port_del = mlx5_devlink_sf_port_del,
+#endif /* HAVE_DEVLINK_PORT_OPS */
 #endif
 #if defined(CONFIG_MLX5_SF_MANAGER) && \
     defined(HAVE_DEVLINK_HAS_PORT_FUNCTION_STATE_GET)

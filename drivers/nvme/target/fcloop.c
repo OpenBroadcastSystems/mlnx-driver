@@ -1567,7 +1567,12 @@ static int __init fcloop_init(void)
 {
 	int ret;
 
+#ifdef HAVE_CLASS_CREATE_GET_1_PARAM
+	fcloop_class = class_create("fcloop");
+#else
 	fcloop_class = class_create(THIS_MODULE, "fcloop");
+#endif
+
 	if (IS_ERR(fcloop_class)) {
 		pr_err("couldn't register class fcloop\n");
 		ret = PTR_ERR(fcloop_class);

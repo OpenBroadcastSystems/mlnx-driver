@@ -104,14 +104,22 @@ static struct devlink *mlxdevm_to_devlink(struct mlxdevm *devm)
 int mlx5_devm_sf_port_new(struct mlxdevm *devm_dev,
 			  const struct mlxdevm_port_new_attrs *attrs,
 			  struct netlink_ext_ack *extack,
+#ifdef HAVE_DEVLINK_PORT_OPS
+			  struct devlink_port **dl_port)
+#else
 			  unsigned int *new_port_index)
+#endif
 {
 	struct devlink_port_new_attrs devl_attrs;
 	struct devlink *devlink;
 
 	devlink = mlxdevm_to_devlink(devm_dev);
 	dm_new_attrs2devl_new_attrs(attrs, &devl_attrs);
+#ifdef HAVE_DEVLINK_PORT_OPS
+	return mlx5_devlink_sf_port_new(devlink, &devl_attrs, extack, dl_port);
+#else
 	return mlx5_devlink_sf_port_new(devlink, &devl_attrs, extack, new_port_index);
+#endif
 }
 
 int mlx5_devm_sf_port_del(struct mlxdevm *devm_dev,
@@ -119,9 +127,20 @@ int mlx5_devm_sf_port_del(struct mlxdevm *devm_dev,
 			  struct netlink_ext_ack *extack)
 {
 	struct devlink *devlink;
+#ifdef HAVE_DEVLINK_PORT_OPS
+	struct devlink_port devport;
+#endif
 
 	devlink = mlxdevm_to_devlink(devm_dev);
+#ifdef HAVE_DEVLINK_PORT_OPS
+	memset(&devport, 0, sizeof(devport));
+	devport.devlink = devlink;
+	devport.index = port_index;
+
+	return mlx5_devlink_sf_port_del(devlink, &devport, extack);
+#else
 	return mlx5_devlink_sf_port_del(devlink, port_index, extack);
+#endif
 }
 
 int mlx5_devm_sf_port_fn_state_get(struct mlxdevm_port *port,

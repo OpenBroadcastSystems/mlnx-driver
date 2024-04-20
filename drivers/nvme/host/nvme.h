@@ -364,6 +364,7 @@ struct nvme_ctrl {
 	bool sg_gaps_support;
 #endif
 	unsigned long events;
+	bool created;
 
 #ifdef CONFIG_NVME_MULTIPATH
 	/* asymmetric namespace access: */

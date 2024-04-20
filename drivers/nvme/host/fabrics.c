@@ -1184,7 +1184,12 @@ static int __init nvmf_init(void)
 	if (!nvmf_default_host)
 		return -ENOMEM;
 
+#ifdef HAVE_CLASS_CREATE_GET_1_PARAM
+	nvmf_class = class_create("nvme-fabrics");
+#else
 	nvmf_class = class_create(THIS_MODULE, "nvme-fabrics");
+#endif
+
 	if (IS_ERR(nvmf_class)) {
 		pr_err("couldn't register class nvme-fabrics\n");
 		ret = PTR_ERR(nvmf_class);

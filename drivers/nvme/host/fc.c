@@ -4069,7 +4069,9 @@ static const struct attribute_group *nvme_fc_attr_groups[] = {
 static struct class fc_class = {
 	.name = "fc",
 	.dev_groups = nvme_fc_attr_groups,
+#ifndef HAVE_CLASS_CREATE_GET_1_PARAM
 	.owner = THIS_MODULE,
+#endif
 };
 
 static int __init nvme_fc_init_module(void)

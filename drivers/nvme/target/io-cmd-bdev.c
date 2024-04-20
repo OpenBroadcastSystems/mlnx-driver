@@ -59,7 +59,11 @@ void nvmet_bdev_set_limits(struct block_device *bdev, struct nvme_id_ns *id)
 void nvmet_bdev_ns_disable(struct nvmet_ns *ns)
 {
 	if (ns->bdev) {
+#ifdef HAVE_BLKDEV_PUT_HOLDER
+		blkdev_put(ns->bdev, NULL);
+#else
 		blkdev_put(ns->bdev, FMODE_WRITE | FMODE_READ);
+#endif
 		ns->bdev = NULL;
 	}
 }
@@ -87,8 +91,13 @@ int nvmet_bdev_ns_enable(struct nvmet_ns *ns)
 {
 	int ret;
 
+#ifdef HAVE_GENDISK_OPEN_MODE
+	ns->bdev = blkdev_get_by_path(ns->device_path,
+			BLK_OPEN_READ | BLK_OPEN_WRITE, NULL, NULL);
+#else
 	ns->bdev = blkdev_get_by_path(ns->device_path,
 			FMODE_READ | FMODE_WRITE, NULL);
+#endif
 	if (IS_ERR(ns->bdev)) {
 		ret = PTR_ERR(ns->bdev);
 		if (ret != -ENOTBLK) {
