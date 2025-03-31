@@ -73,12 +73,14 @@ struct mlx5e_tls_offload_context_tx {
 static inline struct mlx5e_tls_offload_context_tx *
 mlx5e_get_tls_tx_context(struct tls_context *tls_ctx)
 {
+#ifdef TLS_OFFLOAD_CONTEXT_SIZE_TX
 	BUILD_BUG_ON(sizeof(struct mlx5e_tls_offload_context_tx) >
 #ifdef HAVE_TLS_OFFLOAD_CONTEXT_TX_STRUCT
 		     TLS_OFFLOAD_CONTEXT_SIZE_TX);
 #else
 		     TLS_OFFLOAD_CONTEXT_SIZE);
 #endif
+#endif /* TLS_OFFLOAD_CONTEXT_SIZE_TX */
 	return container_of(
 #ifdef HAVE_TLS_OFFLOAD_CONTEXT_TX_STRUCT
 			    tls_offload_ctx_tx(tls_ctx),
@@ -101,12 +103,14 @@ struct mlx5e_tls_offload_context_rx {
 static inline struct mlx5e_tls_offload_context_rx *
 mlx5e_get_tls_rx_context(struct tls_context *tls_ctx)
 {
+#ifdef TLS_OFFLOAD_CONTEXT_SIZE_TX
 	BUILD_BUG_ON(sizeof(struct mlx5e_tls_offload_context_rx) >
 #ifdef HAVE_TLS_OFFLOAD_CONTEXT_RX_STRUCT
 		     TLS_OFFLOAD_CONTEXT_SIZE_RX);
 #else
 		     TLS_OFFLOAD_CONTEXT_SIZE);
 #endif
+#endif /* TLS_OFFLOAD_CONTEXT_SIZE_TX */
 	return container_of(
 #ifdef HAVE_TLS_OFFLOAD_CONTEXT_RX_STRUCT
 			    tls_offload_ctx_rx(tls_ctx),

@@ -3599,7 +3599,9 @@ static int nvme_pci_enable(struct nvme_dev *dev)
 
 	nvme_map_cmb(dev);
 
+#ifdef HAVE_PCI_ENABLE_PCIE_ERROR_REPORTING
 	pci_enable_pcie_error_reporting(pdev);
+#endif
 	pci_save_state(pdev);
 	return 0;
 
@@ -3629,7 +3631,9 @@ static void nvme_pci_disable(struct nvme_dev *dev)
 #endif
 
 	if (pci_is_enabled(pdev)) {
+#ifdef HAVE_PCI_ENABLE_PCIE_ERROR_REPORTING
 		pci_disable_pcie_error_reporting(pdev);
+#endif
 		pci_disable_device(pdev);
 	}
 }

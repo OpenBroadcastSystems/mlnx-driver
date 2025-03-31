@@ -289,7 +289,11 @@ static blk_status_t nvme_error_status(u16 status)
 	case NVME_SC_INVALID_PI:
 		return BLK_STS_PROTECTION;
 	case NVME_SC_RESERVATION_CONFLICT:
+#ifdef HAVE_BLK_STS_RESV_CONFLICT
+		return BLK_STS_RESV_CONFLICT;
+#else
 		return BLK_STS_NEXUS;
+#endif
 	case NVME_SC_HOST_PATH_ERROR:
 		return BLK_STS_TRANSPORT;
 #ifdef HAVE_BLK_MQ_BLK_STS_ZONE_ACTIVE_RESOURCE

@@ -3,7 +3,13 @@
 
 #ifdef HAVE_DEVLINK_TRAP_SUPPORT
 
+#ifdef HAVE_NET_PAGE_POOL_OLD_H
 #include <net/page_pool.h>
+#endif
+#ifdef HAVE_NET_PAGE_POOL_TYPES_H
+#include <net/page_pool/types.h>
+#include <net/page_pool/helpers.h>
+#endif
 #include "en/txrx.h"
 #include "en/params.h"
 #include "en/trap.h"

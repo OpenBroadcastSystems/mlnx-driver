@@ -36,8 +36,12 @@
 #include <linux/bitmap.h>
 #include <net/ip6_checksum.h>
 #include <net/xdp.h>
-#ifdef HAVE_NET_PAGE_POOL_H
+#ifdef HAVE_NET_PAGE_POOL_OLD_H
 #include <net/page_pool.h>
+#endif
+#ifdef HAVE_NET_PAGE_POOL_TYPES_H
+#include <net/page_pool/types.h>
+#include <net/page_pool/helpers.h>
 #endif
 #include <net/inet_ecn.h>
 #ifdef HAVE_NET_GRO_H

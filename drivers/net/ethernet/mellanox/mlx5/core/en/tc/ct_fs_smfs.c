@@ -245,10 +245,10 @@ mlx5_ct_fs_smfs_ct_validate_flow_rule(struct mlx5_ct_fs *fs, struct flow_rule *f
 	struct flow_match_basic basic;
 	struct flow_match_ports ports;
 	struct flow_match_tcp tcp;
+	u64 used_keys_u64 = flow_rule->match.dissector->used_keys;
 
 	if (!mlx5_tc_ct_valid_used_dissector_keys(flow_rule->match.dissector->used_keys)) {
-		ct_dbg("rule uses unexpected dissectors (0x%08x)",
-		       flow_rule->match.dissector->used_keys);
+		ct_dbg("rule uses unexpected dissectors (0x%016llx)", used_keys_u64);
 		return false;
 	}
 

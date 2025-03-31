@@ -3488,6 +3488,7 @@ static int __parse_cls_flower(struct mlx5e_priv *priv,
 	u8 ip_proto = 0;
 	u8 *match_level;
 	int err;
+	u64 used_keys_u64 = dissector->used_keys;
 #ifndef HAVE_TC_CLS_OFFLOAD_EXTACK
 	extack = NULL;
 #endif
@@ -3495,7 +3496,7 @@ static int __parse_cls_flower(struct mlx5e_priv *priv,
 	fs_type = mlx5e_is_eswitch_flow(flow) ? FS_FT_FDB : FS_FT_NIC_RX;
 	match_level = outer_match_level;
 
-	if (dissector->used_keys &
+	if (used_keys_u64 &
 	    ~(BIT(FLOW_DISSECTOR_KEY_META) |
 	      BIT(FLOW_DISSECTOR_KEY_CONTROL) |
 	      BIT(FLOW_DISSECTOR_KEY_BASIC) |
@@ -3524,8 +3525,8 @@ static int __parse_cls_flower(struct mlx5e_priv *priv,
 #ifdef HAVE_TC_CLS_OFFLOAD_EXTACK
 		NL_SET_ERR_MSG_MOD(extack, "Unsupported key");
 #endif
-		netdev_dbg(priv->netdev, "Unsupported key used: 0x%x\n",
-			   dissector->used_keys);
+		netdev_dbg(priv->netdev, "Unsupported key used: 0x%llx\n",
+				used_keys_u64);
 		return -EOPNOTSUPP;
 	}
 
@@ -6365,6 +6366,8 @@ int mlx5e_tc_esw_init(struct mlx5_rep_uplink_priv *uplink_priv)
 	uplink_priv->flow_meters = mlx5e_flow_meters_init(priv, MLX5_FLOW_NAMESPACE_FDB,
 							  uplink_priv->post_act);
 
+	mlx5_esw_offloads_devcom_init(esw);
+
 	return 0;
 
 err_register_fib_notifier:
@@ -6391,7 +6394,7 @@ void mlx5e_tc_esw_cleanup(struct mlx5_rep_uplink_priv *uplink_priv)
 	priv = netdev_priv(rpriv->netdev);
 	esw = priv->mdev->priv.eswitch;
 
-	mlx5e_tc_clean_fdb_peer_flows(esw);
+	mlx5_esw_offloads_devcom_cleanup(esw);
 	mlx5e_tc_tun_cleanup(uplink_priv->encap);
 
 	mapping_destroy(uplink_priv->tunnel_enc_opts_mapping);

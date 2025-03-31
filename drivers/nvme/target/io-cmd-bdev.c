@@ -58,6 +58,13 @@ void nvmet_bdev_set_limits(struct block_device *bdev, struct nvme_id_ns *id)
 
 void nvmet_bdev_ns_disable(struct nvmet_ns *ns)
 {
+#ifdef HAVE_BDEV_FILE_OPEN_BY_PATH
+	if (ns->bdev_file) {
+		fput(ns->bdev_file);
+		ns->bdev = NULL;
+		ns->bdev_file = NULL;
+	}
+#else
 	if (ns->bdev) {
 #ifdef HAVE_BLKDEV_PUT_HOLDER
 		blkdev_put(ns->bdev, NULL);
@@ -66,6 +73,7 @@ void nvmet_bdev_ns_disable(struct nvmet_ns *ns)
 #endif
 		ns->bdev = NULL;
 	}
+#endif /* HAVE_BDEV_FILE_OPEN_BY_PATH */
 }
 
 static void nvmet_bdev_ns_enable_integrity(struct nvmet_ns *ns)
@@ -91,6 +99,20 @@ int nvmet_bdev_ns_enable(struct nvmet_ns *ns)
 {
 	int ret;
 
+#ifdef HAVE_BDEV_FILE_OPEN_BY_PATH
+	ns->bdev_file = bdev_file_open_by_path(ns->device_path,
+			BLK_OPEN_READ | BLK_OPEN_WRITE, NULL, NULL);
+	if (IS_ERR(ns->bdev_file)) {
+		ret = PTR_ERR(ns->bdev_file);
+		if (ret != -ENOTBLK) {
+			pr_err("failed to open block device %s: (%d)\n",
+			       ns->device_path, ret);
+		}
+		ns->bdev_file = NULL;
+		return ret;
+	}
+	ns->bdev = file_bdev(ns->bdev_file);
+#else
 #ifdef HAVE_GENDISK_OPEN_MODE
 	ns->bdev = blkdev_get_by_path(ns->device_path,
 			BLK_OPEN_READ | BLK_OPEN_WRITE, NULL, NULL);
@@ -107,6 +129,7 @@ int nvmet_bdev_ns_enable(struct nvmet_ns *ns)
 		ns->bdev = NULL;
 		return ret;
 	}
+#endif /* HAVE_BDEV_FILE_OPEN_BY_PATH */
 #ifdef HAVE_BDEV_NR_BYTES
 	ns->size = bdev_nr_bytes(ns->bdev);
 #else

@@ -64,6 +64,9 @@
 
 struct nvmet_ns {
 	struct percpu_ref	ref;
+#ifdef HAVE_BDEV_FILE_OPEN_BY_PATH
+	struct file		*bdev_file;
+#endif
 	struct block_device	*bdev;
 	struct pci_dev		*pdev;
 	struct file		*file;
