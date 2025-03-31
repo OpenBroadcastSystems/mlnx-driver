@@ -38,6 +38,10 @@
 #include <linux/ipv6.h>
 #include "en.h"
 
+#ifdef HAVE_RPS_H
+#include <net/rps.h>
+#endif
+
 #define ARFS_HASH_SHIFT BITS_PER_BYTE
 #define ARFS_HASH_SIZE BIT(BITS_PER_BYTE)
 

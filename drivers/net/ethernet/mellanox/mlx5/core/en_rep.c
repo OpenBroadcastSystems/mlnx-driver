@@ -1820,8 +1820,14 @@ mlx5e_rep_vnic_reporter_diagnose(struct devlink_health_reporter *reporter,
 	struct mlx5e_rep_priv *rpriv = devlink_health_reporter_priv(reporter);
 	struct mlx5_eswitch_rep *rep = rpriv->rep;
 
+#ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
+	mlx5_reporter_vnic_diagnose_counters(rep->esw->dev, fmsg, rep->vport,
+				                                             true);
+	return 0;
+#else
 	return mlx5_reporter_vnic_diagnose_counters(rep->esw->dev, fmsg,
-						    rep->vport, true);
+			rep->vport, true);
+#endif
 }
 #endif /* HAVE_HEALTH_REPORTER_DIAGNOSE */
 

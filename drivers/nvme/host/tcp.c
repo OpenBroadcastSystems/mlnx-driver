@@ -1621,7 +1621,7 @@ static int nvme_tcp_alloc_queue(struct nvme_ctrl *nctrl, int qid)
 
 	/* Single syn retry */
 #ifdef HAVE_TCP_SOCK_SET_SYNCNT
- 	tcp_sock_set_syncnt(queue->sock->sk, 1);
+	tcp_sock_set_syncnt(queue->sock->sk, 1);
 #else
 	opt = 1;
 	ret = kernel_setsockopt(queue->sock, IPPROTO_TCP, TCP_SYNCNT,
@@ -1677,6 +1677,9 @@ static int nvme_tcp_alloc_queue(struct nvme_ctrl *nctrl, int qid)
 	queue->sock->sk->sk_rcvtimeo = 10 * HZ;
 
 	queue->sock->sk->sk_allocation = GFP_ATOMIC;
+#ifdef HAVE_SK_USE_TASK_FRAG
+	queue->sock->sk->sk_use_task_frag = false;
+#endif
 #ifdef HAVE_BLK_MQ_HCTX_TYPE
 	nvme_tcp_set_queue_io_cpu(queue);
 #else
@@ -2009,14 +2012,8 @@ static int nvme_tcp_alloc_io_queues(struct nvme_ctrl *ctrl)
 static void nvme_tcp_destroy_io_queues(struct nvme_ctrl *ctrl, bool remove)
 {
 	nvme_tcp_stop_io_queues(ctrl);
-	if (remove) {
-#ifdef HAVE_BLK_MQ_DESTROY_QUEUE
+	if (remove)
 		nvme_remove_io_tag_set(ctrl);
-#else
- 		blk_cleanup_queue(ctrl->connect_q);
-#endif
-		blk_mq_free_tag_set(ctrl->tagset);
-	}
 	nvme_tcp_free_io_queues(ctrl);
 }
 
@@ -2087,12 +2084,7 @@ out_wait_freeze_timed_out:
 out_cleanup_connect_q:
 	nvme_cancel_tagset(ctrl);
 	if (new)
-#ifdef HAVE_BLK_MQ_DESTROY_QUEUE
-
 		nvme_remove_io_tag_set(ctrl);
-#else
- 		blk_cleanup_queue(ctrl->connect_q);
-#endif
 out_free_io_queues:
 	nvme_tcp_free_io_queues(ctrl);
 	return ret;
@@ -2101,16 +2093,8 @@ out_free_io_queues:
 static void nvme_tcp_destroy_admin_queue(struct nvme_ctrl *ctrl, bool remove)
 {
 	nvme_tcp_stop_queue(ctrl, 0);
-	if (remove) {
-#ifdef HAVE_BLK_MQ_DESTROY_QUEUE
-
+	if (remove)
 		nvme_remove_admin_tag_set(ctrl);
-#else
- 		blk_cleanup_queue(ctrl->admin_q);
- 		blk_cleanup_queue(ctrl->fabrics_q);
-#endif
-		blk_mq_free_tag_set(ctrl->admin_tagset);
-	}
 	nvme_tcp_free_admin_queue(ctrl);
 }
 
@@ -2619,7 +2603,7 @@ static void nvme_tcp_map_queues(struct blk_mq_tag_set *set)
 #endif
 {
 #ifdef HAVE_BLK_MQ_HCTX_TYPE
-	struct nvme_tcp_ctrl *ctrl = set->driver_data;
+	struct nvme_tcp_ctrl *ctrl = to_tcp_ctrl(set->driver_data);
 	struct nvmf_ctrl_options *opts = ctrl->ctrl.opts;
 
 	if (opts->nr_write_queues && ctrl->io_queues[HCTX_TYPE_READ]) {

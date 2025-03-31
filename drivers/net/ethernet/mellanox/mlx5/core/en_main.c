@@ -618,6 +618,7 @@ static void mlx5e_init_frags_partition(struct mlx5e_rq *rq)
 		WARN_ON(rq->wqe.info.arr[0].frag_stride != PAGE_SIZE);
 	}
 #endif
+
 	next_frag.au = &rq->wqe.alloc_units[0];
 
 	for (i = 0; i < mlx5_wq_cyc_get_size(&rq->wqe.wq); i++) {
@@ -6534,7 +6535,7 @@ static void mlx5e_build_nic_netdev(struct net_device *netdev)
 	SET_NETDEV_DEV(netdev, mdev->device);
 
 	netdev->netdev_ops = &mlx5e_netdev_ops;
-#if defined(HAVE_XDP_METADATA_OPS) && defined(HAVE_XDP_SUPPORT)
+#if defined(HAVE_XDP_SUPPORT) && defined(HAVE_XDP_METADATA_OPS)
 	netdev->xdp_metadata_ops = &mlx5e_xdp_metadata_ops;
 #endif
 

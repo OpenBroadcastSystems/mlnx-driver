@@ -1375,18 +1375,17 @@ INDIRECT_CALLABLE_SCOPE bool mlx5e_post_rx_wqes(struct mlx5e_rq *rq)
 #ifdef HAVE_NO_REFCNT_BIAS
 	else if (likely(!rq->xsk_pool->dma_need_sync))
 		count = mlx5e_xsk_alloc_rx_wqes_batched(rq, head, wqe_bulk);
-	/* If dma_need_sync is true, it's more efficient to call
-	 * xsk_buff_alloc in a loop, rather than xsk_buff_alloc_batch,
-	 * because the latter does the same check and returns only one
-	 * frame.
-	 */
 #endif
 	else
+		/* If dma_need_sync is true, it's more efficient to call
+		 * xsk_buff_alloc in a loop, rather than xsk_buff_alloc_batch,
+		 * because the latter does the same check and returns only one
+		 * frame.
+		 */
 		count = mlx5e_xsk_alloc_rx_wqes(rq, head, wqe_bulk);
 #else
 		count = mlx5e_alloc_rx_wqes(rq, head, wqe_bulk);
 #endif
-
 
 	mlx5_wq_cyc_push_n(wq, count);
 	if (unlikely(count != wqe_bulk)) {
@@ -2195,8 +2194,10 @@ static void mlx5e_fill_mxbuf(struct mlx5e_rq *rq, struct mlx5_cqe64 *cqe,
 	xdp_init_buff(&mxbuf->xdp, rq->buff.frame0_sz);
 #endif
 	xdp_prepare_buff(&mxbuf->xdp, va, headroom, len, true);
+#ifdef HAVE_XDP_METADATA_OPS
 	mxbuf->cqe = cqe;
 	mxbuf->rq = rq;
+#endif
 }
 
 #if defined(HAVE_XDP_SUPPORT) && !defined(HAVE_XSK_BUFF_ALLOC) && defined(HAVE_XSK_ZERO_COPY_SUPPORT)

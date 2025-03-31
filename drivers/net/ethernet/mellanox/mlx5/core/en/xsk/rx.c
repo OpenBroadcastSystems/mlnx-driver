@@ -127,7 +127,8 @@ int mlx5e_xsk_alloc_rx_mpwqe(struct mlx5e_rq *rq, u16 ix)
 		goto err;
 
 #ifdef HAVE_NO_REFCNT_BIAS
-	BUILD_BUG_ON(sizeof(wi->alloc_units[0].page) != sizeof(wi->alloc_units[0].xsk));
+	BUILD_BUG_ON(sizeof(wi->alloc_units[0]) != sizeof(wi->alloc_units[0].xsk));
+	XSK_CHECK_PRIV_TYPE(struct mlx5e_xdp_buff);
 	batch = xsk_buff_alloc_batch(
 #ifdef HAVE_NETDEV_BPF_XSK_BUFF_POOL
 				     rq->xsk_pool,
@@ -136,20 +137,22 @@ int mlx5e_xsk_alloc_rx_mpwqe(struct mlx5e_rq *rq, u16 ix)
 #endif
 				     (struct xdp_buff **)wi->alloc_units,
 				     rq->mpwqe.pages_per_wqe);
-		/* If batch < pages_per_wqe, either:
-		 * 1. Some (or all) descriptors were invalid.
-		 * 2. dma_need_sync is true, and it fell back to allocating one frame.
-		 * In either case, try to continue allocating frames one by one, until
-		 * the first error, which will mean there are no more valid descriptors.
-		 */
-#endif
 
-	for (batch = 0; batch < rq->mpwqe.pages_per_wqe; batch++) {
-		wi->alloc_units[batch].xsk =
-#ifdef HAVE_NETDEV_BPF_XSK_BUFF_POOL
-		xsk_buff_alloc(rq->xsk_pool);
+	/* If batch < pages_per_wqe, either:
+	 * 1. Some (or all) descriptors were invalid.
+	 * 2. dma_need_sync is true, and it fell back to allocating one frame.
+	 * In either case, try to continue allocating frames one by one, until
+	 * the first error, which will mean there are no more valid descriptors.
+	 */
 #else
-		xsk_buff_alloc(rq->umem);
+	batch = 0;
+#endif
+	for (; batch < rq->mpwqe.pages_per_wqe; batch++) {
+		wi->alloc_units[batch].xsk = 
+#ifdef HAVE_NETDEV_BPF_XSK_BUFF_POOL
+			xsk_buff_alloc(rq->xsk_pool);
+#else
+			xsk_buff_alloc(rq->umem);
 #endif
 		if (unlikely(!wi->alloc_units[batch].xsk))
 			goto err_reuse_batch;
@@ -161,7 +164,9 @@ int mlx5e_xsk_alloc_rx_mpwqe(struct mlx5e_rq *rq, u16 ix)
 
 	if (likely(rq->mpwqe.umr_mode == MLX5E_MPWRQ_UMR_MODE_ALIGNED)) {
 		for (i = 0; i < batch; i++) {
+#ifdef HAVE_XDP_METADATA_OPS
 			struct mlx5e_xdp_buff *mxbuf = xsk_buff_to_mxbuf(wi->alloc_units[i].xsk);
+#endif
 			dma_addr_t addr =
 #if defined(HAVE_PAGE_POOL_GET_DMA_ADDR) && defined(HAVE_XSK_BUFF_GET_FRAME_DMA)
 				xsk_buff_xdp_get_frame_dma(wi->alloc_units[i].xsk);
@@ -172,24 +177,32 @@ int mlx5e_xsk_alloc_rx_mpwqe(struct mlx5e_rq *rq, u16 ix)
 			umr_wqe->inline_mtts[i] = (struct mlx5_mtt) {
 				.ptag = cpu_to_be64(addr | MLX5_EN_WR),
 			};
+#ifdef HAVE_XDP_METADATA_OPS
 			mxbuf->rq = rq;
+#endif
 		}
 	} else if (unlikely(rq->mpwqe.umr_mode == MLX5E_MPWRQ_UMR_MODE_UNALIGNED)) {
 		for (i = 0; i < batch; i++) {
+#ifdef HAVE_XDP_METADATA_OPS
 			struct mlx5e_xdp_buff *mxbuf = xsk_buff_to_mxbuf(wi->alloc_units[i].xsk);
+#endif
 			dma_addr_t addr = xsk_buff_xdp_get_frame_dma(wi->alloc_units[i].xsk);
 
 			umr_wqe->inline_ksms[i] = (struct mlx5_ksm) {
 				.key = rq->mkey_be,
 				.va = cpu_to_be64(addr),
 			};
+#ifdef HAVE_XDP_METADATA_OPS
 			mxbuf->rq = rq;
+#endif
 		}
 	} else if (likely(rq->mpwqe.umr_mode == MLX5E_MPWRQ_UMR_MODE_TRIPLE)) {
 		u32 mapping_size = 1 << (rq->mpwqe.page_shift - 2);
 
 		for (i = 0; i < batch; i++) {
+#ifdef HAVE_XDP_METADATA_OPS
 			struct mlx5e_xdp_buff *mxbuf = xsk_buff_to_mxbuf(wi->alloc_units[i].xsk);
+#endif
 			dma_addr_t addr = xsk_buff_xdp_get_frame_dma(wi->alloc_units[i].xsk);
 
 			umr_wqe->inline_ksms[i << 2] = (struct mlx5_ksm) {
@@ -208,7 +221,9 @@ int mlx5e_xsk_alloc_rx_mpwqe(struct mlx5e_rq *rq, u16 ix)
 				.key = rq->mkey_be,
 				.va = cpu_to_be64(rq->wqe_overflow.addr),
 			};
+#ifdef HAVE_XDP_METADATA_OPS
 			mxbuf->rq = rq;
+#endif
 		}
 	} else {
 		__be32 pad_size = cpu_to_be32((1 << rq->mpwqe.page_shift) -
@@ -216,7 +231,9 @@ int mlx5e_xsk_alloc_rx_mpwqe(struct mlx5e_rq *rq, u16 ix)
 		__be32 frame_size = cpu_to_be32(rq->xsk_pool->chunk_size);
 
 		for (i = 0; i < batch; i++) {
+#ifdef HAVE_XDP_METADATA_OPS
 			struct mlx5e_xdp_buff *mxbuf = xsk_buff_to_mxbuf(wi->alloc_units[i].xsk);
+#endif
 			dma_addr_t addr = xsk_buff_xdp_get_frame_dma(wi->alloc_units[i].xsk);
 
 			umr_wqe->inline_klms[i << 1] = (struct mlx5_klm) {
@@ -229,7 +246,9 @@ int mlx5e_xsk_alloc_rx_mpwqe(struct mlx5e_rq *rq, u16 ix)
 				.va = cpu_to_be64(rq->wqe_overflow.addr),
 				.bcount = pad_size,
 			};
+#ifdef HAVE_XDP_METADATA_OPS
 			mxbuf->rq = rq;
+#endif
 		}
 	}
 
@@ -266,12 +285,12 @@ int mlx5e_xsk_alloc_rx_mpwqe(struct mlx5e_rq *rq, u16 ix)
 err_reuse_batch:
 	while (--batch >= 0)
 		xsk_buff_free(wi->alloc_units[batch].xsk);
+
 err:
 	rq->stats->buff_alloc_err++;
 	return -ENOMEM;
 }
 #endif
-
 #ifdef HAVE_NO_REFCNT_BIAS
 int mlx5e_xsk_alloc_rx_wqes_batched(struct mlx5e_rq *rq, u16 ix, int wqe_bulk)
 {
@@ -284,8 +303,9 @@ int mlx5e_xsk_alloc_rx_wqes_batched(struct mlx5e_rq *rq, u16 ix, int wqe_bulk)
 	 * rq->wqe.frags and rq->wqe.alloc_units, which allows us to
 	 * allocate XDP buffers straight into alloc_units.
 	 */
-	BUILD_BUG_ON(sizeof(rq->wqe.alloc_units[0].page) !=
-		     sizeof(rq->wqe.alloc_units[0].xsk));
+	BUILD_BUG_ON(sizeof(rq->wqe.alloc_units[0]) !=
+	             sizeof(rq->wqe.alloc_units[0].xsk));
+
 	buffs = (struct xdp_buff **)rq->wqe.alloc_units;
 	contig = mlx5_wq_cyc_get_size(wq) - ix;
 	if (wqe_bulk <= contig) {
@@ -313,6 +333,7 @@ int mlx5e_xsk_alloc_rx_wqes_batched(struct mlx5e_rq *rq, u16 ix, int wqe_bulk)
 	return alloc;
 }
 #endif
+
 int mlx5e_xsk_alloc_rx_wqes(struct mlx5e_rq *rq, u16 ix, int wqe_bulk)
 {
 	struct mlx5_wq_cyc *wq = &rq->wqe.wq;
@@ -412,8 +433,10 @@ struct sk_buff *mlx5e_xsk_skb_from_cqe_mpwrq_linear(struct mlx5e_rq *rq,
         WARN_ON_ONCE(head_offset);
 
 #ifdef HAVE_XSK_BUFF_ALLOC
+#ifdef HAVE_XDP_METADATA_OPS
         /* mxbuf->rq is set on allocation, but cqe is per-packet so set it here */
         mxbuf->cqe = cqe;
+#endif
         xsk_buff_set_size(&mxbuf->xdp, cqe_bcnt);
 #ifdef HAVE_XSK_BUFF_DMA_SYNC_FOR_CPU_2_PARAMS
         xsk_buff_dma_sync_for_cpu(&mxbuf->xdp, rq->xsk_pool);
@@ -504,8 +527,10 @@ struct sk_buff *mlx5e_xsk_skb_from_cqe_linear(struct mlx5e_rq *rq,
          */
         WARN_ON_ONCE(wi->offset);
 #ifdef HAVE_XSK_BUFF_ALLOC
+#ifdef HAVE_XDP_METADATA_OPS
         /* mxbuf->rq is set on allocation, but cqe is per-packet so set it here */
         mxbuf->cqe = cqe;
+ #endif
         xsk_buff_set_size(&mxbuf->xdp, cqe_bcnt);
 #ifdef HAVE_XSK_BUFF_DMA_SYNC_FOR_CPU_2_PARAMS
         xsk_buff_dma_sync_for_cpu(&mxbuf->xdp, rq->xsk_pool);

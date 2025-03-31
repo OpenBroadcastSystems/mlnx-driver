@@ -297,6 +297,10 @@ recover_from_sw_reset:
 	do {
 		if (mlx5_get_nic_state(dev) == MLX5_NIC_IFC_DISABLED)
 			break;
+		if (pci_channel_offline(dev->pdev)) {
+			mlx5_core_err(dev, "PCI channel offline, stop waiting for NIC IFC\n");
+			goto unlock;
+		}
 
 		msleep(20);
 	} while (!time_after(jiffies, end));
@@ -365,6 +369,10 @@ int mlx5_health_wait_pci_up(struct mlx5_core_dev *dev)
 		if (test_bit(MLX5_BREAK_FW_WAIT, &dev->intf_state)) {
 			mlx5_core_warn(dev, "device is being removed, stop load\n");
 			return -ENODEV;
+		}
+		if (pci_channel_offline(dev->pdev)) {
+			mlx5_core_err(dev, "PCI channel offline, stop waiting for PCI\n");
+			return -EACCES;
 		}
 		msleep(100);
 	}
@@ -535,6 +543,16 @@ mlx5_fw_reporter_diagnose(struct devlink_health_reporter *reporter,
 	struct mlx5_core_dev *dev = devlink_health_reporter_priv(reporter);
 	struct mlx5_core_health *health = &dev->priv.health;
 	struct health_buffer __iomem *h = health->health;
+#ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
+	u8 synd = ioread8(&h->synd);
+	if (!synd)
+		return 0;
+
+	devlink_fmsg_u8_pair_put(fmsg, "Syndrome", synd);
+	devlink_fmsg_string_pair_put(fmsg, "Description", hsynd_str(synd));
+
+	return 0;
+#else
 	u8 synd;
 	int err;
 
@@ -543,6 +561,7 @@ mlx5_fw_reporter_diagnose(struct devlink_health_reporter *reporter,
 	if (err || !synd)
 		return err;
 	return devlink_fmsg_string_pair_put(fmsg, "Description", hsynd_str(synd));
+#endif
 }
 
 struct mlx5_fw_reporter_ctx {
@@ -550,10 +569,18 @@ struct mlx5_fw_reporter_ctx {
 	int miss_counter;
 };
 
+#ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
+static void
+#else
 static int
+#endif
 mlx5_fw_reporter_ctx_pairs_put(struct devlink_fmsg *fmsg,
 			       struct mlx5_fw_reporter_ctx *fw_reporter_ctx)
 {
+#ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
+	devlink_fmsg_u8_pair_put(fmsg, "syndrome", fw_reporter_ctx->err_synd);
+	devlink_fmsg_u32_pair_put(fmsg, "fw_miss_counter", fw_reporter_ctx->miss_counter);
+#else
 	int err;
 
 	err = devlink_fmsg_u8_pair_put(fmsg, "syndrome",
@@ -565,19 +592,42 @@ mlx5_fw_reporter_ctx_pairs_put(struct devlink_fmsg *fmsg,
 	if (err)
 		return err;
 	return 0;
+#endif
 }
 
+#ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
+static void
+#else
 static int
+#endif
 mlx5_fw_reporter_heath_buffer_data_put(struct mlx5_core_dev *dev,
 				       struct devlink_fmsg *fmsg)
 {
 	struct mlx5_core_health *health = &dev->priv.health;
 	struct health_buffer __iomem *h = health->health;
 	u8 rfr_severity;
+#ifdef HAVE_INT_DEVLINK_FMSG_U8_PAIR
 	int err;
+#endif
 	int i;
 
 	if (!ioread8(&h->synd))
+#ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
+		return;
+	devlink_fmsg_pair_nest_start(fmsg, "health buffer");
+	devlink_fmsg_obj_nest_start(fmsg);
+	devlink_fmsg_arr_pair_nest_start(fmsg, "assert_var");
+	for (i = 0; i < ARRAY_SIZE(h->assert_var); i++)
+		devlink_fmsg_u32_put(fmsg, ioread32be(h->assert_var + i));
+	devlink_fmsg_arr_pair_nest_end(fmsg);
+	devlink_fmsg_u32_pair_put(fmsg, "assert_exit_ptr",
+			ioread32be(&h->assert_exit_ptr));
+	devlink_fmsg_u32_pair_put(fmsg, "assert_callra",
+			ioread32be(&h->assert_callra));
+	devlink_fmsg_u32_pair_put(fmsg, "time", ioread32be(&h->time));
+	devlink_fmsg_u32_pair_put(fmsg, "hw_id", ioread32be(&h->hw_id));
+
+#else
 		return 0;
 
 	err = devlink_fmsg_pair_nest_start(fmsg, "health buffer");
@@ -612,7 +662,18 @@ mlx5_fw_reporter_heath_buffer_data_put(struct mlx5_core_dev *dev,
 	err = devlink_fmsg_u32_pair_put(fmsg, "hw_id", ioread32be(&h->hw_id));
 	if (err)
 		return err;
+#endif
 	rfr_severity = ioread8(&h->rfr_severity);
+#ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
+	devlink_fmsg_u8_pair_put(fmsg, "rfr", mlx5_health_get_rfr(rfr_severity));
+	devlink_fmsg_u8_pair_put(fmsg, "severity", mlx5_health_get_severity(rfr_severity));
+	devlink_fmsg_u8_pair_put(fmsg, "irisc_index", ioread8(&h->irisc_index));
+	devlink_fmsg_u8_pair_put(fmsg, "synd", ioread8(&h->synd));
+	devlink_fmsg_u32_pair_put(fmsg, "ext_synd", ioread16be(&h->ext_synd));
+	devlink_fmsg_u32_pair_put(fmsg, "raw_fw_ver", ioread32be(&h->fw_ver));
+	devlink_fmsg_obj_nest_end(fmsg);
+	devlink_fmsg_pair_nest_end(fmsg);
+#else
 	err = devlink_fmsg_u8_pair_put(fmsg, "rfr", mlx5_health_get_rfr(rfr_severity));
 	if (err)
 		return err;
@@ -638,6 +699,7 @@ mlx5_fw_reporter_heath_buffer_data_put(struct mlx5_core_dev *dev,
 	if (err)
 		return err;
 	return devlink_fmsg_pair_nest_end(fmsg);
+#endif
 }
 
 static int
@@ -658,14 +720,22 @@ mlx5_fw_reporter_dump(struct devlink_health_reporter *reporter,
 	if (priv_ctx) {
 		struct mlx5_fw_reporter_ctx *fw_reporter_ctx = priv_ctx;
 
+#ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
+		mlx5_fw_reporter_ctx_pairs_put(fmsg, fw_reporter_ctx);
+#else
 		err = mlx5_fw_reporter_ctx_pairs_put(fmsg, fw_reporter_ctx);
 		if (err)
 			return err;
+#endif
 	}
 
+#ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
+	mlx5_fw_reporter_heath_buffer_data_put(dev, fmsg);
+#else
 	err = mlx5_fw_reporter_heath_buffer_data_put(dev, fmsg);
 	if (err)
 		return err;
+#endif
 	return mlx5_fw_tracer_get_saved_traces_objects(dev->tracer, fmsg);
 }
 
@@ -748,28 +818,48 @@ mlx5_fw_fatal_reporter_dump(struct devlink_health_reporter *reporter,
 	if (priv_ctx) {
 		struct mlx5_fw_reporter_ctx *fw_reporter_ctx = priv_ctx;
 
+#ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
+		mlx5_fw_reporter_ctx_pairs_put(fmsg, fw_reporter_ctx);
+#else
 		err = mlx5_fw_reporter_ctx_pairs_put(fmsg, fw_reporter_ctx);
 		if (err)
 			goto free_data;
+#endif
 	}
 
 #ifdef HAVE_DEVLINK_FMSG_BINARY_PAIR_PUT_ARG_U32
+#ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
+	devlink_fmsg_binary_pair_put(fmsg, "crdump_data", cr_data, crdump_size);
+#else
 	err = devlink_fmsg_binary_pair_put(fmsg, "crdump_data", cr_data, crdump_size);
+#endif
+#else
+#ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
+	devlink_fmsg_arr_pair_nest_start(fmsg, "crdump_data");
 #else
 	err = devlink_fmsg_arr_pair_nest_start(fmsg, "crdump_data");
 	if (err)
 		goto free_data;
+#endif
 	for (offset = 0; offset < crdump_size; offset += data_size) {
 		if (crdump_size - offset < MLX5_CR_DUMP_CHUNK_SIZE)
 			data_size = crdump_size - offset;
 		else
 			data_size = MLX5_CR_DUMP_CHUNK_SIZE;
+#ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
+		devlink_fmsg_binary_put(fmsg, (char *)cr_data + offset, data_size);
+#else
 		err = devlink_fmsg_binary_put(fmsg, (char *)cr_data + offset,
 					      data_size);
 		if (err)
 			goto free_data;
+#endif
 	}
+#ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
+	devlink_fmsg_arr_pair_nest_end(fmsg);
+#else
 	err = devlink_fmsg_arr_pair_nest_end(fmsg);
+#endif
 #endif /* HAVE_DEVLINK_FMSG_BINARY_PAIR_PUT_ARG_U32 */
 
 free_data:

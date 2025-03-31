@@ -5,7 +5,7 @@
  * All rights reserved.
  */
 
-#ifdef HAVE_NVME_AUTH_H
+#ifdef false
 
 #ifdef pr_fmt
 #undef pr_fmt

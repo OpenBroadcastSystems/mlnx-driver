@@ -8,7 +8,6 @@
 #include "en.h"
 
 /* RX data path */
-
 #ifndef HAVE_XSK_BUFF_ALLOC
 bool mlx5e_xsk_pages_enough_umem(struct mlx5e_rq *rq, int count);
 void mlx5e_xsk_page_release(struct mlx5e_rq *rq,

@@ -187,6 +187,7 @@ void mlx5e_devlink_port_unregister(struct mlx5e_priv *priv)
 #endif /* HAVE_DEVLINK_PER_AUXDEV */
 }
 
+#ifndef HAVE_NET_DEVICE_HAS_DEVLINK_PORT
 #ifdef HAVE_NDO_GET_DEVLINK_PORT
 struct devlink_port *mlx5e_get_devlink_port(struct net_device *dev)
 {
@@ -197,5 +198,6 @@ struct devlink_port *mlx5e_get_devlink_port(struct net_device *dev)
 
 	return mlx5e_devlink_get_dl_port(priv);
 }
-#endif
+#endif /* HAVE_NDO_GET_DEVLINK_PORT */
+#endif /* HAVE_NET_DEVICE_HAS_DEVLINK_PORT */
 #endif  /* HAVE_DEVLINK_PORT_ATRRS_SET_GET_SUPPORT */

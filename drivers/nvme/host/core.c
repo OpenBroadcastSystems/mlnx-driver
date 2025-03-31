@@ -30,9 +30,6 @@
 
 #include "nvme.h"
 #include "fabrics.h"
-#ifdef HAVE_NVME_AUTH_H
-#include <linux/nvme-auth.h>
-#endif
 
 #define CREATE_TRACE_POINTS
 #include "trace.h"
@@ -164,6 +161,18 @@ int nvme_try_sched_reset(struct nvme_ctrl *ctrl)
 }
 EXPORT_SYMBOL_GPL(nvme_try_sched_reset);
 
+#ifndef HAVE_BLK_MQ_HCTX_TYPE
+void nvme_ns_kick_requeue_lists(struct nvme_ctrl *ctrl)
+{
+	struct nvme_ns *ns;
+
+	down_read(&ctrl->namespaces_rwsem);
+	list_for_each_entry(ns, &ctrl->namespaces, list)
+		blk_mq_kick_requeue_list(ns->queue);
+	up_read(&ctrl->namespaces_rwsem);
+}
+#endif
+
 static void nvme_failfast_work(struct work_struct *work)
 {
 	struct nvme_ctrl *ctrl = container_of(to_delayed_work(work),
@@ -174,6 +183,9 @@ static void nvme_failfast_work(struct work_struct *work)
 
 	set_bit(NVME_CTRL_FAILFAST_EXPIRED, &ctrl->flags);
 	dev_info(ctrl->device, "failfast expired\n");
+#ifndef HAVE_BLK_MQ_HCTX_TYPE
+	nvme_ns_kick_requeue_lists(ctrl);
+#endif
 	nvme_kick_requeue_lists(ctrl);
 }
 
@@ -578,18 +590,6 @@ void nvme_cancel_admin_tagset(struct nvme_ctrl *ctrl)
 	}
 }
 EXPORT_SYMBOL_GPL(nvme_cancel_admin_tagset);
-
-#ifndef HAVE_BLKDEV_QUEUE_FLAG_QUIESCED
-void nvme_ns_kick_requeue_lists(struct nvme_ctrl *ctrl)
-{
-	struct nvme_ns *ns;
-
-	down_read(&ctrl->namespaces_rwsem);
-	list_for_each_entry(ns, &ctrl->namespaces, list)
-		blk_mq_kick_requeue_list(ns->queue);
-	up_read(&ctrl->namespaces_rwsem);
-}
-#endif
 
 bool nvme_change_ctrl_state(struct nvme_ctrl *ctrl,
 		enum nvme_ctrl_state new_state)
@@ -6493,6 +6493,7 @@ void nvme_quiesce_io_queues(struct nvme_ctrl *ctrl)
 	else
 		blk_mq_wait_quiesce_done(ctrl->tagset);
 #else
+	down_read(&ctrl->namespaces_rwsem);
 	list_for_each_entry(ns, &ctrl->namespaces, list) {
 		if (!test_and_set_bit(NVME_NS_STOPPED, &ns->flags)) {
 #ifdef HAVE_BLK_MQ_QUIESCE_QUEUE
@@ -6518,6 +6519,7 @@ void nvme_quiesce_io_queues(struct nvme_ctrl *ctrl)
 #endif
 		}
 	}
+	up_read(&ctrl->namespaces_rwsem);
 #endif /* HAVE_BLK_MQ_QUEIESCE_TAGSET */
 }
 EXPORT_SYMBOL_GPL(nvme_quiesce_io_queues);
@@ -6565,22 +6567,24 @@ void nvme_unquiesce_io_queues(struct nvme_ctrl *ctrl)
 	if (test_and_clear_bit(NVME_CTRL_STOPPED, &ctrl->flags))
 		blk_mq_unquiesce_tagset(ctrl->tagset);
 #else
-		list_for_each_entry(ns, &ctrl->namespaces, list) {
-			if (test_and_clear_bit(NVME_NS_STOPPED, &ns->flags)) {
+	down_read(&ctrl->namespaces_rwsem);
+	list_for_each_entry(ns, &ctrl->namespaces, list) {
+		if (test_and_clear_bit(NVME_NS_STOPPED, &ns->flags)) {
 #ifdef HAVE_BLKDEV_QUEUE_FLAG_QUIESCED
-				blk_mq_unquiesce_queue(ns->queue);
+			blk_mq_unquiesce_queue(ns->queue);
 #else
 #ifdef HAVE_BLK_MQ_QUIESCE_QUEUE
-				queue_flag_clear_unlocked(QUEUE_FLAG_STOPPED, ns->queue);
+			queue_flag_clear_unlocked(QUEUE_FLAG_STOPPED, ns->queue);
 #endif
 #ifdef HAVE_BLK_MQ_UNQUIESCE_QUEUE
-				blk_mq_unquiesce_queue(ns->queue);
+			blk_mq_unquiesce_queue(ns->queue);
 #else
-				blk_mq_start_stopped_hw_queues(ns->queue, true);
+			blk_mq_start_stopped_hw_queues(ns->queue, true);
 #endif
 #endif /* HAVE_BLKDEV_QUEUE_FLAG_QUIESCED */
-			}
 		}
+	}
+	up_read(&ctrl->namespaces_rwsem);
 #endif /* HAVE_BLK_MQ_QUEIESCE_TAGSET */
 
 }

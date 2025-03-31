@@ -4,9 +4,7 @@
  * Copyright (c) 2015-2016 HGST, a Western Digital Company.
  */
 
-#ifndef HAVE_NVME_AUTH_H
 #undef CONFIG_NVME_TARGET_AUTH
-#endif
 
 #ifdef pr_fmt
 #undef pr_fmt
@@ -23,9 +21,6 @@
 #include <linux/ctype.h>
 #include <linux/pci.h>
 #include <linux/pci-p2pdma.h>
-#ifdef CONFIG_NVME_TARGET_AUTH
-#include <linux/nvme-auth.h>
-#endif
 #include <crypto/hash.h>
 #include <crypto/kpp.h>
 

@@ -6,8 +6,17 @@
 #include "lib/mlx5.h"
 
 #ifdef HAVE_DEVLINK_HEALTH_REPORT_SUPPORT
-int mlx5e_health_fmsg_named_obj_nest_start(struct devlink_fmsg *fmsg, char *name)
+#ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
+void
+#else
+int
+#endif
+mlx5e_health_fmsg_named_obj_nest_start(struct devlink_fmsg *fmsg, char *name)
 {
+#ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
+	devlink_fmsg_pair_nest_start(fmsg, name);
+	devlink_fmsg_obj_nest_start(fmsg);
+#else
 	int err;
 
 	err = devlink_fmsg_pair_nest_start(fmsg, name);
@@ -19,10 +28,20 @@ int mlx5e_health_fmsg_named_obj_nest_start(struct devlink_fmsg *fmsg, char *name
 		return err;
 
 	return 0;
+#endif
 }
 
-int mlx5e_health_fmsg_named_obj_nest_end(struct devlink_fmsg *fmsg)
+#ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
+void
+#else
+int
+#endif
+mlx5e_health_fmsg_named_obj_nest_end(struct devlink_fmsg *fmsg)
 {
+#ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
+	devlink_fmsg_obj_nest_end(fmsg);
+	devlink_fmsg_pair_nest_end(fmsg);
+#else
 	int err;
 
 	err = devlink_fmsg_obj_nest_end(fmsg);
@@ -34,22 +53,43 @@ int mlx5e_health_fmsg_named_obj_nest_end(struct devlink_fmsg *fmsg)
 		return err;
 
 	return 0;
+#endif
 }
 
-int mlx5e_health_cq_diag_fmsg(struct mlx5e_cq *cq, struct devlink_fmsg *fmsg)
+#ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
+void
+#else
+int
+#endif
+mlx5e_health_cq_diag_fmsg(struct mlx5e_cq *cq, struct devlink_fmsg *fmsg)
 {
 	u32 out[MLX5_ST_SZ_DW(query_cq_out)] = {};
 	u8 hw_status;
 	void *cqc;
+#ifdef HAVE_INT_DEVLINK_FMSG_U8_PAIR
 	int err;
+#endif
 
+#ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
+	mlx5_core_query_cq(cq->mdev, &cq->mcq, out);
+#else
 	err = mlx5_core_query_cq(cq->mdev, &cq->mcq, out);
 	if (err)
 		return err;
 
+#endif
+
 	cqc = MLX5_ADDR_OF(query_cq_out, out, cq_context);
 	hw_status = MLX5_GET(cqc, cqc, status);
 
+#ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
+	mlx5e_health_fmsg_named_obj_nest_start(fmsg, "CQ");
+	devlink_fmsg_u32_pair_put(fmsg, "cqn", cq->mcq.cqn);
+	devlink_fmsg_u8_pair_put(fmsg, "HW status", hw_status);
+	devlink_fmsg_u32_pair_put(fmsg, "ci", mlx5_cqwq_get_ci(&cq->wq));
+	devlink_fmsg_u32_pair_put(fmsg, "size", mlx5_cqwq_get_size(&cq->wq));
+	mlx5e_health_fmsg_named_obj_nest_end(fmsg);
+#else
 	err = mlx5e_health_fmsg_named_obj_nest_start(fmsg, "CQ");
 	if (err)
 		return err;
@@ -75,17 +115,31 @@ int mlx5e_health_cq_diag_fmsg(struct mlx5e_cq *cq, struct devlink_fmsg *fmsg)
 		return err;
 
 	return 0;
+#endif
 }
 
-int mlx5e_health_cq_common_diag_fmsg(struct mlx5e_cq *cq, struct devlink_fmsg *fmsg)
+#ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
+void
+#else
+int
+#endif
+mlx5e_health_cq_common_diag_fmsg(struct mlx5e_cq *cq, struct devlink_fmsg *fmsg)
 {
 	u8 cq_log_stride;
 	u32 cq_sz;
+#ifdef HAVE_INT_DEVLINK_FMSG_U8_PAIR
 	int err;
+#endif
 
 	cq_sz = mlx5_cqwq_get_size(&cq->wq);
 	cq_log_stride = mlx5_cqwq_get_log_stride_size(&cq->wq);
 
+#ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
+	mlx5e_health_fmsg_named_obj_nest_start(fmsg, "CQ");
+	devlink_fmsg_u64_pair_put(fmsg, "stride size", BIT(cq_log_stride));
+	devlink_fmsg_u32_pair_put(fmsg, "size", cq_sz);
+	mlx5e_health_fmsg_named_obj_nest_end(fmsg);
+#else
 	err = mlx5e_health_fmsg_named_obj_nest_start(fmsg, "CQ");
 	if (err)
 		return err;
@@ -103,10 +157,25 @@ int mlx5e_health_cq_common_diag_fmsg(struct mlx5e_cq *cq, struct devlink_fmsg *f
 		return err;
 
 	return 0;
+#endif
 }
 
-int mlx5e_health_eq_diag_fmsg(struct mlx5_eq_comp *eq, struct devlink_fmsg *fmsg)
+#ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
+void
+#else
+int
+#endif
+mlx5e_health_eq_diag_fmsg(struct mlx5_eq_comp *eq, struct devlink_fmsg *fmsg)
 {
+#ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
+	mlx5e_health_fmsg_named_obj_nest_start(fmsg, "EQ");
+	devlink_fmsg_u8_pair_put(fmsg, "eqn", eq->core.eqn);
+	devlink_fmsg_u32_pair_put(fmsg, "irqn", eq->core.irqn);
+	devlink_fmsg_u32_pair_put(fmsg, "vecidx", eq->core.vecidx);
+	devlink_fmsg_u32_pair_put(fmsg, "ci", eq->core.cons_index);
+	devlink_fmsg_u32_pair_put(fmsg, "size", eq_get_size(&eq->core));
+	mlx5e_health_fmsg_named_obj_nest_end(fmsg);
+#else
 	int err;
 
 	err = mlx5e_health_fmsg_named_obj_nest_start(fmsg, "EQ");
@@ -134,6 +203,7 @@ int mlx5e_health_eq_diag_fmsg(struct mlx5_eq_comp *eq, struct devlink_fmsg *fmsg
 		return err;
 
 	return mlx5e_health_fmsg_named_obj_nest_end(fmsg);
+#endif
 }
 #endif /* HAVE_DEVLINK_HEALTH_REPORT_SUPPORT */
 
@@ -242,7 +312,7 @@ int mlx5e_health_report(struct mlx5e_priv *priv,
 #endif /* HAVE_DEVLINK_HEALTH_REPORT_SUPPORT */
 }
 
-#ifndef HAVE_DEVLINK_FMSG_BINARY_PUT
+#if !defined(HAVE_DEVLINK_FMSG_BINARY_PUT) && defined(HAVE_INT_DEVLINK_FMSG_U8_PAIR)
 #ifdef HAVE_DEVLINK_HEALTH_REPORT_SUPPORT
  static int devlink_fmsg_binary_put(struct devlink_fmsg *fmsg, const void *value,
  				   u16 value_len)
@@ -253,25 +323,40 @@ int mlx5e_health_report(struct mlx5e_priv *priv,
 #endif
 
 #ifdef HAVE_DEVLINK_HEALTH_REPORT_SUPPORT
+#ifndef HAVE_DEVLINK_FMSG_BINARY_PAIR_NEST_START
 #define MLX5_HEALTH_DEVLINK_MAX_SIZE 1024
-static int mlx5e_health_rsc_fmsg_binary(struct devlink_fmsg *fmsg,
+#ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
+static void
+#else
+static int
+#endif
+mlx5e_health_rsc_fmsg_binary(struct devlink_fmsg *fmsg,
 					const void *value, u32 value_len)
 
 {
 	u32 data_size;
+#ifdef HAVE_INT_DEVLINK_FMSG_U8_PAIR
 	int err = 0;
+#endif
 	u32 offset;
 
 	for (offset = 0; offset < value_len; offset += data_size) {
 		data_size = value_len - offset;
 		if (data_size > MLX5_HEALTH_DEVLINK_MAX_SIZE)
 			data_size = MLX5_HEALTH_DEVLINK_MAX_SIZE;
+#ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
+		devlink_fmsg_binary_put(fmsg, value + offset, data_size);
+#else
 		err = devlink_fmsg_binary_put(fmsg, value + offset, data_size);
 		if (err)
 			break;
+#endif
 	}
+#ifdef HAVE_INT_DEVLINK_FMSG_U8_PAIR
 	return err;
+#endif
 }
+#endif /*HAVE_DEVLINK_FMSG_BINARY_PAIR_NEST_START*/
 
 int mlx5e_health_rsc_fmsg_dump(struct mlx5e_priv *priv, struct mlx5_rsc_key *key,
 			       struct devlink_fmsg *fmsg)
@@ -279,8 +364,12 @@ int mlx5e_health_rsc_fmsg_dump(struct mlx5e_priv *priv, struct mlx5_rsc_key *key
 	struct mlx5_core_dev *mdev = priv->mdev;
 	struct mlx5_rsc_dump_cmd *cmd;
 	struct page *page;
+#ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
+	int cmd_err, err = 0;
+#else
 	int cmd_err, err;
 	int end_err;
+#endif
 	int size;
 
 	if (IS_ERR_OR_NULL(mdev->rsc_dump))
@@ -290,13 +379,17 @@ int mlx5e_health_rsc_fmsg_dump(struct mlx5e_priv *priv, struct mlx5_rsc_key *key
 	if (!page)
 		return -ENOMEM;
 
+#ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
+	devlink_fmsg_binary_pair_nest_start(fmsg, "data");
+#else /*HAVE_INT_DEVLINK_FMSG_U8_PAIR*/
 #ifdef HAVE_DEVLINK_FMSG_BINARY_PAIR_NEST_START
 	err = devlink_fmsg_binary_pair_nest_start(fmsg, "data");
 #else
 	err = devlink_fmsg_arr_pair_nest_start(fmsg, "data");
-#endif
+#endif /*HAVE_DEVLINK_FMSG_BINARY_PAIR_NEST_START*/
 	if (err)
 		goto free_page;
+#endif /* HAVE_INT_DEVLINK_FMSG_U8_PAIR */
 
 	cmd = mlx5_rsc_dump_cmd_create(mdev, key);
 	if (IS_ERR(cmd)) {
@@ -310,15 +403,26 @@ int mlx5e_health_rsc_fmsg_dump(struct mlx5e_priv *priv, struct mlx5_rsc_key *key
 			err = cmd_err;
 			goto destroy_cmd;
 		}
-
+//TODO VALENTINE
+#ifdef HAVE_DEVLINK_FMSG_BINARY_PAIR_NEST_START
+		devlink_fmsg_binary_put(fmsg, page_address(page), size);
+#else
+#ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
+		mlx5e_health_rsc_fmsg_binary(fmsg, page_address(page), size);
+#else
 		err = mlx5e_health_rsc_fmsg_binary(fmsg, page_address(page), size);
 		if (err)
 			goto destroy_cmd;
+#endif
+#endif /*HAVE_DEVLINK_FMSG_BINARY_PAIR_NEST_START*/
 
 	} while (cmd_err > 0);
 
 destroy_cmd:
 	mlx5_rsc_dump_cmd_destroy(cmd);
+#ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
+	devlink_fmsg_binary_pair_nest_end(fmsg);
+#else /*HAVE_INT_DEVLINK_FMSG_U8_PAIR*/
 #ifdef HAVE_DEVLINK_FMSG_BINARY_PAIR_NEST_START
 	end_err = devlink_fmsg_binary_pair_nest_end(fmsg);
 #else
@@ -327,22 +431,38 @@ destroy_cmd:
 
 	if (end_err)
 		err = end_err;
+#endif /*HAVE_INT_DEVLINK_FMSG_U8_PAIR*/
 free_page:
 	__free_page(page);
 	return err;
 }
 
-int mlx5e_health_queue_dump(struct mlx5e_priv *priv, struct devlink_fmsg *fmsg,
+#ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
+void
+#else
+int
+#endif
+mlx5e_health_queue_dump(struct mlx5e_priv *priv, struct devlink_fmsg *fmsg,
 			    int queue_idx, char *lbl)
 {
 	struct mlx5_rsc_key key = {};
+#ifdef HAVE_INT_DEVLINK_FMSG_U8_PAIR
 	int err;
+#endif
 
 	key.rsc = MLX5_SGMT_TYPE_FULL_QPC;
 	key.index1 = queue_idx;
 	key.size = PAGE_SIZE;
 	key.num_of_obj1 = 1;
 
+#ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
+	devlink_fmsg_obj_nest_start(fmsg);
+	mlx5e_health_fmsg_named_obj_nest_start(fmsg, lbl);
+	devlink_fmsg_u32_pair_put(fmsg, "index", queue_idx);
+	mlx5e_health_rsc_fmsg_dump(priv, &key, fmsg);
+	mlx5e_health_fmsg_named_obj_nest_end(fmsg);
+	devlink_fmsg_obj_nest_end(fmsg);
+#else
 	err = devlink_fmsg_obj_nest_start(fmsg);
 	if (err)
 		return err;
@@ -364,6 +484,7 @@ int mlx5e_health_queue_dump(struct mlx5e_priv *priv, struct devlink_fmsg *fmsg,
 		return err;
 
 	return devlink_fmsg_obj_nest_end(fmsg);
+#endif
 }
 
 #endif /* HAVE_DEVLINK_HEALTH_REPORT_SUPPORT */

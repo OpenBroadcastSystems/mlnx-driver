@@ -1505,11 +1505,17 @@ int mlx5e_ethtool_set_link_ksettings(struct mlx5e_priv *priv,
 int mlx5e_get_settings(struct net_device *netdev, struct ethtool_cmd *cmd);
 int mlx5e_set_settings(struct net_device *netdev, struct ethtool_cmd *cmd);
 #endif
+#ifdef HAVE_STRUCT_ETHTOOL_RXFH_PARAM
+int mlx5e_get_rxfh(struct net_device *dev, struct ethtool_rxfh_param *rxfh);
+int mlx5e_set_rxfh(struct net_device *dev, struct ethtool_rxfh_param *rxfh,
+		   struct netlink_ext_ack *extack);
+#else
 int mlx5e_get_rxfh(struct net_device *netdev, u32 *indir, u8 *key,
                          u8 *hfunc);
 
 int mlx5e_set_rxfh(struct net_device *dev, const u32 *indir,
                   const u8 *key, const u8 hfunc);
+#endif
 
 int mlx5e_get_rxnfc(struct net_device *dev, struct ethtool_rxnfc *info,
 		    u32 *rule_locs);

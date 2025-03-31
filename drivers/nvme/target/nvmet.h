@@ -6,9 +6,7 @@
 #ifndef _NVMET_H
 #define _NVMET_H
 
-#ifndef HAVE_NVME_AUTH_H
 #undef CONFIG_NVME_TARGET_AUTH
-#endif
 
 #include <linux/dma-mapping.h>
 #include <linux/types.h>
@@ -69,6 +67,9 @@
 
 struct nvmet_ns {
 	struct percpu_ref	ref;
+#ifdef HAVE_BDEV_FILE_OPEN_BY_PATH
+	struct file		*bdev_file;
+#endif
 	struct block_device	*bdev;
 	struct pci_dev		*pdev;
 	struct file		*file;

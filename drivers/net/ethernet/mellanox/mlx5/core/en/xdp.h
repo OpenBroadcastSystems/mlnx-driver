@@ -46,8 +46,10 @@
 
 struct mlx5e_xdp_buff {
 	struct xdp_buff xdp;
+#ifdef HAVE_XDP_METADATA_OPS
 	struct mlx5_cqe64 *cqe;
 	struct mlx5e_rq *rq;
+#endif
 };
 
 #ifdef HAVE_XDP_SUPPORT

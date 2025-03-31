@@ -884,10 +884,22 @@ int mlx5_fw_tracer_trigger_core_dump_general(struct mlx5_core_dev *dev)
 	return 0;
 }
 
+#ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
+static void
+#else
 static int
+#endif
 mlx5_devlink_fmsg_fill_trace(struct devlink_fmsg *fmsg,
 			     struct mlx5_fw_trace_data *trace_data)
 {
+#ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
+	devlink_fmsg_obj_nest_start(fmsg);
+	devlink_fmsg_u64_pair_put(fmsg, "timestamp", trace_data->timestamp);
+	devlink_fmsg_bool_pair_put(fmsg, "lost", trace_data->lost);
+	devlink_fmsg_u8_pair_put(fmsg, "event_id", trace_data->event_id);
+	devlink_fmsg_string_pair_put(fmsg, "msg", trace_data->msg);
+	devlink_fmsg_obj_nest_end(fmsg);
+#else
 	int err;
 
 	err = devlink_fmsg_obj_nest_start(fmsg);
@@ -914,6 +926,7 @@ mlx5_devlink_fmsg_fill_trace(struct devlink_fmsg *fmsg,
 	if (err)
 		return err;
 	return 0;
+#endif
 }
 
 int mlx5_fw_tracer_get_saved_traces_objects(struct mlx5_fw_tracer *tracer,
@@ -922,7 +935,9 @@ int mlx5_fw_tracer_get_saved_traces_objects(struct mlx5_fw_tracer *tracer,
 	struct mlx5_fw_trace_data *straces = tracer->st_arr.straces;
 	u32 index, start_index, end_index;
 	u32 saved_traces_index;
+#ifdef HAVE_INT_DEVLINK_FMSG_U8_PAIR
 	int err;
+#endif
 
 	if (!straces[0].timestamp)
 		return -ENOMSG;
@@ -935,22 +950,38 @@ int mlx5_fw_tracer_get_saved_traces_objects(struct mlx5_fw_tracer *tracer,
 		start_index = 0;
 	end_index = (saved_traces_index - 1) & (SAVED_TRACES_NUM - 1);
 
+#ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
+	devlink_fmsg_arr_pair_nest_start(fmsg, "dump fw traces");
+#else
 	err = devlink_fmsg_arr_pair_nest_start(fmsg, "dump fw traces");
 	if (err)
 		goto unlock;
+#endif
 	index = start_index;
 	while (index != end_index) {
+#ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
+		mlx5_devlink_fmsg_fill_trace(fmsg, &straces[index]);
+#else
 		err = mlx5_devlink_fmsg_fill_trace(fmsg, &straces[index]);
 		if (err)
 			goto unlock;
+#endif
 
 		index = (index + 1) & (SAVED_TRACES_NUM - 1);
 	}
 
+#ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
+	devlink_fmsg_arr_pair_nest_end(fmsg);
+#else
 	err = devlink_fmsg_arr_pair_nest_end(fmsg);
 unlock:
+#endif
 	mutex_unlock(&tracer->st_arr.lock);
+#ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
+	return 0;
+#else
 	return err;
+#endif
 }
 #endif /* HAVE_DEVLINK_HEALTH_REPORT_SUPPORT */
 
