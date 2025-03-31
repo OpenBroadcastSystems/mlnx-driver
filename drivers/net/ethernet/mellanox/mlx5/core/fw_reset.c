@@ -61,6 +61,10 @@ static int mlx5_fw_reset_enable_remote_dev_reset_set(struct devlink *devlink, u3
 	struct mlx5_core_dev *dev = devlink_priv(devlink);
 	struct mlx5_fw_reset *fw_reset;
 
+	#if !defined(HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET) && defined(HAVE_DEVLINK_PARAM_REGISTER)
+        	if (mlx5_dev_is_lightweight(dev))
+                	return -EOPNOTSUPP;
+	#endif
 	fw_reset = dev->priv.fw_reset;
 
 	if (ctx->val.vbool)
@@ -76,6 +80,10 @@ static int mlx5_fw_reset_enable_remote_dev_reset_get(struct devlink *devlink, u3
 	struct mlx5_core_dev *dev = devlink_priv(devlink);
 	struct mlx5_fw_reset *fw_reset;
 
+	#if !defined(HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET) && defined(HAVE_DEVLINK_PARAM_REGISTER)
+        	if (mlx5_dev_is_lightweight(dev))
+                	return -EOPNOTSUPP;
+	#endif
 	fw_reset = dev->priv.fw_reset;
 
 	ctx->val.vbool = !test_bit(MLX5_FW_RESET_FLAGS_NACK_RESET_REQUEST,
@@ -703,7 +711,7 @@ static int mlx5_pci_link_toggle_pf(struct mlx5_core_dev *dev)
 	err = pcie_capability_set_word(bridge, PCI_EXP_LNKCTL, PCI_EXP_LNKCTL_LD);
 	if (err)
 		return pcibios_err_to_errno(err);
-	msleep(500);
+	msleep(2500);
 	err = pcie_capability_clear_word(bridge, PCI_EXP_LNKCTL, PCI_EXP_LNKCTL_LD);
 	if (err)
 		return err;

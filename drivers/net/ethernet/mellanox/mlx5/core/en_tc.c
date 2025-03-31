@@ -5849,7 +5849,7 @@ int mlx5e_configure_flower(struct net_device *dev, struct mlx5e_priv *priv,
 			   struct flow_cls_offload *f, unsigned long flags)
 {
 #ifdef HAVE_TC_CLS_OFFLOAD_EXTACK
-       struct netlink_ext_ack *extack = f->common.extack;
+	struct netlink_ext_ack *extack = f->common.extack;
 #endif
 	struct rhashtable *tc_ht = get_tc_ht(priv, flags);
 	struct mlx5e_rep_priv *rpriv = priv->ppriv;
@@ -5860,6 +5860,9 @@ int mlx5e_configure_flower(struct net_device *dev, struct mlx5e_priv *priv,
     (!defined(HAVE_TC_BLOCK_OFFLOAD) && !defined(HAVE_FLOW_BLOCK_OFFLOAD))
 	get_new_flags(priv, &flags);
 #endif
+
+	if (priv->mdev->priv.flags & MLX5_PRIV_FLAGS_DISABLE_ALL_ADEV)
+		return -ENODEV;
 
 	if (!mlx5_esw_hold(priv->mdev))
 		return -EBUSY;
