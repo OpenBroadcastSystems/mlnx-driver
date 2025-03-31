@@ -3,6 +3,7 @@
  * Copyright (c) 2020 Hannes Reinecke, SUSE Linux
  */
 
+#ifdef false
 #include <linux/module.h>
 #include <linux/crc32.h>
 #include <linux/base64.h>
@@ -480,4 +481,5 @@ int nvme_auth_generate_key(u8 *secret, struct nvme_dhchap_key **ret_key)
 }
 EXPORT_SYMBOL_GPL(nvme_auth_generate_key);
 
+#endif
 MODULE_LICENSE("GPL v2");

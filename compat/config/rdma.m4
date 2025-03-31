@@ -246,6 +246,23 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(no)
 	])
 
+	AC_MSG_CHECKING([if udp_tunnel.h has enum UDP_TUNNEL_NIC_INFO_STATIC_IANA_VXLAN])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+	#include <net/udp_tunnel.h>
+	],[
+		int flag;
+
+		flag = UDP_TUNNEL_NIC_INFO_STATIC_IANA_VXLAN;
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_UDP_TUNNEL_NIC_INFO_STATIC_IANA_VXLAN, 1,
+			[udp_tunnel.h has enum UDP_TUNNEL_NIC_INFO_STATIC_IANA_VXLAN])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
 	AC_MSG_CHECKING([if udp_tunnel.h has struct udp_tunnel_nic_info])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 	#include <net/udp_tunnel.h>
@@ -8623,6 +8640,25 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(no)
 	])
 
+	AC_MSG_CHECKING([if kernel supports v6.10-rc1: convert __be16 tunnel flags to bitmaps])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <net/ip_tunnels.h>
+	],[
+		struct ip_tunnel_parm_kern itpk = {
+			.link = 1,
+			.i_flags = 1,
+			.o_flags = 1,
+		};
+
+		IP_TUNNEL_DECLARE_FLAGS(present) = { };
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_CONVERT_BE16_TUNNEL_FLAGS_TO_BITMAPS, 1,
+			  [kernel supports v6.10-rc1: convert __be16 tunnel flags to bitmaps])
+	],[
+		AC_MSG_RESULT(no)
+	])
 	AC_MSG_CHECKING([if net/xdp_sock.h has xsk_umem_release_addr_rq])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <net/xdp_sock.h>
@@ -14974,6 +15010,12 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 	],[
 		AC_MSG_RESULT(no)
 	])
+
+	LB_CHECK_SYMBOL_EXPORT([svc_pool_wake_idle_thread],
+		[net/sunrpc/svc.c],
+		[AC_DEFINE(HAVE_SVC_POOL_WAKE_IDLE_THREAD, 1,
+			[svc_pool_wake_idle_thread is exported by the kernel])],
+	[])
 
 	AC_MSG_CHECKING([if *send_request has 'struct rpc_rqst *req' as a param])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([

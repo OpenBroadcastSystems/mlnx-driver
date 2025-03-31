@@ -37,4 +37,11 @@ static inline void skb_frag_off_set(skb_frag_t *frag, unsigned int offset)
 	frag->page_offset = offset;
 }
 #endif
+
+#ifndef HAVE_SKB_INNER_TRANSPORT_OFFSET
+static inline int skb_inner_transport_offset(const struct sk_buff *skb)
+{
+	return skb_inner_transport_header(skb) - skb->data;
+}
+#endif
 #endif /* _COMPAT_LINUX_SKBUFF_H */

@@ -82,7 +82,7 @@ Change-Id: I18805d0d938a1061bf51c96955399d8155c2ee76
 +#endif
  	}
  
- 	for (i = 0; i < priv->max_nch; i++) {
+ 	for (i = 0; i < priv->max_nch && !priv->shared_rq; i++) {
 @@ -165,7 +208,11 @@ void mlx5e_create_debugfs(struct mlx5e_p
  		rx_res_dbg->i = i;
  		rx_res_dbg->rx_res = priv->rx_res;
@@ -95,7 +95,7 @@ Change-Id: I18805d0d938a1061bf51c96955399d8155c2ee76
  	}
  
  	for (i = 0; i < priv->channels.num; i++)
-@@ -181,7 +228,11 @@ void mlx5e_debugs_free_recursive_private
+@@ -184,7 +231,11 @@ void mlx5e_debugs_free_recursive_private
  	for (i = 0; i < MLX5E_NUM_INDIR_TIRS; i++) {
  		snprintf(name, MLX5_MAX_DEBUGFS_NAME_LEN, "indir-tirn-%d", i);
  
@@ -107,7 +107,7 @@ Change-Id: I18805d0d938a1061bf51c96955399d8155c2ee76
  		if (dent && dent->d_inode && dent->d_inode->i_private)
  			kvfree(dent->d_inode->i_private);
  	}
-@@ -189,7 +240,11 @@ void mlx5e_debugs_free_recursive_private
+@@ -192,7 +243,11 @@ void mlx5e_debugs_free_recursive_private
  	for (i = 0; i < priv->max_nch; i++) {
  		snprintf(name, MLX5_MAX_DEBUGFS_NAME_LEN, "dir-tirn-%d", i);
  

@@ -4,8 +4,8 @@ Subject: [PATCH] BACKPORT:
 
 Change-Id: I8656f954e3f59d68c99d0fd96e525251a96a198f
 ---
- .../mellanox/mlx5/core/eswitch_offloads.c     | 323 +++++++++++++++++-
- 1 file changed, 308 insertions(+), 15 deletions(-)
+ .../mellanox/mlx5/core/eswitch_offloads.c     | 328 +++++++++++++++++-
+ 1 file changed, 313 insertions(+), 15 deletions(-)
 
 --- a/drivers/net/ethernet/mellanox/mlx5/core/eswitch_offloads.c
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/eswitch_offloads.c
@@ -310,7 +310,20 @@ Change-Id: I8656f954e3f59d68c99d0fd96e525251a96a198f
  
  	esw = mlx5_devlink_eswitch_get(devlink);
  	if (IS_ERR(esw))
-@@ -4645,15 +4731,24 @@ is_port_function_supported(struct mlx5_e
+@@ -4298,7 +4384,12 @@ mlx5_devlink_eswitch_lag_port_select_mod
+ 
+ 	switch (mode) {
+ 	case DEVLINK_ESWITCH_LAG_PORT_SELECT_MODE_HASH:
++#ifndef HAVE_INFO_HASH_TYPE
++		mlx5_core_err(dev, "Hash mode is not supported\n");
++		return -EOPNOTSUPP;
++#else
+ 		mlx5_lag_set_user_mode(dev, MLX5_LAG_USER_PREF_MODE_HASH);
++#endif
+ 		break;
+ 	case DEVLINK_ESWITCH_LAG_PORT_SELECT_MODE_QUEUE_AFFINITY:
+ 		mlx5_lag_set_user_mode(dev, MLX5_LAG_USER_PREF_MODE_QUEUE_AFFINITY);
+@@ -4645,15 +4736,24 @@ is_port_function_supported(struct mlx5_e
  	       mlx5_esw_is_sf_vport(esw, vport_num);
  }
  
@@ -338,7 +351,7 @@ Change-Id: I8656f954e3f59d68c99d0fd96e525251a96a198f
  	if (IS_ERR(esw))
  		return PTR_ERR(esw);
  
-@@ -4674,14 +4769,23 @@ int mlx5_devlink_port_function_hw_addr_g
+@@ -4674,14 +4774,23 @@ int mlx5_devlink_port_function_hw_addr_g
  	return 0;
  }
  
@@ -365,7 +378,7 @@ Change-Id: I8656f954e3f59d68c99d0fd96e525251a96a198f
  	if (IS_ERR(esw)) {
  		NL_SET_ERR_MSG_MOD(extack, "Eswitch doesn't support set hw_addr");
  		return PTR_ERR(esw);
-@@ -4696,6 +4800,7 @@ int mlx5_devlink_port_function_hw_addr_s
+@@ -4696,6 +4805,7 @@ int mlx5_devlink_port_function_hw_addr_s
  	return mlx5_eswitch_set_vport_mac(esw, vport_num, hw_addr);
  }
  
@@ -373,7 +386,7 @@ Change-Id: I8656f954e3f59d68c99d0fd96e525251a96a198f
  static struct mlx5_vport *
  mlx5_devlink_port_fn_get_vport(struct devlink_port *port, struct mlx5_eswitch *esw)
  {
-@@ -4900,6 +5005,7 @@ out:
+@@ -4900,6 +5010,7 @@ out:
  	mutex_unlock(&esw->state_lock);
  	return err;
  }
@@ -381,7 +394,7 @@ Change-Id: I8656f954e3f59d68c99d0fd96e525251a96a198f
  
  int
  mlx5_eswitch_restore_ipsec_rule(struct mlx5_eswitch *esw, struct mlx5_flow_handle *rule,
-@@ -4916,3 +5022,190 @@ mlx5_eswitch_restore_ipsec_rule(struct m
+@@ -4916,3 +5027,190 @@ mlx5_eswitch_restore_ipsec_rule(struct m
  
  	return mlx5_modify_rule_destination(rule, &new_dest, &old_dest);
  }

@@ -4384,7 +4384,12 @@ mlx5_devlink_eswitch_lag_port_select_mode_set(struct devlink *devlink,
 
 	switch (mode) {
 	case DEVLINK_ESWITCH_LAG_PORT_SELECT_MODE_HASH:
+#ifndef HAVE_INFO_HASH_TYPE
+		mlx5_core_err(dev, "Hash mode is not supported\n");
+		return -EOPNOTSUPP;
+#else
 		mlx5_lag_set_user_mode(dev, MLX5_LAG_USER_PREF_MODE_HASH);
+#endif
 		break;
 	case DEVLINK_ESWITCH_LAG_PORT_SELECT_MODE_QUEUE_AFFINITY:
 		mlx5_lag_set_user_mode(dev, MLX5_LAG_USER_PREF_MODE_QUEUE_AFFINITY);

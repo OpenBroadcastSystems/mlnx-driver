@@ -3,8 +3,8 @@ Subject: [PATCH] BACKPORT: drivers/net/ethernet/mellanox/mlx5/core/lag/lag.c
 
 Change-Id: I6a316e5ba4d24d45b90ff6f5f2e6d209c5cd1a46
 ---
- .../net/ethernet/mellanox/mlx5/core/lag/lag.c | 200 +++++++++++++++++-
- 1 file changed, 194 insertions(+), 6 deletions(-)
+ .../net/ethernet/mellanox/mlx5/core/lag/lag.c | 204 +++++++++++++++++-
+ 1 file changed, 198 insertions(+), 6 deletions(-)
 
 --- a/drivers/net/ethernet/mellanox/mlx5/core/lag/lag.c
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/lag/lag.c
@@ -286,7 +286,18 @@ Change-Id: I6a316e5ba4d24d45b90ff6f5f2e6d209c5cd1a46
  
  	return changed;
  }
-@@ -1302,6 +1439,7 @@ static int __mlx5_lag_dev_add_mdev(struc
+@@ -1197,6 +1334,10 @@ static void mlx5_lag_set_default_port_se
+ {
+ 	unsigned int fn = mlx5_get_dev_index(dev);
+ 
++#ifndef HAVE_INFO_HASH_TYPE
++	ldev->pf[fn].user_mode = MLX5_LAG_USER_PREF_MODE_QUEUE_AFFINITY;
++#endif
++
+ 	if (ldev->pf[fn].user_mode)
+ 		return;
+ 
+@@ -1302,6 +1443,7 @@ static int __mlx5_lag_dev_add_mdev(struc
  
  void mlx5_lag_remove_mdev(struct mlx5_core_dev *dev)
  {
@@ -294,7 +305,7 @@ Change-Id: I6a316e5ba4d24d45b90ff6f5f2e6d209c5cd1a46
  	struct mlx5_lag *ldev;
  
  	ldev = mlx5_lag_dev(dev);
-@@ -1322,6 +1460,7 @@ recheck:
+@@ -1322,6 +1464,7 @@ recheck:
  	mlx5_ldev_remove_mdev(ldev, dev);
  	mutex_unlock(&ldev->lock);
  	mlx5_ldev_put(ldev);
@@ -302,7 +313,7 @@ Change-Id: I6a316e5ba4d24d45b90ff6f5f2e6d209c5cd1a46
  }
  
  bool mlx5_lag_is_supported(struct mlx5_core_dev *dev)
-@@ -1336,6 +1475,7 @@ bool mlx5_lag_is_supported(struct mlx5_c
+@@ -1336,6 +1479,7 @@ bool mlx5_lag_is_supported(struct mlx5_c
  
  void mlx5_lag_add_mdev(struct mlx5_core_dev *dev)
  {
@@ -310,7 +321,7 @@ Change-Id: I6a316e5ba4d24d45b90ff6f5f2e6d209c5cd1a46
  	int err;
  
  	if (!mlx5_lag_is_supported(dev))
-@@ -1351,11 +1491,13 @@ recheck:
+@@ -1351,11 +1495,13 @@ recheck:
  		goto recheck;
  	}
  	mlx5_ldev_add_debugfs(dev);
@@ -324,7 +335,7 @@ Change-Id: I6a316e5ba4d24d45b90ff6f5f2e6d209c5cd1a46
  	struct mlx5_lag *ldev;
  	bool lag_is_active;
  
-@@ -1372,11 +1514,13 @@ void mlx5_lag_remove_netdev(struct mlx5_
+@@ -1372,11 +1518,13 @@ void mlx5_lag_remove_netdev(struct mlx5_
  
  	if (lag_is_active)
  		mlx5_queue_bond_work(ldev, 0);
@@ -338,7 +349,7 @@ Change-Id: I6a316e5ba4d24d45b90ff6f5f2e6d209c5cd1a46
  	struct mlx5_lag *ldev;
  	int i;
  
-@@ -1395,10 +1539,14 @@ void mlx5_lag_add_netdev(struct mlx5_cor
+@@ -1395,10 +1543,14 @@ void mlx5_lag_add_netdev(struct mlx5_cor
  		set_bit(MLX5_LAG_FLAG_NDEVS_READY, &ldev->state_flags);
  	mutex_unlock(&ldev->lock);
  	mlx5_queue_bond_work(ldev, 0);
@@ -353,7 +364,7 @@ Change-Id: I6a316e5ba4d24d45b90ff6f5f2e6d209c5cd1a46
  	struct mlx5_lag *ldev;
  	unsigned long flags;
  	bool res;
-@@ -1409,11 +1557,15 @@ bool mlx5_lag_is_roce(struct mlx5_core_d
+@@ -1409,11 +1561,15 @@ bool mlx5_lag_is_roce(struct mlx5_core_d
  	spin_unlock_irqrestore(&lag_lock, flags);
  
  	return res;
@@ -369,7 +380,7 @@ Change-Id: I6a316e5ba4d24d45b90ff6f5f2e6d209c5cd1a46
  	struct mlx5_lag *ldev;
  	unsigned long flags;
  	bool res;
-@@ -1424,11 +1576,15 @@ bool mlx5_lag_is_active(struct mlx5_core
+@@ -1424,11 +1580,15 @@ bool mlx5_lag_is_active(struct mlx5_core
  	spin_unlock_irqrestore(&lag_lock, flags);
  
  	return res;
@@ -385,7 +396,7 @@ Change-Id: I6a316e5ba4d24d45b90ff6f5f2e6d209c5cd1a46
  	struct mlx5_lag *ldev;
  	unsigned long flags;
  	bool res = 0;
-@@ -1440,11 +1596,15 @@ bool mlx5_lag_mode_is_hash(struct mlx5_c
+@@ -1440,11 +1600,15 @@ bool mlx5_lag_mode_is_hash(struct mlx5_c
  	spin_unlock_irqrestore(&lag_lock, flags);
  
  	return res;
@@ -401,7 +412,7 @@ Change-Id: I6a316e5ba4d24d45b90ff6f5f2e6d209c5cd1a46
  	struct mlx5_lag *ldev;
  	unsigned long flags;
  	bool res;
-@@ -1456,11 +1616,15 @@ bool mlx5_lag_is_master(struct mlx5_core
+@@ -1456,11 +1620,15 @@ bool mlx5_lag_is_master(struct mlx5_core
  	spin_unlock_irqrestore(&lag_lock, flags);
  
  	return res;
@@ -417,7 +428,7 @@ Change-Id: I6a316e5ba4d24d45b90ff6f5f2e6d209c5cd1a46
  	struct mlx5_lag *ldev;
  	unsigned long flags;
  	bool res;
-@@ -1471,6 +1635,7 @@ bool mlx5_lag_is_sriov(struct mlx5_core_
+@@ -1471,6 +1639,7 @@ bool mlx5_lag_is_sriov(struct mlx5_core_
  	spin_unlock_irqrestore(&lag_lock, flags);
  
  	return res;
@@ -425,7 +436,7 @@ Change-Id: I6a316e5ba4d24d45b90ff6f5f2e6d209c5cd1a46
  }
  EXPORT_SYMBOL(mlx5_lag_is_sriov);
  
-@@ -1491,6 +1656,7 @@ EXPORT_SYMBOL(mlx5_lag_is_shared_fdb);
+@@ -1491,6 +1660,7 @@ EXPORT_SYMBOL(mlx5_lag_is_shared_fdb);
  
  void mlx5_lag_disable_change(struct mlx5_core_dev *dev)
  {
@@ -433,7 +444,7 @@ Change-Id: I6a316e5ba4d24d45b90ff6f5f2e6d209c5cd1a46
  	struct mlx5_lag *ldev;
  
  	ldev = mlx5_lag_dev(dev);
-@@ -1506,10 +1672,12 @@ void mlx5_lag_disable_change(struct mlx5
+@@ -1506,10 +1676,12 @@ void mlx5_lag_disable_change(struct mlx5
  
  	mutex_unlock(&ldev->lock);
  	mlx5_dev_list_unlock();
@@ -446,7 +457,7 @@ Change-Id: I6a316e5ba4d24d45b90ff6f5f2e6d209c5cd1a46
  	struct mlx5_lag *ldev;
  
  	ldev = mlx5_lag_dev(dev);
-@@ -1520,10 +1688,14 @@ void mlx5_lag_enable_change(struct mlx5_
+@@ -1520,10 +1692,14 @@ void mlx5_lag_enable_change(struct mlx5_
  	ldev->mode_changes_in_progress--;
  	mutex_unlock(&ldev->lock);
  	mlx5_queue_bond_work(ldev, 0);
@@ -461,7 +472,7 @@ Change-Id: I6a316e5ba4d24d45b90ff6f5f2e6d209c5cd1a46
  	struct net_device *ndev = NULL;
  	struct mlx5_lag *ldev;
  	unsigned long flags;
-@@ -1551,12 +1723,16 @@ unlock:
+@@ -1551,12 +1727,16 @@ unlock:
  	spin_unlock_irqrestore(&lag_lock, flags);
  
  	return ndev;
@@ -478,7 +489,7 @@ Change-Id: I6a316e5ba4d24d45b90ff6f5f2e6d209c5cd1a46
  	struct mlx5_lag *ldev;
  	unsigned long flags;
  	u8 port = 0;
-@@ -1579,6 +1755,7 @@ u8 mlx5_lag_get_slave_port(struct mlx5_c
+@@ -1579,6 +1759,7 @@ u8 mlx5_lag_get_slave_port(struct mlx5_c
  unlock:
  	spin_unlock_irqrestore(&lag_lock, flags);
  	return port;
@@ -486,7 +497,7 @@ Change-Id: I6a316e5ba4d24d45b90ff6f5f2e6d209c5cd1a46
  }
  EXPORT_SYMBOL(mlx5_lag_get_slave_port);
  
-@@ -1596,6 +1773,9 @@ EXPORT_SYMBOL(mlx5_lag_get_num_ports);
+@@ -1596,6 +1777,9 @@ EXPORT_SYMBOL(mlx5_lag_get_num_ports);
  
  struct mlx5_core_dev *mlx5_lag_get_next_peer_mdev(struct mlx5_core_dev *dev, int *i)
  {
@@ -496,7 +507,7 @@ Change-Id: I6a316e5ba4d24d45b90ff6f5f2e6d209c5cd1a46
  	struct mlx5_core_dev *peer_dev = NULL;
  	struct mlx5_lag *ldev;
  	unsigned long flags;
-@@ -1623,6 +1803,7 @@ struct mlx5_core_dev *mlx5_lag_get_next_
+@@ -1623,6 +1807,7 @@ struct mlx5_core_dev *mlx5_lag_get_next_
  unlock:
  	spin_unlock_irqrestore(&lag_lock, flags);
  	return peer_dev;
@@ -504,7 +515,7 @@ Change-Id: I6a316e5ba4d24d45b90ff6f5f2e6d209c5cd1a46
  }
  EXPORT_SYMBOL(mlx5_lag_get_next_peer_mdev);
  
-@@ -1633,7 +1814,9 @@ int mlx5_lag_query_cong_counters(struct
+@@ -1633,7 +1818,9 @@ int mlx5_lag_query_cong_counters(struct
  {
  	int outlen = MLX5_ST_SZ_BYTES(query_cong_statistics_out);
  	struct mlx5_core_dev **mdev;
@@ -514,7 +525,7 @@ Change-Id: I6a316e5ba4d24d45b90ff6f5f2e6d209c5cd1a46
  	unsigned long flags;
  	int num_ports;
  	int ret = 0;
-@@ -1652,6 +1835,7 @@ int mlx5_lag_query_cong_counters(struct
+@@ -1652,6 +1839,7 @@ int mlx5_lag_query_cong_counters(struct
  
  	memset(values, 0, sizeof(*values) * num_counters);
  
@@ -522,7 +533,7 @@ Change-Id: I6a316e5ba4d24d45b90ff6f5f2e6d209c5cd1a46
  	spin_lock_irqsave(&lag_lock, flags);
  	ldev = mlx5_lag_dev(dev);
  	if (ldev && __mlx5_lag_is_active(ldev)) {
-@@ -1663,6 +1847,10 @@ int mlx5_lag_query_cong_counters(struct
+@@ -1663,6 +1851,10 @@ int mlx5_lag_query_cong_counters(struct
  		mdev[MLX5_LAG_P1] = dev;
  	}
  	spin_unlock_irqrestore(&lag_lock, flags);

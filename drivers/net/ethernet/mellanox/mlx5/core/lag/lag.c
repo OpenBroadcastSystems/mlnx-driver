@@ -1334,6 +1334,10 @@ static void mlx5_lag_set_default_port_sel_mode(struct mlx5_lag *ldev,
 {
 	unsigned int fn = mlx5_get_dev_index(dev);
 
+#ifndef HAVE_INFO_HASH_TYPE
+	ldev->pf[fn].user_mode = MLX5_LAG_USER_PREF_MODE_QUEUE_AFFINITY;
+#endif
+
 	if (ldev->pf[fn].user_mode)
 		return;
 

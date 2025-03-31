@@ -501,6 +501,14 @@ check_complex_defines()
 		else
 			unset_complex_define_to_config_h HAVE_KERNEL_WITH_VXLAN_SUPPORT_ON
 		fi
+
+		if (check_compat_config_h_var HAVE_UDP_TUNNEL_NIC_INFO) &&
+		   check_compat_config_h_var HAVE_UDP_TUNNEL_NIC_INFO_STATIC_IANA_VXLAN
+		then
+			set_complex_define_to_config_h HAVE_UDP_TUNNEL_NIC_INFO_FULL
+		else
+			unset_complex_define_to_config_h HAVE_UDP_TUNNEL_NIC_INFO_FULL
+		fi
 	fi
 
 # Define HAVE_IS_PCI_P2PDMA_PAGE from other flags

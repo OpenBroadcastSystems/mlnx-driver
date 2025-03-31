@@ -94,6 +94,9 @@
 #include "en/trap.h"
 #include "compat.h"
 
+static void mlx5e_mqprio_build_default_tc_to_txq(struct netdev_tc_txq *tc_to_txq,
+						 int ntc, int nch);
+
 bool mlx5e_check_fragmented_striding_rq_cap(struct mlx5_core_dev *mdev, u8 page_shift,
 					    enum mlx5e_mpwrq_umr_mode umr_mode)
 {
@@ -982,7 +985,8 @@ static int mlx5e_alloc_rq(struct mlx5e_params *params,
 			mlx5e_mpwqe_get_log_rq_size(mdev, params, xsk);
 #endif
 
-		cache_init_sz = wq_sz * MLX5_MPWRQ_MAX_PAGES_PER_WQE;
+		cache_init_sz = rq->mpwqe.pages_per_wqe <<
+			mlx5e_mpwqe_get_log_rq_size(mdev, params, xsk);
 
 		rq->mpwqe.log_stride_sz = mlx5e_mpwqe_get_log_stride_size(mdev, params, xsk);
 		rq->mpwqe.num_strides =
@@ -1015,7 +1019,10 @@ static int mlx5e_alloc_rq(struct mlx5e_params *params,
 		rq->wqe.wq.db = &rq->wqe.wq.db[MLX5_RCV_DBR];
 
 		wq_sz = mlx5_wq_cyc_get_size(&rq->wqe.wq);
-
+#if defined(HAVE_XSK_ZERO_COPY_SUPPORT) && !defined(HAVE_XSK_BUFF_ALLOC)
+		if (xsk)
+		    num_xsk_frames = wq_sz << rq->wqe.info.log_num_frags;
+#endif
 		cache_init_sz = wq_sz;
 		rq->wqe.info = rqp->frags_info;
 		rq->buff.frame0_sz = rq->wqe.info.arr[0].frag_stride;
@@ -3347,9 +3354,15 @@ int mlx5e_update_tx_netdev_queues(struct mlx5e_priv *priv)
 static int mlx5e_update_netdev_queues(struct mlx5e_priv *priv)
 {
 	struct netdev_tc_txq old_tc_to_txq[TC_MAX_QUEUE], *tc_to_txq;
+#ifdef HAVE_TC_MQPRIO_QOPT_OFFLOAD
+	struct netdev_tc_txq tmp_tc_to_txq[TC_MAX_QUEUE];
+#endif
 	struct net_device *netdev = priv->netdev;
 	int old_num_txqs, old_ntc;
 	int nch, ntc;
+#ifdef HAVE_TC_MQPRIO_QOPT_OFFLOAD
+	int mode;
+#endif
 	int err;
 	int i;
 
@@ -3361,6 +3374,15 @@ static int mlx5e_update_netdev_queues(struct mlx5e_priv *priv)
 	nch = priv->channels.params.num_channels;
 	ntc = priv->channels.params.mqprio.num_tc;
 	tc_to_txq = priv->channels.params.mqprio.tc_to_txq;
+#ifdef HAVE_TC_MQPRIO_QOPT_OFFLOAD
+	mode = priv->channels.params.mqprio.mode;
+
+	if (mode == TC_MQPRIO_MODE_DCB) {
+		for (i = 0; i < ARRAY_SIZE(tmp_tc_to_txq); i++)
+			tmp_tc_to_txq[i] = tc_to_txq[i];
+		mlx5e_mqprio_build_default_tc_to_txq(tc_to_txq, ntc, nch);
+	}
+#endif
 
 	err = mlx5e_netdev_set_tcs(netdev, nch, ntc, tc_to_txq);
 	if (err)
@@ -3388,6 +3410,11 @@ err_tcs:
 	WARN_ON_ONCE(mlx5e_netdev_set_tcs(netdev, old_num_txqs / old_ntc, old_ntc,
 					  old_tc_to_txq));
 err_out:
+#ifdef HAVE_TC_MQPRIO_QOPT_OFFLOAD
+	if (mode == TC_MQPRIO_MODE_DCB)
+		for (i = 0; i < ARRAY_SIZE(tmp_tc_to_txq); i++)
+			tc_to_txq[i] = tmp_tc_to_txq[i];
+#endif
 	return err;
 }
 
@@ -5724,7 +5751,7 @@ static netdev_features_t mlx5e_tunnel_features_check(struct mlx5e_priv *priv,
 	struct udphdr *udph;
 #endif
 	u8 proto;
-#ifdef HAVE_KERNEL_WITH_VXLAN_SUPPORT_ON
+#if defined(HAVE_KERNEL_WITH_VXLAN_SUPPORT_ON) || IS_ENABLED(CONFIG_GENEVE)
 	u16 port;
 #endif
 
@@ -6469,7 +6496,7 @@ static void mlx5e_set_netdev_dev_addr(struct net_device *netdev)
 #endif
 }
 
-#if defined(HAVE_KERNEL_WITH_VXLAN_SUPPORT_ON) && defined(HAVE_UDP_TUNNEL_NIC_INFO)
+#if defined(HAVE_KERNEL_WITH_VXLAN_SUPPORT_ON) && defined(HAVE_UDP_TUNNEL_NIC_INFO_FULL)
 static int mlx5e_vxlan_set_port(struct net_device *netdev, unsigned int table,
 				unsigned int entry, struct udp_tunnel_info *ti)
 {
@@ -6685,6 +6712,8 @@ static void mlx5e_build_nic_netdev(struct net_device *netdev)
 	netdev->features         |= NETIF_F_HIGHDMA;
 	netdev->features         |= NETIF_F_HW_VLAN_STAG_FILTER;
 
+	netdev->priv_flags       |= IFF_UNICAST_FLT;
+
 #ifdef HAVE_STRUCT_HOP_JUMBO_HDR
 	netif_set_tso_max_size(netdev, GSO_MAX_SIZE);
 #endif
@@ -6748,7 +6777,7 @@ static int mlx5e_nic_init(struct mlx5_core_dev *mdev,
 			      &priv->xsk,
 #endif
 			      netdev->mtu);
-#if defined(HAVE_KERNEL_WITH_VXLAN_SUPPORT_ON) && defined(HAVE_UDP_TUNNEL_NIC_INFO)
+#if defined(HAVE_KERNEL_WITH_VXLAN_SUPPORT_ON) && defined(HAVE_UDP_TUNNEL_NIC_INFO_FULL)
 	mlx5e_vxlan_set_netdev_info(priv);
 #endif
 

@@ -261,12 +261,20 @@ mlx5e_tx_get_gso_ihs(struct mlx5e_txqsq *sq, struct sk_buff *skb)
 	*hopbyhop = 0;
 #endif
 	if (skb->encapsulation) {
-#ifdef HAVE_SKB_TCP_ALL_HEADERS
-		ihs = skb_inner_tcp_all_headers(skb);
-#elif defined(HAVE_SKB_INNER_TRANSPORT_OFFSET)
-		ihs = skb_inner_transport_offset(skb) + inner_tcp_hdrlen(skb);
+		if (skb_shinfo(skb)->gso_type & SKB_GSO_UDP_L4)
+#ifdef HAVE_SKB_INNER_TRANSPORT_OFFSET
+			ihs = skb_inner_transport_offset(skb) +
 #else
-		ihs = skb_inner_transport_header(skb) - skb->data + inner_tcp_hdrlen(skb);
+			ihs = skb_inner_transport_header(skb) - skb->data +
+#endif
+			      sizeof(struct udphdr);
+		else
+#ifdef HAVE_SKB_TCP_ALL_HEADERS
+			ihs = skb_inner_tcp_all_headers(skb);
+#elif defined(HAVE_SKB_INNER_TRANSPORT_OFFSET)
+			ihs = skb_inner_transport_offset(skb) + inner_tcp_hdrlen(skb);
+#else
+			ihs = skb_inner_transport_header(skb) - skb->data + inner_tcp_hdrlen(skb);
 #endif
 		stats->tso_inner_packets++;
 		stats->tso_inner_bytes += skb->len - ihs;

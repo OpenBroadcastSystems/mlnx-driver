@@ -153,7 +153,7 @@ Change-Id: I0e792f9a76dec4854edd9f61f8b3c7db36593f8d
  	mutex_destroy(&dev->cap_mask_mutex);
  	WARN_ON(!xa_empty(&dev->sig_mrs));
  	WARN_ON(!bitmap_empty(dev->dm.memic_alloc_pages, MLX5_MAX_MEMIC_PAGES));
-@@ -3789,7 +3849,9 @@ static const struct ib_device_ops mlx5_i
+@@ -3788,7 +3848,9 @@ static const struct ib_device_ops mlx5_i
  	.destroy_qp = mlx5_ib_destroy_qp,
  	.destroy_srq = mlx5_ib_destroy_srq,
  	.detach_mcast = mlx5_ib_mcg_detach,
@@ -163,7 +163,7 @@ Change-Id: I0e792f9a76dec4854edd9f61f8b3c7db36593f8d
  	.drain_rq = mlx5_ib_drain_rq,
  	.drain_sq = mlx5_ib_drain_sq,
  	.device_group = &mlx5_attr_group,
-@@ -3819,7 +3881,9 @@ static const struct ib_device_ops mlx5_i
+@@ -3818,7 +3880,9 @@ static const struct ib_device_ops mlx5_i
  	.query_srq = mlx5_ib_query_srq,
  	.query_ucontext = mlx5_ib_query_ucontext,
  	.reg_user_mr = mlx5_ib_reg_user_mr,
@@ -173,7 +173,7 @@ Change-Id: I0e792f9a76dec4854edd9f61f8b3c7db36593f8d
  	.req_notify_cq = mlx5_ib_arm_cq,
  	.rereg_user_mr = mlx5_ib_rereg_user_mr,
  	.resize_cq = mlx5_ib_resize_cq,
-@@ -3850,9 +3914,11 @@ static const struct ib_device_ops mlx5_i
+@@ -3849,9 +3913,11 @@ static const struct ib_device_ops mlx5_i
  
  static const struct ib_device_ops mlx5_ib_dev_sriov_ops = {
  	.get_vf_config = mlx5_ib_get_vf_config,
@@ -186,7 +186,7 @@ Change-Id: I0e792f9a76dec4854edd9f61f8b3c7db36593f8d
  	.set_vf_link_state = mlx5_ib_set_vf_link_state,
  };
  
-@@ -4012,7 +4078,13 @@ static int mlx5_ib_roce_init(struct mlx5
+@@ -4011,7 +4077,13 @@ static int mlx5_ib_roce_init(struct mlx5
  		port_num = mlx5_core_native_port_num(dev->mdev) - 1;
  
  		/* Register only for native ports */
@@ -200,7 +200,7 @@ Change-Id: I0e792f9a76dec4854edd9f61f8b3c7db36593f8d
  
  		err = mlx5_enable_eth(dev);
  		if (err)
-@@ -4021,7 +4093,11 @@ static int mlx5_ib_roce_init(struct mlx5
+@@ -4020,7 +4092,11 @@ static int mlx5_ib_roce_init(struct mlx5
  
  	return 0;
  cleanup:
@@ -212,7 +212,7 @@ Change-Id: I0e792f9a76dec4854edd9f61f8b3c7db36593f8d
  	return err;
  }
  
-@@ -4039,7 +4115,11 @@ static void mlx5_ib_roce_cleanup(struct
+@@ -4038,7 +4114,11 @@ static void mlx5_ib_roce_cleanup(struct
  		mlx5_disable_eth(dev);
  
  		port_num = mlx5_core_native_port_num(dev->mdev) - 1;

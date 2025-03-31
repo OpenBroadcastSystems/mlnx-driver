@@ -121,7 +121,11 @@ bool mlx5e_tc_tun_encap_info_equal_generic(struct mlx5e_encap_key *a,
 
 bool mlx5e_tc_tun_encap_info_equal_options(struct mlx5e_encap_key *a,
 					   struct mlx5e_encap_key *b,
+#ifdef HAVE_CONVERT_BE16_TUNNEL_FLAGS_TO_BITMAPS //forwardport
+					   u32 tun_type);
+#else
 					   __be16 tun_flags);
+#endif
 #endif /* HAVE_TCF_TUNNEL_INFO */
 #endif /* CONFIG_MLX5_ESWITCH */
 

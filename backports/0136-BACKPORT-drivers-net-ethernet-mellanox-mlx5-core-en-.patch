@@ -4,8 +4,8 @@ Subject: [PATCH] BACKPORT:
 
 Change-Id: Ide863f585d7b9a0eed1eb11e06f6e1f5d2fd50a5
 ---
- .../mellanox/mlx5/core/en/tc_tun_geneve.c     | 38 ++++++++++++++++++-
- 1 file changed, 36 insertions(+), 2 deletions(-)
+ .../mellanox/mlx5/core/en/tc_tun_geneve.c     | 57 ++++++++++++++++++-
+ 1 file changed, 55 insertions(+), 2 deletions(-)
 
 --- a/drivers/net/ethernet/mellanox/mlx5/core/en/tc_tun_geneve.c
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/en/tc_tun_geneve.c
@@ -51,7 +51,30 @@ Change-Id: Ide863f585d7b9a0eed1eb11e06f6e1f5d2fd50a5
  	if (err)
  		return err;
  
-@@ -125,7 +133,9 @@ static int mlx5e_tc_tun_parse_geneve_vni
+@@ -106,12 +114,22 @@ static int mlx5e_gen_ip_tunnel_header_ge
+ 	memset(geneveh, 0, sizeof(*geneveh));
+ 	geneveh->ver = MLX5E_GENEVE_VER;
+ 	geneveh->opt_len = tun_info->options_len / 4;
++#ifdef HAVE_CONVERT_BE16_TUNNEL_FLAGS_TO_BITMAPS //forwardport
++	geneveh->oam = test_bit(IP_TUNNEL_OAM_BIT, tun_info->key.tun_flags);
++	geneveh->critical = test_bit(IP_TUNNEL_CRIT_OPT_BIT,
++				     tun_info->key.tun_flags);
++#else
+ 	geneveh->oam = !!(tun_info->key.tun_flags & TUNNEL_OAM);
+ 	geneveh->critical = !!(tun_info->key.tun_flags & TUNNEL_CRIT_OPT);
++#endif
+ 	mlx5e_tunnel_id_to_vni(tun_info->key.tun_id, geneveh->vni);
+ 	geneveh->proto_type = htons(ETH_P_TEB);
+ 
++#ifdef HAVE_CONVERT_BE16_TUNNEL_FLAGS_TO_BITMAPS //forwardport
++	if (test_bit(IP_TUNNEL_GENEVE_OPT_BIT, tun_info->key.tun_flags)) {
++#else
+ 	if (tun_info->key.tun_flags & TUNNEL_GENEVE_OPT) {
++#endif
+ 		if (!geneveh->opt_len)
+ 			return -EOPNOTSUPP;
+ 		ip_tunnel_info_opts_get(geneveh->options, tun_info);
+@@ -125,7 +143,9 @@ static int mlx5e_tc_tun_parse_geneve_vni
  					 struct flow_cls_offload *f)
  {
  	struct flow_rule *rule = flow_cls_offload_flow_rule(f);
@@ -62,7 +85,7 @@ Change-Id: Ide863f585d7b9a0eed1eb11e06f6e1f5d2fd50a5
  	struct flow_match_enc_keyid enc_keyid;
  	void *misc_c, *misc_v;
  
-@@ -141,7 +151,9 @@ static int mlx5e_tc_tun_parse_geneve_vni
+@@ -141,7 +161,9 @@ static int mlx5e_tc_tun_parse_geneve_vni
  		return 0;
  
  	if (!MLX5_CAP_ESW_FLOWTABLE_FDB(priv->mdev, ft_field_support.outer_geneve_vni)) {
@@ -72,7 +95,7 @@ Change-Id: Ide863f585d7b9a0eed1eb11e06f6e1f5d2fd50a5
  		netdev_warn(priv->netdev, "Matching on GENEVE VNI is not supported\n");
  		return -EOPNOTSUPP;
  	}
-@@ -159,7 +171,9 @@ static int mlx5e_tc_tun_parse_geneve_opt
+@@ -159,7 +181,9 @@ static int mlx5e_tc_tun_parse_geneve_opt
  	u8 max_tlv_option_data_len = MLX5_CAP_GEN(priv->mdev, max_geneve_tlv_option_data_len);
  	u8 max_tlv_options = MLX5_CAP_GEN(priv->mdev, max_geneve_tlv_options);
  	struct flow_rule *rule = flow_cls_offload_flow_rule(f);
@@ -82,7 +105,7 @@ Change-Id: Ide863f585d7b9a0eed1eb11e06f6e1f5d2fd50a5
  	void *misc_c, *misc_v, *misc_3_c, *misc_3_v;
  	struct geneve_opt *option_key, *option_mask;
  	__be32 opt_data_key = 0, opt_data_mask = 0;
-@@ -179,8 +193,10 @@ static int mlx5e_tc_tun_parse_geneve_opt
+@@ -179,8 +203,10 @@ static int mlx5e_tc_tun_parse_geneve_opt
  	if (memchr_inv(&enc_opts.mask->data, 0, sizeof(enc_opts.mask->data)) &&
  	    !MLX5_CAP_ESW_FLOWTABLE_FDB(priv->mdev,
  					ft_field_support.geneve_tlv_option_0_data)) {
@@ -93,10 +116,15 @@ Change-Id: Ide863f585d7b9a0eed1eb11e06f6e1f5d2fd50a5
  		netdev_warn(priv->netdev,
  			    "Matching on GENEVE options is not supported\n");
  		return -EOPNOTSUPP;
-@@ -189,8 +205,10 @@ static int mlx5e_tc_tun_parse_geneve_opt
+@@ -188,9 +214,15 @@ static int mlx5e_tc_tun_parse_geneve_opt
+ 
  	/* make sure that we're talking about GENEVE options */
  
++#ifdef HAVE_CONVERT_BE16_TUNNEL_FLAGS_TO_BITMAPS //forwardport
++	if (enc_opts.key->dst_opt_type != IP_TUNNEL_GENEVE_OPT_BIT) {
++#else
  	if (enc_opts.key->dst_opt_type != TUNNEL_GENEVE_OPT) {
++#endif
 +#ifdef HAVE_TC_CLS_OFFLOAD_EXTACK
  		NL_SET_ERR_MSG_MOD(extack,
  				   "Matching on GENEVE options: option type is not GENEVE");
@@ -104,7 +132,7 @@ Change-Id: Ide863f585d7b9a0eed1eb11e06f6e1f5d2fd50a5
  		netdev_warn(priv->netdev,
  			    "Matching on GENEVE options: option type is not GENEVE\n");
  		return -EOPNOTSUPP;
-@@ -199,7 +217,9 @@ static int mlx5e_tc_tun_parse_geneve_opt
+@@ -199,7 +231,9 @@ static int mlx5e_tc_tun_parse_geneve_opt
  	if (enc_opts.mask->len &&
  	    !MLX5_CAP_ESW_FLOWTABLE_FDB(priv->mdev,
  					ft_field_support.outer_geneve_opt_len)) {
@@ -114,7 +142,7 @@ Change-Id: Ide863f585d7b9a0eed1eb11e06f6e1f5d2fd50a5
  		netdev_warn(priv->netdev,
  			    "Matching on GENEVE options len is not supported\n");
  		return -EOPNOTSUPP;
-@@ -212,8 +232,10 @@ static int mlx5e_tc_tun_parse_geneve_opt
+@@ -212,8 +246,10 @@ static int mlx5e_tc_tun_parse_geneve_opt
  	 */
  
  	if ((enc_opts.key->len / 4) > ((max_tlv_option_data_len + 1) * max_tlv_options)) {
@@ -125,7 +153,7 @@ Change-Id: Ide863f585d7b9a0eed1eb11e06f6e1f5d2fd50a5
  		netdev_warn(priv->netdev,
  			    "Matching on GENEVE options: unsupported options len (len=%d)\n",
  			    enc_opts.key->len);
-@@ -232,8 +254,10 @@ static int mlx5e_tc_tun_parse_geneve_opt
+@@ -232,8 +268,10 @@ static int mlx5e_tc_tun_parse_geneve_opt
  		return 0;
  
  	if (option_key->length > max_tlv_option_data_len) {
@@ -136,7 +164,7 @@ Change-Id: Ide863f585d7b9a0eed1eb11e06f6e1f5d2fd50a5
  		netdev_warn(priv->netdev,
  			    "Matching on GENEVE options: unsupported option len (key=%d, mask=%d)\n",
  			    option_key->length, option_mask->length);
-@@ -242,8 +266,10 @@ static int mlx5e_tc_tun_parse_geneve_opt
+@@ -242,8 +280,10 @@ static int mlx5e_tc_tun_parse_geneve_opt
  
  	/* data can't be all 0 - fail to offload such rule */
  	if (!memchr_inv(option_key->opt_data, 0, option_key->length * 4)) {
@@ -147,7 +175,7 @@ Change-Id: Ide863f585d7b9a0eed1eb11e06f6e1f5d2fd50a5
  		netdev_warn(priv->netdev,
  			    "Matching on GENEVE options: can't match on 0 data field\n");
  		return -EOPNOTSUPP;
-@@ -252,8 +278,10 @@ static int mlx5e_tc_tun_parse_geneve_opt
+@@ -252,8 +292,10 @@ static int mlx5e_tc_tun_parse_geneve_opt
  	/* add new GENEVE TLV options object */
  	res = mlx5_geneve_tlv_option_add(priv->mdev->geneve, option_key);
  	if (res) {
@@ -158,7 +186,7 @@ Change-Id: Ide863f585d7b9a0eed1eb11e06f6e1f5d2fd50a5
  		netdev_warn(priv->netdev,
  			    "Matching on GENEVE options: failed creating TLV opt object (class:type:len = 0x%x:0x%x:%d)\n",
  			    be16_to_cpu(option_key->opt_class),
-@@ -290,12 +318,16 @@ static int mlx5e_tc_tun_parse_geneve_par
+@@ -290,12 +332,16 @@ static int mlx5e_tc_tun_parse_geneve_par
  {
  	void *misc_c = MLX5_ADDR_OF(fte_match_param, spec->match_criteria, misc_parameters);
  	void *misc_v = MLX5_ADDR_OF(fte_match_param, spec->match_value,  misc_parameters);
@@ -175,7 +203,20 @@ Change-Id: Ide863f585d7b9a0eed1eb11e06f6e1f5d2fd50a5
  		netdev_warn(priv->netdev, "Matching on GENEVE OAM is not supported\n");
  		return -EOPNOTSUPP;
  	}
-@@ -351,3 +383,5 @@ struct mlx5e_tc_tunnel geneve_tunnel = {
+@@ -337,7 +383,12 @@ static int mlx5e_tc_tun_parse_geneve(str
+ static bool mlx5e_tc_tun_encap_info_equal_geneve(struct mlx5e_encap_key *a,
+ 						 struct mlx5e_encap_key *b)
+ {
++#ifdef HAVE_CONVERT_BE16_TUNNEL_FLAGS_TO_BITMAPS //forwardport
++	return mlx5e_tc_tun_encap_info_equal_options(a, b,
++						     IP_TUNNEL_GENEVE_OPT_BIT);
++#else
+ 	return mlx5e_tc_tun_encap_info_equal_options(a, b, TUNNEL_GENEVE_OPT);
++#endif
+ }
+ 
+ struct mlx5e_tc_tunnel geneve_tunnel = {
+@@ -351,3 +402,5 @@ struct mlx5e_tc_tunnel geneve_tunnel = {
  	.parse_tunnel         = mlx5e_tc_tun_parse_geneve,
  	.encap_info_equal     = mlx5e_tc_tun_encap_info_equal_geneve,
  };

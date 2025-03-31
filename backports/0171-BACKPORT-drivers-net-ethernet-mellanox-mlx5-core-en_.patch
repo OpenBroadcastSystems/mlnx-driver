@@ -544,7 +544,7 @@ Subject: [PATCH] BACKPORT: drivers/net/ethernet/mellanox/mlx5/core/en_rep.c
  		return -ENOMEM;
  	}
  
-+#if defined(HAVE_KERNEL_WITH_VXLAN_SUPPORT_ON) && defined(HAVE_UDP_TUNNEL_NIC_INFO)
++#if defined(HAVE_KERNEL_WITH_VXLAN_SUPPORT_ON) && defined(HAVE_UDP_TUNNEL_NIC_INFO_FULL)
  	mlx5e_vxlan_set_netdev_info(priv);
 +#endif
  	mlx5e_build_rep_params(netdev);

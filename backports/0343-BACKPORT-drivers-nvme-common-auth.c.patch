@@ -1,0 +1,24 @@
+From: Israel Rukshin <israelr@nvidia.com>
+Subject: [PATCH] BACKPORT: drivers/nvme/common/auth.c
+
+Change-Id: I9d0bee29097a15e09cf7784bd6b72b1bd89dfb20
+---
+ drivers/nvme/common/auth.c | 2 ++
+ 1 file changed, 2 insertions(+)
+
+--- a/drivers/nvme/common/auth.c
++++ b/drivers/nvme/common/auth.c
+@@ -3,6 +3,7 @@
+  * Copyright (c) 2020 Hannes Reinecke, SUSE Linux
+  */
+ 
++#ifdef false
+ #include <linux/module.h>
+ #include <linux/crc32.h>
+ #include <linux/base64.h>
+@@ -480,4 +481,5 @@ int nvme_auth_generate_key(u8 *secret, s
+ }
+ EXPORT_SYMBOL_GPL(nvme_auth_generate_key);
+ 
++#endif
+ MODULE_LICENSE("GPL v2");
