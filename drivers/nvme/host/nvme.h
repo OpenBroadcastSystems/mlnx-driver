@@ -319,6 +319,10 @@ struct nvme_ctrl {
 #endif
 	struct cdev cdev;
 	struct work_struct reset_work;
+#ifdef CONFIG_NVME_POLL
+	struct delayed_work poll_work;
+	bool run_poll_work;
+#endif
 	struct work_struct delete_work;
 	wait_queue_head_t state_wq;
 

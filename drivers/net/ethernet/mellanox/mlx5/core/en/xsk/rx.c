@@ -10,8 +10,12 @@
 #include <net/xdp_sock.h>
 #endif
 #include <linux/filter.h>
-#ifdef HAVE_NET_PAGE_POOL_H
+#ifdef HAVE_NET_PAGE_POOL_OLD_H
 #include <net/page_pool.h>
+#endif
+#ifdef HAVE_NET_PAGE_POOL_TYPES_H
+#include <net/page_pool/types.h>
+#include <net/page_pool/helpers.h>
 #endif
 
 /* RX data path */

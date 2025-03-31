@@ -39,8 +39,12 @@
 #ifdef HAVE_BASECODE_EXTRAS
 #include <net/xdp.h>
 #endif
-#ifdef HAVE_NET_PAGE_POOL_H
+#ifdef HAVE_NET_PAGE_POOL_OLD_H
 #include <net/page_pool.h>
+#endif
+#ifdef HAVE_NET_PAGE_POOL_TYPES_H
+#include <net/page_pool/types.h>
+#include <net/page_pool/helpers.h>
 #endif
 #include <net/inet_ecn.h>
 #ifdef HAVE_NET_GRO_H
@@ -585,12 +589,12 @@ static inline int mlx5e_page_alloc_pool(struct mlx5e_rq *rq, struct mlx5e_alloc_
 	au->addr = addr;
 #endif
 	if (unlikely(dma_mapping_error(rq->pdev, addr))) {
+		page_ref_sub(au->page, au->refcnt_bias);
 #ifdef HAVE_NET_PAGE_POOL_H
 		page_pool_recycle_direct(rq->page_pool, au->page);
 #else
 		mlx5e_put_page(au->page);
 #endif
-		page_ref_sub(au->page, au->refcnt_bias);
 		au->page = NULL;
 		return -ENOMEM;
 	}
@@ -667,6 +671,47 @@ void mlx5e_page_dma_unmap(struct mlx5e_rq *rq,
 #endif
 }
 
+#if !defined(HAVE_PAGE_POOL_RELEASE_PAGE) && defined(HAVE_PAGE_POOL_DEFRAG_PAGE)
+static void page_pool_clear_pp_info(struct page *page)
+{
+	page->pp_magic = 0;
+	page->pp = NULL;
+}
+
+/* Disconnects a page (from a page_pool).  API users can have a need
+ * to disconnect a page (from a page_pool), to allow it to be used as
+ * a regular page (that will eventually be returned to the normal
+ * page-allocator via put_page).
+ */
+void page_pool_release_page(struct page_pool *pool, struct page *page)
+{
+	dma_addr_t dma;
+	int count;
+
+	if (!(pool->p.flags & PP_FLAG_DMA_MAP))
+		/* Always account for inflight pages, even if we didn't
+		 * map them
+		 */
+		goto skip_dma_unmap;
+
+	dma = page_pool_get_dma_addr(page);
+
+	/* When page is unmapped, it cannot be returned to our pool */
+	dma_unmap_page_attrs(pool->p.dev, dma,
+			     PAGE_SIZE << pool->p.order, pool->p.dma_dir,
+			     DMA_ATTR_SKIP_CPU_SYNC | DMA_ATTR_WEAK_ORDERING);
+	page_pool_set_dma_addr(page, 0);
+skip_dma_unmap:
+	page_pool_clear_pp_info(page);
+
+	/* This may be the last page returned, releasing the pool, so
+	 * it is not safe to reference pool afterwards.
+	 */
+	count = atomic_inc_return_relaxed(&pool->pages_state_release_cnt);
+}
+EXPORT_SYMBOL(page_pool_release_page);
+#endif
+
 void mlx5e_page_release_dynamic(struct mlx5e_rq *rq, struct mlx5e_alloc_unit *au, bool recycle)
 {
 #ifdef HAVE_NET_PAGE_POOL_H
@@ -690,7 +735,10 @@ void mlx5e_page_release_dynamic(struct mlx5e_rq *rq, struct mlx5e_alloc_unit *au
 #endif
 #ifdef HAVE_PAGE_POOL_RELEASE_PAGE
 		page_pool_release_page(rq->page_pool, au->page);
+#elif defined(HAVE_PAGE_POOL_DEFRAG_PAGE)
+		page_pool_release_page(rq->page_pool, au->page);
 #endif
+
 		if (au->refcnt_bias)
 			page_ref_sub(au->page, au->refcnt_bias);
 		mlx5e_put_page(au->page);
@@ -707,31 +755,6 @@ void mlx5e_page_release_dynamic(struct mlx5e_rq *rq, struct mlx5e_alloc_unit *au
 	page_ref_sub(au->page, au->refcnt_bias);
 	mlx5e_put_page(au->page);
 #endif
-}
-
-static inline void mlx5e_page_release(struct mlx5e_rq *rq,
-				      struct mlx5e_alloc_unit *au,
-				      bool recycle)
-{
-#ifdef HAVE_XSK_ZERO_COPY_SUPPORT
-#ifdef HAVE_NETDEV_BPF_XSK_BUFF_POOL
-	if (rq->xsk_pool)
-#else
-		if (rq->umem)
-#endif
-
-			/* The `recycle` parameter is ignored, and the page is always
-			 * put into the Reuse Ring, because there is no way to return
-			 * the page to the userspace when the interface goes down.
-			 *                                                    */
-#ifdef HAVE_XSK_BUFF_ALLOC
-			xsk_buff_free(au->xsk);
-#else
-			mlx5e_xsk_page_release(rq, au);
-#endif
-		else
-#endif /* HAVE_XSK_ZERO_COPY */
-			mlx5e_page_release_dynamic(rq, au, recycle);
 }
 
 static inline int mlx5e_get_rx_frag(struct mlx5e_rq *rq,
@@ -1563,7 +1586,7 @@ INDIRECT_CALLABLE_SCOPE bool mlx5e_post_rx_mpwqes(struct mlx5e_rq *rq)
 	i = missing;
 	do {
 		alloc_err =
-#ifdef HAVE_XSK_BUFF_ALLOC_BATCH
+#if defined(HAVE_XSK_BUFF_ALLOC_BATCH) && defined(HAVE_XSK_ZERO_COPY_SUPPORT)
 #ifdef HAVE_NETDEV_BPF_XSK_BUFF_POOL
 			rq->xsk_pool ?
 			mlx5e_xsk_alloc_rx_mpwqe(rq, head) :
@@ -2349,9 +2372,13 @@ mlx5e_skb_from_cqe_nonlinear(struct mlx5e_rq *rq, struct mlx5e_wqe_frag_info *wi
 		}
 
 		frag = &sinfo->frags[sinfo->nr_frags++];
+#ifdef HAVE_SKB_FRAG_FILL_PAGE_DESC
+		skb_frag_fill_page_desc(frag, au->page, wi->offset, frag_consumed_bytes);
+#else
 		__skb_frag_set_page(frag, au->page);
 		skb_frag_off_set(frag, wi->offset);
 		skb_frag_size_set(frag, frag_consumed_bytes);
+#endif
 
 		if (page_is_pfmemalloc(au->page))
 #ifdef HAVE_XDP_HAS_FRAGS
@@ -2373,7 +2400,7 @@ mlx5e_skb_from_cqe_nonlinear(struct mlx5e_rq *rq, struct mlx5e_wqe_frag_info *wi
 
 #ifdef HAVE_XDP_SUPPORT
 	prog = rcu_dereference(rq->xdp_prog);
-	if (prog && mlx5e_xdp_handle(rq, wi->au, prog, &mxbuf)) {
+	if (prog && mlx5e_xdp_handle(rq, head_wi->au, prog, &mxbuf)) {
 		if (test_bit(MLX5E_RQ_FLAG_XDP_XMIT, rq->flags)) {
 			int i;
 

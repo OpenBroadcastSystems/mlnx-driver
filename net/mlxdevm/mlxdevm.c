@@ -38,9 +38,6 @@ static const struct nla_policy mlxdevm_function_nl_policy[MLXDEVM_PORT_FUNCTION_
 	[MLXDEVM_PORT_FN_ATTR_EXT_CAP_ROCE] = { .type = NLA_U8 },
 	[MLXDEVM_PORT_FN_ATTR_EXT_CAP_UC_LIST] = { .type = NLA_U32 },
 	[MLXDEVM_PORT_FN_ATTR_TRUST_STATE] = { .type = NLA_U8 },
-#ifdef CONFIG_MLX5_SF_SFC
-	[MLXDEVM_PORT_FN_ATTR_EXT_CAP_ESWITCH] = { .type = NLA_U8 }
-#endif
 };
 
 static int mlxdevm_nl_dev_handle_fill(struct sk_buff *msg,
@@ -1289,12 +1286,6 @@ mlxdevm_port_fn_cap_fill(const struct mlxdevm_ops *ops,
 		if (nla_put_u32(msg, MLXDEVM_PORT_FN_ATTR_EXT_CAP_UC_LIST, cap.max_uc_list))
 			return -EMSGSIZE;
 	}
-#ifdef CONFIG_MLX5_SF_SFC
-	if (cap.eswitch_cap_valid) {
-		if (nla_put_u8(msg, MLXDEVM_PORT_FN_ATTR_EXT_CAP_ESWITCH, cap.eswitch))
-			return -EMSGSIZE;
-	}
-#endif
 
 	*msg_updated = true;
 	return 0;
@@ -2201,6 +2192,9 @@ mlxdevm_nl_cmd_port_new_doit(struct sk_buff *skb, struct genl_info *info)
 	struct mlxdevm_port_new_attrs new_attrs = {};
 	struct mlxdevm *dev;
 	unsigned int new_port_index;
+#ifdef HAVE_DEVLINK_PORT_OPS
+	struct devlink_port *devlink_port;
+#endif
 	int err;
 
 	mutex_lock(&mlxdevm_mutex);
@@ -2247,10 +2241,17 @@ mlxdevm_nl_cmd_port_new_doit(struct sk_buff *skb, struct genl_info *info)
 		new_attrs.sfnum_valid = true;
 	}
 
+#ifdef HAVE_DEVLINK_PORT_OPS
+	err = dev->ops->port_new(dev, &new_attrs, extack, &devlink_port);
+#else
 	err = dev->ops->port_new(dev, &new_attrs, extack, &new_port_index);
+#endif
 	if (err)
 		goto out;
 
+#ifdef HAVE_DEVLINK_PORT_OPS
+	new_port_index = devlink_port->index;
+#endif
 	err = mlxdevm_port_new_notifiy(dev, new_port_index, info);
 	if (err && err != -ENODEV) {
 		/* Fail to send the response; destroy newly created port. */
@@ -2339,13 +2340,6 @@ mlxdevm_port_fn_cap_set(struct mlxdevm_port *port,
 		cap.max_uc_list = nla_get_u32(attr);
 		cap.uc_list_cap_valid = true;
 	}
-#ifdef CONFIG_MLX5_SF_SFC
-	attr = tb[MLXDEVM_PORT_FN_ATTR_EXT_CAP_ESWITCH];
-	if (attr) {
-		cap.eswitch = nla_get_u8(attr);
-		cap.eswitch_cap_valid = true;
-	}
-#endif
 	err = ops->port_fn_cap_set(port, &cap, extack);
 
 out:

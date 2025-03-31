@@ -104,7 +104,7 @@ static struct devlink_port *mlx5_esw_dl_port_alloc(struct mlx5_eswitch *esw, u16
 		memcpy(dl_port->attrs.switch_id.id, ppid.id, ppid.id_len);
 		dl_port->attrs.switch_id.id_len = ppid.id_len;
 #if defined(HAVE_DEVLINK_PORT_ATTRS_PCI_VF_SET_GET_CONTROLLER_NUM)
-		devlink_port_attrs_pci_vf_set(dl_port, controller_num, pfnum,
+		devlink_port_attrs_pci_vf_set(dl_port, 0, pfnum,
 					      vport_num - 1, false);
 #elif defined(HAVE_DEVLINK_PORT_ATTRS_PCI_VF_SET_GET_3_PARAMS)
 		devlink_port_attrs_pci_vf_set(dl_port, pfnum, vport_num - 1);
@@ -136,6 +136,27 @@ static void mlx5_esw_dl_port_free(struct devlink_port *dl_port)
 }
 #endif
 
+#ifdef HAVE_DEVLINK_PORT_OPS
+static const struct devlink_port_ops mlx5_esw_dl_port_ops = {
+	.port_fn_hw_addr_get = mlx5_devlink_port_function_hw_addr_get,
+	.port_fn_hw_addr_set = mlx5_devlink_port_function_hw_addr_set,
+	.port_fn_roce_get = mlx5_devlink_port_fn_roce_get,
+	.port_fn_roce_set = mlx5_devlink_port_fn_roce_set,
+	.port_fn_migratable_get = mlx5_devlink_port_fn_migratable_get,
+	.port_fn_migratable_set = mlx5_devlink_port_fn_migratable_set,
+#ifdef CONFIG_XFRM_OFFLOAD
+#ifdef HAVE_DEVLINK_IPSEC_CRYPTO
+	.port_fn_ipsec_crypto_get = mlx5_devlink_port_fn_ipsec_crypto_get,
+	.port_fn_ipsec_crypto_set = mlx5_devlink_port_fn_ipsec_crypto_set,
+#endif /* HAVE_DEVLINK_IPSEC_CRYPTO */
+#ifdef HAVE_DEVLINK_IPSEC_PACKET
+	.port_fn_ipsec_packet_get = mlx5_devlink_port_fn_ipsec_packet_get,
+	.port_fn_ipsec_packet_set = mlx5_devlink_port_fn_ipsec_packet_set,
+#endif /* HAVE_DEVLINK_IPSEC_PACKET */
+#endif /* CONFIG_XFRM_OFFLOAD */
+};
+#endif
+
 int mlx5_esw_offloads_devlink_port_register(struct mlx5_eswitch *esw, u16 vport_num)
 {
 #ifdef HAVE_DEVLINK_PORT_TYPE_ETH_SET
@@ -159,7 +180,10 @@ int mlx5_esw_offloads_devlink_port_register(struct mlx5_eswitch *esw, u16 vport_
 
 	devlink = priv_to_devlink(dev);
 	dl_port_index = mlx5_esw_vport_to_devlink_port_index(dev, vport_num);
-#ifdef HAVE_DEVL_PORT_REGISTER
+#ifdef HAVE_DEVLINK_PORT_OPS
+	err = devl_port_register_with_ops(devlink, dl_port, dl_port_index,
+					  &mlx5_esw_dl_port_ops);
+#elif defined(HAVE_DEVL_PORT_REGISTER)
 	err = devl_port_register(devlink, dl_port, dl_port_index);
 #else
 	err = devlink_port_register(devlink, dl_port, dl_port_index);
@@ -242,6 +266,23 @@ struct devlink_port *mlx5_esw_offloads_devlink_port(struct mlx5_eswitch *esw, u1
 	return IS_ERR(vport) ? ERR_CAST(vport) : vport->dl_port;
 }
 
+#ifdef HAVE_DEVLINK_PORT_OPS
+static const struct devlink_port_ops mlx5_esw_dl_sf_port_ops = {
+#ifdef CONFIG_MLX5_SF_MANAGER
+	.port_del = mlx5_devlink_sf_port_del,
+#endif
+	.port_fn_hw_addr_get = mlx5_devlink_port_function_hw_addr_get,
+	.port_fn_hw_addr_set = mlx5_devlink_port_function_hw_addr_set,
+	.port_fn_roce_get = mlx5_devlink_port_fn_roce_get,
+	.port_fn_roce_set = mlx5_devlink_port_fn_roce_set,
+#ifdef CONFIG_MLX5_SF_MANAGER
+	.port_fn_state_get = mlx5_devlink_sf_port_fn_state_get,
+	.port_fn_state_set = mlx5_devlink_sf_port_fn_state_set,
+#endif
+};
+#endif /* HAVE_DEVLINK_PORT_OPS */
+
+
 int _mlx5_esw_devlink_sf_port_register(struct mlx5_eswitch *esw, struct devlink_port *dl_port,
 				      u16 vport_num, u32 controller, u32 sfnum)
 {
@@ -269,7 +310,10 @@ int _mlx5_esw_devlink_sf_port_register(struct mlx5_eswitch *esw, struct devlink_
 #endif
 	devlink = priv_to_devlink(dev);
 	dl_port_index = mlx5_esw_vport_to_devlink_port_index(dev, vport_num);
-#ifdef HAVE_DEVL_PORT_REGISTER
+#ifdef HAVE_DEVLINK_PORT_OPS
+	err = devl_port_register_with_ops(devlink, dl_port, dl_port_index,
+					  &mlx5_esw_dl_sf_port_ops);
+#elif defined(HAVE_DEVL_PORT_REGISTER)
 	err = devl_port_register(devlink, dl_port, dl_port_index);
 #else
 	err = devlink_port_register(devlink, dl_port, dl_port_index);

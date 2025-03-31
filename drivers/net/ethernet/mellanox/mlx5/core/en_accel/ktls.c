@@ -246,9 +246,6 @@ static void mlx5e_tls_debugfs_init(struct mlx5e_tls *tls,
 
 int mlx5e_ktls_init(struct mlx5e_priv *priv)
 {
-#ifdef HAVE_TLS_OFFLOAD_DESTRUCT_WORK
-	struct mlx5_crypto_dek_pool *dek_pool;
-#endif
 	struct mlx5e_tls *tls;
 
 	if (!mlx5e_is_ktls_device(priv->mdev))
@@ -259,14 +256,6 @@ int mlx5e_ktls_init(struct mlx5e_priv *priv)
 		return -ENOMEM;
 	tls->mdev = priv->mdev;
 
-#ifdef HAVE_TLS_OFFLOAD_DESTRUCT_WORK
-	dek_pool = mlx5_crypto_dek_pool_create(priv->mdev, MLX5_ACCEL_OBJ_TLS_KEY);
-	if (IS_ERR(dek_pool)) {
-		kfree(tls);
-		return PTR_ERR(dek_pool);
-	}
-	tls->dek_pool = dek_pool;
-#endif
 	priv->tls = tls;
 
 	mlx5e_tls_debugfs_init(tls, priv->dfs_root);
@@ -284,11 +273,7 @@ void mlx5e_ktls_cleanup(struct mlx5e_priv *priv)
 	debugfs_remove_recursive(tls->debugfs.dfs);
 	tls->debugfs.dfs = NULL;
 
-#ifdef HAVE_TLS_OFFLOAD_DESTRUCT_WORK
-	mlx5_crypto_dek_pool_destroy(tls->dek_pool);
-#endif
 	kfree(priv->tls);
 	priv->tls = NULL;
 }
-
 #endif

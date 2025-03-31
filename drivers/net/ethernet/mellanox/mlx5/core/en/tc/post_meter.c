@@ -387,6 +387,10 @@ mlx5e_post_meter_mtu_create(struct mlx5e_priv *priv,
 	struct mlx5_flow_handle *rule;
 	int err;
 
+#ifndef HAVE_FLOW_ACTION_POLICE_EXCEED
+	return -EOPNOTSUPP;
+#endif
+
 	post_meter->type = MLX5E_POST_METER_MTU;
 
 	err = mlx5e_post_meter_create_mtu_table(priv, ns_type, &mtu_tables->green_table);

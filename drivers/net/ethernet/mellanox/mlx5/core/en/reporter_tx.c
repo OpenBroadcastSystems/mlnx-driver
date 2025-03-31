@@ -631,10 +631,11 @@ void mlx5e_reporter_tx_create(struct mlx5e_priv *priv)
 	devlink = priv_to_devlink(mdev);
 	reporter =
 		 devlink_health_reporter_create(devlink, &mlx5_tx_reporter_ops,
+						MLX5_REPORTER_TX_GRACEFUL_PERIOD,
 #ifdef HAVE_DEVLINK_HEALTH_REPORTER_CREATE_5_ARGS
-				MLX5_REPORTER_TX_GRACEFUL_PERIOD,
+						true,
 #endif
-				true, priv);
+						priv);
 #endif /* HAVE_DEVLINK_PORT_HEALTH_REPORTER_CREATE */
 	if (IS_ERR(reporter)) {
 		netdev_warn(priv->netdev,

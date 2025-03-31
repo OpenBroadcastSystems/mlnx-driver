@@ -136,21 +136,37 @@ bool mlx5_devm_is_devm_sf(struct mlx5_core_dev *dev, u32 sfnum)
 int mlx5_devm_sf_port_new(struct mlxdevm *devm_dev,
 			  const struct mlxdevm_port_new_attrs *attrs,
 			  struct netlink_ext_ack *extack,
+#ifdef HAVE_DEVLINK_PORT_OPS
+			  struct devlink_port **dl_port)
+#else
 			  unsigned int *new_port_index)
+#endif
 {
 	struct devlink_port_new_attrs devl_attrs;
 	struct mlx5_devm_device *mdevm_dev;
 	struct devlink *devlink;
+	unsigned int port_index;
 	int ret;
 
 	devlink = mlxdevm_to_devlink(devm_dev);
 	dm_new_attrs2devl_new_attrs(attrs, &devl_attrs);
+#ifdef HAVE_DEVLINK_PORT_OPS
+	ret = mlx5_devlink_sf_port_new(devlink, &devl_attrs, extack, dl_port);
+#else
 	ret = mlx5_devlink_sf_port_new(devlink, &devl_attrs, extack, new_port_index);
+#endif
 	if (ret)
 		return ret;
 
+#ifdef HAVE_DEVLINK_PORT_OPS
+	if (!(*dl_port))
+		return -ENOMEM;
+	port_index = (*dl_port)->index;
+#else
+	port_index = *new_port_index;
+#endif
 	mdevm_dev = container_of(devm_dev, struct mlx5_devm_device, device);
-	return xa_insert(&mdevm_dev->devm_sfs, *new_port_index,
+	return xa_insert(&mdevm_dev->devm_sfs, port_index,
 			 xa_mk_value(attrs->sfnum), GFP_KERNEL);
 }
 
@@ -160,11 +176,22 @@ int mlx5_devm_sf_port_del(struct mlxdevm *devm_dev,
 {
 	struct mlx5_devm_device *mdevm_dev;
 	struct devlink *devlink;
+#ifdef HAVE_DEVLINK_PORT_OPS
+	struct devlink_port devport;
+#endif
 
 	mdevm_dev = container_of(devm_dev, struct mlx5_devm_device, device);
 	xa_erase(&mdevm_dev->devm_sfs, port_index);
 	devlink = mlxdevm_to_devlink(devm_dev);
+#ifdef HAVE_DEVLINK_PORT_OPS
+	memset(&devport, 0, sizeof(devport));
+	devport.devlink = devlink;
+	devport.index = port_index;
+
+	return mlx5_devlink_sf_port_del(devlink, &devport, extack);
+#else
 	return mlx5_devlink_sf_port_del(devlink, port_index, extack);
+#endif
 }
 
 int mlx5_devm_sf_port_fn_state_get(struct mlxdevm_port *port,
@@ -182,7 +209,7 @@ int mlx5_devm_sf_port_fn_state_get(struct mlxdevm_port *port,
 	memset(&devport, 0, sizeof(devport));
 	devport.devlink = devlink;
 	devport.index = port->index;
-#ifdef HAVE_PORT_FUNCTION_STATE_GET_4_PARAM
+#if defined(HAVE_PORT_FUNCTION_STATE_GET_4_PARAM) || defined(HAVE_DEVLINK_PORT_OPS)
 	ret = mlx5_devlink_sf_port_fn_state_get(&devport, &dl_state, &dl_opstate, extack);
 #else
 	ret = mlx5_devlink_sf_port_fn_state_get(devlink, &devport, &dl_state, &dl_opstate, extack);
@@ -207,7 +234,7 @@ int mlx5_devm_sf_port_fn_state_set(struct mlxdevm_port *port,
 	devport.devlink = devlink;
 	devport.index = port->index;
 	dl_state = mlxdevm_to_devlink_state(state);
-#ifdef HAVE_PORT_FUNCTION_STATE_GET_4_PARAM
+#if defined(HAVE_PORT_FUNCTION_STATE_GET_4_PARAM) || defined(HAVE_DEVLINK_PORT_OPS)
 	return mlx5_devlink_sf_port_fn_state_set(&devport, dl_state, extack);
 #else
 	return mlx5_devlink_sf_port_fn_state_set(devlink, &devport, dl_state,
@@ -227,7 +254,7 @@ int mlx5_devm_sf_port_fn_hw_addr_get(struct mlxdevm_port *port,
 	devport.devlink = devlink;
 	devport.index = port->index;
 
-#ifdef HAVE_PORT_FUNCTION_HW_ADDR_GET_GET_4_PARAM
+#if defined(HAVE_PORT_FUNCTION_HW_ADDR_GET_GET_4_PARAM) || defined(HAVE_DEVLINK_PORT_OPS)
 	return mlx5_devlink_port_function_hw_addr_get(&devport, 
 #else
 	return mlx5_devlink_port_function_hw_addr_get(devlink, &devport,
@@ -260,7 +287,7 @@ int mlx5_devm_sf_port_fn_hw_addr_set(struct mlxdevm_port *port,
 	memset(&devport, 0, sizeof(devport));
 	devport.devlink = devlink;
 	devport.index = port->index;
-#ifdef HAVE_PORT_FUNCTION_HW_ADDR_GET_GET_4_PARAM
+#if defined(HAVE_PORT_FUNCTION_HW_ADDR_GET_GET_4_PARAM) || defined(HAVE_DEVLINK_PORT_OPS)
 	return mlx5_devlink_port_function_hw_addr_set(&devport, hw_addr,
 #else
 	return mlx5_devlink_port_function_hw_addr_set(devlink, &devport, hw_addr,
@@ -298,9 +325,6 @@ int mlx5_devm_sf_port_fn_cap_get(struct mlxdevm_port *port,
 	int query_out_sz = MLX5_ST_SZ_BYTES(query_hca_cap_out);
 	struct mlx5_core_dev *parent_dev;
 	struct mlx5_devm_port *mlx5_port;
-#ifdef CONFIG_MLX5_SF_SFC
-	struct mlx5_vport *vport;
-#endif
 	struct devlink *devlink;
 	unsigned int port_index;
 	void *query_ctx;
@@ -335,26 +359,6 @@ int mlx5_devm_sf_port_fn_cap_get(struct mlxdevm_port *port,
 
 	cap->max_uc_list = 1 << MLX5_GET(cmd_hca_cap, hca_caps, log_max_current_uc_list);
 	cap->uc_list_cap_valid = true;
-
-#ifdef CONFIG_MLX5_SF_SFC
-	vport = mlx5_eswitch_get_vport(parent_dev->priv.eswitch, hw_fn_id);
-	if (IS_ERR(vport)) {
-		ret = PTR_ERR(vport);
-		goto out_free;
-	}
-
-	if (!MLX5_CAP_GEN_2(parent_dev, local_eswitch))
-		goto out_free;
-
-	ret = mlx5_vport_get_other_func_cap(parent_dev, hw_fn_id, query_ctx,
-					    MLX5_CAP_GENERAL_2);
-	if (ret)
-		goto out_free;
-
-	hca_caps = MLX5_ADDR_OF(query_hca_cap_out, query_ctx, capability);
-	cap->eswitch = MLX5_GET(cmd_hca_cap_2, hca_caps, local_eswitch);
-	cap->eswitch_cap_valid = true;
-#endif
 
 out_free:
 	kfree(query_ctx);
@@ -427,23 +431,7 @@ int mlx5_devm_sf_port_fn_cap_set(struct mlxdevm_port *port,
 	}
 	ret = mlx5_vport_set_other_func_cap(parent_dev, hca_caps, hw_fn_id,
 					    MLX5_SET_HCA_CAP_OP_MOD_GENERAL_DEVICE);
-	if (ret)
-		goto out_free;
 
-#ifdef CONFIG_MLX5_SF_SFC
-	ret = mlx5_vport_get_other_func_cap(parent_dev, hw_fn_id, query_ctx,
-					    MLX5_CAP_GENERAL_2);
-	if (ret)
-		goto out_free;
-	hca_caps = MLX5_ADDR_OF(query_hca_cap_out, query_ctx, capability);
-	if (cap->eswitch_cap_valid)
-		MLX5_SET(cmd_hca_cap_2, hca_caps, local_eswitch, cap->eswitch);
-
-	ret = mlx5_vport_set_other_func_cap(parent_dev, hca_caps, hw_fn_id,
-					    MLX5_SET_HCA_CAP_OP_MOD_GENERAL_DEVICE2);
-	if (ret)
-		goto out_free;
-#endif
 out_free:
 	kfree(query_ctx);
 	return ret;

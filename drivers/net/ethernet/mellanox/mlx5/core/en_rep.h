@@ -145,6 +145,9 @@ struct mlx5e_rep_priv {
 	struct mlx5_rep_sysfs rep_sysfs;
 	struct mlx5_flow_handle *send_to_vport_meta_rule;
 	struct rhashtable tc_ht;
+#if defined(HAVE_DEVLINK_HEALTH_REPORT_SUPPORT) && defined(HAVE_NETDEV_DEVLINK_PORT)
+	struct devlink_health_reporter *rep_vnic_reporter;
+#endif
 };
 
 static inline

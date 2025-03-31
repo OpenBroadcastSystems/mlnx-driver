@@ -1041,6 +1041,7 @@ static int nvme_rdma_configure_io_queues(struct nvme_rdma_ctrl *ctrl, bool new)
 		goto out_cleanup_tagset;
 
 	if (!new) {
+		nvme_start_freeze(&ctrl->ctrl);
 		nvme_unquiesce_io_queues(&ctrl->ctrl);
 		if (!nvme_wait_freeze_timeout(&ctrl->ctrl, NVME_IO_TIMEOUT)) {
 			/*
@@ -1049,6 +1050,7 @@ static int nvme_rdma_configure_io_queues(struct nvme_rdma_ctrl *ctrl, bool new)
 			 * to be safe.
 			 */
 			ret = -ENODEV;
+			nvme_unfreeze(&ctrl->ctrl);
 			goto out_wait_freeze_timed_out;
 		}
 #ifdef HAVE_BLK_MQ_UPDATE_NR_HW_QUEUES
@@ -1100,7 +1102,6 @@ static void nvme_rdma_teardown_io_queues(struct nvme_rdma_ctrl *ctrl,
 		bool remove)
 {
 	if (ctrl->ctrl.queue_count > 1) {
-		nvme_start_freeze(&ctrl->ctrl);
 		nvme_quiesce_io_queues(&ctrl->ctrl);
 		nvme_sync_io_queues(&ctrl->ctrl);
 		nvme_rdma_stop_io_queues(ctrl);
@@ -1688,9 +1689,12 @@ static int nvme_rdma_dma_map_req(struct ib_device *ibdev, struct request *rq,
 #ifdef CONFIG_NVFS
         {
         bool is_nvfs_io = false;
-        ret = nvme_rdma_nvfs_map_data(ibdev, rq, &is_nvfs_io);
-        if (is_nvfs_io)
-               goto out_free_table;
+        ret = nvme_rdma_nvfs_map_data(ibdev, rq, &is_nvfs_io, count);
+        if (is_nvfs_io) {
+                if (ret)
+                    goto out_free_table;
+                return 0;
+        }
         }
 #endif
 

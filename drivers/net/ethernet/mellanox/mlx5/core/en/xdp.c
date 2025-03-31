@@ -32,8 +32,12 @@
 
 #ifdef HAVE_XDP_SUPPORT
 #include <linux/bpf_trace.h>
-#ifdef HAVE_NET_PAGE_POOL_H
+#ifdef HAVE_NET_PAGE_POOL_OLD_H
 #include <net/page_pool.h>
+#endif
+#ifdef HAVE_NET_PAGE_POOL_TYPES_H
+#include <net/page_pool/types.h>
+#include <net/page_pool/helpers.h>
 #endif
 #ifdef HAVE_XSK_ZERO_COPY_SUPPORT
 #ifdef HAVE_XDP_SOCK_DRV_H

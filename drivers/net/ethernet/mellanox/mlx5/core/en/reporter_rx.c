@@ -782,10 +782,11 @@ void mlx5e_reporter_rx_create(struct mlx5e_priv *priv)
 #else /* HAVE_DEVLINK_PORT_HEALTH_REPORTER_CREATE */
 	reporter = devlink_health_reporter_create(devlink,
 							&mlx5_rx_reporter_ops,
-#ifdef HAVE_DEVLINK_HEALTH_REPORTER_CREATE_5_ARGS
 							MLX5E_REPORTER_RX_GRACEFUL_PERIOD,
+#ifdef HAVE_DEVLINK_HEALTH_REPORTER_CREATE_5_ARGS
+							true,
 #endif
-							true, priv);
+							priv);
 #endif /* HAVE_DEVLINK_PORT_HEALTH_REPORTER_CREATE */
 	if (IS_ERR(reporter)) {
 		netdev_warn(priv->netdev, "Failed to create rx reporter, err = %ld\n",

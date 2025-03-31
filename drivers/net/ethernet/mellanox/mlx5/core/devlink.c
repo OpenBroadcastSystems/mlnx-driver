@@ -4,9 +4,7 @@
 #include <devlink.h>
 
 #include "mlx5_core.h"
-#ifdef HAVE_DEVLINK_RELOAD_DOWN_SUPPORT_RELOAD_ACTION
 #include "fw_reset.h"
-#endif
 #include "fs_core.h"
 #include "eswitch.h"
 #include "lag/lag.h"
@@ -453,10 +451,6 @@ static const struct devlink_ops mlx5_devlink_ops = {
 	.eswitch_encap_mode_set = mlx5_devlink_eswitch_encap_mode_set,
 	.eswitch_encap_mode_get = mlx5_devlink_eswitch_encap_mode_get,
 #endif /* HAVE_DEVLINK_HAS_ESWITCH_ENCAP_MODE_SET */
-#ifdef HAVE_DEVLINK_HAS_PORT_FUNCTION_HW_ADDR_GET
-	.port_function_hw_addr_get = mlx5_devlink_port_function_hw_addr_get,
-	.port_function_hw_addr_set = mlx5_devlink_port_function_hw_addr_set,
-#endif
 #ifdef HAVE_DEVLINK_HAS_RATE_FUNCTIONS
 	.rate_leaf_tx_share_set = mlx5_esw_devlink_rate_leaf_tx_share_set,
 	.rate_leaf_tx_max_set = mlx5_esw_devlink_rate_leaf_tx_max_set,
@@ -466,21 +460,30 @@ static const struct devlink_ops mlx5_devlink_ops = {
 	.rate_node_del = mlx5_esw_devlink_rate_node_del,
 	.rate_leaf_parent_set = mlx5_esw_devlink_rate_parent_set,
 #endif
+#ifndef HAVE_DEVLINK_PORT_OPS
+#ifdef HAVE_DEVLINK_HAS_PORT_FUNCTION_HW_ADDR_GET
+	.port_function_hw_addr_get = mlx5_devlink_port_function_hw_addr_get,
+	.port_function_hw_addr_set = mlx5_devlink_port_function_hw_addr_set,
+#endif
 #ifdef HAVE_DEVLINK_HAS_PORT_FN_ROCE_MIG
 	.port_fn_roce_get = mlx5_devlink_port_fn_roce_get,
 	.port_fn_roce_set = mlx5_devlink_port_fn_roce_set,
 	.port_fn_migratable_get = mlx5_devlink_port_fn_migratable_get,
 	.port_fn_migratable_set = mlx5_devlink_port_fn_migratable_set,
 #endif
+#endif /* HAVE_DEVLINK_PORT_OPS */
 #endif /* CONFIG_MLX5_ESWITCH */
 
 #if defined(CONFIG_MLX5_SF_MANAGER) && \
    (defined(HAVE_DEVLINK_PORT_ATTRS_PCI_SF_SET_GET_4_PARAMS) || defined(HAVE_DEVLINK_PORT_ATTRS_PCI_SF_SET_GET_5_PARAMS))
 	.port_new = mlx5_devlink_sf_port_new,
+#ifndef HAVE_DEVLINK_PORT_OPS
 	.port_del = mlx5_devlink_sf_port_del,
+#endif /* HAVE_DEVLINK_PORT_OPS */
 #endif
 #if defined(CONFIG_MLX5_SF_MANAGER) && \
-    defined(HAVE_DEVLINK_HAS_PORT_FUNCTION_STATE_GET)
+    defined(HAVE_DEVLINK_HAS_PORT_FUNCTION_STATE_GET) && \
+    !defined(HAVE_DEVLINK_PORT_OPS)
 	.port_fn_state_get = mlx5_devlink_sf_port_fn_state_get,
 	.port_fn_state_set = mlx5_devlink_sf_port_fn_state_set,
 #endif
@@ -1219,6 +1222,10 @@ int mlx5_devlink_params_register(struct devlink *devlink, struct device *pdev)
 	err = mlx5_register_eswitch_params(devlink_priv(devlink));
 	if (err)
 		goto esw_params_reg_err;
+
+	err = mlx5_register_devlink_fw_params(devlink_priv(devlink));
+	if (err)
+		goto fw_params_reg_err;
 #endif
 	mlx5_devlink_set_params_init_values(devlink);
 
@@ -1243,6 +1250,8 @@ max_uc_list_err:
 auxdev_reg_err:
 #endif /* HAVE_DEVLINK_PARAM_REGISTER */
 #ifndef HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET
+	mlx5_unregister_devlink_fw_params(devlink_priv(devlink));
+fw_params_reg_err:
 	mlx5_unregister_eswitch_params(devlink_priv(devlink));
 esw_params_reg_err:
 #endif
@@ -1282,6 +1291,7 @@ void mlx5_devlink_params_unregister(struct devlink *devlink)
 #endif
 			       ARRAY_SIZE(mlx5_devlink_params));
 #ifndef HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET
+	mlx5_unregister_devlink_fw_params(devlink_priv(devlink));
 	mlx5_unregister_eswitch_params(devlink_priv(devlink));
 #endif
 #endif /* HAVE_DEVLINK_PARAM && (HAVE_DEVLINK_PARAMS_PUBLISHED || HAVE_DEVLINK_REGISTER_GET_1_PARAMS) */

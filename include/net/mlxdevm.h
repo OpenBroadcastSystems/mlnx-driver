@@ -30,10 +30,6 @@ struct mlxdevm_port_fn_cap {
 	u32 max_uc_list;
 	u8 roce_cap_valid:1;
 	u8 uc_list_cap_valid:1;
-#ifdef CONFIG_MLX5_SF_SFC
-	u8 eswitch:1;
-	u8 eswitch_cap_valid:1;
-#endif
 };
 
 struct mlxdevm_rate_group {
@@ -87,7 +83,7 @@ struct mlxdevm_ops {
 	 * @dev: mlxdevm instance
 	 * @attrs: attributes of the new port
 	 * @extack: extack for reporting error messages
-	 * @new_port_index: index of the new port
+	 * @new_port_index/@dl_port: index of the new port/output pointer for the new port
 	 *
 	 * Mlxdevm core will call this device driver function upon user request
 	 * to create a new port function of a specified flavor and optional
@@ -103,7 +99,11 @@ struct mlxdevm_ops {
 	int (*port_new)(struct mlxdevm *dev,
 			const struct mlxdevm_port_new_attrs *attrs,
 			struct netlink_ext_ack *extack,
+#ifdef HAVE_DEVLINK_PORT_OPS
+			struct devlink_port **dl_port);
+#else
 			unsigned int *new_port_index);
+#endif
 	/**
 	 * port_del() - Delete a port function
 	 * @dev: mlxdevm instance

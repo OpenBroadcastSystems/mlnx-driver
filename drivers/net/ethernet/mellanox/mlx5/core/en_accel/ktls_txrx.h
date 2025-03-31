@@ -94,10 +94,12 @@ static inline void mlx5e_ktls_handle_rx_skb(struct mlx5e_rq *rq,
 }
 #endif
 
+#ifndef HAVE_TLS_IS_SKB_TX_DEVICE_OFFLOADED
 static inline bool mlx5e_ktls_skb_offloaded(struct sk_buff *skb)
 {
 	return skb->sk && tls_is_sk_tx_device_offloaded(skb->sk);
 }
+#endif
 
 static inline void
 mlx5e_ktls_handle_tx_wqe(struct mlx5_wqe_ctrl_seg *cseg,

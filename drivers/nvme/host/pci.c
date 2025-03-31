@@ -387,21 +387,28 @@ static int nvme_peer_init_resource(struct nvme_queue *nvmeq,
 	return ret;
 }
 
-void nvme_peer_flush_resource(struct nvme_peer_resource *resource, bool restart)
+int nvme_peer_flush_resource(struct nvme_peer_resource *resource, bool restart)
 {
-        struct nvme_queue *nvmeq = container_of(resource, struct nvme_queue,
-                                                resource);
+	struct nvme_queue *nvmeq = container_of(resource, struct nvme_queue,
+						resource);
+	int ret;
 
-        mutex_lock(&resource->lock);
-        resource->stop_master_peer = NULL;
-        resource->dd_data = NULL;
-        mutex_unlock(&resource->lock);
+	mutex_lock(&resource->lock);
+	resource->stop_master_peer = NULL;
+	resource->dd_data = NULL;
+	mutex_unlock(&resource->lock);
 
-        if (restart) {
-                nvme_suspend_queue(nvmeq->dev, nvmeq->qid);
-                adapter_delete_sq(nvmeq->dev, nvmeq->qid);
-                adapter_delete_cq(nvmeq->dev, nvmeq->qid);
-        }
+	if (restart) {
+		nvme_suspend_queue(nvmeq->dev, nvmeq->qid);
+		ret = adapter_delete_sq(nvmeq->dev, nvmeq->qid);
+		if (ret)
+			return ret;
+		adapter_delete_cq(nvmeq->dev, nvmeq->qid);
+		if (ret)
+			return ret;
+	}
+
+	return 0;
 }
 EXPORT_SYMBOL_GPL(nvme_peer_flush_resource);
 
@@ -3694,6 +3701,11 @@ static void nvme_pci_free_ctrl(struct nvme_ctrl *ctrl)
 {
 	struct nvme_dev *dev = to_nvme_dev(ctrl);
 
+#ifdef CONFIG_NVME_POLL
+	dev->ctrl.run_poll_work = false;
+	cancel_delayed_work_sync(&ctrl->poll_work);
+#endif
+
 	nvme_free_tagset(dev);
 	put_device(dev->dev);
 #ifndef HAVE_BLK_MQ_WAIT_QUIESCE_DONE_TAGSET
@@ -3808,6 +3820,33 @@ static void nvme_reset_work(struct work_struct *work)
 	nvme_mark_namespaces_dead(&dev->ctrl);
 	nvme_change_ctrl_state(&dev->ctrl, NVME_CTRL_DEAD);
 }
+
+#ifdef CONFIG_NVME_POLL
+static void nvme_poll_work(struct work_struct *work)
+{
+	struct nvme_dev *dev =
+		container_of(to_delayed_work(work), struct nvme_dev, ctrl.poll_work);
+	int i;
+
+	for (i = 0; i < dev->ctrl.queue_count; i++) {
+		struct nvme_queue *nvmeq = &dev->queues[i];
+
+		if (test_bit(NVMEQ_POLLED, &nvmeq->flags))
+			continue;
+
+		if (test_bit(NVMEQ_ENABLED, &nvmeq->flags))
+#ifdef HAVE_MQ_RQ_STATE
+			nvme_poll_irqdisable(nvmeq);
+#else
+			nvme_poll_irqdisable(nvmeq, -1);
+#endif
+	}
+
+	if (dev->ctrl.run_poll_work)
+		queue_delayed_work(nvme_wq, &dev->ctrl.poll_work,
+				   DIV_ROUND_UP(HZ, 1000));
+}
+#endif
 
 static int nvme_pci_reg_read32(struct nvme_ctrl *ctrl, u32 off, u32 *val)
 {
@@ -4000,6 +4039,9 @@ static struct nvme_dev *nvme_pci_alloc_dev(struct pci_dev *pdev,
 #endif
 
 	INIT_WORK(&dev->ctrl.reset_work, nvme_reset_work);
+#ifdef CONFIG_NVME_POLL
+	INIT_DELAYED_WORK(&dev->ctrl.poll_work, nvme_poll_work);
+#endif
 	mutex_init(&dev->shutdown_lock);
 
 	dev->nr_write_queues = write_queues;
@@ -4057,6 +4099,13 @@ static struct nvme_dev *nvme_pci_alloc_dev(struct pci_dev *pdev,
 	 * a single integrity segment for the separate metadata pointer.
 	 */
 	dev->ctrl.max_integrity_segments = 1;
+
+#ifdef CONFIG_NVME_POLL
+	dev->ctrl.run_poll_work = true;
+	queue_delayed_work(nvme_wq, &dev->ctrl.poll_work,
+			   DIV_ROUND_UP(HZ, 1000));
+#endif
+
 	return dev;
 
 out_put_device:
@@ -4693,6 +4742,10 @@ EXPORT_SYMBOL_GPL(nvme_pdev_admin_passthru_sync);
 
 static int __init nvme_init(void)
 {
+#ifdef CONFIG_NVME_POLL
+	pr_info("Loading nvme MOFED driver\n");
+#endif
+
 	BUILD_BUG_ON(sizeof(struct nvme_create_cq) != 64);
 	BUILD_BUG_ON(sizeof(struct nvme_create_sq) != 64);
 	BUILD_BUG_ON(sizeof(struct nvme_delete_queue) != 64);
