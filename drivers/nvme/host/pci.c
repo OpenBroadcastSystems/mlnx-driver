@@ -3543,7 +3543,9 @@ static int nvme_pci_enable(struct nvme_dev *dev)
 
 	nvme_map_cmb(dev);
 
+#ifdef HAVE_PCI_ENABLE_PCIE_ERROR_REPORTING
 	pci_enable_pcie_error_reporting(pdev);
+#endif
 	pci_save_state(pdev);
 
 	result = nvme_pci_configure_admin_queue(dev);
@@ -3623,7 +3625,9 @@ static void nvme_dev_disable(struct nvme_dev *dev, bool shutdown)
 		pci_disable_msix(pdev);
 #endif
 	if (pci_is_enabled(pdev)) {
+#ifdef HAVE_PCI_ENABLE_PCIE_ERROR_REPORTING
 		pci_disable_pcie_error_reporting(pdev);
+#endif
 		pci_disable_device(pdev);
 	}
 	nvme_reap_pending_cqes(dev);

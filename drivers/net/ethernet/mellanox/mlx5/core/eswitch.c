@@ -929,11 +929,10 @@ static int esw_vport_setup(struct mlx5_eswitch *esw, struct mlx5_vport *vport)
 	if (err)
 		goto err_caps;
 
-	if (vst_mode == ESW_VST_MODE_STEERING)
-		mlx5_modify_vport_admin_state(esw->dev,
-					      MLX5_VPORT_STATE_OP_MOD_ESW_VPORT,
-					      vport_num, 1,
-					      vport->info.link_state);
+	mlx5_modify_vport_admin_state(esw->dev,
+				      MLX5_VPORT_STATE_OP_MOD_ESW_VPORT,
+				      vport_num, 1,
+				      vport->info.link_state);
 
 	/* Host PF has its own mac/guid. */
 	if (vport_num) {
@@ -1531,7 +1530,9 @@ int mlx5_eswitch_enable_locked(struct mlx5_eswitch *esw, int num_vfs)
 {
 	int err;
 
-	lockdep_assert_held(&esw->mode_lock);
+#ifdef HAVE_DEVL_TRAP_GROUPS_REGISTER
+	devl_assert_locked(priv_to_devlink(esw->dev));
+#endif
 
 	if (!MLX5_CAP_ESW_FLOWTABLE_FDB(esw->dev, ft_support)) {
 		esw_warn(esw->dev, "FDB is not supported, aborting ...\n");
@@ -1550,7 +1551,7 @@ int mlx5_eswitch_enable_locked(struct mlx5_eswitch *esw, int num_vfs)
 	    mlx5_core_is_ecpf_esw_manager(esw->dev)) {
 		esw_warn(esw->dev,
 			 "Failed to enable switchdev mode. Must destroy VFs from host PF.\n");
-			return -EOPNOTSUPP;
+		return -EOPNOTSUPP;
 	}
 
 	MLX5_NB_INIT(&esw->nb, eswitch_vport_event, NIC_VPORT_CHANGE);
@@ -1617,7 +1618,7 @@ int mlx5_eswitch_enable(struct mlx5_eswitch *esw, int num_vfs)
 	devlink = priv_to_devlink(esw->dev);
 	devl_lock(devlink);
 #endif
-	down_write(&esw->mode_lock);
+
 	if (!mlx5_esw_is_fdb_created(esw)) {
 		ret = mlx5_eswitch_enable_locked(esw, num_vfs);
 	} else {
@@ -1639,8 +1640,6 @@ int mlx5_eswitch_enable(struct mlx5_eswitch *esw, int num_vfs)
 				esw->esw_funcs.num_ec_vfs = num_vfs;
 		}
 	}
-
-	up_write(&esw->mode_lock);
 #if defined(HAVE_DEVL_PORT_REGISTER) && \
 	!defined(HAVE_DEVL_TRAP_GROUPS_REGISTER)
 	devl_unlock(devlink);
@@ -1668,12 +1667,16 @@ void mlx5_eswitch_disable_sriov(struct mlx5_eswitch *esw, bool clear_vf)
 	devlink = priv_to_devlink(esw->dev);
 	devl_lock(devlink);
 #endif
-	down_write(&esw->mode_lock);
 	/* If driver is unloaded, this function is called twice by remove_one()
 	 * and mlx5_unload(). Prevent the second call.
 	 */
 	if (!esw->esw_funcs.num_vfs && !esw->esw_funcs.num_ec_vfs && !clear_vf)
-		goto unlock;
+#if defined(HAVE_DEVL_PORT_REGISTER) && \
+	!defined(HAVE_DEVL_TRAP_GROUPS_REGISTER)
+	goto unlock;
+#else
+	return;
+#endif
 
 	esw_info(esw->dev, "Unload vfs: mode(%s), nvfs(%d), necvfs(%d), active vports(%d)\n",
 		 esw->mode == MLX5_ESWITCH_LEGACY ? "LEGACY" : "OFFLOADS",
@@ -1711,11 +1714,9 @@ void mlx5_eswitch_disable_sriov(struct mlx5_eswitch *esw, bool clear_vf)
 	else
 		esw->esw_funcs.num_ec_vfs = 0;
 	atomic64_set(&esw->user_count, 0);
-
-unlock:
-	up_write(&esw->mode_lock);
 #if defined(HAVE_DEVL_PORT_REGISTER) && \
 	!defined(HAVE_DEVL_TRAP_GROUPS_REGISTER)
+unlock:
 	devl_unlock(devlink);
 #endif
 }
@@ -1729,8 +1730,8 @@ void mlx5_eswitch_disable_locked(struct mlx5_eswitch *esw)
 	struct devlink *devlink = priv_to_devlink(esw->dev);
 #endif
 
-	if (esw->mode == MLX5_ESWITCH_OFFLOADS)
 #if IS_ENABLED(CONFIG_MLXDEVM)
+	if (esw->mode == MLX5_ESWITCH_OFFLOADS)
 		mlx5_devm_rate_nodes_destroy(esw->dev);
 #endif
 
@@ -1784,10 +1785,8 @@ void mlx5_eswitch_disable(struct mlx5_eswitch *esw)
 	devlink = priv_to_devlink(esw->dev);
 	devl_lock(devlink);
 #endif
-	down_write(&esw->mode_lock);
 	mlx5_eswitch_disable_locked(esw);
 	esw->mode = MLX5_ESWITCH_LEGACY;
-	up_write(&esw->mode_lock);
 #if defined(HAVE_DEVL_PORT_REGISTER) && \
 	!defined(HAVE_DEVL_TRAP_GROUPS_REGISTER)
 	devl_unlock(devlink);
@@ -2863,8 +2862,13 @@ bool mlx5_esw_hold(struct mlx5_core_dev *mdev)
 	if (!mlx5_esw_allowed(esw))
 		return true;
 
-	if (down_read_trylock(&esw->mode_lock) != 0)
+	if (down_read_trylock(&esw->mode_lock) != 0) {
+		if (esw->eswitch_operation_in_progress) {
+			up_read(&esw->mode_lock);
+			return false;
+		}
 		return true;
+	}
 
 	return false;
 }
@@ -2921,12 +2925,25 @@ int mlx5_esw_try_lock(struct mlx5_eswitch *esw)
 	if (down_write_trylock(&esw->mode_lock) == 0)
 		return -EINVAL;
 
-	if (atomic64_read(&esw->user_count) > 0) {
+	if (esw->eswitch_operation_in_progress ||
+	    atomic64_read(&esw->user_count) > 0) {
 		up_write(&esw->mode_lock);
 		return -EBUSY;
 	}
 
 	return esw->mode;
+}
+
+int mlx5_esw_lock(struct mlx5_eswitch *esw)
+{
+	down_write(&esw->mode_lock);
+
+	if (esw->eswitch_operation_in_progress) {
+		up_write(&esw->mode_lock);
+		return -EBUSY;
+	}
+
+	return 0;
 }
 
 /**
