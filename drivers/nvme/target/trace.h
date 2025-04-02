@@ -53,8 +53,11 @@ static inline void __assign_req_name(char *name, struct nvmet_req *req)
 		return;
 	}
 
-	// XXX Fix RH 8 compilation warning
+#ifdef HAVE_STRSCPY_PAD
+	strscpy_pad(name, req->ns->device_path, DISK_NAME_LEN);
+#else
 	strncpy(name, req->ns->device_path, DISK_NAME_LEN);
+#endif
 }
 #endif
 
@@ -85,8 +88,10 @@ TRACE_EVENT(nvmet_req_init,
 		__entry->flags = cmd->common.flags;
 		__entry->nsid = le32_to_cpu(cmd->common.nsid);
 		__entry->metadata = le64_to_cpu(cmd->common.metadata);
-		memcpy(__entry->cdw10, &cmd->common.cdw10,
+#ifdef struct_group
+		memcpy(__entry->cdw10, &cmd->common.cdws,
 			sizeof(__entry->cdw10));
+#endif
 	),
 	TP_printk("nvmet%s: %sqid=%d, cmdid=%u, nsid=%u, flags=%#x, "
 		  "meta=%#llx, cmd=(%s, %s)",

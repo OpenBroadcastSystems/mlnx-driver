@@ -7,16 +7,13 @@
 #endif
 #include "mlx5_core.h"
 #include "eswitch.h"
-#include "lib/mlx5.h"
+#include "lib/events.h"
 
-#if defined(MLX_USE_LAG_COMPAT) || defined(HAVE_LAG_TX_TYPE)
 #define MLX_LAG_SUPPORTED
-#endif
 
 #ifdef MLX_LAG_SUPPORTED
 #include "lag.h"
 
-#ifdef HAVE_FIB_NH_NOTIFIER_INFO
 static bool __mlx5_lag_is_multipath(struct mlx5_lag *ldev)
 {
 	return ldev->mode == MLX5_LAG_MODE_MULTIPATH;
@@ -44,7 +41,6 @@ bool mlx5_lag_is_multipath(struct mlx5_core_dev *dev)
 
 	return ldev && __mlx5_lag_is_multipath(ldev);
 }
-#endif
 
 /**
  * mlx5_lag_set_port_affinity
@@ -56,7 +52,6 @@ bool mlx5_lag_is_multipath(struct mlx5_core_dev *dev)
  *     2 - set affinity to port 2.
  *
  **/
-#ifdef HAVE_FIB_NH_NOTIFIER_INFO
 static void mlx5_lag_set_port_affinity(struct mlx5_lag *ldev,
 				       enum mlx5_lag_port_affinity port)
 {
@@ -144,7 +139,7 @@ mlx5_lag_get_next_fib_dev(struct mlx5_lag *ldev,
 	i = 0;
 	if (current_dev) {
 		for (; i < nhs; i++) {
-#ifdef HAVE_FIB_INFO_NH
+#ifdef HAVE_FIB_INFO_NH //TODO VALENTINE - Review!
 			_fib_dev = fib_info_nh(fi, i)->fib_nh_dev;
 #else
 #ifdef HAVE_FIB_NH_DEV
@@ -160,7 +155,7 @@ mlx5_lag_get_next_fib_dev(struct mlx5_lag *ldev,
 		}
 	}
 	for (; i < nhs; i++) {
-#ifdef HAVE_FIB_INFO_NH
+#ifdef HAVE_FIB_INFO_NH //TODO VALENTINE - Review!
 		_fib_dev = fib_info_nh(fi, i)->fib_nh_dev;
 #else
 #ifdef HAVE_FIB_NH_DEV
@@ -438,5 +433,4 @@ void mlx5_lag_mp_cleanup(struct mlx5_lag *ldev)
 	mp->fib_nb.notifier_call = NULL;
 	mp->fib.mfi = NULL;
 }
-#endif /* HAVE_FIB_NH_NOTIFIER_INFO */
 #endif /* MLX_LAG_SUPPORTED */

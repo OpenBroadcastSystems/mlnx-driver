@@ -17,18 +17,18 @@ struct mlx5e_accel_tx_tls_state {
 #ifdef HAVE_KTLS_STRUCTS
 u16 mlx5e_ktls_get_stop_room(struct mlx5_core_dev *mdev, struct mlx5e_params *params);
 bool mlx5e_ktls_handle_tx_skb(struct net_device *netdev, struct mlx5e_txqsq *sq,
-			      struct sk_buff *skb,
-			      struct mlx5e_accel_tx_tls_state *state);
+		struct sk_buff *skb,
+		struct mlx5e_accel_tx_tls_state *state);
 #else
 static inline bool mlx5e_ktls_handle_tx_skb(struct net_device *netdev, struct mlx5e_txqsq *sq,
-					    struct sk_buff *skb,
-					    struct mlx5e_accel_tx_tls_state *state)
+		struct sk_buff *skb,
+		struct mlx5e_accel_tx_tls_state *state)
 {
 	return false;
 }
 
 static inline u16 mlx5e_ktls_get_stop_room(struct mlx5_core_dev *mdev,
-					   struct mlx5e_params *params)
+		struct mlx5e_params *params)
 {
 	return 0;
 }
@@ -97,7 +97,7 @@ static inline void mlx5e_ktls_handle_rx_skb(struct mlx5e_rq *rq,
 #ifndef HAVE_TLS_IS_SKB_TX_DEVICE_OFFLOADED
 static inline bool mlx5e_ktls_skb_offloaded(struct sk_buff *skb)
 {
-	return skb->sk && tls_is_sk_tx_device_offloaded(skb->sk);
+	        return skb->sk && tls_is_sk_tx_device_offloaded(skb->sk);
 }
 #endif
 

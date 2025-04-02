@@ -39,6 +39,7 @@
 #include "mlx5_core.h"
 #include "lib/eq.h"
 #include "lib/mlx5.h"
+#include "lib/events.h"
 #include "lib/pci_vsc.h"
 #include "lib/tout.h"
 #include "diag/fw_tracer.h"
@@ -48,21 +49,6 @@
 
 enum {
 	MAX_MISSES			= 3,
-};
-
-enum {
-	MLX5_HEALTH_SYNDR_FW_ERR		= 0x1,
-	MLX5_HEALTH_SYNDR_IRISC_ERR		= 0x7,
-	MLX5_HEALTH_SYNDR_HW_UNRECOVERABLE_ERR	= 0x8,
-	MLX5_HEALTH_SYNDR_CRC_ERR		= 0x9,
-	MLX5_HEALTH_SYNDR_FETCH_PCI_ERR		= 0xa,
-	MLX5_HEALTH_SYNDR_HW_FTL_ERR		= 0xb,
-	MLX5_HEALTH_SYNDR_ASYNC_EQ_OVERRUN_ERR	= 0xc,
-	MLX5_HEALTH_SYNDR_EQ_ERR		= 0xd,
-	MLX5_HEALTH_SYNDR_EQ_INV		= 0xe,
-	MLX5_HEALTH_SYNDR_FFSER_ERR		= 0xf,
-	MLX5_HEALTH_SYNDR_HIGH_TEMP		= 0x10,
-	MLX5_HEALTH_SYNDR_ICM_PCI_POISONED_ERR  = 0x12
 };
 
 enum {
@@ -82,31 +68,6 @@ enum {
 	MLX5_SEVERITY_MASK		= 0x7,
 	MLX5_SEVERITY_VALID_MASK	= 0x8,
 };
-
-/* BACKPORT for RHEL 7.4 PPC - can't be inline with unknown num of args */
-static void mlx5_printk(struct mlx5_core_dev *dev, int level, const char *format, ...)
-{
-	struct device *device = dev->device;
-	struct va_format vaf;
-	va_list args;
-
-	if (WARN_ONCE(level < LOGLEVEL_EMERG || level > LOGLEVEL_DEBUG,
-		      "Level %d is out of range, set to default level\n", level))
-		level = LOGLEVEL_DEFAULT;
-
-	va_start(args, format);
-	vaf.fmt = format;
-	vaf.va = &args;
-
-	dev_printk_emit(level, device, "%s %s: %pV", dev_driver_string(device), dev_name(device),
-			&vaf);
-	va_end(args);
-}
-
-#define mlx5_log(__dev, level, format, ...)			\
-	mlx5_printk(__dev, level, "%s:%d:(pid %d): " format,	\
-		    __func__, __LINE__, current->pid,		\
-		    ##__VA_ARGS__)
 
 u8 mlx5_get_nic_state(struct mlx5_core_dev *dev)
 {
@@ -363,7 +324,7 @@ int mlx5_health_wait_pci_up(struct mlx5_core_dev *dev)
 		if (time_after(jiffies, end))
 			return -ETIMEDOUT;
 		if (test_bit(MLX5_BREAK_FW_WAIT, &dev->intf_state)) {
-			mlx5_core_warn(dev, "device is being removed, stop load\n");
+			mlx5_core_warn(dev, "device is being removed, stop waiting for PCI\n");
 			return -ENODEV;
 		}
 		msleep(100);
@@ -424,29 +385,29 @@ static void health_recover_work(struct work_struct *work)
 static const char *hsynd_str(u8 synd)
 {
 	switch (synd) {
-	case MLX5_HEALTH_SYNDR_FW_ERR:
+	case MLX5_INITIAL_SEG_HEALTH_SYNDROME_FW_INTERNAL_ERR:
 		return "firmware internal error";
-	case MLX5_HEALTH_SYNDR_IRISC_ERR:
+	case MLX5_INITIAL_SEG_HEALTH_SYNDROME_DEAD_IRISC:
 		return "irisc not responding";
-	case MLX5_HEALTH_SYNDR_HW_UNRECOVERABLE_ERR:
+	case MLX5_INITIAL_SEG_HEALTH_SYNDROME_HW_FATAL_ERR:
 		return "unrecoverable hardware error";
-	case MLX5_HEALTH_SYNDR_CRC_ERR:
+	case MLX5_INITIAL_SEG_HEALTH_SYNDROME_FW_CRC_ERR:
 		return "firmware CRC error";
-	case MLX5_HEALTH_SYNDR_FETCH_PCI_ERR:
+	case MLX5_INITIAL_SEG_HEALTH_SYNDROME_ICM_FETCH_PCI_ERR:
 		return "ICM fetch PCI error";
-	case MLX5_HEALTH_SYNDR_HW_FTL_ERR:
+	case MLX5_INITIAL_SEG_HEALTH_SYNDROME_ICM_PAGE_ERR:
 		return "HW fatal error\n";
-	case MLX5_HEALTH_SYNDR_ASYNC_EQ_OVERRUN_ERR:
+	case MLX5_INITIAL_SEG_HEALTH_SYNDROME_ASYNCHRONOUS_EQ_BUF_OVERRUN:
 		return "async EQ buffer overrun";
-	case MLX5_HEALTH_SYNDR_EQ_ERR:
+	case MLX5_INITIAL_SEG_HEALTH_SYNDROME_EQ_IN_ERR:
 		return "EQ error";
-	case MLX5_HEALTH_SYNDR_EQ_INV:
+	case MLX5_INITIAL_SEG_HEALTH_SYNDROME_EQ_INV:
 		return "Invalid EQ referenced";
-	case MLX5_HEALTH_SYNDR_FFSER_ERR:
+	case MLX5_INITIAL_SEG_HEALTH_SYNDROME_FFSER_ERR:
 		return "FFSER error";
-	case MLX5_HEALTH_SYNDR_HIGH_TEMP:
+	case MLX5_INITIAL_SEG_HEALTH_SYNDROME_HIGH_TEMP_ERR:
 		return "High temperature";
-	case MLX5_HEALTH_SYNDR_ICM_PCI_POISONED_ERR:
+	case MLX5_INITIAL_SEG_HEALTH_SYNDR_ICM_PCI_POISONED_ERR:
 		return "ICM fetch PCI data poisoned error";
 	default:
 		return "unrecognized error";
@@ -481,6 +442,30 @@ static int mlx5_health_get_severity(u8 rfr_severity)
 	return rfr_severity & MLX5_SEVERITY_VALID_MASK ?
 	       rfr_severity & MLX5_SEVERITY_MASK : LOGLEVEL_ERR;
 }
+
+static void mlx5_printk(struct mlx5_core_dev *dev, int level, const char *format, ...)
+{
+	struct device *device = dev->device;
+	struct va_format vaf;
+	va_list args;
+
+	if (WARN_ONCE(level < LOGLEVEL_EMERG || level > LOGLEVEL_DEBUG,
+				"Level %d is out of range, set to default level\n", level))
+		level = LOGLEVEL_DEFAULT;
+
+	va_start(args, format);
+	vaf.fmt = format;
+	vaf.va = &args;
+
+	dev_printk_emit(level, device, "%s %s: %pV", dev_driver_string(device), dev_name(device),
+			&vaf);
+	va_end(args);
+}
+
+#define mlx5_log(__dev, level, format, ...)                     \
+	mlx5_printk(__dev, level, "%s:%d:(pid %d): " format,    \
+			__func__, __LINE__, current->pid,           \
+##__VA_ARGS__)
 
 static void print_health_info(struct mlx5_core_dev *dev)
 {
@@ -603,7 +588,6 @@ mlx5_fw_reporter_heath_buffer_data_put(struct mlx5_core_dev *dev,
 	int err;
 #endif
 	int i;
-
 	if (!ioread8(&h->synd))
 #ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
 		return;
@@ -712,7 +696,6 @@ mlx5_fw_reporter_dump(struct devlink_health_reporter *reporter,
 
 	if (priv_ctx) {
 		struct mlx5_fw_reporter_ctx *fw_reporter_ctx = priv_ctx;
-
 #ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
 		mlx5_fw_reporter_ctx_pairs_put(fmsg, fw_reporter_ctx);
 #else
@@ -721,7 +704,6 @@ mlx5_fw_reporter_dump(struct devlink_health_reporter *reporter,
 			return err;
 #endif
 	}
-
 #ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
 	mlx5_fw_reporter_heath_buffer_data_put(dev, fmsg);
 #else
@@ -810,7 +792,6 @@ mlx5_fw_fatal_reporter_dump(struct devlink_health_reporter *reporter,
 
 	if (priv_ctx) {
 		struct mlx5_fw_reporter_ctx *fw_reporter_ctx = priv_ctx;
-
 #ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
 		mlx5_fw_reporter_ctx_pairs_put(fmsg, fw_reporter_ctx);
 #else
@@ -1003,7 +984,7 @@ void mlx5_trigger_health_work(struct mlx5_core_dev *dev)
 {
 	struct mlx5_core_health *health = &dev->priv.health;
 
-#if defined(HAVE_DEVLINK_PARAM_REGISTER) || defined(HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET)
+#if defined(HAVE_LIGHT_SFS)
 	if (!mlx5_dev_is_lightweight(dev))
 #endif
 		queue_work(health->wq, &health->fatal_report_work);
@@ -1034,17 +1015,9 @@ static void mlx5_health_log_ts_update(struct work_struct *work)
 			   msecs_to_jiffies(MLX5_MSEC_PER_HOUR));
 }
 
-#ifdef HAVE_TIMER_SETUP
 static void poll_health(struct timer_list *t)
-#else
-static void poll_health(unsigned long data)
-#endif
 {
-#ifdef HAVE_TIMER_SETUP
 	struct mlx5_core_dev *dev = from_timer(dev, t, priv.health.timer);
-#else
-	struct mlx5_core_dev *dev = (struct mlx5_core_dev *)data;
-#endif
 	struct mlx5_core_health *health = &dev->priv.health;
 #ifdef HAVE_DEVLINK_HEALTH_REPORT_SUPPORT
 	struct health_buffer __iomem *h = health->health;
@@ -1100,13 +1073,7 @@ void mlx5_start_health_poll(struct mlx5_core_dev *dev)
 	u64 poll_interval_ms =  mlx5_tout_ms(dev, HEALTH_POLL_INTERVAL);
 	struct mlx5_core_health *health = &dev->priv.health;
 
-#ifdef HAVE_TIMER_SETUP
 	timer_setup(&health->timer, poll_health, 0);
-#else
-	init_timer(&health->timer);
-	health->timer.data = (unsigned long)dev;
-	health->timer.function = poll_health;
-#endif
 	health->fatal_error = MLX5_SENSOR_NO_ERR;
 	clear_bit(MLX5_DROP_HEALTH_WORK, &health->flags);
 	health->health = &dev->iseg->health;
@@ -1166,7 +1133,7 @@ int mlx5_health_init(struct mlx5_core_dev *dev)
 	struct mlx5_core_health *health;
 	char *name;
 
-#if defined(HAVE_DEVLINK_PARAM_REGISTER) || defined(HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET)
+#if defined(HAVE_LIGHT_SFS)
 	if (!mlx5_dev_is_lightweight(dev)) {
 #endif
 #ifdef HAVE_DEVLINK_HEALTH_REPORT_SUPPORT
@@ -1178,7 +1145,7 @@ int mlx5_health_init(struct mlx5_core_dev *dev)
 		devl_unlock(devlink);
 #endif
 #endif /* HAVE_DEVLINK_HEALTH_REPORT_SUPPORT */
-#if defined(HAVE_DEVLINK_PARAM_REGISTER) || defined(HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET)
+#if defined(HAVE_LIGHT_SFS)
 	}
 #endif
 #ifdef HAVE_DEVLINK_HEALTH_REPORT_SUPPORT

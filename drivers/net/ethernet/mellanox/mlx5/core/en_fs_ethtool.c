@@ -55,11 +55,7 @@ static int flow_type_to_traffic_type(u32 flow_type);
 
 static u32 flow_type_mask(u32 flow_type)
 {
-#ifdef HAVE_FLOW_RSS
 	return flow_type & ~(FLOW_EXT | FLOW_MAC_EXT | FLOW_RSS);
-#else
-	return flow_type & ~(FLOW_EXT | FLOW_MAC_EXT);
-#endif
 }
 
 struct mlx5e_ethtool_rule {
@@ -98,18 +94,10 @@ static struct mlx5e_ethtool_table *get_flow_table(struct mlx5e_priv *priv,
 	switch (flow_type_mask(fs->flow_type)) {
 	case TCP_V4_FLOW:
 	case UDP_V4_FLOW:
-#ifdef HAVE_IPV6_USER_FLOW
 	case TCP_V6_FLOW:
 	case UDP_V6_FLOW:
-#endif
-		max_tuples = ETHTOOL_NUM_L3_L4_FTS;
-		prio = MLX5E_ETHTOOL_L3_L4_PRIO + (max_tuples - num_tuples);
-		eth_ft = &ethtool->l3_l4_ft[prio];
-		break;
 	case IP_USER_FLOW:
-#ifdef HAVE_IPV6_USER_FLOW
 	case IPV6_USER_FLOW:
-#endif
 		max_tuples = ETHTOOL_NUM_L3_L4_FTS;
 		prio = MLX5E_ETHTOOL_L3_L4_PRIO + (max_tuples - num_tuples);
 		eth_ft = &ethtool->l3_l4_ft[prio];
@@ -183,7 +171,6 @@ set_ip4(void *headers_c, void *headers_v, __be32 ip4src_m,
 	MLX5E_FTE_SET(headers_v, ethertype, ETH_P_IP);
 }
 
-#ifdef HAVE_IPV6_USER_FLOW
 static void
 set_ip6(void *headers_c, void *headers_v, __be32 ip6src_m[4],
 	__be32 ip6src_v[4], __be32 ip6dst_m[4], __be32 ip6dst_v[4])
@@ -206,7 +193,6 @@ set_ip6(void *headers_c, void *headers_v, __be32 ip6src_m[4],
 	MLX5E_FTE_SET(headers_c, ethertype, 0xffff);
 	MLX5E_FTE_SET(headers_v, ethertype, ETH_P_IPV6);
 }
-#endif
 
 static void
 set_tcp(void *headers_c, void *headers_v, __be16 psrc_m, __be16 psrc_v,
@@ -284,7 +270,6 @@ parse_ip4(void *headers_c, void *headers_v, struct ethtool_rx_flow_spec *fs)
 	}
 }
 
-#ifdef HAVE_IPV6_USER_FLOW
 static void
 parse_ip6(void *headers_c, void *headers_v, struct ethtool_rx_flow_spec *fs)
 {
@@ -325,7 +310,6 @@ parse_udp6(void *headers_c, void *headers_v, struct ethtool_rx_flow_spec *fs)
 	set_udp(headers_c, headers_v, l4_mask->psrc, l4_val->psrc,
 		l4_mask->pdst, l4_val->pdst);
 }
-#endif
 
 static void
 parse_ether(void *headers_c, void *headers_v, struct ethtool_rx_flow_spec *fs)
@@ -378,7 +362,6 @@ static int set_flow_attrs(u32 *match_c, u32 *match_v,
 	case IP_USER_FLOW:
 		parse_ip4(outer_headers_c, outer_headers_v, fs);
 		break;
-#ifdef HAVE_IPV6_USER_FLOW
 	case TCP_V6_FLOW:
 		parse_tcp6(outer_headers_c, outer_headers_v, fs);
 		break;
@@ -388,7 +371,6 @@ static int set_flow_attrs(u32 *match_c, u32 *match_v,
 	case IPV6_USER_FLOW:
 		parse_ip6(outer_headers_c, outer_headers_v, fs);
 		break;
-#endif
 	case ETHER_FLOW:
 		parse_ether(outer_headers_c, outer_headers_v, fs);
 		break;
@@ -442,7 +424,6 @@ static int flow_get_tirn(struct mlx5e_priv *priv,
 			 struct ethtool_rx_flow_spec *fs,
 			 u32 rss_context, u32 *tirn)
 {
-#ifdef HAVE_FLOW_RSS
 	if (fs->flow_type & FLOW_RSS) {
 		struct mlx5e_packet_merge_param pkt_merge_param;
 		struct mlx5e_rss *rss;
@@ -466,7 +447,6 @@ static int flow_get_tirn(struct mlx5e_priv *priv,
 		eth_rule->rss = rss;
 		mlx5e_rss_refcnt_inc(eth_rule->rss);
 	} else
-#endif
 	{
 		*tirn = mlx5e_rx_res_get_tirn_direct(priv->rx_res, fs->ring_cookie);
 	}
@@ -628,7 +608,6 @@ static int validate_ip4(struct ethtool_rx_flow_spec *fs)
 	return ++ntuples;
 }
 
-#ifdef HAVE_IPV6_USER_FLOW
 static int validate_ip6(struct ethtool_rx_flow_spec *fs)
 {
 	struct ethtool_usrip6_spec *l3_mask = &fs->m_u.usr_ip6_spec;
@@ -668,7 +647,6 @@ static int validate_tcpudp6(struct ethtool_rx_flow_spec *fs)
 	/* Flow is TCP/UDP */
 	return ++ntuples;
 }
-#endif
 static int validate_vlan(struct ethtool_rx_flow_spec *fs)
 {
 	if (fs->m_ext.vlan_etype ||
@@ -711,7 +689,6 @@ static int validate_flow(struct mlx5e_priv *priv,
 			return ret;
 		num_tuples += ret;
 		break;
-#ifdef HAVE_IPV6_USER_FLOW
 	case TCP_V6_FLOW:
 	case UDP_V6_FLOW:
 		ret = validate_tcpudp6(fs);
@@ -725,7 +702,6 @@ static int validate_flow(struct mlx5e_priv *priv,
 			return ret;
 		num_tuples += ret;
 		break;
-#endif
 	default:
 		return -ENOTSUPP;
 	}
@@ -820,23 +796,19 @@ mlx5e_ethtool_get_flow(struct mlx5e_priv *priv,
 		return -EINVAL;
 
 	list_for_each_entry(eth_rule, &ethtool->rules, list) {
-#ifdef HAVE_FLOW_RSS
 		int index;
-#endif
 
 		if (eth_rule->flow_spec.location != location)
 			continue;
 		if (!info)
 			return 0;
 		info->fs = eth_rule->flow_spec;
-#ifdef HAVE_FLOW_RSS
 		if (!eth_rule->rss)
 			return 0;
 		index = mlx5e_rx_res_rss_index(priv->rx_res, eth_rule->rss);
 		if (index < 0)
 			return index;
 		info->rss_context = index;
-#endif
 		return 0;
 	}
 
@@ -923,10 +895,16 @@ static int mlx5e_set_rss_hash_opt(struct mlx5e_priv *priv,
 				  struct ethtool_rxnfc *nfc)
 {
 	u8 rx_hash_field = 0;
+	u32 flow_type = 0;
+	u32 rss_idx = 0;
 	int err;
 	int tt;
 
-	tt = flow_type_to_traffic_type(nfc->flow_type);
+	if (nfc->flow_type & FLOW_RSS)
+		rss_idx = nfc->rss_context;
+
+	flow_type = flow_type_mask(nfc->flow_type);
+	tt = flow_type_to_traffic_type(flow_type);
 	if (tt < 0)
 		return tt;
 
@@ -934,10 +912,10 @@ static int mlx5e_set_rss_hash_opt(struct mlx5e_priv *priv,
 	 *  on src IP, dest IP, TCP/UDP src port and TCP/UDP dest
 	 *  port.
 	 */
-	if (nfc->flow_type != TCP_V4_FLOW &&
-	    nfc->flow_type != TCP_V6_FLOW &&
-	    nfc->flow_type != UDP_V4_FLOW &&
-	    nfc->flow_type != UDP_V6_FLOW)
+	if (flow_type != TCP_V4_FLOW &&
+	    flow_type != TCP_V6_FLOW &&
+	    flow_type != UDP_V4_FLOW &&
+	    flow_type != UDP_V6_FLOW)
 		return -EOPNOTSUPP;
 
 	if (nfc->data & ~(RXH_IP_SRC | RXH_IP_DST |
@@ -954,7 +932,7 @@ static int mlx5e_set_rss_hash_opt(struct mlx5e_priv *priv,
 		rx_hash_field |= MLX5_HASH_FIELD_SEL_L4_DPORT;
 
 	mutex_lock(&priv->state_lock);
-	err = mlx5e_rx_res_rss_set_hash_fields(priv->rx_res, tt, rx_hash_field);
+	err = mlx5e_rx_res_rss_set_hash_fields(priv->rx_res, rss_idx, tt, rx_hash_field);
 	mutex_unlock(&priv->state_lock);
 
 	return err;
@@ -963,14 +941,23 @@ static int mlx5e_set_rss_hash_opt(struct mlx5e_priv *priv,
 static int mlx5e_get_rss_hash_opt(struct mlx5e_priv *priv,
 				  struct ethtool_rxnfc *nfc)
 {
-	u32 hash_field = 0;
+	int hash_field = 0;
+	u32 flow_type = 0;
+	u32 rss_idx = 0;
 	int tt;
 
-	tt = flow_type_to_traffic_type(nfc->flow_type);
+	if (nfc->flow_type & FLOW_RSS)
+		rss_idx = nfc->rss_context;
+
+	flow_type = flow_type_mask(nfc->flow_type);
+	tt = flow_type_to_traffic_type(flow_type);
 	if (tt < 0)
 		return tt;
 
-	hash_field = mlx5e_rx_res_rss_get_hash_fields(priv->rx_res, tt);
+	hash_field = mlx5e_rx_res_rss_get_hash_fields(priv->rx_res, rss_idx, tt);
+	if (hash_field < 0)
+		return hash_field;
+
 	nfc->data = 0;
 
 	if (hash_field & MLX5_HASH_FIELD_SEL_SRC_IP)
@@ -992,11 +979,7 @@ int mlx5e_ethtool_set_rxnfc(struct mlx5e_priv *priv, struct ethtool_rxnfc *cmd)
 
 	switch (cmd->cmd) {
 	case ETHTOOL_SRXCLSRLINS:
-#ifdef HAVE_FLOW_RSS
 		err = mlx5e_ethtool_flow_replace(priv, &cmd->fs, cmd->rss_context);
-#else
-		err = mlx5e_ethtool_flow_replace(priv, &cmd->fs, 0);
-#endif
 
 		break;
 	case ETHTOOL_SRXCLSRLDEL:

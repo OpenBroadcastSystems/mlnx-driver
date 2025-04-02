@@ -83,7 +83,7 @@ struct mlxdevm_ops {
 	 * @dev: mlxdevm instance
 	 * @attrs: attributes of the new port
 	 * @extack: extack for reporting error messages
-	 * @new_port_index/@dl_port: index of the new port/output pointer for the new port
+	 * @new_port_index: index of the new port
 	 *
 	 * Mlxdevm core will call this device driver function upon user request
 	 * to create a new port function of a specified flavor and optional
@@ -99,11 +99,7 @@ struct mlxdevm_ops {
 	int (*port_new)(struct mlxdevm *dev,
 			const struct mlxdevm_port_new_attrs *attrs,
 			struct netlink_ext_ack *extack,
-#ifdef HAVE_DEVLINK_PORT_OPS
-			struct devlink_port **dl_port);
-#else
 			unsigned int *new_port_index);
-#endif
 	/**
 	 * port_del() - Delete a port function
 	 * @dev: mlxdevm instance

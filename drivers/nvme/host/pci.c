@@ -5,7 +5,9 @@
  */
 
 #include <linux/acpi.h>
+#ifdef HAVE_PCI_ENABLE_PCIE_ERROR_REPORTING
 #include <linux/aer.h>
+#endif
 #include <linux/async.h>
 #include <linux/blkdev.h>
 #include <linux/blk-mq.h>
@@ -17,30 +19,18 @@
 #include <linux/init.h>
 #include <linux/interrupt.h>
 #include <linux/io.h>
-#ifdef HAVE_NET_MEMREMAP_H
 #include <linux/memremap.h>
-#endif
 #include <linux/mm.h>
 #include <linux/module.h>
 #include <linux/mutex.h>
-#ifdef HAVE_ONCE_H
 #include <linux/once.h>
-#endif
 #include <linux/pci.h>
 #include <linux/nvme-peer.h>
 #include <linux/suspend.h>
 #include <linux/t10-pi.h>
 #include <linux/types.h>
-#ifdef HAVE_IO_64_NONATOMIC_LO_HI_H
 #include <linux/io-64-nonatomic-lo-hi.h>
-#else
-#include <asm-generic/io-64-nonatomic-lo-hi.h>
-#endif
-#ifdef HAVE_IO_64_NONATOMIC_HI_LO_H
 #include <linux/io-64-nonatomic-hi-lo.h>
-#else
-#include <asm-generic/io-64-nonatomic-hi-lo.h>
-#endif
 #ifdef HAVE_LINUX_SED_OPAL_H
 #include <linux/sed-opal.h>
 #endif
@@ -179,15 +169,11 @@ struct nvme_dev {
 #ifdef HAVE_BLK_MQ_HCTX_TYPE
 	unsigned io_queues[HCTX_MAX_TYPES];
 #endif
-#if defined(HAVE_PCI_IRQ_API) && defined(HAVE_IRQ_CALC_AFFINITY_VECTORS_3_ARGS)
 	unsigned int num_vecs;
-#endif
 	u32 q_depth;
 	int io_sqes;
 	u32 db_stride;
-#ifndef HAVE_PCI_IRQ_API
 	struct msix_entry *entry;
-#endif
 	void __iomem *bar;
 	unsigned long bar_mapped_size;
 	struct mutex shutdown_lock;
@@ -270,9 +256,6 @@ static inline struct nvme_dev *to_nvme_dev(struct nvme_ctrl *ctrl)
  */
 struct nvme_queue {
 	struct nvme_dev *dev;
-#ifndef HAVE_PCI_FREE_IRQ
-	char irqname[24];       /* nvme4294967295-65535\0 */
-#endif
 	spinlock_t sq_lock;
 	void *sq_cmds;
 	 /* only used for poll queues: */
@@ -632,16 +615,6 @@ static int nvme_pci_npages_prp(void)
 	unsigned nprps = DIV_ROUND_UP(max_bytes, NVME_CTRL_PAGE_SIZE);
 	return DIV_ROUND_UP(8 * nprps, NVME_CTRL_PAGE_SIZE - 8);
 }
-#ifndef HAVE_PCI_FREE_IRQ
-static int nvmeq_irq(struct nvme_queue *nvmeq)
-{
-#ifdef HAVE_PCI_IRQ_API
-	return pci_irq_vector(to_pci_dev(nvmeq->dev->dev), nvmeq->cq_vector);
-#else
-	return nvmeq->dev->entry[nvmeq->cq_vector].vector;
-#endif
-}
-#endif
 
 static int nvme_admin_init_hctx(struct blk_mq_hw_ctx *hctx, void *data,
 				unsigned int hctx_idx)
@@ -667,14 +640,13 @@ static int nvme_init_hctx(struct blk_mq_hw_ctx *hctx, void *data,
 	return 0;
 }
 
-#ifdef HAVE_BLK_MQ_OPS_INIT_REQUEST_HAS_4_PARAMS
 static int nvme_pci_init_request(struct blk_mq_tag_set *set,
 		struct request *req, unsigned int hctx_idx,
 		unsigned int numa_node)
 {
-	struct nvme_dev *dev = to_nvme_dev(set->driver_data);
 	struct nvme_iod *iod = blk_mq_rq_to_pdu(req);
 #ifndef HAVE_REQUEST_MQ_HCTX
+	struct nvme_dev *dev = to_nvme_dev(set->driver_data);
 	int queue_idx = (set == &dev->tagset) ? hctx_idx + 1 : 0;
 	struct nvme_queue *nvmeq = &dev->queues[queue_idx];
 
@@ -682,53 +654,16 @@ static int nvme_pci_init_request(struct blk_mq_tag_set *set,
 	iod->nvmeq = nvmeq;
 #endif
 
-	nvme_req(req)->ctrl = &dev->ctrl;
-	nvme_req(req)->cmd = &iod->cmd;
-	return 0;
-}
-#else
-static int nvme_init_request(void *data, struct request *req,
-	unsigned int hctx_idx, unsigned int rq_idx,
-	unsigned int numa_node)
-{
-	struct nvme_dev *dev = to_nvme_dev(data);
-	struct nvme_iod *iod = blk_mq_rq_to_pdu(req);
-	struct nvme_queue *nvmeq = &dev->queues[hctx_idx + 1];
-
-	BUG_ON(!nvmeq);
-	iod->nvmeq = nvmeq;
-
-	nvme_req(req)->ctrl = &dev->ctrl;
+	nvme_req(req)->ctrl = set->driver_data;
 	nvme_req(req)->cmd = &iod->cmd;
 	return 0;
 }
 
-static int nvme_admin_init_request(void *data, struct request *req,
-		unsigned int hctx_idx, unsigned int rq_idx,
-		unsigned int numa_node)
-{
-	struct nvme_dev *dev = to_nvme_dev(data);
-	struct nvme_iod *iod = blk_mq_rq_to_pdu(req);
-	struct nvme_queue *nvmeq = &dev->queues[0];
-
-	BUG_ON(!nvmeq);
-	iod->nvmeq = nvmeq;
-
-	nvme_req(req)->ctrl = &dev->ctrl;
-	nvme_req(req)->cmd = &iod->cmd;
-	return 0;
-}
-#endif
-#if defined(HAVE_BLK_MQ_OPS_MAP_QUEUES) && \
-	(defined(HAVE_PCI_IRQ_GET_AFFINITY) || \
-	defined(HAVE_BLK_MQ_PCI_MAP_QUEUES_3_ARGS))
 static int queue_irq_offset(struct nvme_dev *dev)
 {
-#if defined(HAVE_PCI_IRQ_API) && defined(HAVE_IRQ_CALC_AFFINITY_VECTORS_3_ARGS)
 	/* if we have more than 1 vec, admin queue offsets us by 1 */
 	if (dev->num_vecs > 1)
 		return 1;
-#endif
 
 	return 0;
 }
@@ -776,18 +711,13 @@ static int nvme_pci_map_queues(struct blk_mq_tag_set *set)
 	struct nvme_dev *dev = to_nvme_dev(set->driver_data);
 	int offset = queue_irq_offset(dev);
 
-#ifdef HAVE_BLK_MQ_PCI_MAP_QUEUES_3_ARGS
 #ifdef HAVE_BLK_MQ_QUEUE_MAP
 	return blk_mq_pci_map_queues(&set->map[0], to_pci_dev(dev->dev), offset);
 #else
 	return blk_mq_pci_map_queues(set, to_pci_dev(dev->dev), offset);
 #endif
-#else
-	return __blk_mq_pci_map_queues(set, to_pci_dev(dev->dev), offset);
-#endif /* HAVE_BLK_MQ_PCI_MAP_QUEUES_3_ARGS */
 }
 #endif /* HAVE_BLK_MQ_TAG_SET_NR_MAPS */
-#endif
 
 /*
  * Write sq tail if we are asked to, or if the next command would wrap.
@@ -843,11 +773,7 @@ static inline bool nvme_pci_use_sgls(struct nvme_dev *dev, struct request *req,
 #endif
 	unsigned int avg_seg_size;
 
-#ifdef HAVE_BLK_RQ_NR_PAYLOAD_BYTES
 	avg_seg_size = DIV_ROUND_UP(blk_rq_payload_bytes(req), nseg);
-#else
-	avg_seg_size = DIV_ROUND_UP(nvme_map_len(req), nseg);
-#endif
 
 	if (!nvme_ctrl_sgl_supported(&dev->ctrl))
 		return false;
@@ -942,7 +868,6 @@ static void nvme_unmap_data(struct nvme_dev *dev, struct request *req)
 #endif
 }
 
-#ifdef HAVE_ONCE_H
 static void nvme_print_sgl(struct scatterlist *sgl, int nents)
 {
 	int i;
@@ -956,18 +881,13 @@ static void nvme_print_sgl(struct scatterlist *sgl, int nents)
 			sg_dma_len(sg));
 	}
 }
-#endif
 
 static blk_status_t nvme_pci_setup_prps(struct nvme_dev *dev,
 		struct request *req, struct nvme_rw_command *cmnd)
 {
 	struct nvme_iod *iod = blk_mq_rq_to_pdu(req);
 	struct dma_pool *pool;
-#ifdef HAVE_BLK_RQ_NR_PAYLOAD_BYTES
 	int length = blk_rq_payload_bytes(req);
-#else
-	int length = nvme_map_len(req);
-#endif
 #ifdef HAVE_DMA_PCI_P2PDMA_SUPPORTED
 	struct scatterlist *sg = iod->sgt.sgl;
 #else
@@ -1054,38 +974,16 @@ free_prps:
 	nvme_free_prps(dev, req);
 	return BLK_STS_RESOURCE;
 bad_sgl:
-#ifdef HAVE_ONCE_H
 #ifdef HAVE_DMA_PCI_P2PDMA_SUPPORTED
 	WARN(DO_ONCE(nvme_print_sgl, iod->sgt.sgl, iod->sgt.nents),
 #else
 	WARN(DO_ONCE(nvme_print_sgl, iod->sg, iod->nents),
 #endif
 			"Invalid SGL for payload:%d nents:%d\n",
-#ifdef HAVE_BLK_RQ_NR_PAYLOAD_BYTES
 #ifdef HAVE_DMA_PCI_P2PDMA_SUPPORTED
 			blk_rq_payload_bytes(req), iod->sgt.nents);
 #else
 			blk_rq_payload_bytes(req), iod->nents);
-#endif
-#else
-			nvme_map_len(req), iod->nents);
-#endif
-#else
-	if (WARN_ONCE(1, "Invalid SGL for payload:%d nents:%d\n",
-#ifdef HAVE_BLK_RQ_NR_PAYLOAD_BYTES
-		      blk_rq_payload_bytes(req), iod->nents)) {
-#else
-		      nvme_map_len(req), iod->nents)) {
-#endif
-		 for_each_sg(iod->sg, sg, iod->nents, i) {
-			dma_addr_t phys = sg_phys(sg);
-			pr_warn("sg[%d] phys_addr:%pad offset:%d length:%d "
-				"dma_address:%pad dma_length:%d\n", i, &phys,
-				sg->offset, sg->length,
-				&sg_dma_address(sg),
-				sg_dma_len(sg));
-		}
-	}
 #endif
 	return BLK_STS_IOERR;
 }
@@ -1277,14 +1175,8 @@ static blk_status_t nvme_map_data(struct nvme_dev *dev, struct request *req,
 				rq_dma_dir(req));
 #endif
 	else
-#if defined(HAVE_DMA_ATTR_NO_WARN) && \
-	defined(HAVE_DMA_SET_ATTR_TAKES_UNSIGNED_LONG_ATTRS)
 		nr_mapped = dma_map_sg_attrs(dev->dev, iod->sg, iod->nents,
 					     rq_dma_dir(req), DMA_ATTR_NO_WARN);
-#else
-		nr_mapped = dma_map_sg(dev->dev, iod->sg, iod->nents,
-					rq_dma_dir(req));
-#endif
 	if (!nr_mapped)
 		goto out_free_sg;
 #endif
@@ -1486,8 +1378,9 @@ static __always_inline void nvme_pci_unmap_rq(struct request *req)
 	if (blk_integrity_rq(req)) {
 #endif
 #if defined(HAVE_BLKDEV_DMA_MAP_BVEC) && defined(HAVE_BLKDEV_REQ_BVEC)
+
 		dma_unmap_page(dev->dev, iod->meta_dma,
-			       rq_integrity_vec(req)->bv_len, rq_data_dir(req));
+			       rq_integrity_vec(req)->bv_len, rq_dma_dir(req));
 #else
 		dma_unmap_sg(dev->dev, &iod->meta_sg, 1, rq_data_dir(req));
 #endif
@@ -1588,26 +1481,17 @@ static inline void nvme_update_cq_head(struct nvme_queue *nvmeq)
 	}
 }
 
-#ifdef HAVE_MQ_RQ_STATE
 #ifdef HAVE_BLK_MQ_OPS_POLL_2_ARG
 static inline int nvme_poll_cq(struct nvme_queue *nvmeq,
 			       struct io_comp_batch *iob)
 #else
 static inline int nvme_poll_cq(struct nvme_queue *nvmeq)
 #endif
-#else
-static inline int nvme_poll_cq(struct nvme_queue *nvmeq, unsigned int tag)
-#endif
 {
 	int found = 0;
 
 	while (nvme_cqe_pending(nvmeq)) {
-#ifdef HAVE_MQ_RQ_STATE
 		found++;
-#else
-		if (tag == -1U || nvmeq->cqes[nvmeq->cq_head].command_id == tag)
-			found++;
-#endif
 		/*
 		 * load-load control dependency between phase and the rest of
 		 * the cqe requires a full read memory barrier
@@ -1633,14 +1517,10 @@ static irqreturn_t nvme_irq(int irq, void *data)
 	DEFINE_IO_COMP_BATCH(iob);
 #endif
 
-#ifdef HAVE_MQ_RQ_STATE
 #ifdef HAVE_BLK_MQ_OPS_POLL_2_ARG
 	if (nvme_poll_cq(nvmeq, &iob)) {
 #else
 	if (nvme_poll_cq(nvmeq)) {
-#endif
-#else
-	if (nvme_poll_cq(nvmeq, -1)) {
 #endif
 #ifdef HAVE_BLK_MQ_OPS_POLL_2_ARG
 		if (!rq_list_empty(iob.req_list))
@@ -1664,78 +1544,24 @@ static irqreturn_t nvme_irq_check(int irq, void *data)
  * Poll for completions for any interrupt driven queue
  * Can be called from any context.
  */
-#ifdef HAVE_MQ_RQ_STATE
 static void nvme_poll_irqdisable(struct nvme_queue *nvmeq)
-#else
-static void nvme_poll_irqdisable(struct nvme_queue *nvmeq, unsigned int tag)
-#endif
 {
-#ifdef HAVE_PCI_IRQ_API
 	struct pci_dev *pdev = to_pci_dev(nvmeq->dev->dev);
-#endif
 
 	if (nvmeq->p2p)
 		return;
 
 	WARN_ON_ONCE(test_bit(NVMEQ_POLLED, &nvmeq->flags));
 
-#ifdef HAVE_PCI_IRQ_API
 	disable_irq(pci_irq_vector(pdev, nvmeq->cq_vector));
-#else
-	disable_irq(nvmeq->dev->entry[nvmeq->cq_vector].vector);
-#endif
-#ifdef HAVE_MQ_RQ_STATE
 #ifdef HAVE_BLK_MQ_OPS_POLL_2_ARG
 	nvme_poll_cq(nvmeq, NULL);
 #else
 	nvme_poll_cq(nvmeq);
 #endif
-#else
-	nvme_poll_cq(nvmeq, tag);
-#endif
-#ifdef HAVE_PCI_IRQ_API
 	enable_irq(pci_irq_vector(pdev, nvmeq->cq_vector));
-#else
-	enable_irq(nvmeq->dev->entry[nvmeq->cq_vector].vector);
-#endif
 }
 
-#ifndef HAVE_MQ_RQ_STATE
-static int __nvme_poll_irqdisable(struct nvme_queue *nvmeq, unsigned int tag)
-{
-#ifdef HAVE_PCI_IRQ_API
-	struct pci_dev *pdev = to_pci_dev(nvmeq->dev->dev);
-#endif
-	int found;
-
-	if (nvmeq->p2p)
-		return 0;
-
-	if (!nvme_cqe_pending(nvmeq))
-		return 0;
-
-	if (test_bit(NVMEQ_POLLED, &nvmeq->flags)) {
-		spin_lock(&nvmeq->cq_poll_lock);
-		found = nvme_poll_cq(nvmeq, tag);
-		spin_unlock(&nvmeq->cq_poll_lock);
-	} else {
-#ifdef HAVE_PCI_IRQ_API
-		disable_irq(pci_irq_vector(pdev, nvmeq->cq_vector));
-#else
-		disable_irq(nvmeq->dev->entry[nvmeq->cq_vector].vector);
-#endif
-		found = nvme_poll_cq(nvmeq, tag);
-#ifdef HAVE_PCI_IRQ_API
-		enable_irq(pci_irq_vector(pdev, nvmeq->cq_vector));
-#else
-		enable_irq(nvmeq->dev->entry[nvmeq->cq_vector].vector);
-#endif
-	}
-
-	return found;
-}
-#endif
-#ifdef HAVE_BLK_MQ_OPS_POLL
 #ifdef HAVE_BLK_MQ_OPS_POLL_1_ARG
 static int nvme_poll(struct blk_mq_hw_ctx *hctx)
 #else
@@ -1760,41 +1586,24 @@ static int nvme_poll(struct blk_mq_hw_ctx *hctx, unsigned int tag)
 	 */
 	if (test_bit(NVMEQ_POLLED, &nvmeq->flags)) {
 		spin_lock(&nvmeq->cq_poll_lock);
-#ifdef HAVE_MQ_RQ_STATE
 #ifdef HAVE_BLK_MQ_OPS_POLL_2_ARG
 		found = nvme_poll_cq(nvmeq, iob);
 #else
 		found = nvme_poll_cq(nvmeq);
-#endif
-#else
-		found = nvme_poll_cq(nvmeq, -1);
 #endif
 		spin_unlock(&nvmeq->cq_poll_lock);
 	} else {
-#ifdef HAVE_PCI_IRQ_API
 		disable_irq(pci_irq_vector(to_pci_dev(nvmeq->dev->dev), nvmeq->cq_vector));
-#else
-		disable_irq(nvmeq->dev->entry[nvmeq->cq_vector].vector);
-#endif
-#ifdef HAVE_MQ_RQ_STATE
 #ifdef HAVE_BLK_MQ_OPS_POLL_2_ARG
 		found = nvme_poll_cq(nvmeq, iob);
 #else
 		found = nvme_poll_cq(nvmeq);
 #endif
-#else
-		found = nvme_poll_cq(nvmeq, -1);
-#endif
-#ifdef HAVE_PCI_IRQ_API
 		enable_irq(pci_irq_vector(to_pci_dev(nvmeq->dev->dev), nvmeq->cq_vector));
-#else
-		enable_irq(nvmeq->dev->entry[nvmeq->cq_vector].vector);
-#endif
 	}
 
 	return found;
 }
-#endif /* HAVE_BLK_MQ_OPS_POLL */
 
 static void nvme_pci_submit_async_event(struct nvme_ctrl *ctrl)
 {
@@ -1985,19 +1794,12 @@ static enum blk_eh_timer_return nvme_timeout(struct request *req, bool reserved)
 	 */
 	if (nvme_should_reset(dev, csts)) {
 		nvme_warn_reset(dev, csts);
-		nvme_dev_disable(dev, false);
-		nvme_reset_ctrl(&dev->ctrl);
-#ifdef HAVE_BLK_EH_DONE
-		return BLK_EH_DONE;
-#else
-		return BLK_EH_HANDLED;
-#endif
+		goto disable;
 	}
 
 	/*
 	 * Did we miss an interrupt?
 	 */
-#ifdef HAVE_MQ_RQ_STATE
 #ifdef HAVE_REQUEST_MQ_HCTX
 	if (test_bit(NVMEQ_POLLED, &nvmeq->flags))
 #ifdef HAVE_BLK_MQ_OPS_POLL_1_ARG
@@ -2020,22 +1822,16 @@ static enum blk_eh_timer_return nvme_timeout(struct request *req, bool reserved)
 #endif
 	else
 		nvme_poll_irqdisable(nvmeq);
+
 #ifdef HAVE_BLK_MQ_RQ_STATE
 	if (blk_mq_rq_state(req) != MQ_RQ_IN_FLIGHT) {
 #else
 	if (READ_ONCE(req->state) != MQ_RQ_IN_FLIGHT) {
 #endif
-#else
-	if (__nvme_poll_irqdisable(nvmeq, req->tag)) {
-#endif /* HAVE_MQ_RQ_STATE */
 		dev_warn(dev->ctrl.device,
 			 "I/O %d QID %d timeout, completion polled\n",
 			 req->tag, nvmeq->qid);
-#ifdef HAVE_BLK_EH_DONE
 		return BLK_EH_DONE;
-#else
-		return BLK_EH_HANDLED;
-#endif
 	}
 
 	/*
@@ -2054,11 +1850,7 @@ static enum blk_eh_timer_return nvme_timeout(struct request *req, bool reserved)
 			 req->tag, nvmeq->qid);
 		nvme_req(req)->flags |= NVME_REQ_CANCELLED;
 		nvme_dev_disable(dev, true);
-#ifdef HAVE_BLK_EH_DONE
 		return BLK_EH_DONE;
-#else
-		return BLK_EH_HANDLED;
-#endif
 	case NVME_CTRL_RESETTING:
 		return BLK_EH_RESET_TIMER;
 	default:
@@ -2075,14 +1867,7 @@ static enum blk_eh_timer_return nvme_timeout(struct request *req, bool reserved)
 			 "I/O %d QID %d timeout, reset controller\n",
 			 req->tag, nvmeq->qid);
 		nvme_req(req)->flags |= NVME_REQ_CANCELLED;
-		nvme_dev_disable(dev, false);
-		nvme_reset_ctrl(&dev->ctrl);
-
-#ifdef HAVE_BLK_EH_DONE
-		return BLK_EH_DONE;
-#else
-		return BLK_EH_HANDLED;
-#endif
+		goto disable;
 	}
 
 	if (atomic_dec_return(&dev->ctrl.abort_limit) < 0) {
@@ -2101,7 +1886,6 @@ static enum blk_eh_timer_return nvme_timeout(struct request *req, bool reserved)
 		 nvme_get_opcode_str(nvme_req(req)->cmd->common.opcode),
 		 nvmeq->qid);
 
-#ifdef HAVE_BLK_TYPES_REQ_OP_DRV_OUT
 	abort_req = blk_mq_alloc_request(dev->ctrl.admin_q, nvme_req_op(&cmd),
 					 BLK_MQ_REQ_NOWAIT);
 	if (IS_ERR(abort_req)) {
@@ -2109,19 +1893,6 @@ static enum blk_eh_timer_return nvme_timeout(struct request *req, bool reserved)
 		return BLK_EH_RESET_TIMER;
 	}
 	nvme_init_request(abort_req, &cmd);
-#else
-#ifdef HAVE_BLK_MQ_ALLOC_REQUEST_HAS_3_PARAMS
-	abort_req = nvme_alloc_request(dev->ctrl.admin_q, &cmd,
-			BLK_MQ_REQ_NOWAIT);
-#else
-	abort_req = nvme_alloc_request(dev->ctrl.admin_q, &cmd,
-			GFP_KERNEL, reserved);
-#endif
-	if (IS_ERR(abort_req)) {
-		atomic_inc(&dev->ctrl.abort_limit);
-		return BLK_EH_RESET_TIMER;
-	}
-#endif
 
 	abort_req->end_io_data = NULL;
 #ifdef HAVE_BLK_EXECUTE_RQ_NOWAIT_2_PARAM
@@ -2145,6 +1916,15 @@ static enum blk_eh_timer_return nvme_timeout(struct request *req, bool reserved)
 	 * as the device then is in a faulty state.
 	 */
 	return BLK_EH_RESET_TIMER;
+
+disable:
+	if (!nvme_change_ctrl_state(&dev->ctrl, NVME_CTRL_RESETTING))
+		return BLK_EH_DONE;
+
+	nvme_dev_disable(dev, false);
+	if (nvme_try_sched_reset(&dev->ctrl))
+		nvme_unquiesce_io_queues(&dev->ctrl);
+	return BLK_EH_DONE;
 }
 
 static void nvme_free_queue(struct nvme_queue *nvmeq)
@@ -2196,11 +1976,7 @@ static void nvme_suspend_queue(struct nvme_dev *dev, unsigned int qid)
 	if (!nvmeq->qid && nvmeq->dev->ctrl.admin_q)
 		nvme_quiesce_admin_queue(&nvmeq->dev->ctrl);
 	if (!nvmeq->p2p && !test_and_clear_bit(NVMEQ_POLLED, &nvmeq->flags))
-#ifdef HAVE_PCI_FREE_IRQ
 		pci_free_irq(to_pci_dev(dev->dev), nvmeq->cq_vector, nvmeq);
-#else
-		free_irq(nvmeq_irq(nvmeq), nvmeq);
-#endif
 }
 
 static void nvme_suspend_io_queues(struct nvme_dev *dev)
@@ -2225,14 +2001,10 @@ static void nvme_reap_pending_cqes(struct nvme_dev *dev)
 		if (dev->queues[i].p2p)
 			continue;
 		spin_lock(&dev->queues[i].cq_poll_lock);
-#ifdef HAVE_MQ_RQ_STATE
 #ifdef HAVE_BLK_MQ_OPS_POLL_2_ARG
 		nvme_poll_cq(&dev->queues[i], NULL);
 #else
 		nvme_poll_cq(&dev->queues[i]);
-#endif
-#else
-		nvme_poll_cq(&dev->queues[i], -1);
 #endif
 		spin_unlock(&dev->queues[i].cq_poll_lock);
 	}
@@ -2307,10 +2079,6 @@ static int nvme_alloc_queue(struct nvme_dev *dev, int qid, int depth)
 		goto free_cqdma;
 
 	nvmeq->dev = dev;
-#ifndef HAVE_PCI_FREE_IRQ
-	snprintf(nvmeq->irqname, sizeof(nvmeq->irqname), "nvme%dq%d",
-		 dev->ctrl.instance, qid);
-#endif
 	spin_lock_init(&nvmeq->sq_lock);
 	spin_lock_init(&nvmeq->cq_poll_lock);
 	nvmeq->cq_head = 0;
@@ -2333,7 +2101,6 @@ static int nvme_alloc_queue(struct nvme_dev *dev, int qid, int depth)
 
 static int queue_request_irq(struct nvme_queue *nvmeq)
 {
-#ifdef HAVE_PCI_FREE_IRQ
 	struct pci_dev *pdev = to_pci_dev(nvmeq->dev->dev);
 	int nr = nvmeq->dev->ctrl.instance;
 
@@ -2344,14 +2111,6 @@ static int queue_request_irq(struct nvme_queue *nvmeq)
 		return pci_request_irq(pdev, nvmeq->cq_vector, nvme_irq,
 				NULL, nvmeq, "nvme%dq%d", nr, nvmeq->qid);
 	}
-#else
-	if (use_threaded_interrupts)
-		return request_threaded_irq(nvmeq_irq(nvmeq), nvme_irq_check,
-				nvme_irq, IRQF_SHARED, nvmeq->irqname, nvmeq);
-	else
-		return request_irq(nvmeq_irq(nvmeq), nvme_irq, IRQF_SHARED,
-				nvmeq->irqname, nvmeq);
-#endif
 }
 
 static void nvme_init_queue(struct nvme_queue *nvmeq, u16 qid)
@@ -2404,11 +2163,7 @@ static int nvme_create_queue(struct nvme_queue *nvmeq, int qid, bool polled)
 	 * has only one vector available.
 	 */
 	if (!polled && !nvmeq->p2p)
-#if defined(HAVE_PCI_IRQ_API) && defined(HAVE_IRQ_CALC_AFFINITY_VECTORS_3_ARGS)
 		vector = dev->num_vecs == 1 ? 0 : qid;
-#else
-		vector = qid - 1;
-#endif
 	else if (polled)
 		set_bit(NVMEQ_POLLED, &nvmeq->flags);
 
@@ -2452,56 +2207,28 @@ release_cq:
 	return result;
 }
 
-#ifdef HAVE_BLK_MQ_TAG_SET_HAS_CONST_OPS
 static const struct blk_mq_ops nvme_mq_admin_ops = {
-#else
-static struct blk_mq_ops nvme_mq_admin_ops = {
-#endif
 	.queue_rq	= nvme_queue_rq,
 	.complete	= nvme_pci_complete_rq,
-#ifdef HAVE_BLK_MQ_OPS_MAP_QUEUE
-	.map_queue	= blk_mq_map_queue,
-#endif
 	.init_hctx	= nvme_admin_init_hctx,
-#ifdef HAVE_BLK_MQ_OPS_INIT_REQUEST_HAS_4_PARAMS
 	.init_request	= nvme_pci_init_request,
-#else
-	.init_request	= nvme_admin_init_request,
-#endif
 	.timeout	= nvme_timeout,
 };
 
-#ifdef HAVE_BLK_MQ_TAG_SET_HAS_CONST_OPS
 static const struct blk_mq_ops nvme_mq_ops = {
-#else
-static struct blk_mq_ops nvme_mq_ops = {
-#endif
 	.queue_rq	= nvme_queue_rq,
 #ifdef HAVE_BLK_MQ_OPS_QUEUE_RQS
 	.queue_rqs	= nvme_queue_rqs,
 #endif
 	.complete	= nvme_pci_complete_rq,
-#ifdef HAVE_BLK_MQ_OPS_MAP_QUEUE
-	.map_queue	= blk_mq_map_queue,
-#endif
 #ifdef HAVE_BLK_MQ_OPS_COMMIT_RQS
 	.commit_rqs	= nvme_commit_rqs,
 #endif
 	.init_hctx	= nvme_init_hctx,
-#ifdef HAVE_BLK_MQ_OPS_INIT_REQUEST_HAS_4_PARAMS
 	.init_request	= nvme_pci_init_request,
-#else
-	.init_request	= nvme_init_request,
-#endif
-#if defined(HAVE_BLK_MQ_OPS_MAP_QUEUES) && \
-	(defined(HAVE_PCI_IRQ_GET_AFFINITY) || \
-	defined(HAVE_BLK_MQ_PCI_MAP_QUEUES_3_ARGS))
 	.map_queues	= nvme_pci_map_queues,
-#endif
 	.timeout	= nvme_timeout,
-#ifdef HAVE_BLK_MQ_OPS_POLL
 	.poll		= nvme_poll,
-#endif
 };
 
 static void nvme_dev_remove_admin(struct nvme_dev *dev)
@@ -2760,20 +2487,9 @@ static void nvme_free_host_mem(struct nvme_dev *dev)
 		struct nvme_host_mem_buf_desc *desc = &dev->host_mem_descs[i];
 		size_t size = le32_to_cpu(desc->size) * NVME_CTRL_PAGE_SIZE;
 
-#ifdef HAVE_DMA_ATTRS
-		DEFINE_DMA_ATTRS(attrs);
-		dma_set_attr(DMA_ATTR_NO_KERNEL_MAPPING, &attrs);
-		dma_free_attrs(dev->dev, size, dev->host_mem_desc_bufs[i],
-			       le64_to_cpu(desc->addr), &attrs);
-#else
 		dma_free_attrs(dev->dev, size, dev->host_mem_desc_bufs[i],
 			       le64_to_cpu(desc->addr),
-#ifdef HAVE_DMA_ATTR_NO_WARN
 			       DMA_ATTR_NO_KERNEL_MAPPING | DMA_ATTR_NO_WARN);
-#else
-			       DMA_ATTR_NO_KERNEL_MAPPING);
-#endif
-#endif
 	}
 
 	kfree(dev->host_mem_desc_bufs);
@@ -2813,26 +2529,10 @@ static int __nvme_alloc_host_mem(struct nvme_dev *dev, u64 preferred,
 
 	for (size = 0; size < preferred && i < max_entries; size += len) {
 		dma_addr_t dma_addr;
-#ifndef HAVE_DMA_SET_ATTR_TAKES_UNSIGNED_LONG_ATTRS
-		DEFINE_DMA_ATTRS(attrs);
-#ifdef HAVE_DMA_ATTR_NO_WARN
-		dma_set_attr(DMA_ATTR_NO_KERNEL_MAPPING | DMA_ATTR_NO_WARN, &attrs);
-#else
-		dma_set_attr(DMA_ATTR_NO_KERNEL_MAPPING, &attrs);
-#endif
-#endif
 
 		len = min_t(u64, chunk_size, preferred - size);
 		bufs[i] = dma_alloc_attrs(dev->dev, len, &dma_addr, GFP_KERNEL,
-#ifdef HAVE_DMA_SET_ATTR_TAKES_UNSIGNED_LONG_ATTRS
-#ifdef HAVE_DMA_ATTR_NO_WARN
 				DMA_ATTR_NO_KERNEL_MAPPING | DMA_ATTR_NO_WARN);
-#else
-				DMA_ATTR_NO_KERNEL_MAPPING);
-#endif
-#else
-				&attrs);
-#endif
 		if (!bufs[i])
 			break;
 
@@ -2855,20 +2555,9 @@ out_free_bufs:
 	while (--i >= 0) {
 		size_t size = le32_to_cpu(descs[i].size) * NVME_CTRL_PAGE_SIZE;
 
-#ifdef HAVE_DMA_ATTRS
-		DEFINE_DMA_ATTRS(attrs);
-		dma_set_attr(DMA_ATTR_NO_KERNEL_MAPPING, &attrs);
-		dma_free_attrs(dev->dev, size, bufs[i],
-			       le64_to_cpu(descs[i].addr), &attrs);
-#else
 		dma_free_attrs(dev->dev, size, bufs[i],
 			       le64_to_cpu(descs[i].addr),
-#ifdef HAVE_DMA_ATTR_NO_WARN
 			       DMA_ATTR_NO_KERNEL_MAPPING | DMA_ATTR_NO_WARN);
-#else
-			       DMA_ATTR_NO_KERNEL_MAPPING);
-#endif
-#endif
 	}
 
 	kfree(bufs);
@@ -3093,7 +2782,6 @@ static void nvme_calc_irq_sets(struct irq_affinity *affd, unsigned int nrirqs)
 }
 #endif
 
-#if defined(HAVE_PCI_IRQ_API) && defined(HAVE_IRQ_CALC_AFFINITY_VECTORS_3_ARGS)
 static int nvme_setup_irqs(struct nvme_dev *dev, unsigned int nr_io_queues)
 {
 	struct pci_dev *pdev = to_pci_dev(dev->dev);
@@ -3133,7 +2821,6 @@ static int nvme_setup_irqs(struct nvme_dev *dev, unsigned int nr_io_queues)
 	return pci_alloc_irq_vectors_affinity(pdev, 1, irq_queues,
 			      PCI_IRQ_ALL_TYPES | PCI_IRQ_AFFINITY, &affd);
 }
-#endif
 
 static unsigned int nvme_max_io_queues(struct nvme_dev *dev)
 {
@@ -3153,9 +2840,6 @@ static int nvme_setup_io_queues(struct nvme_dev *dev)
 	unsigned int nr_io_queues;
 	unsigned long size;
 	int result;
-#ifndef HAVE_PCI_IRQ_API
-	int i, vecs;
-#endif
 
 	/*
 	 * Sample the module parameters once at reset time so that we have
@@ -3184,13 +2868,7 @@ static int nvme_setup_io_queues(struct nvme_dev *dev)
 	if (result)
 		return result;
 	if (test_and_clear_bit(NVMEQ_ENABLED, &adminq->flags))
-#ifdef HAVE_PCI_FREE_IRQ
 		pci_free_irq(pdev, 0, adminq);
-#elif defined(HAVE_PCI_IRQ_API)
-		free_irq(pci_irq_vector(pdev, 0), adminq);
-#else
-		free_irq(dev->entry[0].vector, adminq);
-#endif
 
 	if (dev->cmb_use_sqes) {
 		result = nvme_cmb_qdepth(dev, nr_io_queues,
@@ -3229,22 +2907,14 @@ static int nvme_setup_io_queues(struct nvme_dev *dev)
  retry:
 	/* Deregister the admin queue's interrupt */
 	if (test_and_clear_bit(NVMEQ_ENABLED, &adminq->flags))
-#ifdef HAVE_PCI_FREE_IRQ
 		pci_free_irq(pdev, 0, adminq);
-#elif defined(HAVE_PCI_IRQ_API)
-		free_irq(pci_irq_vector(pdev, 0), adminq);
-#else
-		free_irq(dev->entry[0].vector, adminq);
-#endif
 
 	/*
 	 * If we enable msix early due to not intx, disable it again before
 	 * setting up the full range we need.
 	 */
-#ifdef HAVE_PCI_IRQ_API
 	pci_free_irq_vectors(pdev);
 
-#ifdef HAVE_IRQ_CALC_AFFINITY_VECTORS_3_ARGS
 	result = nvme_setup_irqs(dev, nr_io_queues);
 	if (result <= 0) {
 		result = -EIO;
@@ -3258,34 +2928,6 @@ static int nvme_setup_io_queues(struct nvme_dev *dev)
 #else
 	dev->max_qid = result;
 #endif
-#else
-	nr_io_queues = pci_alloc_irq_vectors(pdev, 1, nr_io_queues - dev->num_p2p_queues,
-				PCI_IRQ_ALL_TYPES | PCI_IRQ_AFFINITY);
-	if (nr_io_queues <= 0)
-		return -EIO;
-	dev->max_qid = nr_io_queues + dev->num_p2p_queues;
-#endif
-#else
-	if (pdev->msi_enabled)
-		pci_disable_msi(pdev);
-	else if (pdev->msix_enabled)
-		pci_disable_msix(pdev);
-
-	for (i = 0; i < nr_io_queues - dev->num_p2p_queues; i++)
-		dev->entry[i].entry = i;
-	vecs = pci_enable_msix_range(pdev, dev->entry, 1, nr_io_queues - dev->num_p2p_queues);
-	if (vecs < 0) {
-		vecs = pci_enable_msi_range(pdev, 1, min((nr_io_queues - dev->num_p2p_queues), 32u));
-		if (vecs < 0) {
-			vecs = 1;
-		} else {
-			for (i = 0; i < vecs; i++)
-				dev->entry[i].vector = i + pdev->irq;
-		}
-	}
-	nr_io_queues = vecs;
-	dev->max_qid = nr_io_queues + dev->num_p2p_queues;
-#endif /* HAVE_PCI_IRQ_API */
 
 	/*
 	 * Should investigate if there's a performance win from allocating
@@ -3368,20 +3010,10 @@ static int nvme_delete_queue(struct nvme_queue *nvmeq, u8 opcode)
 	cmd.delete_queue.opcode = opcode;
 	cmd.delete_queue.qid = cpu_to_le16(nvmeq->qid);
 
-#ifdef HAVE_BLK_TYPES_REQ_OP_DRV_OUT
 	req = blk_mq_alloc_request(q, nvme_req_op(&cmd), BLK_MQ_REQ_NOWAIT);
 	if (IS_ERR(req))
 		return PTR_ERR(req);
 	nvme_init_request(req, &cmd);
-#else
-#ifdef HAVE_BLK_MQ_ALLOC_REQUEST_HAS_3_PARAMS
-	req = nvme_alloc_request(q, &cmd, BLK_MQ_REQ_NOWAIT);
-#else
-	req = nvme_alloc_request(q, &cmd, GFP_KERNEL, false);
-#endif
-	if (IS_ERR(req))
-		return PTR_ERR(req);
-#endif
 
 	req->end_io_data = nvmeq;
 
@@ -3455,9 +3087,7 @@ static unsigned int nvme_pci_nr_maps(struct nvme_dev *dev)
 
 static void nvme_pci_update_nr_queues(struct nvme_dev *dev)
 {
-#ifdef HAVE_BLK_MQ_UPDATE_NR_HW_QUEUES
 	blk_mq_update_nr_hw_queues(&dev->tagset, dev->tagset.nr_hw_queues);
-#endif
 	/* free previously allocated queues that are no longer usable */
 	nvme_free_queues(dev, dev->online_queues);
 }
@@ -3482,21 +3112,9 @@ static int nvme_pci_enable(struct nvme_dev *dev)
 	 * interrupts. Pre-enable a single MSIX or MSI vec for setup. We'll
 	 * adjust this later.
 	 */
-#ifdef HAVE_PCI_IRQ_API
 	result = pci_alloc_irq_vectors(pdev, 1, 1, PCI_IRQ_ALL_TYPES);
 	if (result < 0)
 		goto disable;
-#else
-	if (pci_enable_msix(pdev, dev->entry, 1)) {
-		pci_enable_msi(pdev);
-		dev->entry[0].vector = pdev->irq;
-	}
-
-	if (!dev->entry[0].vector) {
-		result = -ENODEV;
-		goto disable;
-	}
-#endif
 
 	dev->ctrl.cap = lo_hi_readq(dev->bar + NVME_REG_CAP);
 
@@ -3547,7 +3165,7 @@ static int nvme_pci_enable(struct nvme_dev *dev)
 	nvme_map_cmb(dev);
 
 #ifdef HAVE_PCI_ENABLE_PCIE_ERROR_REPORTING
-	pci_enable_pcie_error_reporting(pdev);
+ 	pci_enable_pcie_error_reporting(pdev);
 #endif
 	pci_save_state(pdev);
 
@@ -3557,9 +3175,7 @@ static int nvme_pci_enable(struct nvme_dev *dev)
 	return result;
 
  free_irq:
-#ifdef HAVE_PCI_IRQ_API
 	pci_free_irq_vectors(pdev);
-#endif
  disable:
 	pci_disable_device(pdev);
 	return result;
@@ -3610,29 +3226,20 @@ static void nvme_dev_disable(struct nvme_dev *dev, bool shutdown)
 	if (!dead && dev->ctrl.queue_count > 0) {
 		nvme_delete_io_queues(dev);
 		nvme_disable_ctrl(&dev->ctrl, shutdown);
-#ifdef HAVE_MQ_RQ_STATE
 		nvme_poll_irqdisable(&dev->queues[0]);
-#else
-	nvme_poll_irqdisable(&dev->queues[0], -1);
-#endif
 	}
 	nvme_suspend_io_queues(dev);
 	nvme_suspend_queue(dev, 0);
-
-#ifdef HAVE_PCI_IRQ_API
 	pci_free_irq_vectors(pdev);
-#else
-	if (pdev->msi_enabled)
-		pci_disable_msi(pdev);
-	else if (pdev->msix_enabled)
-		pci_disable_msix(pdev);
-#endif
-	if (pci_is_enabled(pdev)) {
 #ifdef HAVE_PCI_ENABLE_PCIE_ERROR_REPORTING
+	if (pci_is_enabled(pdev)) {
 		pci_disable_pcie_error_reporting(pdev);
-#endif
 		pci_disable_device(pdev);
 	}
+#else
+	if (pci_is_enabled(pdev))
+		pci_disable_device(pdev);
+#endif
 	nvme_reap_pending_cqes(dev);
 
 	nvme_cancel_tagset(&dev->ctrl);
@@ -3719,9 +3326,6 @@ static void nvme_pci_free_ctrl(struct nvme_ctrl *ctrl)
 	if (dev->ctrl.admin_q)
 		blk_put_queue(dev->ctrl.admin_q);
 #endif
-#ifndef HAVE_PCI_IRQ_API
-	kfree(dev->entry);
-#endif
 	kfree(dev->queues);
 	kfree(dev);
 }
@@ -3736,7 +3340,8 @@ static void nvme_reset_work(struct work_struct *work)
 	if (dev->ctrl.state != NVME_CTRL_RESETTING) {
 		dev_warn(dev->ctrl.device, "ctrl state %d is not RESETTING\n",
 			 dev->ctrl.state);
-		return;
+		result = -ENODEV;
+		goto out;
 	}
 
 	/*
@@ -3824,7 +3429,9 @@ static void nvme_reset_work(struct work_struct *work)
 		 result);
 	nvme_change_ctrl_state(&dev->ctrl, NVME_CTRL_DELETING);
 	nvme_dev_disable(dev, true);
+	nvme_sync_queues(&dev->ctrl);
 	nvme_mark_namespaces_dead(&dev->ctrl);
+	nvme_unquiesce_io_queues(&dev->ctrl);
 	nvme_change_ctrl_state(&dev->ctrl, NVME_CTRL_DEAD);
 }
 
@@ -3842,11 +3449,7 @@ static void nvme_poll_work(struct work_struct *work)
 			continue;
 
 		if (test_bit(NVMEQ_ENABLED, &nvmeq->flags))
-#ifdef HAVE_MQ_RQ_STATE
 			nvme_poll_irqdisable(nvmeq);
-#else
-			nvme_poll_irqdisable(nvmeq, -1);
-#endif
 	}
 
 	usleep_range(1000, 2000);
@@ -4012,6 +3615,18 @@ static unsigned long check_vendor_combination_bug(struct pci_dev *pdev)
 		if ((dmi_match(DMI_BOARD_VENDOR, "LENOVO")) &&
 		     dmi_match(DMI_BOARD_NAME, "LNVNB161216"))
 			return NVME_QUIRK_SIMPLE_SUSPEND;
+	} else if (pdev->vendor == 0x2646 && (pdev->device == 0x2263 ||
+		   pdev->device == 0x500f)) {
+		/*
+		 * Exclude some Kingston NV1 and A2000 devices from
+		 * NVME_QUIRK_SIMPLE_SUSPEND. Do a full suspend to save a
+		 * lot fo energy with s2idle sleep on some TUXEDO platforms.
+		 */
+		if (dmi_match(DMI_BOARD_NAME, "NS5X_NS7XAU") ||
+		    dmi_match(DMI_BOARD_NAME, "NS5x_7xAU") ||
+		    dmi_match(DMI_BOARD_NAME, "NS5x_7xPU") ||
+		    dmi_match(DMI_BOARD_NAME, "PH4PRX1_PH6PRX1"))
+			return NVME_QUIRK_FORCE_NO_SIMPLE_SUSPEND;
 	}
 
 	return 0;
@@ -4032,18 +3647,9 @@ static struct nvme_dev *nvme_pci_alloc_dev(struct pci_dev *pdev,
 	struct nvme_dev *dev;
 	int ret = -ENOMEM;
 
-	if (node == NUMA_NO_NODE)
-		set_dev_node(&pdev->dev, first_memory_node);
-
 	dev = kzalloc_node(sizeof(*dev), GFP_KERNEL, node);
 	if (!dev)
 		return ERR_PTR(-ENOMEM);
-#ifndef HAVE_PCI_IRQ_API
-	dev->entry = kzalloc_node(num_possible_cpus() * sizeof(*dev->entry),
-				  GFP_KERNEL, node);
-	if (!dev->entry)
-		goto free;
-#endif
 
 	INIT_WORK(&dev->ctrl.reset_work, nvme_reset_work);
 #ifdef CONFIG_NVME_POLL
@@ -4063,7 +3669,9 @@ static struct nvme_dev *nvme_pci_alloc_dev(struct pci_dev *pdev,
 	dev->dev = get_device(&pdev->dev);
 
 	quirks |= check_vendor_combination_bug(pdev);
-	if (!noacpi && acpi_storage_d3(&pdev->dev)) {
+	if (!noacpi &&
+	    !(quirks & NVME_QUIRK_FORCE_NO_SIMPLE_SUSPEND) &&
+	    acpi_storage_d3(&pdev->dev)) {
 		/*
 		 * Some systems use a bios work around to ask for D3 on
 		 * platforms that support kernel managed suspend.
@@ -4119,10 +3727,6 @@ out_put_device:
 	put_device(dev->dev);
 	kfree(dev->queues);
 out_free_dev:
-#ifndef HAVE_PCI_IRQ_API
-free:
-	kfree(dev->entry);
-#endif
 	kfree(dev);
 	return ERR_PTR(ret);
 }
@@ -4235,23 +3839,9 @@ out_dev_unmap:
 out_uninit_ctrl:
 	nvme_uninit_ctrl(&dev->ctrl);
 	nvme_put_ctrl(&dev->ctrl);
-#ifndef HAVE_PCI_IRQ_API
-	kfree(dev->entry);
-#endif
 	return result;
 }
 
-#ifdef HAVE_PCI_ERROR_HANDLERS_RESET_NOTIFY
-static void nvme_reset_notify(struct pci_dev *pdev, bool prepare)
-{
-	struct nvme_dev *dev = pci_get_drvdata(pdev);
-
-	if (prepare)
-		nvme_dev_disable(dev, false);
-	else
-		nvme_reset_ctrl(&dev->ctrl);
-}
-#elif defined(HAVE_PCI_ERROR_HANDLERS_RESET_PREPARE) && defined(HAVE_PCI_ERROR_HANDLERS_RESET_DONE)
 static void nvme_reset_prepare(struct pci_dev *pdev)
 {
 	struct nvme_dev *dev = pci_get_drvdata(pdev);
@@ -4272,7 +3862,6 @@ static void nvme_reset_done(struct pci_dev *pdev)
 	if (!nvme_try_sched_reset(&dev->ctrl))
 		flush_work(&dev->ctrl.reset_work);
 }
-#endif
 
 static void nvme_shutdown(struct pci_dev *pdev)
 {
@@ -4312,7 +3901,6 @@ static void nvme_remove(struct pci_dev *pdev)
 	nvme_uninit_ctrl(&dev->ctrl);
 }
 
-#ifdef HAVE_PM_SUSPEND_VIA_FIRMWARE
 #ifdef CONFIG_PM_SLEEP
 static int nvme_get_power_state(struct nvme_ctrl *ctrl, u32 *ps)
 {
@@ -4440,7 +4028,6 @@ static const struct dev_pm_ops nvme_dev_pm_ops = {
 	.restore	= nvme_simple_resume,
 };
 #endif /* CONFIG_PM_SLEEP */
-#endif /* HAVE_PM_SUSPEND_VIA_FIRMWARE */
 
 static pci_ers_result_t nvme_error_detected(struct pci_dev *pdev,
 						pci_channel_state_t state)
@@ -4458,6 +4045,10 @@ static pci_ers_result_t nvme_error_detected(struct pci_dev *pdev,
 	case pci_channel_io_frozen:
 		dev_warn(dev->ctrl.device,
 			"frozen state error detected, reset controller\n");
+		if (!nvme_change_ctrl_state(&dev->ctrl, NVME_CTRL_RESETTING)) {
+			nvme_dev_disable(dev, true);
+			return PCI_ERS_RESULT_DISCONNECT;
+		}
 		nvme_dev_disable(dev, false);
 		return PCI_ERS_RESULT_NEED_RESET;
 	case pci_channel_io_perm_failure:
@@ -4474,7 +4065,8 @@ static pci_ers_result_t nvme_slot_reset(struct pci_dev *pdev)
 
 	dev_info(dev->ctrl.device, "restart after slot reset\n");
 	pci_restore_state(pdev);
-	nvme_reset_ctrl(&dev->ctrl);
+	if (!nvme_try_sched_reset(&dev->ctrl))
+		nvme_unquiesce_io_queues(&dev->ctrl);
 	return PCI_ERS_RESULT_RECOVERED;
 }
 
@@ -4489,20 +4081,11 @@ static const struct pci_error_handlers nvme_err_handler = {
 	.error_detected	= nvme_error_detected,
 	.slot_reset	= nvme_slot_reset,
 	.resume		= nvme_error_resume,
-#ifdef HAVE_PCI_ERROR_HANDLERS_RESET_NOTIFY
-	.reset_notify	= nvme_reset_notify,
-#elif defined(HAVE_PCI_ERROR_HANDLERS_RESET_PREPARE) && defined(HAVE_PCI_ERROR_HANDLERS_RESET_DONE)
 	.reset_prepare	= nvme_reset_prepare,
 	.reset_done	= nvme_reset_done,
-#endif /* HAVE_PCI_ERROR_HANDLERS_RESET_NOTIFY */
 };
 
-#ifndef HAVE_PCI_CLASS_STORAGE_EXPRESS
-#define PCI_CLASS_STORAGE_EXPRESS	0x010802
-#endif
-
 static const struct pci_device_id nvme_id_table[] = {
-#ifdef HAVE_BLK_QUEUE_MAX_WRITE_ZEROES_SECTORS
 	{ PCI_VDEVICE(INTEL, 0x0953),	/* Intel 750/P3500/P3600/P3700 */
 		.driver_data = NVME_QUIRK_STRIPE_SIZE |
 				NVME_QUIRK_DEALLOCATE_ZEROES, },
@@ -4512,24 +4095,11 @@ static const struct pci_device_id nvme_id_table[] = {
 	{ PCI_VDEVICE(INTEL, 0x0a54),	/* Intel P4500/P4600 */
 		.driver_data = NVME_QUIRK_STRIPE_SIZE |
 				NVME_QUIRK_DEALLOCATE_ZEROES |
-				NVME_QUIRK_IGNORE_DEV_SUBNQN, },
+				NVME_QUIRK_IGNORE_DEV_SUBNQN |
+				NVME_QUIRK_BOGUS_NID, },
 	{ PCI_VDEVICE(INTEL, 0x0a55),	/* Dell Express Flash P4600 */
 		.driver_data = NVME_QUIRK_STRIPE_SIZE |
 				NVME_QUIRK_DEALLOCATE_ZEROES, },
-#else
-	{ PCI_VDEVICE(INTEL, 0x0953),	/* Intel 750/P3500/P3600/P3700 */
-		.driver_data = NVME_QUIRK_STRIPE_SIZE |
-				NVME_QUIRK_DISCARD_ZEROES, },
-	{ PCI_VDEVICE(INTEL, 0x0a53),	/* Intel P3520 */
-		.driver_data = NVME_QUIRK_STRIPE_SIZE |
-				NVME_QUIRK_DISCARD_ZEROES, },
-	{ PCI_VDEVICE(INTEL, 0x0a54),	/* Intel P4500/P4600 */
-		.driver_data = NVME_QUIRK_STRIPE_SIZE |
-				NVME_QUIRK_DISCARD_ZEROES, },
-	{ PCI_VDEVICE(INTEL, 0x0a55),	/* Dell Express Flash P4600 */
-		.driver_data = NVME_QUIRK_STRIPE_SIZE |
-				NVME_QUIRK_DISCARD_ZEROES, },
-#endif
 	{ PCI_VDEVICE(INTEL, 0xf1a5),	/* Intel 600P/P3100 */
 		.driver_data = NVME_QUIRK_NO_DEEPEST_PS |
 				NVME_QUIRK_MEDIUM_PRIO_SQ |
@@ -4598,9 +4168,12 @@ static const struct pci_device_id nvme_id_table[] = {
 	{ PCI_DEVICE(0x1d97, 0x2263),   /* SPCC */
 		.driver_data = NVME_QUIRK_DISABLE_WRITE_ZEROES, },
 	{ PCI_DEVICE(0x144d, 0xa80b),   /* Samsung PM9B1 256G and 512G */
-		.driver_data = NVME_QUIRK_DISABLE_WRITE_ZEROES, },
+		.driver_data = NVME_QUIRK_DISABLE_WRITE_ZEROES |
+				NVME_QUIRK_BOGUS_NID, },
 	{ PCI_DEVICE(0x144d, 0xa809),   /* Samsung MZALQ256HBJD 256G */
 		.driver_data = NVME_QUIRK_DISABLE_WRITE_ZEROES, },
+	{ PCI_DEVICE(0x144d, 0xa802),   /* Samsung SM953 */
+		.driver_data = NVME_QUIRK_BOGUS_NID, },
 	{ PCI_DEVICE(0x1cc4, 0x6303),   /* UMIS RPJTJ512MGE1QDY 512G */
 		.driver_data = NVME_QUIRK_DISABLE_WRITE_ZEROES, },
 	{ PCI_DEVICE(0x1cc4, 0x6302),   /* UMIS RPJTJ256MGE1QDY 256G */
@@ -4652,7 +4225,10 @@ static const struct pci_device_id nvme_id_table[] = {
 				NVME_QUIRK_IGNORE_DEV_SUBNQN, },
 	{ PCI_DEVICE(0x10ec, 0x5763), /* TEAMGROUP T-FORCE CARDEA ZERO Z330 SSD */
 		.driver_data = NVME_QUIRK_BOGUS_NID, },
-#ifdef HAVE_PCI_IDS_PCI_VENDOR_ID_AMAZON
+	{ PCI_DEVICE(0x1e4b, 0x1602), /* HS-SSD-FUTURE 2048G  */
+		.driver_data = NVME_QUIRK_BOGUS_NID, },
+	{ PCI_DEVICE(0x10ec, 0x5765), /* TEAMGROUP MP33 2TB SSD */
+		.driver_data = NVME_QUIRK_BOGUS_NID, },
 	{ PCI_DEVICE(PCI_VENDOR_ID_AMAZON, 0x0061),
 		.driver_data = NVME_QUIRK_DMA_ADDRESS_BITS_48, },
 	{ PCI_DEVICE(PCI_VENDOR_ID_AMAZON, 0x0065),
@@ -4665,7 +4241,6 @@ static const struct pci_device_id nvme_id_table[] = {
 		.driver_data = NVME_QUIRK_DMA_ADDRESS_BITS_48, },
 	{ PCI_DEVICE(PCI_VENDOR_ID_AMAZON, 0xcd02),
 		.driver_data = NVME_QUIRK_DMA_ADDRESS_BITS_48, },
-#endif
 	{ PCI_DEVICE(PCI_VENDOR_ID_APPLE, 0x2001),
 		.driver_data = NVME_QUIRK_SINGLE_VECTOR },
 	{ PCI_DEVICE(PCI_VENDOR_ID_APPLE, 0x2003) },
@@ -4706,14 +4281,12 @@ static struct pci_driver nvme_driver = {
 	.probe		= nvme_probe,
 	.remove		= nvme_remove,
 	.shutdown	= nvme_shutdown,
-#ifdef HAVE_PM_SUSPEND_VIA_FIRMWARE
 	.driver		= {
 		.probe_type	= PROBE_PREFER_ASYNCHRONOUS,
 #ifdef CONFIG_PM_SLEEP
 		.pm		= &nvme_dev_pm_ops,
 #endif
 	},
-#endif
 #ifdef PCI_SRIOV_CONFIGURE_SIMPLE
 	.sriov_configure = pci_sriov_configure_simple,
 #else

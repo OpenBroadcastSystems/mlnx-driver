@@ -24,7 +24,7 @@ struct lag_mp {
 	struct workqueue_struct   *wq;
 };
 
-#if defined(CONFIG_MLX5_ESWITCH) && defined(HAVE_FIB_NH_NOTIFIER_INFO)
+#if defined(CONFIG_MLX5_ESWITCH)
 void mlx5_lag_mp_reset(struct mlx5_lag *ldev);
 int mlx5_lag_mp_init(struct mlx5_lag *ldev);
 void mlx5_lag_mp_cleanup(struct mlx5_lag *ldev);

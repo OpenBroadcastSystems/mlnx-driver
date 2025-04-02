@@ -197,11 +197,9 @@ static void mlx5e_rep_changelowerstate_event(struct net_device *netdev, void *pt
 	struct mlx5e_rep_priv *rpriv;
 	struct net_device *lag_dev;
 	struct mlx5e_priv *priv;
-#ifdef HAVE_NETDEV_FOR_EACH_LOWER_DEV
 	struct list_head *iter;
 	struct net_device *dev;
 	u16 acl_vport_num;
-#endif
 	u16 fwd_vport_num;
 	int err;
 
@@ -223,7 +221,6 @@ static void mlx5e_rep_changelowerstate_event(struct net_device *netdev, void *pt
 		   lag_dev->name, fwd_vport_num, net_lag_port_dev_txable(netdev));
 #endif
 
-#ifdef HAVE_NETDEV_FOR_EACH_LOWER_DEV
 	/* Point everyone's egress acl to the vport of the active representor */
 	netdev_for_each_lower_dev(lag_dev, dev, iter) {
 		priv = netdev_priv(dev);
@@ -244,7 +241,6 @@ static void mlx5e_rep_changelowerstate_event(struct net_device *netdev, void *pt
 					    acl_vport_num, err);
 		}
 	}
-#endif
 
 	/* Insert new rx_rule for unique bond_metadata, save it as active vport's
 	 * rx_rule with new destination as active vport's root_ft
@@ -324,11 +320,6 @@ int mlx5e_rep_bond_init(struct mlx5e_rep_priv *rpriv)
 	priv = netdev_priv(netdev);
 	if (!mlx5_esw_acl_egress_fwd2vport_supported(priv->mdev->priv.eswitch))
 		goto out;
-
-#ifndef HAVE_NETDEV_FOR_EACH_LOWER_DEV
-	netdev_err(netdev, "VF representors bonding is NOT supported\n");
-	goto out;
-#endif
 
 	uplink_priv->bond = kvzalloc(sizeof(*uplink_priv->bond), GFP_KERNEL);
 	if (!uplink_priv->bond) {

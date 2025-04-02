@@ -13,7 +13,6 @@
 #include "../eswitch.h"
 
 #ifdef CONFIG_MLX5_ESWITCH
-#ifdef HAVE_TCF_TUNNEL_INFO
 
 enum {
 	MLX5E_TC_TUNNEL_TYPE_UNKNOWN,
@@ -122,7 +121,6 @@ bool mlx5e_tc_tun_encap_info_equal_generic(struct mlx5e_encap_key *a,
 bool mlx5e_tc_tun_encap_info_equal_options(struct mlx5e_encap_key *a,
 					   struct mlx5e_encap_key *b,
 					   __be16 tun_flags);
-#endif /* HAVE_TCF_TUNNEL_INFO */
 #endif /* CONFIG_MLX5_ESWITCH */
 
 #endif //__MLX5_EN_TC_TUNNEL_H__

@@ -26,8 +26,8 @@ struct mlx5e_tc_act_stats {
 
 static const struct rhashtable_params act_counters_ht_params = {
 	.head_offset = offsetof(struct mlx5e_tc_act_stats, hash),
-	.key_offset = 0,
-	.key_len = offsetof(struct mlx5e_tc_act_stats, counter),
+	.key_offset = offsetof(struct mlx5e_tc_act_stats, tc_act_cookie),
+	.key_len = sizeof_field(struct mlx5e_tc_act_stats, tc_act_cookie),
 	.automatic_shrinking = true,
 };
 
@@ -174,10 +174,8 @@ mlx5e_tc_act_stats_fill_stats(struct mlx5e_tc_act_stats_handle *handle,
 	u64 pkts, bytes, lastused;
 	int err = 0;
 
-#if defined(HAVE_FLOW_ACTION_ENTRY_COOKIE) || defined(HAVE_FLOW_ACTION_ENTRY_ACT_COOKIE)
+#if defined(HAVE_FLOW_ACTION_ENTRY_COOKIE)
 	key.tc_act_cookie = fl_act->cookie;
-#elif defined(HAVE_FLOW_ACTION_ENTRY_ACT_POINTER)
-	key.tc_act_cookie = (unsigned long) ((void *) fl_act);
 #else
 	return -EOPNOTSUPP;
 #endif

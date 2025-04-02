@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0 OR Linux-OpenIB
 /* Copyright (c) 2018 Mellanox Technologies. */
 
-#ifdef HAVE_FLOW_DISSECTOR_KEY_ENC_OPTS
-
 #include <net/geneve.h>
 #include "lib/geneve.h"
 #include "en/tc_tun.h"
@@ -384,4 +382,3 @@ struct mlx5e_tc_tunnel geneve_tunnel = {
 	.encap_info_equal     = mlx5e_tc_tun_encap_info_equal_geneve,
 };
 
-#endif /* HAVE_FLOW_DISSECTOR_KEY_ENC_OPTS */

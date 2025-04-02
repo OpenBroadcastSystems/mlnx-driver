@@ -304,7 +304,6 @@ void mlx5e_tc_set_ethertype(struct mlx5_core_dev *mdev,
 			    struct flow_match_basic *match, bool outer,
 			    void *headers_c, void *headers_v);
 
-#if defined(HAVE_NDO_SETUP_TC_TAKES_TC_SETUP_TYPE) || defined(HAVE_NDO_SETUP_TC_RH_EXTENDED)
 #if !defined(HAVE_FLOW_BLOCK_CB_SETUP_SIMPLE) && defined(HAVE_TC_BLOCK_OFFLOAD)
 int mlx5e_setup_tc_block(struct net_device *dev, struct tc_block_offload *f);
 #endif
@@ -313,7 +312,6 @@ int mlx5e_setup_tc_cls_flower(struct net_device *dev,
 			      struct flow_cls_offload *cls_flower,
 			      unsigned long flags);
 #endif /* !HAVE_TC_BLOCK_OFFLOAD && !HAVE_FLOW_BLOCK_OFFLOAD */
-#endif /* HAVE_NDO_SETUP_TC_TAKES_TC_SETUP_TYPE || HAVE_NDO_SETUP_TC_RH_EXTENDED */
 
 int mlx5e_tc_nic_init(struct mlx5e_priv *priv);
 void mlx5e_tc_nic_cleanup(struct mlx5e_priv *priv);
@@ -356,7 +354,6 @@ static inline void mlx5e_tc_ht_cleanup(struct rhashtable *tc_ht) {}
 static inline int
 mlx5e_setup_tc_block_cb(enum tc_setup_type type, void *type_data, void *cb_priv)
 { return -EOPNOTSUPP; }
-#if defined(HAVE_NDO_SETUP_TC_TAKES_TC_SETUP_TYPE) || defined(HAVE_NDO_SETUP_TC_RH_EXTENDED)
 #if !defined(HAVE_FLOW_BLOCK_CB_SETUP_SIMPLE) && defined(HAVE_TC_BLOCK_OFFLOAD)
 static inline int mlx5e_setup_tc_block(struct net_device *dev,
 				       struct tc_block_offload *f)
@@ -372,8 +369,6 @@ static inline int mlx5e_setup_tc_cls_flower(struct net_device *dev,
 	return -EOPNOTSUPP;
 }
 #endif /* !HAVE_TC_BLOCK_OFFLOAD && !HAVE_FLOW_BLOCK_OFFLOAD */
-#endif /* HAVE_NDO_SETUP_TC_TAKES_TC_SETUP_TYPE || HAVE_NDO_SETUP_TC_RH_EXTENDED */
-
 #endif /* CONFIG_MLX5_CLS_ACT */
 
 struct mlx5_flow_attr *mlx5_alloc_flow_attr(enum mlx5_flow_namespace_type type);
@@ -398,7 +393,6 @@ static inline int  mlx5e_tc_num_filters(struct mlx5e_priv *priv,
 static inline int
 mlx5e_setup_tc_block_cb(enum tc_setup_type type, void *type_data, void *cb_priv)
 { return -EOPNOTSUPP; }
-#if defined(HAVE_NDO_SETUP_TC_TAKES_TC_SETUP_TYPE) || defined(HAVE_NDO_SETUP_TC_RH_EXTENDED)
 #if !defined(HAVE_FLOW_BLOCK_CB_SETUP_SIMPLE) && defined(HAVE_TC_BLOCK_OFFLOAD)
 static inline int mlx5e_setup_tc_block(struct net_device *dev,
 				       struct tc_block_offload *f)
@@ -414,7 +408,6 @@ static inline int mlx5e_setup_tc_cls_flower(struct net_device *dev,
 	return -EOPNOTSUPP;
 }
 #endif /* !HAVE_TC_BLOCK_OFFLOAD && !HAVE_FLOW_BLOCK_OFFLOAD */
-#endif /* HAVE_NDO_SETUP_TC_TAKES_TC_SETUP_TYPE || HAVE_NDO_SETUP_TC_RH_EXTENDED */
 #endif
 
 #if IS_ENABLED(CONFIG_MLX5_CLS_ACT)
@@ -436,25 +429,12 @@ static inline bool mlx5e_cqe_regb_chain(struct mlx5_cqe64 *cqe)
 	return false;
 }
 
-#if defined(HAVE_NDO_SETUP_TC_TAKES_TC_SETUP_TYPE) || defined(HAVE_NDO_SETUP_TC_RH_EXTENDED)
 bool mlx5e_tc_update_skb_nic(struct mlx5_cqe64 *cqe, struct sk_buff *skb);
 bool mlx5e_tc_update_skb(struct mlx5_cqe64 *cqe, struct sk_buff *skb,
 			 struct mapping_ctx *mapping_ctx, u32 mapped_obj_id,
 			 struct mlx5_tc_ct_priv *ct_priv,
 			 u32 zone_restore_id, u32 tunnel_id,
 			 struct mlx5e_tc_update_priv *tc_priv);
-#else
-static inline bool
-mlx5e_tc_update_skb(struct mlx5_cqe64 *cqe, struct sk_buff *skb,
-		    struct mapping_ctx *mapping_ctx, u32 mapped_obj_id,
-		    struct mlx5_tc_ct_priv *ct_priv,
-		    u32 zone_restore_id, u32 tunnel_id,
-		    struct mlx5e_tc_update_priv *tc_priv)
-{ return true; }
-static inline bool
-mlx5e_tc_update_skb_nic(struct mlx5_cqe64 *cqe, struct sk_buff *skb)
-{ return true; }
-#endif /* defined(HAVE_NDO_SETUP_TC_TAKES_TC_SETUP_TYPE) || defined(HAVE_NDO_SETUP_TC_RH_EXTENDED) */
 int mlx5e_prio_hairpin_mode_enable(struct mlx5e_priv *priv, int num_hp,
 				   struct net_device *peer_dev);
 int mlx5e_prio_hairpin_mode_disable(struct mlx5e_priv *priv);

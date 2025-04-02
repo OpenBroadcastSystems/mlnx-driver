@@ -177,6 +177,7 @@ struct svc_rdma_recv_ctxt {
 	u32			rc_inv_rkey;
 #ifdef HAVE_SVC_RDMA_PCL
 	__be32			rc_msgtype;
+
 	struct svc_rdma_pcl	rc_call_pcl;
 #endif
 
@@ -251,7 +252,7 @@ extern int svc_rdma_send_write_chunk(struct svcxprt_rdma *rdma,
 extern int svc_rdma_send_reply_chunk(struct svcxprt_rdma *rdma,
 				     const struct svc_rdma_recv_ctxt *rctxt,
 #ifdef HAVE_SVC_RDMA_PCL
-				     const struct xdr_buf *xdr);
+       			     const struct xdr_buf *xdr);
 #else
 				     struct xdr_buf *xdr);
 #endif

@@ -2,7 +2,6 @@
 // Copyright (c) 2023, NVIDIA CORPORATION & AFFILIATES. All rights reserved
 
 
-#ifdef HAVE_NIC_TEMPERATURE_SUPPORTED
 
 #include <linux/hwmon.h>
 #include <linux/bitmap.h>
@@ -146,11 +145,7 @@ static umode_t mlx5_hwmon_is_visible(const void *data, enum hwmon_sensor_types t
 
 static int mlx5_hwmon_read_string(struct device *dev, enum hwmon_sensor_types type, u32 attr,
 				  int channel,
-#ifdef HAVE_HWMON_READ_STRING_CONST_STR
 				  const char **str)
-#else
-				  char **str)
-#endif
 {
 	struct mlx5_hwmon *hwmon = dev_get_drvdata(dev);
 
@@ -158,9 +153,7 @@ static int mlx5_hwmon_read_string(struct device *dev, enum hwmon_sensor_types ty
 		return -EOPNOTSUPP;
 
 	*str =
-#ifdef HAVE_HWMON_READ_STRING_CONST_STR
 		(const char *)
-#endif
 		hwmon->temp_channel_desc[channel].sensor_name;
 	return 0;
 }
@@ -428,4 +421,3 @@ void mlx5_hwmon_dev_unregister(struct mlx5_core_dev *mdev)
 	mlx5_hwmon_free(hwmon);
 	mdev->hwmon = NULL;
 }
-#endif /* HAVE_NIC_TEMPERATURE_SUPPORTED */

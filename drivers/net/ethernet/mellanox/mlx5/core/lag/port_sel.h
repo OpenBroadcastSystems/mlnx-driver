@@ -28,7 +28,7 @@ struct mlx5_lag_port_sel {
 	struct mlx5_lag_ttc inner;
 };
 
-#if defined(CONFIG_MLX5_ESWITCH) && defined(HAVE_INFO_HASH_TYPE)
+#if defined(CONFIG_MLX5_ESWITCH)
 int mlx5_lag_port_sel_modify(struct mlx5_lag *ldev, u8 *ports);
 void mlx5_lag_port_sel_destroy(struct mlx5_lag *ldev);
 int mlx5_lag_port_sel_create(struct mlx5_lag *ldev,
@@ -36,11 +36,7 @@ int mlx5_lag_port_sel_create(struct mlx5_lag *ldev,
 
 #else /* CONFIG_MLX5_ESWITCH */
 static inline int mlx5_lag_port_sel_create(struct mlx5_lag *ldev,
-#ifdef HAVE_INFO_HASH_TYPE
 					   enum netdev_lag_hash hash_type,
-#else
-					   int hash_type,
-#endif
 					   u8 *ports)
 {
 	return 0;

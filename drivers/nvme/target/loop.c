@@ -168,9 +168,6 @@ static blk_status_t nvme_loop_queue_rq(struct blk_mq_hw_ctx *hctx,
 #else
 		if (sg_alloc_table_chained(&iod->sg_table,
 				blk_rq_nr_phys_segments(req),
-#ifdef HAVE_SG_ALLOC_TABLE_CHAINED_4_PARAMS
-				GFP_ATOMIC,
-#endif
 				iod->sg_table.sgl)) {
 #endif
 			nvme_cleanup_cmd(req);
@@ -179,11 +176,7 @@ static blk_status_t nvme_loop_queue_rq(struct blk_mq_hw_ctx *hctx,
 
 		iod->req.sg = iod->sg_table.sgl;
 		iod->req.sg_cnt = blk_rq_map_sg(req->q, req, iod->sg_table.sgl);
-#ifdef HAVE_BLK_RQ_NR_PAYLOAD_BYTES
 		iod->req.transfer_len = blk_rq_payload_bytes(req);
-#else
-		iod->req.transfer_len = nvme_map_len(req);
-#endif
 	}
 
 	queue_work(nvmet_wq, &iod->work);
@@ -220,7 +213,6 @@ static int nvme_loop_init_iod(struct nvme_loop_ctrl *ctrl,
 	return 0;
 }
 
-#ifdef HAVE_BLK_MQ_OPS_INIT_REQUEST_HAS_4_PARAMS
 static int nvme_loop_init_request(struct blk_mq_tag_set *set,
 		struct request *req, unsigned int hctx_idx,
 		unsigned int numa_node)
@@ -233,31 +225,6 @@ static int nvme_loop_init_request(struct blk_mq_tag_set *set,
 	return nvme_loop_init_iod(ctrl, blk_mq_rq_to_pdu(req),
 			(set == &ctrl->tag_set) ? hctx_idx + 1 : 0);
 }
-#else
-static int nvme_loop_init_request(void *data, struct request *req,
-		unsigned int hctx_idx, unsigned int rq_idx,
-		unsigned int numa_node)
-{
-	struct nvme_loop_ctrl *ctrl = data;
-	struct nvme_loop_iod *iod = blk_mq_rq_to_pdu(req);
-
-	nvme_req(req)->ctrl = &ctrl->ctrl;
-	nvme_req(req)->cmd = &iod->cmd;
-	return nvme_loop_init_iod(data, blk_mq_rq_to_pdu(req), hctx_idx + 1);
-}
-
-static int nvme_loop_init_admin_request(void *data, struct request *req,
-		unsigned int hctx_idx, unsigned int rq_idx,
-		unsigned int numa_node)
-{
-	struct nvme_loop_ctrl *ctrl = data;
-	struct nvme_loop_iod *iod = blk_mq_rq_to_pdu(req);
-
-	nvme_req(req)->ctrl = &ctrl->ctrl;
-	nvme_req(req)->cmd = &iod->cmd;
-	return nvme_loop_init_iod(data, blk_mq_rq_to_pdu(req), 0);
-}
-#endif
 
 #ifdef HAVE_BLK_MQ_HCTX_SET_FQ_LOCK_CLASS
 static struct lock_class_key loop_hctx_fq_lock_key;
@@ -297,35 +264,17 @@ static int nvme_loop_init_admin_hctx(struct blk_mq_hw_ctx *hctx, void *data,
 	return 0;
 }
 
-#ifdef HAVE_BLK_MQ_TAG_SET_HAS_CONST_OPS
 static const struct blk_mq_ops nvme_loop_mq_ops = {
-#else
-static struct blk_mq_ops nvme_loop_mq_ops = {
-#endif
 	.queue_rq	= nvme_loop_queue_rq,
 	.complete	= nvme_loop_complete_rq,
-#ifdef HAVE_BLK_MQ_OPS_MAP_QUEUE
-	.map_queue	= blk_mq_map_queue,
-#endif
 	.init_request	= nvme_loop_init_request,
 	.init_hctx	= nvme_loop_init_hctx,
 };
 
-#ifdef HAVE_BLK_MQ_TAG_SET_HAS_CONST_OPS
 static const struct blk_mq_ops nvme_loop_admin_mq_ops = {
-#else
-static struct blk_mq_ops nvme_loop_admin_mq_ops = {
-#endif
 	.queue_rq	= nvme_loop_queue_rq,
 	.complete	= nvme_loop_complete_rq,
-#ifdef HAVE_BLK_MQ_OPS_MAP_QUEUE
-	.map_queue	= blk_mq_map_queue,
-#endif
-#ifdef HAVE_BLK_MQ_OPS_INIT_REQUEST_HAS_4_PARAMS
 	.init_request	= nvme_loop_init_request,
-#else
-	.init_request	= nvme_loop_init_admin_request,
-#endif
 	.init_hctx	= nvme_loop_init_admin_hctx,
 };
 
@@ -441,7 +390,11 @@ static int nvme_loop_configure_admin_queue(struct nvme_loop_ctrl *ctrl)
 		goto out_cleanup_tagset;
 
 	ctrl->ctrl.max_hw_sectors =
+#ifdef HAVE_BLK_TYPES_PAGE_SECTORS_SHIFT
+		(NVME_LOOP_MAX_SEGMENTS - 1) << PAGE_SECTORS_SHIFT;
+#else
 		(NVME_LOOP_MAX_SEGMENTS - 1) << (PAGE_SHIFT - 9);
+#endif
 
 	nvme_unquiesce_admin_queue(&ctrl->ctrl);
 

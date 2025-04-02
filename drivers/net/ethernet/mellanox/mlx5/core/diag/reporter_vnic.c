@@ -6,7 +6,6 @@
 #include "en_stats.h"
 #include "devlink.h"
 
-#ifdef HAVE_HEALTH_REPORTER_DIAGNOSE
 #define VNIC_ENV_GET64(vnic_env_stats, c) \
 	MLX5_GET64(query_vnic_env_out, (vnic_env_stats)->query_vnic_env_out, \
 		 vport_env.c)
@@ -187,12 +186,9 @@ static int mlx5_reporter_vnic_diagnose(struct devlink_health_reporter *reporter,
 	return mlx5_reporter_vnic_diagnose_counters(dev, fmsg, 0, false);
 #endif
 }
-#endif /* HAVE_HEALTH_REPORTER_DIAGNOSE */
 static const struct devlink_health_reporter_ops mlx5_reporter_vnic_ops = {
 	.name = "vnic",
-#ifdef HAVE_HEALTH_REPORTER_DIAGNOSE
 	.diagnose = mlx5_reporter_vnic_diagnose,
-#endif
 };
 
 void mlx5_reporter_vnic_create(struct mlx5_core_dev *dev)

@@ -36,6 +36,8 @@
 #include <linux/mlx5/mlx5_ifc_vdpa.h>
 #include <linux/mlx5/vport.h>
 #include "mlx5_core.h"
+#include "devlink.h"
+#include "lag/lag.h"
 
 /* intf dev list mutex */
 static DEFINE_MUTEX(mlx5_intf_mutex);
@@ -109,27 +111,6 @@ bool mlx5_eth_supported(struct mlx5_core_dev *dev)
 	return true;
 }
 
-#ifdef HAVE_DEVLINK_PARAM_GENERIC_ID_ENABLE_ETH
-static bool is_eth_enabled(struct mlx5_core_dev *dev)
-{
-#if defined(HAVE_DEVLINK_PARAM_REGISTER) || defined(HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET)
-	union devlink_param_value val;
-	int err;
-
-#ifdef HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET
-	err = devl_param_driverinit_value_get(priv_to_devlink(dev),
-#else
-	err = devlink_param_driverinit_value_get(priv_to_devlink(dev),
-#endif
-					      DEVLINK_PARAM_GENERIC_ID_ENABLE_ETH,
-					      &val);
-	return err ? false : val.vbool;
-#else
-	return true;
-#endif
-}
-#endif
-
 bool mlx5_vnet_supported(struct mlx5_core_dev *dev)
 {
 	if (!IS_ENABLED(CONFIG_MLX5_VDPA_NET))
@@ -182,12 +163,6 @@ static bool is_ib_rep_supported(struct mlx5_core_dev *dev)
 		return false;
 
 	if (!is_eth_rep_supported(dev))
-		return false;
-
-	if (!MLX5_ESWITCH_MANAGER(dev))
-		return false;
-
-	if (!is_mdev_switchdev_mode(dev))
 		return false;
 
 	if (mlx5_core_mp_enabled(dev))
@@ -254,6 +229,19 @@ static bool is_ib_enabled(struct mlx5_core_dev *dev)
 }
 #endif
 
+static bool is_dpll_supported(struct mlx5_core_dev *dev)
+{
+	if (!IS_ENABLED(CONFIG_MLX5_DPLL))
+		return false;
+
+	if (!MLX5_CAP_MCAM_REG2(dev, synce_registers)) {
+		mlx5_core_warn(dev, "Missing SyncE capability\n");
+		return false;
+	}
+
+	return true;
+}
+
 enum {
 	MLX5_INTERFACE_PROTOCOL_ETH,
 	MLX5_INTERFACE_PROTOCOL_ETH_REP,
@@ -263,7 +251,15 @@ enum {
 	MLX5_INTERFACE_PROTOCOL_MPIB,
 
 	MLX5_INTERFACE_PROTOCOL_VNET,
+
+	MLX5_INTERFACE_PROTOCOL_DPLL,
+	MLX5_INTERFACE_PROTOCOL_CTL,
 };
+
+static bool is_ctl_supported(struct mlx5_core_dev *dev)
+{
+	return MLX5_CAP_GEN(dev, uctx_cap);
+}
 
 static const struct mlx5_adev_device {
 	const char *suffix;
@@ -283,9 +279,9 @@ static const struct mlx5_adev_device {
 #endif
 				       },
 	[MLX5_INTERFACE_PROTOCOL_ETH] = { .suffix = "eth",
-					  .is_supported = &mlx5_eth_supported,
+					.is_supported = &mlx5_eth_supported,
 #ifdef HAVE_DEVLINK_PARAM_GENERIC_ID_ENABLE_ETH
-					  .is_enabled = &is_eth_enabled
+					.is_enabled = &mlx5_core_is_eth_enabled
 #endif
 					},
 	[MLX5_INTERFACE_PROTOCOL_ETH_REP] = { .suffix = "eth-rep",
@@ -294,6 +290,10 @@ static const struct mlx5_adev_device {
 					   .is_supported = &is_ib_rep_supported },
 	[MLX5_INTERFACE_PROTOCOL_MPIB] = { .suffix = "multiport",
 					   .is_supported = &is_mp_supported },
+	[MLX5_INTERFACE_PROTOCOL_DPLL] = { .suffix = "dpll",
+					   .is_supported = &is_dpll_supported },
+	[MLX5_INTERFACE_PROTOCOL_CTL] = { .suffix = "ctl",
+					  .is_supported = &is_ctl_supported },
 };
 
 int mlx5_adev_idx_alloc(void)
@@ -383,16 +383,22 @@ static void del_adev(struct auxiliary_device *adev)
 	auxiliary_device_uninit(adev);
 }
 
+#if defined(HAVE_LIGHT_SFS)
 void mlx5_dev_set_lightweight(struct mlx5_core_dev *dev)
 {
 	mutex_lock(&mlx5_intf_mutex);
 	dev->priv.flags |= MLX5_PRIV_FLAGS_DISABLE_ALL_ADEV;
 	mutex_unlock(&mlx5_intf_mutex);
 }
+#endif
 
 bool mlx5_dev_is_lightweight(struct mlx5_core_dev *dev)
 {
+#if defined(HAVE_LIGHT_SFS)
 	return dev->priv.flags & MLX5_PRIV_FLAGS_DISABLE_ALL_ADEV;
+#else
+	return false;
+#endif
 }
 
 int mlx5_attach_device(struct mlx5_core_dev *dev)
@@ -740,10 +746,7 @@ static int next_phys_dev_lag(struct device *dev, void *data)
 	if (!mdev)
 		return 0;
 
-	if (!MLX5_CAP_GEN(mdev, vport_group_manager) ||
-	    !MLX5_CAP_GEN(mdev, lag_master) ||
-	    (MLX5_CAP_GEN(mdev, num_lag_ports) > MLX5_MAX_PORTS ||
-	     MLX5_CAP_GEN(mdev, num_lag_ports) <= 1))
+	if (!mlx5_lag_is_supported(mdev))
 		return 0;
 
 	return _next_phys_dev(mdev, data);

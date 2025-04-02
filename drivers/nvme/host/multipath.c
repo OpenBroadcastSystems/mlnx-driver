@@ -3,7 +3,6 @@
  * Copyright (c) 2017-2018 Christoph Hellwig.
  */
 
-#ifdef HAVE_BLK_TYPES_REQ_DRV
 #include <linux/backing-dev.h>
 #include <linux/moduleparam.h>
 #include <linux/vmalloc.h>
@@ -22,11 +21,7 @@ static const char *nvme_iopolicy_names[] = {
 
 static int iopolicy = NVME_IOPOLICY_NUMA;
 
-#ifdef HAVE_CHECK_OLD_SET_PARAM
-static int nvme_set_iopolicy(const char *val, struct kernel_param *kp)
-#else
 static int nvme_set_iopolicy(const char *val, const struct kernel_param *kp)
-#endif
 {
 	if (!val)
 		return -EINVAL;
@@ -117,6 +112,14 @@ void nvme_failover_req(struct request *req)
 			bio->bi_cookie = BLK_QC_T_NONE;
 		}
 #endif
+		/*
+		 * The alternate request queue that we may end up submitting
+		 * the bio to may be frozen temporarily, in this case REQ_NOWAIT
+		 * will fail the I/O immediately with EAGAIN to the issuer.
+		 * We are not in the issuer context which cannot block. Clear
+		 * the flag to avoid spurious EAGAIN I/O failures.
+		 */
+		bio->bi_opf &= ~REQ_NOWAIT;
 	}
 	blk_steal_bios(&ns->head->requeue_list, req);
 	spin_unlock_irqrestore(&ns->head->requeue_lock, flags);
@@ -562,11 +565,11 @@ static const struct file_operations nvme_ns_head_chr_fops = {
 	.release	= nvme_ns_head_chr_release,
 	.unlocked_ioctl	= nvme_ns_head_chr_ioctl,
 	.compat_ioctl	= compat_ptr_ioctl,
-#ifdef HAVE_FILE_OPERATIONS_URING_CMD
+#if defined(HAVE_FILE_OPERATIONS_URING_CMD) && defined(HAVE_IO_URING_CMD_H)
 	.uring_cmd	= nvme_ns_head_chr_uring_cmd,
 #endif
-#if defined(HAVE_FILE_OPERATIONS_URING_CMD_IOPOLL) && defined(HAVE_IO_URING_CMD_COOKIE)
-	.uring_cmd_iopoll = nvme_ns_head_chr_uring_cmd_iopoll,
+#if defined(HAVE_FILE_OPERATIONS_URING_CMD_IOPOLL) && defined(HAVE_IO_URING_CMD_H)
+	.uring_cmd_iopoll = nvme_ns_chr_uring_cmd_iopoll,
 #endif
 };
 
@@ -629,7 +632,11 @@ int nvme_mpath_alloc_disk(struct nvme_ctrl *ctrl, struct nvme_ns_head *head)
 		return 0;
 
 #ifdef HAVE_BLK_ALLOC_DISK
+#ifdef HAVE_BLK_ALLOC_DISK_2_PARAMS
+	head->disk = blk_alloc_disk(NULL, ctrl->numa_node);
+#else
 	head->disk = blk_alloc_disk(ctrl->numa_node);
+#endif
 #else
 #ifdef HAVE_BLOCK_DEVICE_OPERATIONS_SUBMIT_BIO
 	q = blk_alloc_queue(ctrl->numa_node);
@@ -694,11 +701,9 @@ int nvme_mpath_alloc_disk(struct nvme_ctrl *ctrl, struct nvme_ns_head *head)
 	 * but if the assumption is wrong the effect is only suboptimal
 	 * performance but not correctness problem.
 	 */
-#ifdef HAVE_BIO_BI_COOKIE
 	if (ctrl->tagset->nr_maps > HCTX_TYPE_POLL &&
 	    ctrl->tagset->map[HCTX_TYPE_POLL].nr_queues)
 		blk_queue_flag_set(QUEUE_FLAG_POLL, head->disk->queue);
-#endif
 
 	/* set to a default value of 512 until the disk is validated */
 	blk_queue_logical_block_size(head->disk->queue, 512);
@@ -943,16 +948,9 @@ void nvme_mpath_update(struct nvme_ctrl *ctrl)
 	mutex_unlock(&ctrl->ana_lock);
 }
 
-#ifdef HAVE_TIMER_SETUP
 static void nvme_anatt_timeout(struct timer_list *t)
 {
 	struct nvme_ctrl *ctrl = from_timer(ctrl, t, anatt_timer);
-#else
-static void nvme_anatt_timeout(unsigned long data)
-{
-	struct nvme_ctrl *ctrl = (struct nvme_ctrl *)data;
-#endif
-
 	dev_info(ctrl->device, "ANATT timeout, resetting controller.\n");
 	nvme_reset_ctrl(ctrl);
 }
@@ -1117,13 +1115,7 @@ void nvme_mpath_remove_disk(struct nvme_ns_head *head)
 void nvme_mpath_init_ctrl(struct nvme_ctrl *ctrl)
 {
 	mutex_init(&ctrl->ana_lock);
-#ifdef HAVE_TIMER_SETUP
 	timer_setup(&ctrl->anatt_timer, nvme_anatt_timeout, 0);
-#else
-	init_timer(&ctrl->anatt_timer);
-	ctrl->anatt_timer.data = (unsigned long)ctrl;
-	ctrl->anatt_timer.function = nvme_anatt_timeout;
-#endif
 	INIT_WORK(&ctrl->ana_work, nvme_ana_work);
 }
 
@@ -1184,4 +1176,3 @@ void nvme_mpath_uninit(struct nvme_ctrl *ctrl)
 	ctrl->ana_log_buf = NULL;
 	ctrl->ana_log_size = 0;
 }
-#endif /* HAVE_BLK_TYPES_REQ_DRV */

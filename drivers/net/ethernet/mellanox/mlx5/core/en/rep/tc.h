@@ -34,18 +34,8 @@ void mlx5e_rep_encap_entry_detach(struct mlx5e_priv *priv,
 				  struct mlx5e_encap_entry *e);
 
 #if defined(HAVE_TC_FLOWER_OFFLOAD) || defined(HAVE_FLOW_CLS_OFFLOAD)
-#if defined(HAVE_NDO_SETUP_TC_TAKES_TC_SETUP_TYPE) || defined(HAVE_NDO_SETUP_TC_RH_EXTENDED)
 int mlx5e_rep_setup_tc(struct net_device *dev, enum tc_setup_type type,
 		       void *type_data);
-#else
-int mlx5e_rep_setup_tc(struct net_device *dev, u32 handle,
-#ifdef HAVE_NDO_SETUP_TC_TAKES_CHAIN_INDEX
-		       u32 chain_index, __be16 proto,
-#else
-		       __be16 proto,
-#endif
-		       struct tc_to_netdev *tc);
-#endif
 #endif
 
 void mlx5e_rep_tc_receive(struct mlx5_cqe64 *cqe, struct mlx5e_rq *rq,

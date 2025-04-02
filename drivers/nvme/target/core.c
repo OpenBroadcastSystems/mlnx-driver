@@ -95,13 +95,8 @@ u16 nvmet_report_invalid_opcode(struct nvmet_req *req)
 static struct nvmet_subsys *nvmet_find_get_subsys(struct nvmet_port *port,
 		const char *subsysnqn);
 
-#ifdef CONFIG_COMPAT_SCATTERLIST_SG_PCOPY_TO_BUFFER
 u16 nvmet_copy_to_sgl(struct nvmet_req *req, off_t off, const void *buf,
 		size_t len)
-#else
-u16 nvmet_copy_to_sgl(struct nvmet_req *req, off_t off, void *buf,
-		size_t len)
-#endif
 {
 	if (sg_pcopy_from_buffer(req->sg, req->sg_cnt, buf, len, off) != len) {
 		req->error_loc = offsetof(struct nvme_common_command, dptr);
@@ -575,9 +570,7 @@ void nvmet_put_namespace(struct nvmet_ns *ns)
 static void nvmet_ns_dev_disable(struct nvmet_ns *ns)
 {
 	nvmet_bdev_ns_disable(ns);
-#ifdef HAVE_FS_HAS_KIOCB
 	nvmet_file_ns_disable(ns);
-#endif
 }
 
 static int nvmet_p2pmem_ns_enable(struct nvmet_ns *ns)
@@ -669,11 +662,8 @@ bool nvmet_ns_revalidate(struct nvmet_ns *ns)
 
 	if (ns->bdev)
 		nvmet_bdev_ns_revalidate(ns);
-#ifdef HAVE_FS_HAS_KIOCB
 	else
 		nvmet_file_ns_revalidate(ns);
-#endif
-
 	return oldsize != ns->size;
 }
 
@@ -728,10 +718,8 @@ int nvmet_ns_enable(struct nvmet_ns *ns)
 		goto out_unlock;
 
 	ret = nvmet_bdev_ns_enable(ns);
-#ifdef HAVE_FS_HAS_KIOCB
 	if (ret == -ENOTBLK)
 		ret = nvmet_file_ns_enable(ns);
-#endif
 	if (ret)
 		goto out_unlock;
 
@@ -1117,10 +1105,8 @@ static u16 nvmet_parse_io_cmd(struct nvmet_req *req)
 
 	switch (req->ns->csi) {
 	case NVME_CSI_NVM:
-#ifdef HAVE_FS_HAS_KIOCB
 		if (req->ns->file)
 			return nvmet_file_parse_io_cmd(req);
-#endif
 		return nvmet_bdev_parse_io_cmd(req);
 	case NVME_CSI_ZNS:
 #ifdef HAVE_BIO_ADD_ZONE_APPEND_PAGE
@@ -1269,63 +1255,6 @@ static struct pci_dev *nvmet_req_find_p2p_dev(struct nvmet_req *req)
 	return radix_tree_lookup(&req->sq->ctrl->p2p_ns_map, req->ns->nsid);
 }
 
-#ifndef HAVE_SGL_FREE
-static void nvmet_free_sgl(struct scatterlist *sgl, unsigned int nents)
-{
-	struct scatterlist *sg;
-	int count;
-
-	if (!sgl || !nents)
-		return;
-
-	for_each_sg(sgl, sg, nents, count)
-		__free_page(sg_page(sg));
-	kfree(sgl);
-}
-#endif
-
-#ifndef HAVE_SGL_ALLOC
-static int nvmet_alloc_sgl(struct scatterlist **sgl, unsigned int *nents,
-               u32 length)
-{
-	struct scatterlist *sg;
-	struct page *page;
-	unsigned int nent;
-	int i = 0;
-
-	nent = DIV_ROUND_UP(length, PAGE_SIZE);
-	sg = kmalloc_array(nent, sizeof(struct scatterlist), GFP_KERNEL);
-	if (!sg)
-		goto out;
-
-	sg_init_table(sg, nent);
-
-	while (length) {
-		u32 page_len = min_t(u32, length, PAGE_SIZE);
-
-	        page = alloc_page(GFP_KERNEL);
-		if (!page)
-	                goto out_free_pages;
-
-	        sg_set_page(&sg[i], page, page_len, 0);
-		length -= page_len;
-		i++;
-	}
-	*sgl = sg;
-	*nents = nent;
-	return 0;
-
-out_free_pages:
-	while (i > 0) {
-		i--;
-		__free_page(sg_page(&sg[i]));
-	}
-	kfree(sg);
-out:
-	return NVME_SC_INTERNAL;
-}
-#endif
-
 int nvmet_req_alloc_sgls(struct nvmet_req *req)
 {
 	struct pci_dev *p2p_dev = nvmet_req_find_p2p_dev(req);
@@ -1333,37 +1262,21 @@ int nvmet_req_alloc_sgls(struct nvmet_req *req)
 	if (p2p_dev && !nvmet_req_alloc_p2pmem_sgls(p2p_dev, req))
 		return 0;
 
-#ifdef HAVE_SGL_ALLOC
 	req->sg = sgl_alloc(nvmet_data_transfer_len(req), GFP_KERNEL,
 			    &req->sg_cnt);
 	if (unlikely(!req->sg))
 		goto out;
-#else
-	if (nvmet_alloc_sgl(&req->sg, &req->sg_cnt,
-			    nvmet_data_transfer_len(req)))
-		goto out;
-#endif
 
 	if (req->metadata_len) {
-#ifdef HAVE_SGL_ALLOC
 		req->metadata_sg = sgl_alloc(req->metadata_len, GFP_KERNEL,
 					     &req->metadata_sg_cnt);
 		if (unlikely(!req->metadata_sg))
 			goto out_free;
-#else
-		if (nvmet_alloc_sgl(&req->metadata_sg, &req->metadata_sg_cnt,
-				    req->metadata_len))
-			goto out_free;
-#endif
 	}
 
 	return 0;
 out_free:
-#ifdef HAVE_SGL_FREE
 	sgl_free(req->sg);
-#else
-	nvmet_free_sgl(req->sg, req->sg_cnt);
-#endif
 out:
 	return -ENOMEM;
 }
@@ -1377,15 +1290,9 @@ void nvmet_req_free_sgls(struct nvmet_req *req)
 			pci_p2pmem_free_sgl(req->p2p_dev, req->metadata_sg);
 		req->p2p_dev = NULL;
 	} else {
-#ifdef HAVE_SGL_FREE
 		sgl_free(req->sg);
 		if (req->metadata_sg)
 			sgl_free(req->metadata_sg);
-#else
-		nvmet_free_sgl(req->sg, req->sg_cnt);
-		if (req->metadata_sg)
-			nvmet_free_sgl(req->metadata_sg, req->metadata_sg_cnt);
-#endif
 	}
 
 	req->sg = NULL;

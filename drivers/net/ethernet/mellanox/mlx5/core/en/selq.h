@@ -52,21 +52,13 @@ static inline u16 mlx5e_txq_to_ch_ix_htb(u16 txq, u16 num_channels)
 u16 mlx5e_select_queue(struct net_device *dev, struct sk_buff *skb,
 		       struct net_device *sb_dev);
 
-#elif defined(HAVE_SELECT_QUEUE_FALLBACK_T)
-
+#else
 u16 mlx5e_select_queue(struct net_device *dev, struct sk_buff *skb,
-#ifdef HAVE_SELECT_QUEUE_FALLBACK_T
 #ifdef HAVE_SELECT_QUEUE_NET_DEVICE
 		       struct net_device *sb_dev,
 #else
 		       void *accel_priv,
 #endif /* HAVE_SELECT_QUEUE_NET_DEVICE */
 		       select_queue_fallback_t fallback);
-#else
-		       void *accel_priv);
 #endif
-#else /* HAVE_SELECT_QUEUE_FALLBACK_T */
-u16 mlx5e_select_queue(struct net_device *dev, struct sk_buff *skb);
-#endif
-
 #endif /* __MLX5_EN_SELQ_H__ */

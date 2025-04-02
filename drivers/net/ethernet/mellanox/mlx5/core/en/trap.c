@@ -62,9 +62,7 @@ static void mlx5e_init_trap_rq(struct mlx5e_trap *t, struct mlx5e_params *params
 	rq->stats        = &priv->trap_stats.rq;
 	rq->ptp_cyc2time = mlx5_rq_ts_translator(mdev);
 #ifdef HAVE_XDP_SUPPORT
-#ifdef HAVE_XDP_RXQ_INFO
 	xdp_rxq_info_unused(&rq->xdp_rxq);
-#endif
 #endif
 	mlx5e_rq_set_trap_handlers(rq, params);
 }
@@ -126,7 +124,7 @@ static void mlx5e_build_trap_params(struct mlx5_core_dev *mdev,
 
 static struct mlx5e_trap *mlx5e_open_trap(struct mlx5e_priv *priv)
 {
-	int cpu = cpumask_first(mlx5_comp_irq_get_affinity_mask(priv->mdev, 0));
+	int cpu = mlx5_comp_vector_get_cpu(priv->mdev, 0);
 	struct net_device *netdev = priv->netdev;
 	struct mlx5e_trap *t;
 	int err;

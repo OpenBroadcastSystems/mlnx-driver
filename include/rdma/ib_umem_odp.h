@@ -130,11 +130,7 @@ struct ib_ucontext_per_mm {
 	bool active;
 #endif
 
-#ifndef HAVE_INTERVAL_TREE_TAKES_RB_ROOT
 	struct rb_root_cached umem_tree;
-#else
-	struct rb_root umem_tree;
-#endif
 	/* Protects umem_tree */
 	struct rw_semaphore umem_rwsem;
 #ifndef HAVE_MMU_NOTIFIER_OPS_HAS_FREE_NOTIFIER
@@ -178,11 +174,7 @@ void ib_umem_odp_unmap_dma_pages(struct ib_umem_odp *umem_odp, u64 start_offset,
 #ifndef HAVE_MMU_INTERVAL_NOTIFIER
 typedef int (*umem_call_back)(struct ib_umem_odp *item, u64 start, u64 end,
 			      void *cookie);
-#ifndef HAVE_INTERVAL_TREE_TAKES_RB_ROOT
 int rbt_ib_umem_for_each_in_range(struct rb_root_cached *root,
-#else
-int rbt_ib_umem_for_each_in_range(struct rb_root *root,
-#endif
 				  u64 start, u64 end,
 				  umem_call_back cb,
 #if defined(HAVE_UMEM_NOTIFIER_PARAM_BLOCKABLE) || defined(HAVE_MMU_NOTIFIER_RANGE_STRUCT)

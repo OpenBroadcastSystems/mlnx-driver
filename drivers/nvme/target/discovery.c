@@ -253,9 +253,7 @@ static void nvmet_execute_disc_identify(struct nvmet_req *req)
 	struct nvmet_ctrl *ctrl = req->sq->ctrl;
 	struct nvme_id_ctrl *id;
 	u16 status = 0;
-#ifdef HAVE_STRSCPY
 	ssize_t res;
-#endif
 
 	if (!nvmet_check_transfer_len(req, NVME_IDENTIFY_DATA_SIZE))
 		return;
@@ -298,11 +296,7 @@ static void nvmet_execute_disc_identify(struct nvmet_req *req)
 
 	id->oaes = cpu_to_le32(NVMET_DISC_AEN_CFG_OPTIONAL);
 
-#ifdef HAVE_STRSCPY
 	res = strscpy(id->subnqn, ctrl->subsys->subsysnqn, sizeof(id->subnqn));
-#else
-	strlcpy(id->subnqn, ctrl->subsys->subsysnqn, sizeof(id->subnqn));
-#endif
 
 	status = nvmet_copy_to_sgl(req, 0, id, sizeof(*id));
 

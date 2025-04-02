@@ -11,7 +11,7 @@
 #include <linux/mlx5/driver.h>
 #include "sf/vhca_event.h"
 
-#if defined(HAVE_TRACE_EVENTS_H) && !defined(MLX_DISABLE_TRACEPOINTS)
+#if !defined(MLX_DISABLE_TRACEPOINTS)
 TRACE_EVENT(mlx5_sf_vhca_event,
 	    TP_PROTO(const struct mlx5_core_dev *dev,
 		     const struct mlx5_vhca_state_event *event),
@@ -30,7 +30,7 @@ TRACE_EVENT(mlx5_sf_vhca_event,
 		      __get_str(devname), __entry->hw_fn_id,
 		      __entry->sfnum, __entry->vhca_state)
 );
-#endif /* defined(HAVE_TRACE_EVENTS_H) && !defined(MLX_DISABLE_TRACEPOINTS) */
+#endif /* !defined(MLX_DISABLE_TRACEPOINTS) */
 
 #endif /* _MLX5_SF_VHCA_TP_ */
 

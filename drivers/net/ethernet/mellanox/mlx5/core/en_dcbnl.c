@@ -276,10 +276,10 @@ static int mlx5e_dcbnl_ieee_setets_core(struct mlx5e_priv *priv, struct ieee_ets
 	memcpy(priv->dcbx.tc_tsa, ets->tc_tsa, sizeof(ets->tc_tsa));
 
 	for (i = 0; i < IEEE_8021QAZ_MAX_TCS; i++) {
-		mlx5e_dbg(HW, priv, "%s: prio_%d <=> tc_%d\n",
-			  __func__, i, ets->prio_tc[i]);
-		mlx5e_dbg(HW, priv, "%s: tc_%d <=> tx_bw_%d%%, group_%d\n",
-			  __func__, i, tc_tx_bw[i], tc_group[i]);
+		netdev_dbg(priv->netdev, "%s: prio_%d <=> tc_%d\n",
+			   __func__, i, ets->prio_tc[i]);
+		netdev_dbg(priv->netdev, "%s: tc_%d <=> tx_bw_%d%%, group_%d\n",
+			   __func__, i, tc_tx_bw[i], tc_group[i]);
 	}
 
 	return err;
@@ -400,9 +400,9 @@ static int mlx5e_dcbnl_ieee_setpfc(struct net_device *dev,
 	}
 
 	if (!ret) {
-		mlx5e_dbg(HW, priv,
-			  "%s: PFC per priority bit mask: 0x%x\n",
-			  __func__, pfc->pfc_en);
+		netdev_dbg(dev,
+			   "%s: PFC per priority bit mask: 0x%x\n",
+			   __func__, pfc->pfc_en);
 	}
 	return ret;
 }
@@ -612,8 +612,8 @@ static int mlx5e_dcbnl_ieee_setmaxrate(struct net_device *netdev,
 	}
 
 	for (i = 0; i < IEEE_8021QAZ_MAX_TCS; i++) {
-		mlx5e_dbg(HW, priv, "%s: tc_%d <=> max_bw %d Gbps\n",
-			  __func__, i, max_bw_value[i]);
+		netdev_dbg(netdev, "%s: tc_%d <=> max_bw %d Gbps\n",
+			   __func__, i, max_bw_value[i]);
 	}
 
 	return mlx5_modify_port_ets_rate_limit(mdev, max_bw_value, max_bw_unit);
@@ -641,10 +641,10 @@ static u8 mlx5e_dcbnl_setall(struct net_device *netdev)
 		ets.tc_rx_bw[i] = cee_cfg->pg_bw_pct[i];
 		ets.tc_tsa[i]   = IEEE_8021QAZ_TSA_ETS;
 		ets.prio_tc[i]  = cee_cfg->prio_to_pg_map[i];
-		mlx5e_dbg(HW, priv,
-			  "%s: Priority group %d: tx_bw %d, rx_bw %d, prio_tc %d\n",
-			  __func__, i, ets.tc_tx_bw[i], ets.tc_rx_bw[i],
-			  ets.prio_tc[i]);
+		netdev_dbg(netdev,
+			   "%s: Priority group %d: tx_bw %d, rx_bw %d, prio_tc %d\n",
+			   __func__, i, ets.tc_tx_bw[i], ets.tc_rx_bw[i],
+			   ets.prio_tc[i]);
 	}
 
 	err = mlx5e_dbcnl_validate_ets(netdev, &ets, true);
@@ -904,7 +904,6 @@ static void mlx5e_dcbnl_setpfcstate(struct net_device *netdev, u8 state)
 	cee_cfg->pfc_enable = state;
 }
 
-#ifdef HAVE_DCBNL_GETBUFFER
 static int mlx5e_dcbnl_getbuffer(struct net_device *dev,
 				 struct dcbnl_buffer *dcb_buffer)
 {
@@ -989,7 +988,6 @@ static int mlx5e_dcbnl_setbuffer(struct net_device *dev,
 					      buffer_size, prio2buffer);
 	return err;
 }
-#endif
 
 #ifdef CONFIG_COMPAT_IS_DCBNL_OPS_CONST
 static const struct dcbnl_rtnl_ops mlx5e_dcbnl_ops = {
@@ -1006,10 +1004,8 @@ struct dcbnl_rtnl_ops mlx5e_dcbnl_ops = {
 	.ieee_delapp    = mlx5e_dcbnl_ieee_delapp,
 	.getdcbx	= mlx5e_dcbnl_getdcbx,
 	.setdcbx	= mlx5e_dcbnl_setdcbx,
-#ifdef HAVE_DCBNL_GETBUFFER
 	.dcbnl_getbuffer = mlx5e_dcbnl_getbuffer,
 	.dcbnl_setbuffer = mlx5e_dcbnl_setbuffer,
-#endif
 
 /* CEE interfaces */
 	.setall         = mlx5e_dcbnl_setall,
@@ -1152,29 +1148,19 @@ static int mlx5e_update_trust_state_hw(struct mlx5e_priv *priv, void *context)
 
 static int mlx5e_set_trust_state(struct mlx5e_priv *priv, u8 trust_state)
 {
-#if defined(HAVE_NDO_SETUP_TC_TAKES_TC_SETUP_TYPE) || defined(HAVE_NDO_SETUP_TC_RH_EXTENDED)
-#ifdef HAVE_TC_MQPRIO_QOPT_OFFLOAD
 	struct tc_mqprio_qopt_offload mqprio = {.qopt.num_tc = MLX5E_MAX_NUM_TC};
-#else
-	struct tc_mqprio_qopt mqprio = {.num_tc = MLX5E_MAX_NUM_TC};
-#endif
-#endif
 
 	struct mlx5e_params new_params;
 	bool reset = true;
 	int err;
 
 	mutex_lock(&priv->state_lock);
-#if defined(HAVE_NDO_SETUP_TC_TAKES_TC_SETUP_TYPE) || defined(HAVE_NDO_SETUP_TC_RH_EXTENDED)
-#ifdef HAVE_TC_MQPRIO_QOPT_OFFLOAD
 	mqprio.mode = priv->channels.params.mqprio.mode;
 	if (mqprio.mode != TC_MQPRIO_MODE_DCB) {
 		netdev_err(priv->netdev, "Can't change trust state while in channel mode.\n");
 		err = -EINVAL;
 		goto unlock;
 	}
-#endif
-#endif
 
 	new_params = priv->channels.params;
 	mlx5e_params_calc_trust_tx_min_inline_mode(priv->mdev, &new_params,
@@ -1187,41 +1173,25 @@ static int mlx5e_set_trust_state(struct mlx5e_priv *priv, u8 trust_state)
 	err = mlx5e_safe_switch_params(priv, &new_params,
 				       mlx5e_update_trust_state_hw,
 				       &trust_state, reset);
-#if defined(HAVE_NDO_SETUP_TC_TAKES_TC_SETUP_TYPE) || defined(HAVE_NDO_SETUP_TC_RH_EXTENDED)
-#ifdef HAVE_TC_MQPRIO_QOPT_OFFLOAD
 unlock:
-#endif
-#endif
 	mutex_unlock(&priv->state_lock);
 	if (err)
 		return err;
 
 	/* In DSCP trust state, we need 8 send queues per channel */
 	if (priv->dcbx_dp.trust_state == MLX5_QPTS_TRUST_DSCP)
-#if defined(HAVE_NDO_SETUP_TC_TAKES_TC_SETUP_TYPE) || defined(HAVE_NDO_SETUP_TC_RH_EXTENDED)
        {
 	       mutex_lock(&priv->state_lock);
 	       mlx5e_setup_tc_mqprio(priv, &mqprio);
 	       mutex_unlock(&priv->state_lock);
        }
-#else
-	mlx5e_setup_tc(priv->netdev, MLX5E_MAX_NUM_TC);
-#endif
 	else if (priv->dcbx_dp.trust_state == MLX5_QPTS_TRUST_PCP)
-#if defined(HAVE_NDO_SETUP_TC_TAKES_TC_SETUP_TYPE) || defined(HAVE_NDO_SETUP_TC_RH_EXTENDED)
 	{
 		mutex_lock(&priv->state_lock);
-#ifdef HAVE_TC_MQPRIO_QOPT_OFFLOAD
 		mqprio.qopt.num_tc = priv->pcp_tc_num;
-#else
-		mqprio.num_tc = priv->pcp_tc_num;
-#endif
 		mlx5e_setup_tc_mqprio(priv, &mqprio);
 		mutex_unlock(&priv->state_lock);
 	}
-#else
-	mlx5e_setup_tc(priv->netdev, priv->pcp_tc_num);
-#endif
 
 	return 0;
 }
@@ -1243,13 +1213,7 @@ static int mlx5e_trust_initialize(struct mlx5e_priv *priv)
 	struct mlx5_core_dev *mdev = priv->mdev;
 	u8 trust_state;
 	int err;
-#if defined(HAVE_NDO_SETUP_TC_TAKES_TC_SETUP_TYPE) || defined(HAVE_NDO_SETUP_TC_RH_EXTENDED)
-#ifdef HAVE_TC_MQPRIO_QOPT_OFFLOAD
 	struct tc_mqprio_qopt_offload mqprio = {.qopt.num_tc = MLX5E_MAX_NUM_TC};
-#else
-	struct tc_mqprio_qopt mqprio = {.num_tc = MLX5E_MAX_NUM_TC};
-#endif
-#endif
 	const bool take_rtnl = priv->netdev->reg_state == NETREG_REGISTERED;
 
 	if (!MLX5_DSCP_SUPPORTED(mdev)) {
@@ -1277,11 +1241,7 @@ static int mlx5e_trust_initialize(struct mlx5e_priv *priv)
 	if (priv->dcbx_dp.trust_state == MLX5_QPTS_TRUST_DSCP) {
 		if (take_rtnl)
 			rtnl_lock();
-#if defined(HAVE_NDO_SETUP_TC_TAKES_TC_SETUP_TYPE) || defined(HAVE_NDO_SETUP_TC_RH_EXTENDED)
 		mlx5e_setup_tc_mqprio(priv, &mqprio);
-#else
-		mlx5e_setup_tc(priv->netdev, MLX5E_MAX_NUM_TC);
-#endif
 		if (take_rtnl)
 			rtnl_unlock();
 	}

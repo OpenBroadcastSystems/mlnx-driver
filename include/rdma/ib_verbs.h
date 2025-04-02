@@ -22,11 +22,7 @@
 #include <linux/list.h>
 #include <linux/rwsem.h>
 #include <linux/workqueue.h>
-#if defined(HAVE_IRQ_POLL_H)
 #include <linux/irq_poll.h>
-#else
-#include <linux/blk-iopoll.h>
-#endif
 #include <uapi/linux/if_ether.h>
 #include <net/ipv6.h>
 #include <net/ip.h>
@@ -1189,9 +1185,6 @@ enum ib_qp_create_flags {
 	IB_QP_CREATE_PCI_WRITE_END_PADDING	=
 		IB_UVERBS_QP_CREATE_PCI_WRITE_END_PADDING,
 	IB_QP_CREATE_SIGNATURE_PIPELINE		= 1 << 12,
-#ifndef HAVE_MEMALLOC_NOIO_SAVE
-        IB_QP_CREATE_USE_GFP_NOIO               = 1 << 13,
-#endif
 	/* reserve bits 26-31 for low level drivers' internal use */
 	IB_QP_CREATE_RESERVED_START		= 1 << 26,
 	IB_QP_CREATE_RESERVED_END		= 1 << 31,
@@ -1543,13 +1536,11 @@ enum rdma_remove_reason {
 	RDMA_REMOVE_DRIVER_FAILURE,
 };
 
-#ifdef HAVE_CGROUP_RDMA_H
 struct ib_rdmacg_object {
 #ifdef CONFIG_CGROUP_RDMA
 	struct rdma_cgroup	*cg;		/* owner rdma cgroup */
 #endif
 };
-#endif
 
 struct ib_ucontext {
 	struct ib_device       *device;
@@ -1560,9 +1551,7 @@ struct ib_ucontext {
 	struct list_head per_mm_list;
 #endif
 
-#ifdef HAVE_CGROUP_RDMA_H
        struct ib_rdmacg_object	cg_obj;
-#endif
 	/*
 	 * Implementation details of the RDMA core, don't use in drivers:
 	 */
@@ -1578,9 +1567,7 @@ struct ib_uobject {
 	struct ib_ucontext     *context;	/* associated user context */
 	void		       *object;		/* containing object */
 	struct list_head	list;		/* link to context's list */
-#ifdef HAVE_CGROUP_RDMA_H
 	struct ib_rdmacg_object	cg_obj;		/* rdmacg object */
-#endif
 	int			id;		/* index into kernel idr */
 	struct kref		ref;
 	atomic_t		usecnt;		/* protects exclusive access */
@@ -1652,12 +1639,8 @@ struct ib_cq {
 	struct ib_wc		*wc;
 	struct list_head        pool_entry;
 	union {
-#if defined(HAVE_IRQ_POLL_H)
 #if IS_ENABLED(CONFIG_IRQ_POLL)
 		struct irq_poll		iop;
-#endif
-#else
-		struct blk_iopoll       iop;
 #endif
 		struct work_struct	work;
 	};
@@ -2249,63 +2232,6 @@ struct ib_port_cache {
 	enum ib_port_state     port_state;
 };
 
-#ifndef HAVE_DEVICE_DMA_OPS
-struct ib_dma_mapping_ops {
-	int		(*mapping_error)(struct ib_device *dev,
-					 u64 dma_addr);
-	u64		(*map_single)(struct ib_device *dev,
-				      void *ptr, size_t size,
-				      enum dma_data_direction direction);
-	void		(*unmap_single)(struct ib_device *dev,
-					u64 addr, size_t size,
-					enum dma_data_direction direction);
-	u64		(*map_page)(struct ib_device *dev,
-				    struct page *page, unsigned long offset,
-				    size_t size,
-				    enum dma_data_direction direction);
-	void		(*unmap_page)(struct ib_device *dev,
-				      u64 addr, size_t size,
-				      enum dma_data_direction direction);
-	int		(*map_sg)(struct ib_device *dev,
-				  struct scatterlist *sg, int nents,
-				  enum dma_data_direction direction);
-	void		(*unmap_sg)(struct ib_device *dev,
-				    struct scatterlist *sg, int nents,
-				    enum dma_data_direction direction);
-	int		(*map_sg_attrs)(struct ib_device *dev,
-					struct scatterlist *sg, int nents,
-					enum dma_data_direction direction,
-#ifdef HAVE_STRUCT_DMA_ATTRS
-					struct dma_attrs *attrs);
-#else
-					unsigned long attrs);
-#endif
-	void		(*unmap_sg_attrs)(struct ib_device *dev,
-					  struct scatterlist *sg, int nents,
-					  enum dma_data_direction direction,
-#ifdef HAVE_STRUCT_DMA_ATTRS
-					  struct dma_attrs *attrs);
-#else
-					  unsigned long attrs);
-#endif
-	void		(*sync_single_for_cpu)(struct ib_device *dev,
-					       u64 dma_handle,
-					       size_t size,
-					       enum dma_data_direction dir);
-	void		(*sync_single_for_device)(struct ib_device *dev,
-						  u64 dma_handle,
-						  size_t size,
-						  enum dma_data_direction dir);
-	void		*(*alloc_coherent)(struct ib_device *dev,
-					   size_t size,
-					   u64 *dma_handle,
-					   gfp_t flag);
-	void		(*free_coherent)(struct ib_device *dev,
-					 size_t size, void *cpu_addr,
-					 u64 dma_handle);
-};
-#endif
-
 struct ib_port_immutable {
 	int                           pkey_tbl_len;
 	int                           gid_tbl_len;
@@ -2381,9 +2307,6 @@ struct rdma_netdev_alloc_params {
 
 	int (*initialize_rdma_netdev)(struct ib_device *device, u32 port_num,
 				      struct net_device *netdev, void *param);
-#ifndef HAVE_NET_DEVICE_NEEDS_FREE_NETDEV
-	void (*uninitialize_rdma_netdev)(struct net_device *netdev);
-#endif
 };
 
 struct ib_odp_counters {
@@ -2693,9 +2616,6 @@ struct ib_device_ops {
 	int (*read_counters)(struct ib_counters *counters,
 			     struct ib_counters_read_attr *counters_read_attr,
 			     struct uverbs_attr_bundle *attrs);
-#ifndef HAVE_DEVICE_DMA_OPS
-	struct ib_dma_mapping_ops   *dma_ops;
-#endif
 	int (*map_mr_sg_pi)(struct ib_mr *mr, struct scatterlist *data_sg,
 			    int data_sg_nents, unsigned int *data_sg_offset,
 			    struct scatterlist *meta_sg, int meta_sg_nents,
@@ -2896,10 +2816,8 @@ struct ib_device {
 	struct ib_device_attr        attrs;
 	struct hw_stats_device_data *hw_stats_data;
 
-#ifdef HAVE_CGROUP_RDMA_H
 #ifdef CONFIG_CGROUP_RDMA
 	struct rdmacg_device         cg_device;
-#endif
 #endif
 
 	u32                          index;
@@ -4195,6 +4113,31 @@ static inline bool ib_dma_pci_p2p_dma_supported(struct ib_device *dev)
 }
 
 /**
+ * ib_virt_dma_to_ptr - Convert a dma_addr to a kernel pointer
+ * @dma_addr: The DMA address
+ *
+ * Used by ib_uses_virt_dma() devices to get back to the kernel pointer after
+ * going through the dma_addr marshalling.
+ */
+static inline void *ib_virt_dma_to_ptr(u64 dma_addr)
+{
+	/* virt_dma mode maps the kvs's directly into the dma addr */
+	return (void *)(uintptr_t)dma_addr;
+}
+
+/**
+ * ib_virt_dma_to_page - Convert a dma_addr to a struct page
+ * @dma_addr: The DMA address
+ *
+ * Used by ib_uses_virt_dma() device to get back to the struct page after going
+ * through the dma_addr marshalling.
+ */
+static inline struct page *ib_virt_dma_to_page(u64 dma_addr)
+{
+	return virt_to_page(ib_virt_dma_to_ptr(dma_addr));
+}
+
+/**
  * ib_get_dma_mr - Returns a memory region for system memory that is
  *   usable for DMA.
  * @pd: The protection domain associated with the memory region.
@@ -4213,10 +4156,6 @@ struct ib_mr *ib_get_dma_mr(struct ib_pd *pd, int mr_access_flags);
  */
 static inline int ib_dma_mapping_error(struct ib_device *dev, u64 dma_addr)
 {
-#ifndef HAVE_DEVICE_DMA_OPS
-	if (dev->ops.dma_ops)
-		return dev->ops.dma_ops->mapping_error(dev, dma_addr);
-#endif
 	if (ib_uses_virt_dma(dev))
 		return 0;
 	return dma_mapping_error(dev->dma_device, dma_addr);
@@ -4233,10 +4172,6 @@ static inline u64 ib_dma_map_single(struct ib_device *dev,
 				    void *cpu_addr, size_t size,
 				    enum dma_data_direction direction)
 {
-#ifndef HAVE_DEVICE_DMA_OPS
-	if (dev->ops.dma_ops)
-		return dev->ops.dma_ops->map_single(dev, cpu_addr, size, direction);
-#endif
 	if (ib_uses_virt_dma(dev))
 		return (uintptr_t)cpu_addr;
 	return dma_map_single(dev->dma_device, cpu_addr, size, direction);
@@ -4253,11 +4188,6 @@ static inline void ib_dma_unmap_single(struct ib_device *dev,
 				       u64 addr, size_t size,
 				       enum dma_data_direction direction)
 {
-#ifndef HAVE_DEVICE_DMA_OPS
-	if (dev->ops.dma_ops)
-		dev->ops.dma_ops->unmap_single(dev, addr, size, direction);
-	else
-#endif
 	if (!ib_uses_virt_dma(dev))
 		dma_unmap_single(dev->dma_device, addr, size, direction);
 }
@@ -4276,10 +4206,6 @@ static inline u64 ib_dma_map_page(struct ib_device *dev,
 				  size_t size,
 					 enum dma_data_direction direction)
 {
-#ifndef HAVE_DEVICE_DMA_OPS
-	if (dev->ops.dma_ops)
-		return dev->ops.dma_ops->map_page(dev, page, offset, size, direction);
-#endif
 	if (ib_uses_virt_dma(dev))
 		return (uintptr_t)(page_address(page) + offset);
 	return dma_map_page(dev->dma_device, page, offset, size, direction);
@@ -4296,11 +4222,6 @@ static inline void ib_dma_unmap_page(struct ib_device *dev,
 				     u64 addr, size_t size,
 				     enum dma_data_direction direction)
 {
-#ifndef HAVE_DEVICE_DMA_OPS
-	if (dev->ops.dma_ops)
-		dev->ops.dma_ops->unmap_page(dev, addr, size, direction);
-	else
-#endif
 	if (!ib_uses_virt_dma(dev))
 		dma_unmap_page(dev->dma_device, addr, size, direction);
 }
@@ -4309,17 +4230,8 @@ int ib_dma_virt_map_sg(struct ib_device *dev, struct scatterlist *sg, int nents)
 static inline int ib_dma_map_sg_attrs(struct ib_device *dev,
 				      struct scatterlist *sg, int nents,
 				      enum dma_data_direction direction,
-#ifdef HAVE_STRUCT_DMA_ATTRS
-					struct dma_attrs *dma_attrs)
-#else
 				      unsigned long dma_attrs)
-#endif
 {
-#ifndef HAVE_DEVICE_DMA_OPS
-	if (dev->ops.dma_ops)
-		return dev->ops.dma_ops->map_sg_attrs(dev, sg, nents, direction,
-						  dma_attrs);
-#endif
 	if (ib_uses_virt_dma(dev))
 		return ib_dma_virt_map_sg(dev, sg, nents);
 	return dma_map_sg_attrs(dev->dma_device, sg, nents, direction,
@@ -4329,18 +4241,8 @@ static inline int ib_dma_map_sg_attrs(struct ib_device *dev,
 static inline void ib_dma_unmap_sg_attrs(struct ib_device *dev,
 					 struct scatterlist *sg, int nents,
 					 enum dma_data_direction direction,
-#ifdef HAVE_STRUCT_DMA_ATTRS
-					struct dma_attrs *dma_attrs)
-#else
 					 unsigned long dma_attrs)
-#endif
 {
-#ifndef HAVE_DEVICE_DMA_OPS
-	if (dev->ops.dma_ops)
-		return dev->ops.dma_ops->unmap_sg_attrs(dev, sg, nents, direction,
-						  dma_attrs);
-	else
-#endif
 	if (!ib_uses_virt_dma(dev))
 		dma_unmap_sg_attrs(dev->dma_device, sg, nents, direction,
 				   dma_attrs);
@@ -4392,10 +4294,6 @@ static inline int ib_dma_map_sg(struct ib_device *dev,
 				struct scatterlist *sg, int nents,
 				enum dma_data_direction direction)
 {
-#ifndef HAVE_DEVICE_DMA_OPS
-	if (dev->ops.dma_ops)
-		return dev->ops.dma_ops->map_sg(dev, sg, nents, direction);
-#endif
 	return ib_dma_map_sg_attrs(dev, sg, nents, direction, 0);
 }
 
@@ -4410,11 +4308,6 @@ static inline void ib_dma_unmap_sg(struct ib_device *dev,
 				   struct scatterlist *sg, int nents,
 				   enum dma_data_direction direction)
 {
-#ifndef HAVE_DEVICE_DMA_OPS
-	if (dev->ops.dma_ops)
-		dev->ops.dma_ops->unmap_sg(dev, sg, nents, direction);
-	else
-#endif
 	ib_dma_unmap_sg_attrs(dev, sg, nents, direction, 0);
 }
 
@@ -4443,11 +4336,6 @@ static inline void ib_dma_sync_single_for_cpu(struct ib_device *dev,
 					      size_t size,
 					      enum dma_data_direction dir)
 {
-#ifndef HAVE_DEVICE_DMA_OPS
-	if (dev->ops.dma_ops)
-		dev->ops.dma_ops->sync_single_for_cpu(dev, addr, size, dir);
-	else
-#endif
 	if (!ib_uses_virt_dma(dev))
 		dma_sync_single_for_cpu(dev->dma_device, addr, size, dir);
 }
@@ -4464,11 +4352,6 @@ static inline void ib_dma_sync_single_for_device(struct ib_device *dev,
 						 size_t size,
 						 enum dma_data_direction dir)
 {
-#ifndef HAVE_DEVICE_DMA_OPS
-	if (dev->ops.dma_ops)
-		dev->ops.dma_ops->sync_single_for_device(dev, addr, size, dir);
-	else
-#endif
 	if (!ib_uses_virt_dma(dev))
 		dma_sync_single_for_device(dev->dma_device, addr, size, dir);
 }
@@ -4687,8 +4570,6 @@ struct net_device *ib_get_net_dev_by_params(struct ib_device *dev, u32 port,
 					    const struct sockaddr *addr);
 int ib_device_set_netdev(struct ib_device *ib_dev, struct net_device *ndev,
 			 unsigned int port);
-struct net_device *ib_device_netdev(struct ib_device *dev, u32 port);
-
 struct ib_wq *ib_create_wq(struct ib_pd *pd,
 			   struct ib_wq_init_attr *init_attr);
 int ib_destroy_wq_user(struct ib_wq *wq, struct ib_udata *udata);
@@ -4973,11 +4854,6 @@ int rdma_init_netdev(struct ib_device *device, u32 port_num,
 		     unsigned char name_assign_type,
 		     void (*setup)(struct net_device *),
 		     struct net_device *netdev);
-
-#ifndef HAVE_NET_DEVICE_NEEDS_FREE_NETDEV
-int rdma_uninit_netdev(struct ib_device *device, struct net_device *netdev,
-	       	       u8 port_num, enum rdma_netdev_t type);
-#endif
 
 /**
  * rdma_device_to_ibdev - Get ib_device pointer from device pointer

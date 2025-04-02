@@ -99,7 +99,6 @@ void mlx5e_rep_update_flows(struct mlx5e_priv *priv,
 
 	ASSERT_RTNL();
 
-	down_write(&esw->offloads.neigh_update_lock);
 	mutex_lock(&esw->offloads.encap_tbl_lock);
 	encap_connected = !!(e->flags & MLX5_ENCAP_ENTRY_VALID);
 	if (encap_connected == neigh_connected && ether_addr_equal(e->h_dest, ha))
@@ -127,96 +126,18 @@ void mlx5e_rep_update_flows(struct mlx5e_priv *priv,
 	}
 unlock:
 	mutex_unlock(&esw->offloads.encap_tbl_lock);
-	up_write(&esw->offloads.neigh_update_lock);
 	mlx5e_put_flow_list(priv, &flow_list);
 }
 
 #if defined(HAVE_TC_FLOWER_OFFLOAD) || defined(HAVE_FLOW_CLS_OFFLOAD)
 static int
-#if defined(HAVE_NDO_SETUP_TC_TAKES_TC_SETUP_TYPE) || defined(HAVE_NDO_SETUP_TC_RH_EXTENDED)
 #if defined( HAVE_TC_BLOCK_OFFLOAD) || defined(HAVE_FLOW_BLOCK_OFFLOAD)
 mlx5e_rep_setup_tc_cls_flower(struct mlx5e_priv *priv,
 #else
 mlx5e_rep_setup_tc_cls_flower(struct net_device *dev,
 #endif
 			      struct flow_cls_offload *cls_flower, int flags)
-#else
-mlx5e_rep_setup_tc_cls_flower(struct net_device *dev,
-			      u32 handle,
-#ifdef HAVE_NDO_SETUP_TC_TAKES_CHAIN_INDEX
-			      u32 chain_index,
-#endif
-			      __be16 proto,
-			      struct tc_to_netdev *tc, int flags)
-#endif
 {
-#if !defined(HAVE_NDO_SETUP_TC_TAKES_TC_SETUP_TYPE) && !defined(HAVE_NDO_SETUP_TC_RH_EXTENDED)
-	struct tc_cls_flower_offload *cls_flower = tc->cls_flower;
-#endif
-
-#ifndef HAVE_TC_CLS_CAN_OFFLOAD_AND_CHAIN0
-#ifdef HAVE_TC_BLOCK_OFFLOAD
-	if (cls_flower->common.chain_index)
-#else
-	struct mlx5e_priv *priv = netdev_priv(dev);
-#if defined(HAVE_NDO_SETUP_TC_TAKES_TC_SETUP_TYPE) || defined(HAVE_NDO_SETUP_TC_RH_EXTENDED)
-	if (!is_classid_clsact_ingress(cls_flower->common.classid) ||
-	    cls_flower->common.chain_index)
-#else
-	if (TC_H_MAJ(handle) != TC_H_MAJ(TC_H_INGRESS) ||
-#ifdef HAVE_NDO_SETUP_TC_TAKES_CHAIN_INDEX
-	    chain_index)
-#else
-	    0)
-#endif
-#endif
-#endif
-		return -EOPNOTSUPP;
-#endif
-
-#if defined(HAVE_TC_TO_NETDEV_EGRESS_DEV) || defined(HAVE_TC_CLS_FLOWER_OFFLOAD_EGRESS_DEV)
-#ifndef HAVE_TC_SETUP_CB_EGDEV_REGISTER
-#if !defined(HAVE_NDO_SETUP_TC_RH_EXTENDED) || defined(HAVE_TC_CLS_FLOWER_OFFLOAD_EGRESS_DEV)
-#if defined(HAVE_NDO_SETUP_TC_TAKES_TC_SETUP_TYPE) || defined(HAVE_NDO_SETUP_TC_RH_EXTENDED)
-	if (cls_flower->egress_dev) {
-#else
-	if (tc->egress_dev) {
-#endif
-		struct mlx5_eswitch *esw = priv->mdev->priv.eswitch;
-		struct mlx5e_rep_priv * uplink_rpriv = mlx5_eswitch_get_uplink_priv(esw, REP_ETH);
-		struct net_device *uplink_dev = uplink_rpriv->netdev;
-		int err;
-#if defined(HAVE_TC_BLOCK_OFFLOAD) && \
-    (defined(HAVE_NDO_SETUP_TC_TAKES_TC_SETUP_TYPE) || \
-     defined(HAVE_NDO_SETUP_TC_RH_EXTENDED))
-		struct net_device *dev = priv->netdev;
-#endif
-
-		flags = (flags & (~MLX5_TC_FLAG(INGRESS))) | MLX5_TC_FLAG(EGRESS);
-
-		if (uplink_dev != dev) {
-#if defined(HAVE_NDO_SETUP_TC_TAKES_TC_SETUP_TYPE)
-		err = dev->netdev_ops->ndo_setup_tc(uplink_dev, TC_SETUP_CLSFLOWER,
-						      cls_flower);
-#elif defined(HAVE_NDO_SETUP_TC_RH_EXTENDED)
-		err = dev->netdev_ops->extended.ndo_setup_tc_rh(uplink_dev,
-							 TC_SETUP_CLSFLOWER,
-							 cls_flower);
-
-#else
-		err = dev->netdev_ops->ndo_setup_tc(uplink_dev, handle,
-#ifdef HAVE_NDO_SETUP_TC_TAKES_CHAIN_INDEX
-						      chain_index,
-#endif
-						      proto, tc);
-#endif
-		return err;
-		}
-	 }
-#endif /* !HAVE_NDO_SETUP_TC_RH_EXTENDED || HAVE_TC_CLS_FLOWER_OFFLOAD_EGRESS_DEV */
-#endif /* !HAVE_TC_SETUP_CB_EGDEV_REGISTER */
-#endif /* HAVE_TC_TO_NETDEV_EGRESS_DEV || HAVE_TC_CLS_FLOWER_OFFLOAD_EGRESS_DEV */
-
 	switch (cls_flower->command) {
 	case FLOW_CLS_REPLACE:
 		return mlx5e_configure_flower(priv->netdev, priv, cls_flower,
@@ -387,18 +308,8 @@ static int mlx5e_rep_setup_ft_cb(enum tc_setup_type type, void *type_data,
 #if defined(HAVE_TC_FLOWER_OFFLOAD) || defined(HAVE_FLOW_CLS_OFFLOAD)
 static LIST_HEAD(mlx5e_rep_block_tc_cb_list);
 static LIST_HEAD(mlx5e_rep_block_ft_cb_list);
-#if defined(HAVE_NDO_SETUP_TC_TAKES_TC_SETUP_TYPE) || defined(HAVE_NDO_SETUP_TC_RH_EXTENDED)
 int mlx5e_rep_setup_tc(struct net_device *dev, enum tc_setup_type type,
 		       void *type_data)
-#else
-int mlx5e_rep_setup_tc(struct net_device *dev, u32 handle,
-#ifdef HAVE_NDO_SETUP_TC_TAKES_CHAIN_INDEX
-		       u32 chain_index, __be16 proto,
-#else
-		       __be16 proto,
-#endif
-		       struct tc_to_netdev *tc)
-#endif
 {
 #ifdef HAVE_FLOW_BLOCK_CB_SETUP_SIMPLE
 	struct mlx5e_priv *priv = netdev_priv(dev);
@@ -412,11 +323,7 @@ int mlx5e_rep_setup_tc(struct net_device *dev, u32 handle,
 	f->unlocked_driver_cb = true;
 #endif
 
-#if defined(HAVE_NDO_SETUP_TC_TAKES_TC_SETUP_TYPE) || defined(HAVE_NDO_SETUP_TC_RH_EXTENDED)
 	switch (type) {
-#else
-	switch (tc->type) {
-#endif
 #if defined(HAVE_TC_BLOCK_OFFLOAD) || defined(HAVE_FLOW_BLOCK_OFFLOAD)
 	case TC_SETUP_BLOCK:
 #ifdef HAVE_FLOW_BLOCK_CB_SETUP_SIMPLE
@@ -429,15 +336,7 @@ int mlx5e_rep_setup_tc(struct net_device *dev, u32 handle,
 #endif /* HAVE_FLOW_BLOCK_CB_SETUP_SIMPLE */
 #else /* HAVE_TC_BLOCK_OFFLOAD || HAVE_FLOW_BLOCK_OFFLOAD */
 	case TC_SETUP_CLSFLOWER:
-#if defined(HAVE_NDO_SETUP_TC_TAKES_TC_SETUP_TYPE) || defined(HAVE_NDO_SETUP_TC_RH_EXTENDED)
 		return mlx5e_rep_setup_tc_cls_flower(dev, type_data, flags);
-#else
-		return mlx5e_rep_setup_tc_cls_flower(dev, handle,
-#ifdef HAVE_NDO_SETUP_TC_TAKES_CHAIN_INDEX
-						     chain_index,
-#endif /* HAVE_NDO_SETUP_TC_TAKES_CHAIN_INDEX */
-						     proto, tc, flags);
-#endif /* HAVE_NDO_SETUP_TC_TAKES_TC_SETUP_TYPE || HAVE_NDO_SETUP_TC_RH_EXTENDED */
 #endif /* HAVE_TC_BLOCK_OFFLOAD || HAVE_FLOW_BLOCK_OFFLOAD */
 #ifdef HAVE_TC_SETUP_FT
 	case TC_SETUP_FT:

@@ -379,6 +379,17 @@ int mlx5e_htb_setup_tc(struct mlx5e_priv *priv, struct tc_htb_qopt_offload *htb_
 
 	if (!htb && htb_qopt->command != TC_HTB_CREATE)
 		return -EINVAL;
+#if defined(HAVE_TC_HTB_OPT_PRIO)
+if (htb_qopt->prio
+#if defined(HAVE_TC_HTB_OPT_QUANTUM)
+	|| htb_qopt->quantum
+#endif
+	) {
+		NL_SET_ERR_MSG_MOD(htb_qopt->extack,
+				"prio and quantum parameters are not supported by device with HTB offload enabled.");
+		return -EOPNOTSUPP;
+	}
+#endif
 
 	switch (htb_qopt->command) {
 	case TC_HTB_CREATE:
@@ -522,4 +533,3 @@ int mlx5e_mqprio_rl_get_node_hw_id(struct mlx5e_mqprio_rl *rl, int tc, u32 *hw_i
 	*hw_id = rl->leaves_id[tc];
 	return 0;
 }
-

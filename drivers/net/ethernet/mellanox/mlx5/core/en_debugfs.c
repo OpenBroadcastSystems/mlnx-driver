@@ -82,37 +82,6 @@ static void mlx5e_create_channel_debugfs(struct mlx5e_priv *priv,
 			   &channel->rq.cq.mcq.cqn);
 }
 
-#ifndef HAVE_DEBUGFS_LOOKUP
-struct dentry *mlx5e_debugfs_lookup(const char *name, struct dentry *parent)
-{
-	struct dentry *dentry;
-
-	if (IS_ERR(parent))
-		return NULL;
-
-#ifdef HAVE_INODE_LOCK
-	inode_lock(d_inode(parent));
-#else
-	mutex_lock(&(parent->d_inode)->i_mutex);
-#endif
-	dentry = lookup_one_len(name, parent, strlen(name));
-#ifdef HAVE_INODE_LOCK
-	inode_unlock(d_inode(parent));
-#else
-	mutex_unlock(&(parent->d_inode)->i_mutex);
-#endif
-
-	if (IS_ERR(dentry))
-		return NULL;
-	if (dentry->d_inode == NULL) {
-		dput(dentry);
-		return NULL;
-	}
-	return dentry;
-}
-#endif
-
-
 struct rx_res_debugfs {
 	struct mlx5e_rx_res *rx_res;
 	int i;
@@ -134,13 +103,8 @@ static int get_tir_indir(void *data, u64 *val)
 	return 0;
 }
 
-#ifdef HAVE_DEBUGFS_CREATE_FILE_UNSAFE
 DEFINE_DEBUGFS_ATTRIBUTE(fops_dir, get_tir_dir, NULL, "%llu\n");
 DEFINE_DEBUGFS_ATTRIBUTE(fops_indir, get_tir_indir, NULL, "%llu\n");
-#else
-DEFINE_SIMPLE_ATTRIBUTE(fops_dir, get_tir_dir, NULL, "%llu\n");
-DEFINE_SIMPLE_ATTRIBUTE(fops_indir, get_tir_indir, NULL, "%llu\n");
-#endif
 
 void mlx5e_create_debugfs(struct mlx5e_priv *priv)
 {
@@ -195,11 +159,7 @@ void mlx5e_create_debugfs(struct mlx5e_priv *priv)
 		rx_res_dbg->i = i;
 		rx_res_dbg->rx_res = priv->rx_res;
 		snprintf(name, MLX5_MAX_DEBUGFS_NAME_LEN, "indir-tirn-%d", i);
-#ifdef HAVE_DEBUGFS_CREATE_FILE_UNSAFE
 		debugfs_create_file_unsafe(name, 0400, priv->netdev_dfs_root, rx_res_dbg, &fops_indir);
-#else
-		debugfs_create_file(name, 0400, priv->netdev_dfs_root, rx_res_dbg, &fops_indir);
-#endif
 	}
 
 	for (i = 0; i < priv->max_nch; i++) {
@@ -208,11 +168,7 @@ void mlx5e_create_debugfs(struct mlx5e_priv *priv)
 		rx_res_dbg->i = i;
 		rx_res_dbg->rx_res = priv->rx_res;
 		snprintf(name, MLX5_MAX_DEBUGFS_NAME_LEN, "dir-tirn-%d", i);
-#ifdef HAVE_DEBUGFS_CREATE_FILE_UNSAFE
 		debugfs_create_file_unsafe(name, 0400, priv->netdev_dfs_root, rx_res_dbg, &fops_dir);
-#else
-		debugfs_create_file(name, 0400, priv->netdev_dfs_root, rx_res_dbg, &fops_dir);
-#endif
 	}
 
 	for (i = 0; i < priv->channels.num; i++)
@@ -227,24 +183,14 @@ void mlx5e_debugs_free_recursive_private_data(struct mlx5e_priv *priv)
 
 	for (i = 0; i < MLX5E_NUM_INDIR_TIRS; i++) {
 		snprintf(name, MLX5_MAX_DEBUGFS_NAME_LEN, "indir-tirn-%d", i);
-
-#ifdef HAVE_DEBUGFS_LOOKUP
 		dent = debugfs_lookup(name, priv->netdev_dfs_root);
-#else
-		dent = mlx5e_debugfs_lookup(name, priv->netdev_dfs_root);
-#endif
 		if (dent && dent->d_inode && dent->d_inode->i_private)
 			kvfree(dent->d_inode->i_private);
 	}
 
 	for (i = 0; i < priv->max_nch; i++) {
 		snprintf(name, MLX5_MAX_DEBUGFS_NAME_LEN, "dir-tirn-%d", i);
-
-#ifdef HAVE_DEBUGFS_LOOKUP
 		dent = debugfs_lookup(name, priv->netdev_dfs_root);
-#else
-		dent = mlx5e_debugfs_lookup(name, priv->netdev_dfs_root);
-#endif
 		if (dent && dent->d_inode && dent->d_inode->i_private)
 			kvfree(dent->d_inode->i_private);
 	}

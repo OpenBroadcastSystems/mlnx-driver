@@ -5,12 +5,8 @@
 #define __MLX5E_KTLS_H__
 
 #include <linux/debugfs.h>
-#ifdef HAVE_UAPI_LINUX_TLS_H
 #include <linux/tls.h>
-#endif
-#ifdef HAVE_NET_TLS_H
 #include <net/tls.h>
-#endif
 #include "en.h"
 
 #ifdef CONFIG_MLX5_EN_TLS
@@ -75,6 +71,8 @@ static inline int mlx5e_ktls_init_tx(struct mlx5e_priv *priv)
 	return 0;
 }
 #endif
+int mlx5e_ktls_init_tx(struct mlx5e_priv *priv);
+void mlx5e_ktls_cleanup_tx(struct mlx5e_priv *priv);
 int mlx5e_ktls_init_rx(struct mlx5e_priv *priv);
 void mlx5e_ktls_cleanup_rx(struct mlx5e_priv *priv);
 int mlx5e_ktls_set_feature_rx(struct net_device *netdev, bool enable);

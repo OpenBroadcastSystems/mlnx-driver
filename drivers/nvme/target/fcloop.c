@@ -2,7 +2,6 @@
 /*
  * Copyright (c) 2016 Avago Technologies.  All rights reserved.
  */
-#ifdef HAVE_LINUX_NVME_FC_DRIVER_H
 
 #ifdef pr_fmt
 #undef pr_fmt
@@ -650,8 +649,6 @@ fcloop_fcp_recv_work(struct work_struct *work)
 	}
 	if (ret)
 		fcloop_call_host_done(fcpreq, tfcp_req, ret);
-
-	return;
 }
 
 static void
@@ -1173,7 +1170,8 @@ __wait_localport_unreg(struct fcloop_lport *lport)
 
 	ret = nvme_fc_unregister_localport(lport->localport);
 
-	wait_for_completion(&lport->unreg_done);
+	if (!ret)
+		wait_for_completion(&lport->unreg_done);
 
 	kfree(lport);
 
@@ -1667,5 +1665,3 @@ MODULE_LICENSE("GPL v2");
 #ifdef RETPOLINE_MLNX
 MODULE_INFO(retpoline, "Y");
 #endif
-
-#endif /* HAVE_LINUX_NVME_FC_DRIVER_H */

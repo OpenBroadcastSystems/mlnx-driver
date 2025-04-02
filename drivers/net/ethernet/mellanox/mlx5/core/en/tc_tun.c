@@ -1,7 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0 OR Linux-OpenIB */
 /* Copyright (c) 2018 Mellanox Technologies. */
 
-#ifdef HAVE_TCF_TUNNEL_INFO
 #include <net/inet_ecn.h>
 #include <net/vxlan.h>
 #include <net/gre.h>
@@ -46,10 +45,8 @@ struct mlx5e_tc_tunnel *mlx5e_get_tc_tun(struct net_device *tunnel_dev)
 
 	if (netif_is_vxlan(tunnel_dev))
 		return &vxlan_tunnel;
-#ifdef HAVE_FLOW_DISSECTOR_KEY_ENC_OPTS
 	else if (netif_is_geneve(tunnel_dev))
 		return &geneve_tunnel;
-#endif
 	else if (netif_is_gretap(tunnel_dev) ||
 		 netif_is_ip6gretap(tunnel_dev))
 		return &gre_tunnel;
@@ -1041,4 +1038,3 @@ int mlx5e_tc_tun_parse_udp_ports(struct mlx5e_priv *priv,
 	return 0;
 }
 
-#endif /* HAVE_TCF_TUNNEL_INFO */

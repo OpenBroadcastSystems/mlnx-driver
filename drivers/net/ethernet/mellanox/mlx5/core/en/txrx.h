@@ -68,6 +68,7 @@ int mlx5e_napi_poll(struct napi_struct *napi, int budget);
 int mlx5e_poll_ico_cq(struct mlx5e_cq *cq);
 
 /* RX */
+#ifndef HAVE_PAGE_POOL_DEFRAG_PAGE
 void mlx5e_page_dma_unmap(struct mlx5e_rq *rq,
 #ifdef HAVE_PAGE_DMA_ADDR
 			  struct page *page);
@@ -75,12 +76,17 @@ void mlx5e_page_dma_unmap(struct mlx5e_rq *rq,
 			  struct mlx5e_alloc_unit *au);
 #endif
 void mlx5e_page_release_dynamic(struct mlx5e_rq *rq, struct mlx5e_alloc_unit *au, bool recycle);
+#endif
 INDIRECT_CALLABLE_DECLARE(bool mlx5e_post_rx_wqes(struct mlx5e_rq *rq));
 INDIRECT_CALLABLE_DECLARE(bool mlx5e_post_rx_mpwqes(struct mlx5e_rq *rq));
 INDIRECT_CALLABLE_DECLARE(bool mlx5e_post_rx_skip(struct mlx5e_rq *rq));
 int mlx5e_poll_rx_cq(struct mlx5e_cq *cq, int budget);
 void mlx5e_free_rx_descs(struct mlx5e_rq *rq);
+#ifdef HAVE_PAGE_POOL_DEFRAG_PAGE
+void mlx5e_free_rx_missing_descs(struct mlx5e_rq *rq);
+#else
 void mlx5e_free_rx_in_progress_descs(struct mlx5e_rq *rq);
+#endif
 
 static inline bool mlx5e_rx_hw_stamp(struct hwtstamp_config *config)
 {
@@ -88,6 +94,19 @@ static inline bool mlx5e_rx_hw_stamp(struct hwtstamp_config *config)
 }
 
 /* TX */
+struct mlx5e_xmit_data {
+	dma_addr_t  dma_addr;
+	void       *data;
+	u32         len : 31;
+	u32         has_frags : 1;
+};
+
+struct mlx5e_xmit_data_frags {
+	struct mlx5e_xmit_data xd;
+	struct skb_shared_info *sinfo;
+	dma_addr_t *dma_arr;
+};
+
 netdev_tx_t mlx5e_xmit(struct sk_buff *skb, struct net_device *dev);
 bool mlx5e_poll_tx_cq(struct mlx5e_cq *cq, int napi_budget);
 void mlx5e_free_txqsq_descs(struct mlx5e_txqsq *sq);
@@ -95,7 +114,7 @@ void mlx5e_free_txqsq_descs(struct mlx5e_txqsq *sq);
 static inline bool
 mlx5e_skb_fifo_has_room(struct mlx5e_skb_fifo *fifo)
 {
-	return (u16)(*fifo->pc - *fifo->cc) < fifo->mask;
+	return (u16)(*fifo->pc - *fifo->cc) <= fifo->mask;
 }
 
 static inline bool
@@ -458,11 +477,7 @@ mlx5e_set_eseg_swp(struct sk_buff *skb, struct mlx5_wqe_eth_seg *eseg,
 		fallthrough;
 
 	case IPPROTO_TCP:
-#ifdef HAVE_SKB_INNER_TRANSPORT_OFFSET
 		eseg->swp_inner_l4_offset = skb_inner_transport_offset(skb) / 2;
-#else
-		eseg->swp_inner_l4_offset = (skb_inner_transport_header(skb)  - skb->data) / 2;
-#endif /*HAVE_SKB_INNER_TRANSPORT_OFFSET*/
 		break;
 	}
 }
@@ -509,7 +524,11 @@ static inline bool mlx5e_icosq_can_post_wqe(struct mlx5e_icosq *sq, u16 wqe_size
 
 static inline struct mlx5e_mpw_info *mlx5e_get_mpw_info(struct mlx5e_rq *rq, int i)
 {
+#ifdef HAVE_PAGE_POOL_DEFRAG_PAGE
+	size_t isz = struct_size(rq->mpwqe.info, alloc_units.frag_pages, rq->mpwqe.pages_per_wqe);
+#else
 	size_t isz = struct_size(rq->mpwqe.info, alloc_units, rq->mpwqe.pages_per_wqe);
+#endif
 
 	return (struct mlx5e_mpw_info *)((char *)rq->mpwqe.info + array_size(i, isz));
 }

@@ -13,12 +13,9 @@ struct mlxfw_dev {
 	const struct mlxfw_dev_ops *ops;
 	const char *psid;
 	u16 psid_size;
-#ifdef HAVE_DEVLINK_H
 	struct devlink *devlink;
-#endif
 };
 
-#ifdef HAVE_DEVLINK_H
 static inline
 struct device *mlxfw_dev_dev(struct mlxfw_dev *mlxfw_dev)
 {
@@ -28,18 +25,15 @@ struct device *mlxfw_dev_dev(struct mlxfw_dev *mlxfw_dev)
 	return mlxfw_dev->devlink->dev;
 #endif
 }
-#endif
 
 #define MLXFW_PRFX "mlxfw: "
 
-#ifdef HAVE_DEVLINK_H
 #define mlxfw_info(mlxfw_dev, fmt, ...) \
 	dev_info(mlxfw_dev_dev(mlxfw_dev), MLXFW_PRFX fmt, ## __VA_ARGS__)
 #define mlxfw_err(mlxfw_dev, fmt, ...) \
 	dev_err(mlxfw_dev_dev(mlxfw_dev), MLXFW_PRFX fmt, ## __VA_ARGS__)
 #define mlxfw_dbg(mlxfw_dev, fmt, ...) \
 	dev_dbg(mlxfw_dev_dev(mlxfw_dev), MLXFW_PRFX fmt, ## __VA_ARGS__)
-#endif
 
 enum mlxfw_fsm_state {
 	MLXFW_FSM_STATE_IDLE,
@@ -118,18 +112,12 @@ struct mlxfw_dev_ops {
 #if IS_REACHABLE(CONFIG_MLXFW)
 int mlxfw_firmware_flash(struct mlxfw_dev *mlxfw_dev,
                          const struct firmware *firmware
-#ifdef HAVE_NETLINK_EXT_ACK
-                         , struct netlink_ext_ack *extack
-#endif
-                         );
+                         , struct netlink_ext_ack *extack);
 #else
 static inline
 int mlxfw_firmware_flash(struct mlxfw_dev *mlxfw_dev,
                          const struct firmware *firmware
-#ifdef HAVE_NETLINK_EXT_ACK
-                         , struct netlink_ext_ack *extack
-#endif
-                         )
+                         , struct netlink_ext_ack *extack)
 {
         return -EOPNOTSUPP;
 }

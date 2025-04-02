@@ -2,7 +2,6 @@
 /*
  * Copyright (c) 2016 Avago Technologies.  All rights reserved.
  */
-#ifdef HAVE_LINUX_NVME_FC_DRIVER_H
 
 #ifdef pr_fmt
 #undef pr_fmt
@@ -1866,7 +1865,6 @@ __nvme_fc_exit_request(struct nvme_fc_ctrl *ctrl,
 	atomic_set(&op->state, FCPOP_STATE_UNINIT);
 }
 
-#ifdef HAVE_BLK_MQ_OPS_EXIT_REQUEST_HAS_3_PARAMS
 static void
 nvme_fc_exit_request(struct blk_mq_tag_set *set, struct request *rq,
 		unsigned int hctx_idx)
@@ -1875,16 +1873,6 @@ nvme_fc_exit_request(struct blk_mq_tag_set *set, struct request *rq,
 
 	return __nvme_fc_exit_request(to_fc_ctrl(set->driver_data), op);
 }
-#else
-static void
-nvme_fc_exit_request(void *data, struct request *rq,
-		unsigned int hctx_idx, unsigned int rq_idx)
-{
-	struct nvme_fc_fcp_op *op = blk_mq_rq_to_pdu(rq);
-
-	__nvme_fc_exit_request(to_fc_ctrl(data), op);
-}
-#endif
 
 static int
 __nvme_fc_abort_op(struct nvme_fc_ctrl *ctrl, struct nvme_fc_fcp_op *op)
@@ -1965,7 +1953,7 @@ char *nvme_fc_io_getuuid(struct nvmefc_fcp_req *req)
 	struct nvme_fc_fcp_op *op = fcp_req_to_fcp_op(req);
 	struct request *rq = op->rq;
 
-	if (!IS_ENABLED(CONFIG_BLK_CGROUP_FC_APPID) || !rq->bio)
+	if (!IS_ENABLED(CONFIG_BLK_CGROUP_FC_APPID) || !rq || !rq->bio)
 		return NULL;
 #ifdef HAVE_BLKCG_GET_FC_APPID
 	return blkcg_get_fc_appid(rq->bio);
@@ -2189,7 +2177,6 @@ out_on_error:
 	return ret;
 }
 
-#ifdef HAVE_BLK_MQ_OPS_INIT_REQUEST_HAS_4_PARAMS
 static int
 nvme_fc_init_request(struct blk_mq_tag_set *set, struct request *rq,
 		unsigned int hctx_idx, unsigned int numa_node)
@@ -2209,49 +2196,6 @@ nvme_fc_init_request(struct blk_mq_tag_set *set, struct request *rq,
 	nvme_req(rq)->cmd = &op->op.cmd_iu.sqe;
 	return res;
 }
-#else
-static int
-nvme_fc_init_request(void *data, struct request *rq,
-		unsigned int hctx_idx, unsigned int rq_idx,
-		unsigned int numa_node)
-{
-	struct nvme_fc_ctrl *ctrl = to_fc_ctrl(data);
-	struct nvme_fcp_op_w_sgl *op = blk_mq_rq_to_pdu(rq);
-	struct nvme_fc_queue *queue = &ctrl->queues[hctx_idx+1];
-	int res;
-
-	res = __nvme_fc_init_request(ctrl, queue, &op->op, rq, queue->rqcnt++);
-	if (res)
-		return res;
-	op->op.fcp_req.first_sgl = &op->sgl[0];
-	op->op.fcp_req.private = &op->priv[0];
-	nvme_req(rq)->ctrl = &ctrl->ctrl;
-	nvme_req(rq)->cmd = &op->op.cmd_iu.sqe;
-
-	return res;
-}
-
-static int
-nvme_fc_init_admin_request(void *data, struct request *rq,
-		unsigned int hctx_idx, unsigned int rq_idx,
-		unsigned int numa_node)
-{
-	struct nvme_fc_ctrl *ctrl = to_fc_ctrl(data);
-	struct nvme_fcp_op_w_sgl *op = blk_mq_rq_to_pdu(rq);
-	struct nvme_fc_queue *queue = &ctrl->queues[0];
-	int res;
-
-	res = __nvme_fc_init_request(ctrl, queue, &op->op, rq, queue->rqcnt++);
-	if (res)
-		return res;
-	op->op.fcp_req.first_sgl = &op->sgl[0];
-	op->op.fcp_req.private = &op->priv[0];
-	nvme_req(rq)->ctrl = &ctrl->ctrl;
-	nvme_req(rq)->cmd = &op->op.cmd_iu.sqe;
-	return res;
-}
-#endif
-
 
 static int
 nvme_fc_init_aen_ops(struct nvme_fc_ctrl *ctrl)
@@ -2653,6 +2597,9 @@ nvme_fc_error_recovery(struct nvme_fc_ctrl *ctrl, char *errmsg)
 	if (ctrl->ctrl.state == NVME_CTRL_CONNECTING) {
 		__nvme_fc_abort_outstanding_ios(ctrl, true);
 		set_bit(ASSOC_FAILED, &ctrl->flags);
+		dev_warn(ctrl->ctrl.device,
+			"NVME-FC{%d}: transport error during (re)connect\n",
+			ctrl->cnum);
 		return;
 	}
 
@@ -2721,9 +2668,6 @@ nvme_fc_map_data(struct nvme_fc_ctrl *ctrl, struct request *rq,
 #else
 	ret = sg_alloc_table_chained(&freq->sg_table,
 			blk_rq_nr_phys_segments(rq),
-#ifdef HAVE_SG_ALLOC_TABLE_CHAINED_4_PARAMS
-			GFP_ATOMIC,
-#endif
 			freq->sg_table.sgl);
 #endif
 	if (ret)
@@ -2940,11 +2884,7 @@ nvme_fc_queue_rq(struct blk_mq_hw_ctx *hctx,
 	 * physical segments, there is no payload.
 	 */
 	if (blk_rq_nr_phys_segments(rq)) {
-#ifdef HAVE_BLK_RQ_NR_PAYLOAD_BYTES
 		data_len = blk_rq_payload_bytes(rq);
-#else
-		data_len = nvme_map_len(rq);
-#endif
 		io_dir = ((rq_data_dir(rq) == WRITE) ?
 					NVMEFC_FCP_WRITE : NVMEFC_FCP_READ);
 	} else {
@@ -2989,7 +2929,7 @@ nvme_fc_complete_rq(struct request *rq)
 	nvme_fc_ctrl_put(ctrl);
 }
 
-#if defined(HAVE_BLK_MQ_MAP_QUEUES) && defined(HAVE_BLK_MQ_TAG_SET_HAS_MAP)
+#ifdef HAVE_BLK_MQ_TAG_SET_HAS_MAP
 #ifdef HAVE_BLK_MQ_OPS_MAP_QUEUES_RETURN_INT
 static int nvme_fc_map_queues(struct blk_mq_tag_set *set)
 #else
@@ -3020,18 +2960,14 @@ static void nvme_fc_map_queues(struct blk_mq_tag_set *set)
 }
 #endif
 
-#ifdef HAVE_BLK_MQ_TAG_SET_HAS_CONST_OPS
 static const struct blk_mq_ops nvme_fc_mq_ops = {
-#else
-static struct blk_mq_ops nvme_fc_mq_ops = {
-#endif
 	.queue_rq	= nvme_fc_queue_rq,
 	.complete	= nvme_fc_complete_rq,
 	.init_request	= nvme_fc_init_request,
 	.exit_request	= nvme_fc_exit_request,
 	.init_hctx	= nvme_fc_init_hctx,
 	.timeout	= nvme_fc_timeout,
-#if defined(HAVE_BLK_MQ_MAP_QUEUES) && defined(HAVE_BLK_MQ_TAG_SET_HAS_MAP)
+#ifdef HAVE_BLK_MQ_TAG_SET_HAS_MAP
 	.map_queues	= nvme_fc_map_queues,
 #endif
 };
@@ -3060,7 +2996,11 @@ nvme_fc_create_io_queues(struct nvme_fc_ctrl *ctrl)
 
 	ret = nvme_alloc_io_tag_set(&ctrl->ctrl, &ctrl->tag_set,
 			&nvme_fc_mq_ops, 1,
+#ifdef HAVE_STRUCT_SIZE_T
+			struct_size_t(struct nvme_fcp_op_w_sgl, priv,
+#else
 			struct_size((struct nvme_fcp_op_w_sgl *)NULL, priv,
+#endif
 				    ctrl->lport->ops->fcprqst_priv_sz));
 	if (ret)
 		return ret;
@@ -3253,7 +3193,9 @@ nvme_fc_create_association(struct nvme_fc_ctrl *ctrl)
 	 */
 
 	ret = nvme_enable_ctrl(&ctrl->ctrl);
-	if (ret || test_bit(ASSOC_FAILED, &ctrl->flags))
+	if (!ret && test_bit(ASSOC_FAILED, &ctrl->flags))
+		ret = -EIO;
+	if (ret)
 		goto out_disconnect_admin_queue;
 
 	ctrl->ctrl.max_segments = ctrl->lport->ops->max_sgl_segments;
@@ -3263,7 +3205,9 @@ nvme_fc_create_association(struct nvme_fc_ctrl *ctrl)
 	nvme_unquiesce_admin_queue(&ctrl->ctrl);
 
 	ret = nvme_init_ctrl_finish(&ctrl->ctrl, false);
-	if (ret || test_bit(ASSOC_FAILED, &ctrl->flags))
+	if (!ret && test_bit(ASSOC_FAILED, &ctrl->flags))
+		ret = -EIO;
+	if (ret)
 		goto out_disable_ctrl;
 
 	/* sanity checks */
@@ -3308,7 +3252,9 @@ nvme_fc_create_association(struct nvme_fc_ctrl *ctrl)
 		else
 			ret = nvme_fc_recreate_io_queues(ctrl);
 	}
-	if (ret || test_bit(ASSOC_FAILED, &ctrl->flags))
+	if (!ret && test_bit(ASSOC_FAILED, &ctrl->flags))
+		ret = -EIO;
+	if (ret)
 		goto out_term_aen_ops;
 
 	changed = nvme_change_ctrl_state(&ctrl->ctrl, NVME_CTRL_LIVE);
@@ -3325,6 +3271,9 @@ out_term_aen_ops:
 out_disable_ctrl:
 	nvme_disable_ctrl(&ctrl->ctrl, false);
 out_disconnect_admin_queue:
+	dev_warn(ctrl->ctrl.device,
+		"NVME-FC{%d}: create_assoc failed, assoc_id %llx ret %d\n",
+		ctrl->cnum, ctrl->association_id, ret);
 	/* send a Disconnect(association) LS to fc-nvme target */
 	nvme_fc_xmt_disconnect_assoc(ctrl);
 	spin_lock_irqsave(&ctrl->lock, flags);
@@ -3543,18 +3492,10 @@ nvme_fc_connect_ctrl_work(struct work_struct *work)
 			ctrl->cnum);
 }
 
-#ifdef HAVE_BLK_MQ_TAG_SET_HAS_CONST_OPS
 static const struct blk_mq_ops nvme_fc_admin_mq_ops = {
-#else
-static struct blk_mq_ops nvme_fc_admin_mq_ops = {
-#endif
 	.queue_rq	= nvme_fc_queue_rq,
 	.complete	= nvme_fc_complete_rq,
-#ifdef HAVE_BLK_MQ_OPS_INIT_REQUEST_HAS_4_PARAMS
 	.init_request	= nvme_fc_init_request,
-#else
-	.init_request	= nvme_fc_init_admin_request,
-#endif
 	.exit_request	= nvme_fc_exit_request,
 	.init_hctx	= nvme_fc_init_admin_hctx,
 	.timeout	= nvme_fc_timeout,
@@ -3692,7 +3633,11 @@ nvme_fc_init_ctrl(struct device *dev, struct nvmf_ctrl_options *opts,
 
 	ret = nvme_alloc_admin_tag_set(&ctrl->ctrl, &ctrl->admin_tag_set,
 			&nvme_fc_admin_mq_ops,
+#ifdef HAVE_STRUCT_SIZE_T
+			struct_size_t(struct nvme_fcp_op_w_sgl, priv,
+#else
 			struct_size((struct nvme_fcp_op_w_sgl *)NULL, priv,
+#endif
 				    ctrl->lport->ops->fcprqst_priv_sz));
 	if (ret)
 		goto fail_ctrl;
@@ -4159,4 +4104,3 @@ MODULE_LICENSE("GPL v2");
 MODULE_INFO(retpoline, "Y");
 #endif
 
-#endif /* HAVE_LINUX_NVME_FC_DRIVER_H */

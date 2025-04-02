@@ -44,7 +44,7 @@ int mlx5_esw_ipsec_vf_offload_get(struct mlx5_core_dev *dev, struct mlx5_vport *
 {
 	int query_sz = MLX5_ST_SZ_BYTES(query_hca_cap_out);
 	void *hca_cap, *query_cap;
-	bool ipsec_enabled;
+	bool ipsec_enabled = false;
 	int err;
 
 	/* Querying IPsec caps only makes sense when generic ipsec_offload

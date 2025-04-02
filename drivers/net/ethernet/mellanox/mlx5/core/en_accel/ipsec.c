@@ -353,6 +353,7 @@ void mlx5e_ipsec_build_accel_xfrm_attrs(struct mlx5e_ipsec_sa_entry *sa_entry,
 	else
 		attrs->dir = XFRM_DEV_OFFLOAD_OUT;
 #endif
+
 	/* esn */
 	if (x->props.flags & XFRM_STATE_ESN) {
 		attrs->replay_esn.trigger = true;
@@ -407,6 +408,12 @@ skip_replay_window:
 
 	mlx5e_ipsec_init_limits(sa_entry, attrs);
 	mlx5e_ipsec_init_macs(sa_entry, attrs);
+
+	if (x->encap) {
+		attrs->encap = true;
+		attrs->sport = x->encap->encap_sport;
+		attrs->dport = x->encap->encap_dport;
+	}
 }
 
 static int mlx5e_xfrm_validate_state(struct mlx5_core_dev *mdev,
@@ -440,8 +447,27 @@ static int mlx5e_xfrm_validate_state(struct mlx5_core_dev *mdev,
 		return -EINVAL;
 	}
 	if (x->encap) {
-		NL_SET_ERR_MSG_MOD(extack, "Encapsulated xfrm state may not be offloaded");
-		return -EINVAL;
+		if (!(mlx5_ipsec_device_caps(mdev) & MLX5_IPSEC_CAP_ESPINUDP)) {
+			NL_SET_ERR_MSG_MOD(extack, "Encapsulation is not supported");
+			return -EINVAL;
+		}
+
+		if (x->encap->encap_type != UDP_ENCAP_ESPINUDP) {
+			NL_SET_ERR_MSG_MOD(extack, "Encapsulation other than UDP is not supported");
+			return -EINVAL;
+		}
+
+#ifdef HAVE_XFRM_DEV_TYPE
+		if (x->xso.type != XFRM_DEV_OFFLOAD_PACKET) {
+			NL_SET_ERR_MSG_MOD(extack, "Encapsulation is supported in packet offload mode only");
+			return -EINVAL;
+		}
+#endif
+
+		if (x->props.mode != XFRM_MODE_TRANSPORT) {
+			NL_SET_ERR_MSG_MOD(extack, "Encapsulation is supported in transport mode only");
+			return -EINVAL;
+		}
 	}
 	if (!x->aead) {
 		NL_SET_ERR_MSG_MOD(extack, "Cannot offload xfrm states without aead");
@@ -709,12 +735,11 @@ static int mlx5e_ipsec_create_dwork(struct mlx5e_ipsec_sa_entry *sa_entry)
 	return 0;
 }
 
+static int mlx5e_xfrm_add_state(struct xfrm_state *x
 #ifdef HAVE_XDO_XFRM_ADD_STATE_GET_EXTACK
-static int mlx5e_xfrm_add_state(struct xfrm_state *x,
-				struct netlink_ext_ack *extack)
-#else
-static int mlx5e_xfrm_add_state(struct xfrm_state *x)
+				, struct netlink_ext_ack *extack
 #endif
+				)
 {
 	struct mlx5e_ipsec_sa_entry *sa_entry = NULL;
 #if defined(HAVE_XFRM_STATE_REAL_DEV) || defined(HAVE_XFRM_DEV_REAL_DEV)
@@ -873,7 +898,6 @@ static void mlx5e_xfrm_free_state(struct xfrm_state *x)
 	struct mlx5e_ipsec_sa_entry *sa_entry = to_ipsec_sa_entry(x);
 	struct mlx5e_ipsec *ipsec = sa_entry->ipsec;
 
-
 #ifdef HAVE_XFRM_DEV_OFFLOAD_FLAG_ACQ
 	if (x->xso.flags & XFRM_DEV_OFFLOAD_FLAG_ACQ)
 		goto sa_entry_free;
@@ -1008,9 +1032,7 @@ void mlx5e_ipsec_cleanup(struct mlx5e_priv *priv)
 	if (!ipsec)
 		return;
 
-#ifdef HAVE_XFRM_DEV_TYPE
 	xfrm_flush_gc();
-#endif
 
 	mlx5e_accel_ipsec_fs_cleanup(ipsec);
 	if (ipsec->netevent_nb.notifier_call) {
@@ -1039,7 +1061,6 @@ static bool mlx5e_ipsec_offload_ok(struct sk_buff *skb, struct xfrm_state *x)
 	return true;
 }
 
-#ifdef HAVE_XDO_DEV_STATE_ADVANCE_ESN
 static void mlx5e_xfrm_advance_esn_state(struct xfrm_state *x)
 {
 	struct mlx5e_ipsec_sa_entry *sa_entry = to_ipsec_sa_entry(x);
@@ -1056,7 +1077,6 @@ static void mlx5e_xfrm_advance_esn_state(struct xfrm_state *x)
 	mlx5e_ipsec_build_accel_xfrm_attrs(sa_entry, &sa_entry_shadow->attrs);
 	queue_work(sa_entry->ipsec->wq, &work->work);
 }
-#endif
 
 #ifdef HAVE_XDO_DEV_STATE_UPDATE_CURLFT
 static void mlx5e_xfrm_update_curlft(struct xfrm_state *x)
@@ -1074,6 +1094,7 @@ static void mlx5e_xfrm_update_curlft(struct xfrm_state *x)
 	if (x->xso.flags & XFRM_DEV_OFFLOAD_FLAG_ACQ)
 		return;
 #endif
+
 	if (sa_entry->attrs.dir == XFRM_DEV_OFFLOAD_IN) {
 		mlx5_fc_query_cached(ipsec_rule->auth.fc, &bytes, &packets, &lastuse);
 		x->stats.integrity_failed += packets;
@@ -1269,9 +1290,7 @@ static const struct xfrmdev_ops mlx5e_ipsec_xfrmdev_ops = {
 	.xdo_dev_state_delete	= mlx5e_xfrm_del_state,
 	.xdo_dev_state_free	= mlx5e_xfrm_free_state,
 	.xdo_dev_offload_ok	= mlx5e_ipsec_offload_ok,
-#ifdef HAVE_XDO_DEV_STATE_ADVANCE_ESN
 	.xdo_dev_state_advance_esn = mlx5e_xfrm_advance_esn_state,
-#endif
 
 #ifdef HAVE_XDO_DEV_STATE_UPDATE_CURLFT
 	.xdo_dev_state_update_curlft = mlx5e_xfrm_update_curlft,

@@ -47,9 +47,6 @@
 #include <linux/mlx5/mlx5_ifc.h>
 #include <linux/mlx5/vport.h>
 #include <linux/pm.h>
-#ifdef CONFIG_RFS_ACCEL
-#include <linux/cpu_rmap.h>
-#endif
 #include <net/devlink.h>
 #include "mlx5_core.h"
 #include "lib/eq.h"
@@ -77,15 +74,13 @@
 #include "mlx5_devm.h"
 #include "mlx5_irq.h"
 #include "diag/diag_cnt.h"
-#ifdef HAVE_NIC_TEMPERATURE_SUPPORTED
 #include "hwmon.h"
-#endif
 
 MODULE_AUTHOR("Eli Cohen <eli@mellanox.com>");
 MODULE_DESCRIPTION("Mellanox 5th generation network adapters (ConnectX series) core driver");
 MODULE_LICENSE("Dual BSD/GPL");
 MODULE_VERSION(DRIVER_VERSION);
-MODULE_INFO(basedon, "Korg 6.3-rc3");
+MODULE_INFO(basedon, "Korg 6.6-rc2");
 
 unsigned int mlx5_core_debug_mask;
 module_param_named(debug_mask, mlx5_core_debug_mask, uint, 0644);
@@ -93,14 +88,7 @@ MODULE_PARM_DESC(debug_mask, "debug mask: 1 = dump cmd data, 2 = dump cmd exec t
 
 static unsigned int prof_sel = MLX5_DEFAULT_PROF;
 module_param_named(prof_sel, prof_sel, uint, 0444);
-MODULE_PARM_DESC(prof_sel, "profile selector. Valid range 0 - 3");
-
-
-#ifdef HAVE_BASECODE_EXTRAS
-static bool probe_vf = 1;
-module_param_named(probe_vf, probe_vf, bool, 0644);
-MODULE_PARM_DESC(probe_vf, "probe VFs or not, 0 = not probe, 1 = probe. Default = 1");
-#endif
+MODULE_PARM_DESC(prof_sel, "profile selector. Valid range 0 - 4");
 
 MODULE_ALIAS("auxiliary:mlx5_core.eth");
 MODULE_ALIAS("auxiliary:mlx5_core.eth-rep");
@@ -122,15 +110,19 @@ enum {
 static struct mlx5_profile profile[] = {
 	[0] = {
 		.mask           = 0,
+		.num_cmd_caches = MLX5_NUM_COMMAND_CACHES,
 	},
 	[1] = {
 		.mask		= MLX5_PROF_MASK_QP_SIZE,
 		.log_max_qp	= 12,
+		.num_cmd_caches = MLX5_NUM_COMMAND_CACHES,
+
 	},
 	[2] = {
 		.mask		= MLX5_PROF_MASK_QP_SIZE |
 				  MLX5_PROF_MASK_MR_CACHE,
 		.log_max_qp	= LOG_MAX_SUPPORTED_QPS,
+		.num_cmd_caches = MLX5_NUM_COMMAND_CACHES,
 		.mr_cache[0]	= {
 			.size	= 1500,
 			.limit	= 750
@@ -197,9 +189,15 @@ static struct mlx5_profile profile[] = {
 		},
 	},
 	[3] = {
+		.mask		= MLX5_PROF_MASK_QP_SIZE,
+		.log_max_qp	= LOG_MAX_SUPPORTED_QPS,
+		.num_cmd_caches = 0,
+	},
+	[4] = {
 		.mask		= MLX5_PROF_MASK_QP_SIZE  |
 				  MLX5_PROF_MASK_MR_CACHE ,
 		.log_max_qp	= 18,
+		.num_cmd_caches = MLX5_NUM_COMMAND_CACHES,
 		.mr_cache[0]	= {
 			.size	= 1500,
 			.limit	= 750
@@ -370,7 +368,7 @@ static int wait_fw_init(struct mlx5_core_dev *dev, u32 max_wait_mili,
 		if (!(fw_initializing >> 31))
 			break;
 		if (time_after(jiffies, end) ||
-		    test_and_clear_bit(MLX5_BREAK_FW_WAIT, &dev->intf_state)) {
+		    test_bit(MLX5_BREAK_FW_WAIT, &dev->intf_state)) {
 			err = -EBUSY;
 			break;
 		}
@@ -737,7 +735,7 @@ static int max_uc_list_get_devlink_param(struct mlx5_core_dev *dev)
 
 bool mlx5_is_roce_on(struct mlx5_core_dev *dev)
 {
-#if defined(HAVE_DEVLINK_PARAM) && defined(HAVE_DEVLINK_PARAM_GENERIC_ID_ENABLE_ROCE)
+#if defined(HAVE_DEVLINK_PARAM_GENERIC_ID_ENABLE_ROCE)
 	struct devlink *devlink = priv_to_devlink(dev);
 	union devlink_param_value val;
 	int err;
@@ -873,7 +871,7 @@ static int handle_hca_cap(struct mlx5_core_dev *dev, void *set_ctx)
 			 MLX5_CAP_GEN_MAX(dev, num_total_dynamic_vf_msix));
 #endif
 
-#if defined(HAVE_DEVLINK_PARAM) && defined(HAVE_DEVLINK_PARAM_GENERIC_ID_ENABLE_ROCE)
+#if defined(HAVE_DEVLINK_PARAM_GENERIC_ID_ENABLE_ROCE)
 	if (MLX5_CAP_GEN(dev, roce_rw_supported) && MLX5_CAP_GEN_MAX(dev, roce))
 		MLX5_SET(cmd_hca_cap, set_hca_cap, roce,
 			 mlx5_is_roce_on(dev));
@@ -885,7 +883,6 @@ static int handle_hca_cap(struct mlx5_core_dev *dev, void *set_ctx)
 		MLX5_SET(cmd_hca_cap, set_hca_cap, log_max_current_uc_list,
 			 ilog2(max_uc_list));
 #endif
-
 	return set_caps(dev, set_ctx, MLX5_SET_HCA_CAP_OP_MOD_GENERAL_DEVICE);
 }
 
@@ -905,7 +902,7 @@ static int handle_hca_cap(struct mlx5_core_dev *dev, void *set_ctx)
  */
 static bool is_roce_fw_disabled(struct mlx5_core_dev *dev)
 {
-#if defined(HAVE_DEVLINK_PARAM) && defined(HAVE_DEVLINK_PARAM_GENERIC_ID_ENABLE_ROCE)
+#if defined(HAVE_DEVLINK_PARAM_GENERIC_ID_ENABLE_ROCE)
 	return (MLX5_CAP_GEN(dev, roce_rw_supported) && !mlx5_is_roce_on(dev)) ||
 		(!MLX5_CAP_GEN(dev, roce_rw_supported) && !MLX5_CAP_GEN(dev, roce));
 #else
@@ -1130,7 +1127,7 @@ static ssize_t mlx5_roce_enable_show_enabled(struct device *device,
 	struct mlx5_core_dev *dev = pci_get_drvdata(pdev);
 	int ret;
 
-#if defined(HAVE_DEVLINK_PARAM) && defined(HAVE_DEVLINK_PARAM_GENERIC_ID_ENABLE_ROCE)
+#if defined(HAVE_DEVLINK_PARAM_GENERIC_ID_ENABLE_ROCE)
 	return -EOPNOTSUPP;
 #endif
 	mutex_lock(&dev->roce.state_lock);
@@ -1152,7 +1149,7 @@ static ssize_t mlx5_roce_enable_set_enabled(struct device *device,
 	int ret;
 	bool val;
 
-#if defined(HAVE_DEVLINK_PARAM) && defined(HAVE_DEVLINK_PARAM_GENERIC_ID_ENABLE_ROCE)
+#if defined(HAVE_DEVLINK_PARAM_GENERIC_ID_ENABLE_ROCE)
 	return -EOPNOTSUPP;
 #endif
 	ret = kstrtobool(buf, &val);
@@ -1237,7 +1234,6 @@ static int mlx5_pci_init(struct mlx5_core_dev *dev, struct pci_dev *pdev,
 	return 0;
 
 err_clr_master:
-	pci_clear_master(dev->pdev);
 	release_bar(dev->pdev);
 err_disable:
 	mlx5_pci_disable_device(dev);
@@ -1255,7 +1251,6 @@ static void mlx5_pci_close(struct mlx5_core_dev *dev)
 	 */
 	mlx5_drain_health_wq(dev);
 	iounmap(dev->iseg);
-	pci_clear_master(dev->pdev);
 	release_bar(dev->pdev);
 	mlx5_pci_disable_device(dev);
 	device_remove_file(&dev->pdev->dev, mlx5_roce_enable_dev_attrs);
@@ -1265,10 +1260,10 @@ static int mlx5_init_once(struct mlx5_core_dev *dev)
 {
 	int err;
 
-	dev->priv.devcom = mlx5_devcom_register_device(dev);
-	if (IS_ERR(dev->priv.devcom))
-		mlx5_core_err(dev, "failed to register with devcom (0x%p)\n",
-			      dev->priv.devcom);
+	dev->priv.devc = mlx5_devcom_register_device(dev);
+	if (IS_ERR(dev->priv.devc))
+		mlx5_core_warn(dev, "failed to register devcom device %ld\n",
+			       PTR_ERR(dev->priv.devc));
 
 	err = mlx5_query_board_id(dev);
 	if (err) {
@@ -1425,7 +1420,7 @@ err_eq_cleanup:
 err_irq_cleanup:
 	mlx5_irq_table_cleanup(dev);
 err_devcom:
-	mlx5_devcom_unregister_device(dev->priv.devcom);
+	mlx5_devcom_unregister_device(dev->priv.devc);
 
 	return err;
 }
@@ -1457,7 +1452,7 @@ static void mlx5_cleanup_once(struct mlx5_core_dev *dev)
 	mlx5_events_cleanup(dev);
 	mlx5_eq_table_cleanup(dev);
 	mlx5_irq_table_cleanup(dev);
-	mlx5_devcom_unregister_device(dev->priv.devcom);
+	mlx5_devcom_unregister_device(dev->priv.devc);
 }
 
 static int mlx5_function_enable(struct mlx5_core_dev *dev, bool boot, u64 timeout)
@@ -1481,7 +1476,7 @@ static int mlx5_function_enable(struct mlx5_core_dev *dev, bool boot, u64 timeou
 		return err;
 	}
 
-	err = mlx5_cmd_init(dev);
+	err = mlx5_cmd_enable(dev);
 	if (err) {
 		mlx5_core_err(dev, "Failed initializing command interface, aborting\n");
 		return err;
@@ -1535,7 +1530,7 @@ stop_health_poll:
 	mlx5_stop_health_poll(dev, boot);
 err_cmd_cleanup:
 	mlx5_cmd_set_state(dev, MLX5_CMDIF_STATE_DOWN);
-	mlx5_cmd_cleanup(dev);
+	mlx5_cmd_disable(dev);
 
 	return err;
 }
@@ -1546,7 +1541,7 @@ static void mlx5_function_disable(struct mlx5_core_dev *dev, bool boot)
 	mlx5_core_disable_hca(dev, 0);
 	mlx5_stop_health_poll(dev, boot);
 	mlx5_cmd_set_state(dev, MLX5_CMDIF_STATE_DOWN);
-	mlx5_cmd_cleanup(dev);
+	mlx5_cmd_disable(dev);
 }
 
 static int mlx5_function_open(struct mlx5_core_dev *dev)
@@ -1787,7 +1782,7 @@ int mlx5_init_one_devl_locked(struct mlx5_core_dev *dev)
 int mlx5_init_one(struct mlx5_core_dev *dev)
 #endif
 {
-#if defined(HAVE_DEVLINK_PARAM_REGISTER) || defined(HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET)
+#if defined(HAVE_LIGHT_SFS)
 	bool light_probe = mlx5_dev_is_lightweight(dev);
 #endif
 	int err = 0;
@@ -1809,7 +1804,7 @@ int mlx5_init_one(struct mlx5_core_dev *dev)
 	/* In case of light_probe, mlx5_devlink is already registered.
 	 * Hence, don't register devlink again.
 	 */
-#if defined(HAVE_DEVLINK_PARAM_REGISTER) || defined(HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET)
+#if defined(HAVE_LIGHT_SFS)
 	if (!light_probe) {
 #endif
 #ifdef HAVE_DEVLINK_REGISTER_GET_1_PARAMS
@@ -1819,7 +1814,7 @@ int mlx5_init_one(struct mlx5_core_dev *dev)
 #endif
 		if (err)
 			goto err_devlink_params_reg;
-#if defined(HAVE_DEVLINK_PARAM_REGISTER) || defined(HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET)
+#if defined(HAVE_LIGHT_SFS)
 	}
 #endif
 
@@ -1831,8 +1826,7 @@ int mlx5_init_one(struct mlx5_core_dev *dev)
 		goto err_load;
 
 	/* the publishing of the params need to be done AFTER eq_table
-	 *          * is created.
-	 *                   */
+	 * is created. */
 	mlx5_devm_params_publish(dev);
 	set_bit(MLX5_INTERFACE_STATE_UP, &dev->intf_state);
 
@@ -1847,7 +1841,7 @@ err_register:
 	clear_bit(MLX5_INTERFACE_STATE_UP, &dev->intf_state);
 	mlx5_unload(dev);
 err_load:
-#if defined(HAVE_DEVLINK_PARAM_REGISTER) || defined(HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET)
+#if defined(HAVE_LIGHT_SFS)
 	if (!light_probe)
 #endif
 		mlx5_devlink_params_unregister(priv_to_devlink(dev));
@@ -1860,19 +1854,6 @@ err_function:
 	mutex_unlock(&dev->intf_state_mutex);
 	return err;
 }
-
-#ifdef HAVE_DEVL_TRAP_GROUPS_REGISTER
-int mlx5_init_one(struct mlx5_core_dev *dev)
-{
-	struct devlink *devlink = priv_to_devlink(dev);
-	int err;
-
-	devl_lock(devlink);
-	err = mlx5_init_one_devl_locked(dev);
-	devl_unlock(devlink);
-	return err;
-}
-#endif
 
 static int mlx5_try_fast_unload(struct mlx5_core_dev *dev)
 {
@@ -1927,6 +1908,19 @@ succeed:
 
 	return 0;
 }
+
+#ifdef HAVE_DEVL_TRAP_GROUPS_REGISTER
+int mlx5_init_one(struct mlx5_core_dev *dev)
+{
+	struct devlink *devlink = priv_to_devlink(dev);
+	int err;
+
+	devl_lock(devlink);
+	err = mlx5_init_one_devl_locked(dev);
+	devl_unlock(devlink);
+	return err;
+}
+#endif
 
 void mlx5_uninit_one(struct mlx5_core_dev *dev)
 {
@@ -2072,7 +2066,7 @@ void mlx5_unload_one(struct mlx5_core_dev *dev, bool suspend)
 }
 #endif
 
-#if defined(HAVE_DEVLINK_PARAM_REGISTER) || defined(HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET)
+#if defined(HAVE_LIGHT_SFS)
 /* In case of light probe, we don't need a full query of hca_caps, but only the bellow caps.
  * A full query of hca_caps will be done when the device will reload.
  */
@@ -2283,6 +2277,12 @@ int mlx5_mdev_init(struct mlx5_core_dev *dev, int profile_idx)
 	debugfs_create_file("vhca_id", 0400, priv->dbg.dbg_root, dev, &vhca_id_fops);
 	INIT_LIST_HEAD(&priv->traps);
 
+	err = mlx5_cmd_init(dev);
+	if (err) {
+		mlx5_core_err(dev, "Failed initializing cmdif SW structs, aborting\n");
+		goto err_cmd_init;
+	}
+
 	err = mlx5_tout_init(dev);
 	if (err) {
 		mlx5_core_err(dev, "Failed initializing timeouts, aborting\n");
@@ -2332,6 +2332,8 @@ err_pagealloc_init:
 err_health_init:
 	mlx5_tout_cleanup(dev);
 err_timeout_init:
+	mlx5_cmd_cleanup(dev);
+err_cmd_init:
 	debugfs_remove(dev->priv.dbg.dbg_root);
 	mutex_destroy(&priv->pgdir_mutex);
 	mutex_destroy(&priv->alloc_mutex);
@@ -2360,6 +2362,7 @@ void mlx5_mdev_uninit(struct mlx5_core_dev *dev)
 	mlx5_pagealloc_cleanup(dev);
 	mlx5_health_cleanup(dev);
 	mlx5_tout_cleanup(dev);
+	mlx5_cmd_cleanup(dev);
 	debugfs_remove_recursive(dev->priv.dbg.dbg_root);
 	mutex_destroy(&priv->pgdir_mutex);
 	mutex_destroy(&priv->alloc_mutex);
@@ -2397,19 +2400,9 @@ static int probe_one(struct pci_dev *pdev, const struct pci_device_id *id)
 #endif
 	dev->device = &pdev->dev;
 	dev->pdev = pdev;
-#ifdef HAVE_BASECODE_EXTRAS
-	priv->sriov.probe_vf = probe_vf;
-#endif
 
 	dev->coredev_type = id->driver_data & MLX5_PCI_DEV_IS_VF ?
 			 MLX5_COREDEV_VF : MLX5_COREDEV_PF;
-
-#ifdef HAVE_BASECODE_EXTRAS
-	if (pdev->is_virtfn && !probe_vf) {
-		dev_info(&pdev->dev, "Avoid probing VFs\n");
-		return 0;
-	}
-#endif
 
 	dev->priv.adev_idx = mlx5_adev_idx_alloc();
 	if (dev->priv.adev_idx < 0) {
@@ -2446,11 +2439,9 @@ static int probe_one(struct pci_dev *pdev, const struct pci_device_id *id)
 	if (err)
 		dev_err(&pdev->dev, "mlx5_crdump_enable failed with error code %d\n", err);
 
-#ifdef HAVE_NIC_TEMPERATURE_SUPPORTED
 	err = mlx5_hwmon_dev_register(dev);
 	if (err)
 		mlx5_core_err(dev, "mlx5_hwmon_dev_register failed with error code %d\n", err);
-#endif
 
 	pci_save_state(pdev);
 #ifdef HAVE_DEVLINK_REGISTER_GET_1_PARAMS
@@ -2488,11 +2479,6 @@ static void remove_one(struct pci_dev *pdev)
 	devlink = priv_to_devlink(dev);
 	priv = &dev->priv;
 
-#ifdef HAVE_BASECODE_EXTRAS
-	if (pdev->is_virtfn && !priv->sriov.probe_vf)
-		goto out;
-#endif
-
 	set_bit(MLX5_BREAK_FW_WAIT, &dev->intf_state);
 	/* mlx5_drain_fw_reset() and mlx5_drain_health_wq() are using
 	 * devlink notify APIs.
@@ -2500,7 +2486,6 @@ static void remove_one(struct pci_dev *pdev)
 	 */
 	mlx5_drain_fw_reset(dev);
 	mlx5_drain_health_wq(dev);
-
 #if defined(HAVE_DEVLINK_RELOAD_DISABLE) && !defined(HAVE_DEVLINK_SET_FEATURES)
 	devlink_reload_disable(devlink);
 #endif
@@ -2508,18 +2493,13 @@ static void remove_one(struct pci_dev *pdev)
 	devlink_unregister(devlink);
 #endif
 	mlx5_sriov_disable(pdev, false);
-#ifdef HAVE_NIC_TEMPERATURE_SUPPORTED
 	mlx5_hwmon_dev_unregister(dev);
-#endif
 	mlx5_crdump_disable(dev);
 	mlx5_uninit_one(dev);
 	mlx5_crdump_cleanup(dev);
 	mlx5_pci_close(dev);
 	mlx5_mdev_uninit(dev);
 	mlx5_adev_idx_free(dev->priv.adev_idx);
-#ifdef HAVE_BASECODE_EXTRAS
-out:
-#endif
 	device_remove_file(&pdev->dev, mlx5_roce_enable_dev_attrs);
 	mlx5_devlink_free(devlink);
 }
@@ -2548,10 +2528,6 @@ static int suspend(struct device *device)
 
 	dev_info(&pdev->dev, "suspend was called\n");
 
-#ifdef HAVE_BASECODE_EXTRAS
-	if (pdev->is_virtfn && !dev->priv.sriov.probe_vf)
-		return 0;
-#endif
 	mlx5_unload_one(dev, true);
 
 	err = pci_save_state(pdev);
@@ -2583,11 +2559,6 @@ static int resume(struct device *device)
 	int err;
 
 	dev_info(&pdev->dev, "resume was called\n");
-
-#ifdef HAVE_BASECODE_EXTRAS
-	if (pdev->is_virtfn && !dev->priv.sriov.probe_vf)
-		return 0;
-#endif
 
 	err = pci_set_power_state(pdev, PCI_D0);
 	if (err) {
@@ -2630,11 +2601,6 @@ static pci_ers_result_t mlx5_pci_err_detected(struct pci_dev *pdev,
 	enum pci_ers_result res;
 
 	mlx5_pci_trace(dev, "Enter, pci channel state = %d\n", state);
-
-#ifdef HAVE_BASECODE_EXTRAS
-	if (pdev->is_virtfn && !dev->priv.sriov.probe_vf)
-		return PCI_ERS_RESULT_CAN_RECOVER;
-#endif
 
 	mlx5_enter_error_state(dev, false);
 	mlx5_error_sw_reset(dev);
@@ -2688,11 +2654,6 @@ static pci_ers_result_t mlx5_pci_slot_reset(struct pci_dev *pdev)
 	mlx5_core_info(dev, "%s Device state = %d pci_status: %d. Enter\n",
 		       __func__, dev->state, dev->pci_status);
 
-#ifdef HAVE_BASECODE_EXTRAS
-	if (pdev->is_virtfn && !dev->priv.sriov.probe_vf)
-		return PCI_ERS_RESULT_NEED_RESET;
-#endif
-
 	err = mlx5_pci_enable_device(dev);
 	if (err) {
 		mlx5_core_err(dev, "%s: mlx5_pci_enable_device failed with error code: %d\n",
@@ -2725,11 +2686,6 @@ static void mlx5_pci_resume(struct pci_dev *pdev)
 
 	mlx5_pci_trace(dev, "Enter, loading driver..\n");
 
-#ifdef HAVE_BASECODE_EXTRAS
-	if (pdev->is_virtfn && !dev->priv.sriov.probe_vf)
-		return;
-#endif
-
 	dev->priv.sw_reset_lag = dev->priv.lag_enabled;
 	err = mlx5_load_one(dev, false);
 
@@ -2756,11 +2712,6 @@ static void shutdown(struct pci_dev *pdev)
 	int err;
 
 	mlx5_core_info(dev, "Shutdown was called\n");
-
-#ifdef HAVE_BASECODE_EXTRAS
-	if (pdev->is_virtfn && !dev->priv.sriov.probe_vf)
-		return;
-#endif
 
 	set_bit(MLX5_BREAK_FW_WAIT, &dev->intf_state);
 	err = mlx5_try_fast_unload(dev);

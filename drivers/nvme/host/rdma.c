@@ -25,9 +25,6 @@
 #include <linux/scatterlist.h>
 #include <linux/nvme.h>
 #include <asm/unaligned.h>
-#ifdef HAVE_SCSI_MAX_SG_SEGMENTS
-#include <scsi/scsi.h>
-#endif
 #include <linux/refcount.h>
 
 #include <rdma/ib_verbs.h>
@@ -172,13 +169,8 @@ static int nvme_rdma_cm_handler(struct rdma_cm_id *cm_id,
 static void nvme_rdma_recv_done(struct ib_cq *cq, struct ib_wc *wc);
 static void nvme_rdma_complete_rq(struct request *rq);
 
-#ifdef HAVE_BLK_MQ_TAG_SET_HAS_CONST_OPS
 static const struct blk_mq_ops nvme_rdma_mq_ops;
 static const struct blk_mq_ops nvme_rdma_admin_mq_ops;
-#else
-static struct blk_mq_ops nvme_rdma_mq_ops;
-static struct blk_mq_ops nvme_rdma_admin_mq_ops;
-#endif
 
 #if !defined HAVE_PUT_UNALIGNED_LE24 && !defined HAVE_PUT_UNALIGNED_LE24_ASM_GENERIC
 static inline void put_unaligned_le24(u32 val, u8 *p)
@@ -319,51 +311,21 @@ static int nvme_rdma_create_qp(struct nvme_rdma_queue *queue, const int factor)
 	return ret;
 }
 
-#ifdef HAVE_BLK_MQ_OPS_EXIT_REQUEST_HAS_3_PARAMS
 static void nvme_rdma_exit_request(struct blk_mq_tag_set *set,
 		struct request *rq, unsigned int hctx_idx)
-#else
-static void __nvme_rdma_exit_request(struct nvme_ctrl *nctrl,
-				     struct request *rq, unsigned int queue_idx)
-#endif
 {
 	struct nvme_rdma_request *req = blk_mq_rq_to_pdu(rq);
 
 	kfree(req->sqe.data);
 }
 
-#ifndef HAVE_BLK_MQ_OPS_EXIT_REQUEST_HAS_3_PARAMS
-static void nvme_rdma_exit_request(void *data, struct request *rq,
-				   unsigned int hctx_idx, unsigned int rq_idx)
-{
-	__nvme_rdma_exit_request(data, rq, hctx_idx + 1);
-}
-
-static void nvme_rdma_exit_admin_request(void *data, struct request *rq,
-					 unsigned int hctx_idx, unsigned int rq_idx)
-{
-	__nvme_rdma_exit_request(data, rq, 0);
-}
-#endif
-
-#ifdef HAVE_BLK_MQ_OPS_INIT_REQUEST_HAS_4_PARAMS
 static int nvme_rdma_init_request(struct blk_mq_tag_set *set,
 		struct request *rq, unsigned int hctx_idx,
 		unsigned int numa_node)
-#else
-static int __nvme_rdma_init_request(struct nvme_ctrl *nctrl,
-				    struct request *rq, unsigned int queue_idx)
-#endif
 {
-#ifdef HAVE_BLK_MQ_OPS_INIT_REQUEST_HAS_4_PARAMS
 	struct nvme_rdma_ctrl *ctrl = to_rdma_ctrl(set->driver_data);
-#else
-	struct nvme_rdma_ctrl *ctrl = to_rdma_ctrl(nctrl);
-#endif
 	struct nvme_rdma_request *req = blk_mq_rq_to_pdu(rq);
-#ifdef HAVE_BLK_MQ_OPS_INIT_REQUEST_HAS_4_PARAMS
 	int queue_idx = (set == &ctrl->tag_set) ? hctx_idx + 1 : 0;
-#endif
 	struct nvme_rdma_queue *queue = &ctrl->queues[queue_idx];
 
 	nvme_req(rq)->ctrl = &ctrl->ctrl;
@@ -382,21 +344,6 @@ static int __nvme_rdma_init_request(struct nvme_ctrl *nctrl,
 
 	return 0;
 }
-#ifndef HAVE_BLK_MQ_OPS_INIT_REQUEST_HAS_4_PARAMS
-static int nvme_rdma_init_request(void *data, struct request *rq,
-				  unsigned int hctx_idx, unsigned int rq_idx,
-				  unsigned int numa_node)
-{
-	return __nvme_rdma_init_request(data, rq, hctx_idx + 1);
-}
-
-static int nvme_rdma_init_admin_request(void *data, struct request *rq,
-					unsigned int hctx_idx, unsigned int rq_idx,
-					unsigned int numa_node)
-{
-	return __nvme_rdma_init_request(data, rq, 0);
-}
-#endif
 
 static int nvme_rdma_init_hctx(struct blk_mq_hw_ctx *hctx, void *data,
 		unsigned int hctx_idx)
@@ -527,9 +474,6 @@ static void nvme_rdma_destroy_queue_ib(struct nvme_rdma_queue *queue)
 			sizeof(struct nvme_completion), DMA_FROM_DEVICE);
 
 	nvme_rdma_dev_put(dev);
-#ifndef HAVE_REQUEST_QUEUE_TIMEOUT_WORK
-	queue->device = NULL;
-#endif
 }
 
 static int nvme_rdma_get_max_fr_pages(struct ib_device *ibdev, bool pi_support)
@@ -547,33 +491,21 @@ static int nvme_rdma_get_max_fr_pages(struct ib_device *ibdev, bool pi_support)
 static int nvme_rdma_create_cq(struct ib_device *ibdev,
 		struct nvme_rdma_queue *queue)
 {
-#ifdef HAVE_BLK_MQ_ALLOC_REQUEST_HCTX
 	int ret, comp_vector, idx = nvme_rdma_queue_idx(queue);
-#else
-	int ret, comp_vector;
-#endif
-	enum ib_poll_context poll_ctx;
 
-#ifdef HAVE_BLK_MQ_ALLOC_REQUEST_HCTX
 	/*
 	 * Spread I/O queues completion vectors according their queue index.
 	 * Admin queues can always go on completion vector 0.
 	 */
 	comp_vector = (idx == 0 ? idx : idx - 1) % ibdev->num_comp_vectors;
-#else
-	comp_vector = queue->ctrl->ctrl.instance % ibdev->num_comp_vectors;
-#endif
 
 	/* Polling queues need direct cq polling context */
-	if (nvme_rdma_poll_queue(queue)) {
-		poll_ctx = IB_POLL_DIRECT;
+	if (nvme_rdma_poll_queue(queue))
 		queue->ib_cq = ib_alloc_cq(ibdev, queue, queue->cq_size,
-					   comp_vector, poll_ctx);
-	} else {
-		poll_ctx = IB_POLL_SOFTIRQ;
+					   comp_vector, IB_POLL_DIRECT);
+	else
 		queue->ib_cq = ib_cq_pool_get(ibdev, queue->cq_size,
-					      comp_vector, poll_ctx);
-	}
+					      comp_vector, IB_POLL_SOFTIRQ);
 
 	if (IS_ERR(queue->ib_cq)) {
 		ret = PTR_ERR(queue->ib_cq);
@@ -589,9 +521,6 @@ static int nvme_rdma_create_queue_ib(struct nvme_rdma_queue *queue)
 	const int send_wr_factor = 3;			/* MR, SEND, INV */
 	const int cq_factor = send_wr_factor + 1;	/* + RECV */
 	int ret, pages_per_mr;
-#ifndef HAVE_BLK_QUEUE_VIRT_BOUNDARY
-	enum ib_mr_type mr_type;
-#endif
 
 	queue->device = nvme_rdma_find_get_device(queue->cm_id);
 	if (!queue->device) {
@@ -601,7 +530,7 @@ static int nvme_rdma_create_queue_ib(struct nvme_rdma_queue *queue)
 	}
 	ibdev = queue->device->dev;
 
-	/* +1 for ib_stop_cq */
+	/* +1 for ib_drain_qp */
 	queue->cq_size = cq_factor * queue->queue_size + 1;
 
 	ret = nvme_rdma_create_cq(ibdev, queue);
@@ -619,29 +548,15 @@ static int nvme_rdma_create_queue_ib(struct nvme_rdma_queue *queue)
 		goto out_destroy_qp;
 	}
 
-#ifndef HAVE_BLK_QUEUE_VIRT_BOUNDARY
-	if (ibdev->attrs.device_cap_flags & IBK_SG_GAPS_REG)
-		mr_type = IB_MR_TYPE_SG_GAPS;
-	else
-		mr_type = IB_MR_TYPE_MEM_REG;
-#endif
 	/*
 	 * Currently we don't use SG_GAPS MR's so if the first entry is
 	 * misaligned we'll end up using two entries for a single data page,
 	 * so one additional entry is required.
 	 */
 	pages_per_mr = nvme_rdma_get_max_fr_pages(ibdev, queue->pi_support) + 1;
-#ifndef HAVE_BLK_QUEUE_VIRT_BOUNDARY
-	if (mr_type == IB_MR_TYPE_SG_GAPS)
-		pages_per_mr--;
-#endif
 	ret = ib_mr_pool_init(queue->qp, &queue->qp->rdma_mrs,
 			      queue->queue_size,
-#ifdef HAVE_BLK_QUEUE_VIRT_BOUNDARY
 			      IB_MR_TYPE_MEM_REG,
-#else
-			      mr_type,
-#endif
 			      pages_per_mr, 0);
 	if (ret) {
 		dev_err(queue->ctrl->ctrl.device,
@@ -752,6 +667,9 @@ static void __nvme_rdma_stop_queue(struct nvme_rdma_queue *queue)
 
 static void nvme_rdma_stop_queue(struct nvme_rdma_queue *queue)
 {
+	if (!test_bit(NVME_RDMA_Q_ALLOCATED, &queue->flags))
+		return;
+
 	mutex_lock(&queue->queue_lock);
 	if (test_and_clear_bit(NVME_RDMA_Q_LIVE, &queue->flags))
 		__nvme_rdma_stop_queue(queue);
@@ -827,18 +745,10 @@ out_stop_queues:
 static int nvme_rdma_alloc_io_queues(struct nvme_rdma_ctrl *ctrl)
 {
 	struct nvmf_ctrl_options *opts = ctrl->ctrl.opts;
-	struct ib_device *ibdev = ctrl->device->dev;
-	unsigned int nr_io_queues, nr_default_queues;
-	unsigned int nr_read_queues, nr_poll_queues;
+	unsigned int nr_io_queues;
 	int i, ret;
 
-	nr_read_queues = min_t(unsigned int, ibdev->num_comp_vectors,
-				min(opts->nr_io_queues, num_online_cpus()));
-	nr_default_queues =  min_t(unsigned int, ibdev->num_comp_vectors,
-				min(opts->nr_write_queues, num_online_cpus()));
-	nr_poll_queues = min(opts->nr_poll_queues, num_online_cpus());
-	nr_io_queues = nr_read_queues + nr_default_queues + nr_poll_queues;
-
+	nr_io_queues = nvmf_nr_io_queues(opts);
 	ret = nvme_set_queue_count(&ctrl->ctrl, &nr_io_queues);
 	if (ret)
 		return ret;
@@ -853,36 +763,9 @@ static int nvme_rdma_alloc_io_queues(struct nvme_rdma_ctrl *ctrl)
 	dev_info(ctrl->ctrl.device,
 		"creating %d I/O queues.\n", nr_io_queues);
 
-#if defined(HAVE_BLK_MQ_HCTX_TYPE)
-	if (opts->nr_write_queues && nr_read_queues < nr_io_queues) {
-		/*
-		 * separate read/write queues
-		 * hand out dedicated default queues only after we have
-		 * sufficient read queues.
-		 */
-		ctrl->io_queues[HCTX_TYPE_READ] = nr_read_queues;
-		nr_io_queues -= ctrl->io_queues[HCTX_TYPE_READ];
-		ctrl->io_queues[HCTX_TYPE_DEFAULT] =
-			min(nr_default_queues, nr_io_queues);
-		nr_io_queues -= ctrl->io_queues[HCTX_TYPE_DEFAULT];
-	} else {
-		/*
-		 * shared read/write queues
-		 * either no write queues were requested, or we don't have
-		 * sufficient queue count to have dedicated default queues.
-		 */
-		ctrl->io_queues[HCTX_TYPE_DEFAULT] =
-			min(nr_read_queues, nr_io_queues);
-		nr_io_queues -= ctrl->io_queues[HCTX_TYPE_DEFAULT];
-	}
-
-	if (opts->nr_poll_queues && nr_io_queues) {
-		/* map dedicated poll queues only if we have queues left */
-		ctrl->io_queues[HCTX_TYPE_POLL] =
-			min(nr_poll_queues, nr_io_queues);
-	}
+#ifdef HAVE_BLK_MQ_HCTX_TYPE
+	nvmf_set_io_queues(opts, nr_io_queues, ctrl->io_queues);
 #endif
-
 	for (i = 1; i < ctrl->ctrl.queue_count; i++) {
 		ret = nvme_rdma_alloc_queue(ctrl, i,
 				ctrl->ctrl.sqsize + 1);
@@ -977,10 +860,6 @@ static int nvme_rdma_configure_admin_queue(struct nvme_rdma_ctrl *ctrl,
 	if (error)
 		goto out_remove_admin_tag_set;
 
-#ifndef HAVE_BLK_QUEUE_VIRT_BOUNDARY
-	if (ctrl->device->dev->attrs.device_cap_flags & IBK_SG_GAPS_REG)
-		ctrl->ctrl.sg_gaps_support = true;
-#endif
 	error = nvme_enable_ctrl(&ctrl->ctrl);
 	if (error)
 		goto out_stop_queue;
@@ -1058,10 +937,8 @@ static int nvme_rdma_configure_io_queues(struct nvme_rdma_ctrl *ctrl, bool new)
 			nvme_unfreeze(&ctrl->ctrl);
 			goto out_wait_freeze_timed_out;
 		}
-#ifdef HAVE_BLK_MQ_UPDATE_NR_HW_QUEUES
 		blk_mq_update_nr_hw_queues(ctrl->ctrl.tagset,
 			ctrl->ctrl.queue_count - 1);
-#endif
 		nvme_unfreeze(&ctrl->ctrl);
 	}
 
@@ -1545,11 +1422,7 @@ static void nvme_rdma_set_sig_domain(struct blk_integrity *bi,
 	domain->sig_type = IB_SIG_TYPE_T10_DIF;
 	domain->sig.dif.bg_type = IB_T10DIF_CRC;
 #ifdef CONFIG_BLK_DEV_INTEGRITY
-#ifdef HAVE_BLK_INTEGRITY_SECTOR_SIZE
-	domain->sig.dif.pi_interval = 1 << bi->sector_size;
-#else
 	domain->sig.dif.pi_interval = 1 << bi->interval_exp;
-#endif
 #endif
 	domain->sig.dif.ref_tag = le32_to_cpu(cmd->rw.reftag);
 	if (control & NVME_RW_PRINFO_PRCHK_REF)
@@ -1683,9 +1556,6 @@ static int nvme_rdma_dma_map_req(struct ib_device *ibdev, struct request *rq,
 #else
 	ret = sg_alloc_table_chained(&req->data_sgl.sg_table,
 			blk_rq_nr_phys_segments(rq),
-#ifdef HAVE_SG_ALLOC_TABLE_CHAINED_4_PARAMS
-			GFP_ATOMIC,
-#endif
 			req->data_sgl.sg_table.sgl);
 #endif
 	if (ret)
@@ -1724,9 +1594,6 @@ static int nvme_rdma_dma_map_req(struct ib_device *ibdev, struct request *rq,
 #else
 	ret = sg_alloc_table_chained(&req->metadata_sgl->sg_table,
 			blk_rq_count_integrity_sg(rq->q, rq->bio),
-#ifdef HAVE_SG_ALLOC_TABLE_CHAINED_4_PARAMS
-			GFP_ATOMIC,
-#endif
 			req->metadata_sgl->sg_table.sgl);
 #endif
 		if (unlikely(ret)) {
@@ -1797,11 +1664,7 @@ static int nvme_rdma_map_data(struct nvme_rdma_queue *queue,
 	if (count <= dev->num_inline_segments) {
 		if (rq_data_dir(rq) == WRITE && nvme_rdma_queue_idx(queue) &&
 		    queue->ctrl->use_inline_data &&
-#ifdef HAVE_BLK_RQ_NR_PAYLOAD_BYTES
 		    blk_rq_payload_bytes(rq) <=
-#else
-					nvme_map_len(rq) <=
-#endif
 				nvme_rdma_inline_data_size(queue)) {
 			ret = nvme_rdma_map_sg_inline(queue, req, c, count);
 			goto out;
@@ -2207,7 +2070,6 @@ static int nvme_rdma_cm_handler(struct rdma_cm_id *cm_id,
 	return 0;
 }
 
-#ifdef HAVE_BLK_EH_DONE
 static void nvme_rdma_complete_timed_out(struct request *rq)
 {
 	struct nvme_rdma_request *req = blk_mq_rq_to_pdu(rq);
@@ -2216,7 +2078,6 @@ static void nvme_rdma_complete_timed_out(struct request *rq)
 	nvme_rdma_stop_queue(queue);
 	nvmf_complete_timed_out_request(rq);
 }
-#endif
 
 static enum blk_eh_timer_return
 #ifdef HAVE_BLK_MQ_OPS_TIMEOUT_1_PARAM
@@ -2232,16 +2093,6 @@ nvme_rdma_timeout(struct request *rq, bool reserved)
 	dev_warn(ctrl->ctrl.device, "I/O %d QID %d timeout\n",
 		 rq->tag, nvme_rdma_queue_idx(queue));
 
-#ifndef HAVE_BLK_EH_DONE
-	/*
-	 * Restart the timer if a controller reset is already scheduled. Any
-	 * timed out commands would be handled before entering the connecting
-	 * state.
-	 */
-	if (ctrl->ctrl.state == NVME_CTRL_RESETTING)
-		return BLK_EH_RESET_TIMER;
-#endif
-
 	if (ctrl->ctrl.state != NVME_CTRL_LIVE) {
 		/*
 		 * If we are resetting, connecting or deleting we should
@@ -2256,22 +2107,8 @@ nvme_rdma_timeout(struct request *rq, bool reserved)
 		 * All other requests should be cancelled by the error
 		 * recovery work, so it's fine that we fail it here.
 		 */
-#ifdef HAVE_BLK_EH_DONE
 		nvme_rdma_complete_timed_out(rq);
 		return BLK_EH_DONE;
-#else
-		/*
-		 * Completing the request directly from EH timer is not possible
-		 * since the block layer marked the request before calling us
-		 * (calling blk_mq_complete_request() from the driver is doing
-		 * nothing). The only way to complete the request on timeout is
-		 * by returning BLK_EH_HANDLED which complete the request later
-		 * on at blk_mq_rq_timed_out().
-		 */
-		nvme_req(rq)->status = NVME_SC_ABORT_REQ;
-		return BLK_EH_HANDLED;
-
-#endif
 	}
 
 	/*
@@ -2363,7 +2200,6 @@ unmap_qe:
 	return ret;
 }
 
-#ifdef HAVE_BLK_MQ_OPS_POLL
 #ifdef HAVE_BLK_MQ_OPS_POLL_1_ARG
 static int nvme_rdma_poll(struct blk_mq_hw_ctx *hctx)
 #else
@@ -2382,7 +2218,6 @@ static int nvme_rdma_poll(struct blk_mq_hw_ctx *hctx, unsigned int tag)
 	return ib_process_cq_direct(queue->ib_cq, tag);
 #endif
 }
-#endif
 
 static void nvme_rdma_check_pi_status(struct nvme_rdma_request *req)
 {
@@ -2419,29 +2254,18 @@ static void nvme_rdma_complete_rq(struct request *rq)
 {
 	struct nvme_rdma_request *req = blk_mq_rq_to_pdu(rq);
 	struct nvme_rdma_queue *queue = req->queue;
-#ifdef HAVE_REQUEST_QUEUE_TIMEOUT_WORK
 	struct ib_device *ibdev = queue->device->dev;
-#endif
 
 	if (req->use_sig_mr)
 		nvme_rdma_check_pi_status(req);
 
-#ifdef HAVE_REQUEST_QUEUE_TIMEOUT_WORK
 	nvme_rdma_unmap_data(queue, rq);
 	ib_dma_unmap_single(ibdev, req->sqe.dma, sizeof(struct nvme_command),
 			    DMA_TO_DEVICE);
-#else
-	// WA for use after free device
-	if (likely(queue->device)) {
-		nvme_rdma_unmap_data(queue, rq);
-		ib_dma_unmap_single(queue->device->dev, req->sqe.dma,
-				    sizeof(struct nvme_command), DMA_TO_DEVICE);
-	}
-#endif
 	nvme_complete_rq(rq);
 }
 
-#if defined(HAVE_BLK_MQ_MAP_QUEUES) && defined(HAVE_BLK_MQ_TAG_SET_HAS_MAP)
+#if defined(HAVE_BLK_MQ_TAG_SET_HAS_MAP)
 #ifdef HAVE_BLK_MQ_OPS_MAP_QUEUES_RETURN_INT
 static int nvme_rdma_map_queues(struct blk_mq_tag_set *set)
 #else
@@ -2449,45 +2273,9 @@ static void nvme_rdma_map_queues(struct blk_mq_tag_set *set)
 #endif
 {
 	struct nvme_rdma_ctrl *ctrl = to_rdma_ctrl(set->driver_data);
+
 #if defined(HAVE_BLK_MQ_HCTX_TYPE)
-	struct nvmf_ctrl_options *opts = ctrl->ctrl.opts;
-
-	if (opts->nr_write_queues && ctrl->io_queues[HCTX_TYPE_READ]) {
-		/* separate read/write queues */
-		set->map[HCTX_TYPE_DEFAULT].nr_queues =
-			ctrl->io_queues[HCTX_TYPE_DEFAULT];
-		set->map[HCTX_TYPE_DEFAULT].queue_offset = 0;
-		set->map[HCTX_TYPE_READ].nr_queues =
-			ctrl->io_queues[HCTX_TYPE_READ];
-		set->map[HCTX_TYPE_READ].queue_offset =
-			ctrl->io_queues[HCTX_TYPE_DEFAULT];
-	} else {
-		/* shared read/write queues */
-		set->map[HCTX_TYPE_DEFAULT].nr_queues =
-			ctrl->io_queues[HCTX_TYPE_DEFAULT];
-		set->map[HCTX_TYPE_DEFAULT].queue_offset = 0;
-		set->map[HCTX_TYPE_READ].nr_queues =
-			ctrl->io_queues[HCTX_TYPE_DEFAULT];
-		set->map[HCTX_TYPE_READ].queue_offset = 0;
-	}
-	blk_mq_map_queues(&set->map[HCTX_TYPE_DEFAULT]);
-	blk_mq_map_queues(&set->map[HCTX_TYPE_READ]);
-
-	if (opts->nr_poll_queues && ctrl->io_queues[HCTX_TYPE_POLL]) {
-		/* map dedicated poll queues only if we have queues left */
-		set->map[HCTX_TYPE_POLL].nr_queues =
-				ctrl->io_queues[HCTX_TYPE_POLL];
-		set->map[HCTX_TYPE_POLL].queue_offset =
-			ctrl->io_queues[HCTX_TYPE_DEFAULT] +
-			ctrl->io_queues[HCTX_TYPE_READ];
-		blk_mq_map_queues(&set->map[HCTX_TYPE_POLL]);
-	}
-
-	dev_info(ctrl->ctrl.device,
-		"mapped %d/%d/%d default/read/poll queues.\n",
-		ctrl->io_queues[HCTX_TYPE_DEFAULT],
-		ctrl->io_queues[HCTX_TYPE_READ],
-		ctrl->io_queues[HCTX_TYPE_POLL]);
+	nvmf_map_queues(set, &ctrl->ctrl, ctrl->io_queues);
 #ifdef HAVE_BLK_MQ_OPS_MAP_QUEUES_RETURN_INT
 	return 0;
 #endif
@@ -2497,48 +2285,24 @@ static void nvme_rdma_map_queues(struct blk_mq_tag_set *set)
 }
 #endif
 
-#ifdef HAVE_BLK_MQ_TAG_SET_HAS_CONST_OPS
 static const struct blk_mq_ops nvme_rdma_mq_ops = {
-#else
-static struct blk_mq_ops nvme_rdma_mq_ops = {
-#endif
 	.queue_rq	= nvme_rdma_queue_rq,
 	.complete	= nvme_rdma_complete_rq,
-#ifdef  HAVE_BLK_MQ_OPS_MAP_QUEUE
-	.map_queue	= blk_mq_map_queue,
-#endif
 	.init_request	= nvme_rdma_init_request,
 	.exit_request	= nvme_rdma_exit_request,
 	.init_hctx	= nvme_rdma_init_hctx,
 	.timeout	= nvme_rdma_timeout,
-#if defined(HAVE_BLK_MQ_MAP_QUEUES) && defined(HAVE_BLK_MQ_TAG_SET_HAS_MAP)
+#if defined(HAVE_BLK_MQ_TAG_SET_HAS_MAP)
 	.map_queues	= nvme_rdma_map_queues,
 #endif
-#ifdef HAVE_BLK_MQ_OPS_POLL
 	.poll		= nvme_rdma_poll,
-#endif
 };
 
-#ifdef HAVE_BLK_MQ_TAG_SET_HAS_CONST_OPS
 static const struct blk_mq_ops nvme_rdma_admin_mq_ops = {
-#else
-static struct blk_mq_ops nvme_rdma_admin_mq_ops = {
-#endif
 	.queue_rq	= nvme_rdma_queue_rq,
 	.complete	= nvme_rdma_complete_rq,
-#ifdef HAVE_BLK_MQ_OPS_MAP_QUEUE
-	.map_queue	= blk_mq_map_queue,
-#endif
-#ifdef HAVE_BLK_MQ_OPS_INIT_REQUEST_HAS_4_PARAMS
 	.init_request	= nvme_rdma_init_request,
-#else
-	.init_request	= nvme_rdma_init_admin_request,
-#endif
-#ifdef HAVE_BLK_MQ_OPS_EXIT_REQUEST_HAS_3_PARAMS
 	.exit_request	= nvme_rdma_exit_request,
-#else
-	.exit_request	= nvme_rdma_exit_admin_request,
-#endif
 	.init_hctx	= nvme_rdma_init_admin_hctx,
 	.timeout	= nvme_rdma_timeout,
 };

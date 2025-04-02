@@ -106,35 +106,7 @@ static void mlx5_fc_pool_release_counter(struct mlx5_fc_pool *fc_pool, struct ml
  *   elapsed, the thread will actually query the hardware.
  */
 
-#if defined(HAVE_IDR_RT)
 #define USE_IDR 1
-#else
-/* for now, we want to use this if it's original kernel function and
- * we don't define idr_* funcs ourselves, so it will be fast. */
-void *idr_get_next_ul(struct idr *idr, unsigned long *nextid)
-{
-	int next = (int) *nextid;
-	void *ret;
-
-	ret = idr_get_next(idr, &next);
-	*nextid = (unsigned long) next;
-
-	return ret;
-}
-int idr_alloc_u32(struct idr *idr, void *ptr, u32 *nextid,
-		  unsigned long max, gfp_t gfp)
-{
-	int err = idr_alloc(idr, ptr, *nextid, max + 1, gfp);
-
-	if (err < 0)
-		return err;
-
-	*nextid = err;
-
-	return 0;
-}
-#define USE_IDR 1
-#endif
 
 static struct list_head *mlx5_fc_counters_lookup_next(struct mlx5_core_dev *dev,
 						      u32 id)
@@ -194,11 +166,7 @@ static void mlx5_fc_stats_remove(struct mlx5_core_dev *dev,
 
 #ifdef USE_IDR
 	spin_lock(&fc_stats->counters_idr_lock);
-#ifdef HAVE_IDR_REMOVE_RETURN_VALUE 
 	WARN_ON(!idr_remove(&fc_stats->counters_idr, counter->id));
-#else
-	idr_remove(&fc_stats->counters_idr, counter->id);
-#endif
 	spin_unlock(&fc_stats->counters_idr_lock);
 #endif/*USE_IDR*/
 }

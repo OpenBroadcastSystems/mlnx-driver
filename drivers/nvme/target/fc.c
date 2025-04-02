@@ -2,7 +2,6 @@
 /*
  * Copyright (c) 2016 Avago Technologies.  All rights reserved.
  */
-#ifdef HAVE_LINUX_NVME_FC_DRIVER_H
 
 #ifdef pr_fmt
 #undef pr_fmt
@@ -1487,10 +1486,11 @@ nvmet_fc_free_tgtport(struct kref *ref)
 
 #ifdef HAVE_IDA_FREE
 	ida_free(&nvmet_fc_tgtport_cnt,
+			tgtport->fc_target_port.port_num);
 #else
 	ida_simple_remove(&nvmet_fc_tgtport_cnt,
-#endif
 			tgtport->fc_target_port.port_num);
+#endif
 
 	ida_destroy(&tgtport->assoc_cnt);
 
@@ -2109,37 +2109,9 @@ nvmet_fc_alloc_tgt_pgs(struct nvmet_fc_fcp_iod *fod)
 {
 	struct scatterlist *sg;
 	unsigned int nent;
-#ifndef HAVE_SGL_ALLOC
-	struct page *page;
-	u32 page_len, length;
-	int i = 0;
-
-	length = fod->req.transfer_len;
-	nent = DIV_ROUND_UP(length, PAGE_SIZE);
-	sg = kmalloc_array(nent, sizeof(struct scatterlist), GFP_KERNEL);
-#else
-
 	sg = sgl_alloc(fod->req.transfer_len, GFP_KERNEL, &nent);
-#endif
 	if (!sg)
 		goto out;
-
-#ifndef HAVE_SGL_ALLOC
-	sg_init_table(sg, nent);
-
-	while (length) {
-		page_len = min_t(u32, length, PAGE_SIZE);
-
-		page = alloc_page(GFP_KERNEL);
-		if (!page)
-			goto out_free_pages;
-
-		sg_set_page(&sg[i], page, page_len, 0);
-		length -= page_len;
-		i++;
-	}
-
-#endif
 	fod->data_sg = sg;
 	fod->data_sg_cnt = nent;
 	fod->data_sg_cnt = fc_dma_map_sg(fod->tgtport->dev, sg, nent,
@@ -2149,18 +2121,6 @@ nvmet_fc_alloc_tgt_pgs(struct nvmet_fc_fcp_iod *fod)
 	fod->next_sg = fod->data_sg;
 
 	return 0;
-
-#ifndef HAVE_SGL_ALLOC
-out_free_pages:
-	while (i > 0) {
-		i--;
-		__free_page(sg_page(&sg[i]));
-	}
-
-	kfree(sg);
-	fod->data_sg = NULL;
-	fod->data_sg_cnt = 0;
-#endif
 out:
 	return NVME_SC_INTERNAL;
 }
@@ -2168,24 +2128,13 @@ out:
 static void
 nvmet_fc_free_tgt_pgs(struct nvmet_fc_fcp_iod *fod)
 {
-#ifndef HAVE_SGL_FREE
-	struct scatterlist *sg;
-	int count;
-
-#endif
 	if (!fod->data_sg || !fod->data_sg_cnt)
 		return;
 
 	fc_dma_unmap_sg(fod->tgtport->dev, fod->data_sg, fod->data_sg_cnt,
 				((fod->io_dir == NVMET_FCP_WRITE) ?
 					DMA_FROM_DEVICE : DMA_TO_DEVICE));
-#ifdef HAVE_SGL_FREE
 	sgl_free(fod->data_sg);
-#else
-	for_each_sg(fod->data_sg, sg, fod->data_sg_cnt, count)
-	__free_page(sg_page(sg));
-	kfree(fod->data_sg);
-#endif
 	fod->data_sg = NULL;
 	fod->data_sg_cnt = 0;
 }
@@ -3026,4 +2975,3 @@ MODULE_LICENSE("GPL v2");
 MODULE_INFO(retpoline, "Y");
 #endif
 
-#endif /* HAVE_LINUX_NVME_FC_DRIVER_H */

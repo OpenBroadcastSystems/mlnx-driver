@@ -8,6 +8,19 @@
 #include "ptp.h"
 #include "lib/tout.h"
 
+/* Keep this string array consistent with the MLX5E_RQ_STATE_* enums in en.h */
+static const char * const rq_sw_state_type_name[] = {
+	[MLX5E_RQ_STATE_ENABLED] = "enabled",
+	[MLX5E_RQ_STATE_RECOVERING] = "recovering",
+	[MLX5E_RQ_STATE_DIM] = "dim",
+	[MLX5E_RQ_STATE_NO_CSUM_COMPLETE] = "no_csum_complete",
+	[MLX5E_RQ_STATE_CSUM_FULL] = "csum_full",
+	[MLX5E_RQ_STATE_MINI_CQE_HW_STRIDX] = "mini_cqe_hw_stridx",
+	[MLX5E_RQ_STATE_SHAMPO] = "shampo",
+	[MLX5E_RQ_STATE_MINI_CQE_ENHANCED] = "mini_cqe_enhanced",
+	[MLX5E_RQ_STATE_XSK] = "xsk",
+};
+
 #ifdef HAVE_DEVLINK_HEALTH_REPORT_SUPPORT
 static int mlx5e_query_rq_state(struct mlx5_core_dev *dev, u32 rqn, u8 *state)
 {
@@ -112,9 +125,17 @@ static int mlx5e_rx_reporter_err_icosq_cqe_recover(void *ctx)
 
 	mlx5e_reset_icosq_cc_pc(icosq);
 
+#ifdef HAVE_PAGE_POOL_DEFRAG_PAGE
+	mlx5e_free_rx_missing_descs(rq);
+#else
 	mlx5e_free_rx_in_progress_descs(rq);
+#endif
 	if (xskrq)
+#ifdef HAVE_PAGE_POOL_DEFRAG_PAGE
+		mlx5e_free_rx_missing_descs(xskrq);
+#else
 		mlx5e_free_rx_in_progress_descs(xskrq);
+#endif
 
 	clear_bit(MLX5E_SQ_STATE_RECOVERING, &icosq->state);
 	mlx5e_activate_icosq(icosq);
@@ -249,6 +270,47 @@ mlx5e_reporter_icosq_diagnose(struct mlx5e_icosq *icosq, u8 hw_state,
 #endif
 }
 
+#ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
+static void
+#else
+static int
+#endif
+mlx5e_health_rq_put_sw_state(struct devlink_fmsg *fmsg, struct mlx5e_rq *rq)
+{
+#ifdef HAVE_INT_DEVLINK_FMSG_U8_PAIR
+	int err;
+#endif
+	int i;
+
+	BUILD_BUG_ON_MSG(ARRAY_SIZE(rq_sw_state_type_name) != MLX5E_NUM_RQ_STATES,
+			 "rq_sw_state_type_name string array must be consistent with MLX5E_RQ_STATE_* enum in en.h");
+#ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
+	mlx5e_health_fmsg_named_obj_nest_start(fmsg, "SW State");
+#else
+	err = mlx5e_health_fmsg_named_obj_nest_start(fmsg, "SW State");
+	if (err)
+		return err;
+#endif
+
+	for (i = 0; i < ARRAY_SIZE(rq_sw_state_type_name); ++i) {
+#ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
+		devlink_fmsg_u32_pair_put(fmsg, rq_sw_state_type_name[i],
+				test_bit(i, &rq->state));
+#else
+		err = devlink_fmsg_u32_pair_put(fmsg, rq_sw_state_type_name[i],
+						test_bit(i, &rq->state));
+		if (err)
+			return err;
+#endif
+	}
+
+#ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
+	mlx5e_health_fmsg_named_obj_nest_end(fmsg);
+#else
+	return mlx5e_health_fmsg_named_obj_nest_end(fmsg);
+#endif
+}
+
 static int
 mlx5e_rx_reporter_build_diagnose_output_rq_common(struct mlx5e_rq *rq,
 						  struct devlink_fmsg *fmsg)
@@ -266,14 +328,13 @@ mlx5e_rx_reporter_build_diagnose_output_rq_common(struct mlx5e_rq *rq,
 	wqes_sz = mlx5e_rqwq_get_cur_sz(rq);
 	wq_head = mlx5e_rqwq_get_head(rq);
 	wqe_counter = mlx5e_rqwq_get_wqe_counter(rq);
-
 #ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
 	devlink_fmsg_u32_pair_put(fmsg, "rqn", rq->rqn);
 	devlink_fmsg_u8_pair_put(fmsg, "HW state", hw_state);
-	devlink_fmsg_u8_pair_put(fmsg, "SW state", rq->state);
 	devlink_fmsg_u32_pair_put(fmsg, "WQE counter", wqe_counter);
 	devlink_fmsg_u32_pair_put(fmsg, "posted WQEs", wqes_sz);
 	devlink_fmsg_u32_pair_put(fmsg, "cc", wq_head);
+	mlx5e_health_rq_put_sw_state(fmsg, rq);
 	mlx5e_health_cq_diag_fmsg(&rq->cq, fmsg);
 	mlx5e_health_eq_diag_fmsg(rq->cq.mcq.eq, fmsg);
 #else
@@ -282,10 +343,6 @@ mlx5e_rx_reporter_build_diagnose_output_rq_common(struct mlx5e_rq *rq,
 		return err;
 
 	err = devlink_fmsg_u8_pair_put(fmsg, "HW state", hw_state);
-	if (err)
-		return err;
-
-	err = devlink_fmsg_u8_pair_put(fmsg, "SW state", rq->state);
 	if (err)
 		return err;
 
@@ -301,6 +358,10 @@ mlx5e_rx_reporter_build_diagnose_output_rq_common(struct mlx5e_rq *rq,
 	if (err)
 		return err;
 
+	err = mlx5e_health_rq_put_sw_state(fmsg, rq);
+	if (err)
+		return err;
+
 	err = mlx5e_health_cq_diag_fmsg(&rq->cq, fmsg);
 	if (err)
 		return err;
@@ -309,11 +370,9 @@ mlx5e_rx_reporter_build_diagnose_output_rq_common(struct mlx5e_rq *rq,
 	if (err)
 		return err;
 #endif
-
 	if (rq->icosq) {
 		struct mlx5e_icosq *icosq = rq->icosq;
 		u8 icosq_hw_state;
-
 #ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
 		mlx5_core_query_sq_state(rq->mdev, icosq->sqn, &icosq_hw_state);
 		mlx5e_reporter_icosq_diagnose(icosq, icosq_hw_state, fmsg);
@@ -397,7 +456,6 @@ mlx5e_rx_reporter_diagnose_generic_rq(struct mlx5e_rq *rq,
 #ifdef HAVE_INT_DEVLINK_FMSG_U8_PAIR
 	int err;
 #endif
-
 	params = &priv->channels.params;
 	rq_sz = mlx5e_rqwq_get_size(rq);
 	real_time =  mlx5_is_real_time_rq(priv->mdev);
@@ -567,7 +625,6 @@ static int mlx5e_rx_reporter_diagnose(struct devlink_health_reporter *reporter,
 
 	if (!test_bit(MLX5E_STATE_OPENED, &priv->state))
 		goto unlock;
-
 #ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
 	mlx5e_rx_reporter_diagnose_common_config(reporter, fmsg);
 	devlink_fmsg_arr_pair_nest_start(fmsg, "RQs");
@@ -591,7 +648,6 @@ static int mlx5e_rx_reporter_diagnose(struct devlink_health_reporter *reporter,
 #else
 		rq = &c->rq;
 #endif
-
 #ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
 		mlx5e_rx_reporter_build_diagnose_output(rq, fmsg);
 #else
@@ -643,7 +699,6 @@ static int mlx5e_rx_reporter_dump_icosq(struct mlx5e_priv *priv, struct devlink_
 		return err;
 
 #endif
-
 	key.size = PAGE_SIZE;
 	key.rsc = MLX5_SGMT_TYPE_SX_SLICE_ALL;
 #ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
@@ -673,7 +728,6 @@ static int mlx5e_rx_reporter_dump_icosq(struct mlx5e_priv *priv, struct devlink_
 	key.rsc = MLX5_SGMT_TYPE_FULL_QPC;
 	key.index1 = icosq->sqn;
 	key.num_of_obj1 = 1;
-
 #ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
 	mlx5e_health_rsc_fmsg_dump(priv, &key, fmsg);
 	mlx5e_health_fmsg_named_obj_nest_end(fmsg);
@@ -732,9 +786,7 @@ static int mlx5e_rx_reporter_dump_rq(struct mlx5e_priv *priv, struct devlink_fms
 	err = mlx5e_health_fmsg_named_obj_nest_start(fmsg, "RX Slice");
 	if (err)
 		return err;
-
 #endif
-
 	key.size = PAGE_SIZE;
 	key.rsc = MLX5_SGMT_TYPE_RX_SLICE_ALL;
 #ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
@@ -765,7 +817,6 @@ static int mlx5e_rx_reporter_dump_rq(struct mlx5e_priv *priv, struct devlink_fms
 	key.rsc = MLX5_SGMT_TYPE_FULL_QPC;
 	key.index1 = rq->rqn;
 	key.num_of_obj1 = 1;
-
 #ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
 	mlx5e_health_rsc_fmsg_dump(priv, &key, fmsg);
 	mlx5e_health_fmsg_named_obj_nest_end(fmsg);
@@ -812,8 +863,9 @@ static int mlx5e_rx_reporter_dump_all_rqs(struct mlx5e_priv *priv,
 {
 	struct mlx5e_ptp *ptp_ch = priv->channels.ptp;
 	struct mlx5_rsc_key key = {};
+	int i;
 #ifdef HAVE_INT_DEVLINK_FMSG_U8_PAIR
-	int i, err;
+	int err;
 #endif
 
 	if (!test_bit(MLX5E_STATE_OPENED, &priv->state))
@@ -835,7 +887,6 @@ static int mlx5e_rx_reporter_dump_all_rqs(struct mlx5e_priv *priv,
 	mlx5e_health_fmsg_named_obj_nest_end(fmsg);
 	devlink_fmsg_arr_pair_nest_start(fmsg, "RQs");
 
-	for (int i = 0; i < priv->channels.num; i++) {
 #else
 	err = mlx5e_health_rsc_fmsg_dump(priv, &key, fmsg);
 	if (err)
@@ -848,11 +899,9 @@ static int mlx5e_rx_reporter_dump_all_rqs(struct mlx5e_priv *priv,
 	err = devlink_fmsg_arr_pair_nest_start(fmsg, "RQs");
 	if (err)
 		return err;
-
-	for (i = 0; i < priv->channels.num; i++) {
 #endif
+	for (i = 0; i < priv->channels.num; i++) {
 		struct mlx5e_rq *rq = &priv->channels.c[i]->rq;
-
 #ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
 		mlx5e_health_queue_dump(priv, fmsg, rq->rqn, "RQ");
 #else
@@ -862,19 +911,19 @@ static int mlx5e_rx_reporter_dump_all_rqs(struct mlx5e_priv *priv,
 #endif
 	}
 
-#ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
-	if (ptp_ch && test_bit(MLX5E_PTP_STATE_RX, ptp_ch->state))
-		mlx5e_health_queue_dump(priv, fmsg, ptp_ch->rq.rqn, "PTP RQ");
-
-	devlink_fmsg_arr_pair_nest_end(fmsg);
-	return 0;
-#else
 	if (ptp_ch && test_bit(MLX5E_PTP_STATE_RX, ptp_ch->state)) {
+#ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
+		mlx5e_health_queue_dump(priv, fmsg, ptp_ch->rq.rqn, "PTP RQ");
+#else
 		err = mlx5e_health_queue_dump(priv, fmsg, ptp_ch->rq.rqn, "PTP RQ");
 		if (err)
 			return err;
+#endif
 	}
 
+#ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
+	return 0;
+#else
 	return devlink_fmsg_arr_pair_nest_end(fmsg);
 #endif
 }

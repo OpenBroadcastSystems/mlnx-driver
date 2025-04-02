@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0 OR Linux-OpenIB
 /* Copyright (c) 2018 Mellanox Technologies. */
 
-#ifdef HAVE_TCF_TUNNEL_INFO
 #include <net/ip_tunnels.h>
 #include <net/vxlan.h>
 #include "lib/vxlan.h"
@@ -120,7 +119,7 @@ static int mlx5e_gen_ip_tunnel_header_vxlan(char buf[],
 	const struct ip_tunnel_key *tun_key = &e->tun_info->key;
 	__be32 tun_id = tunnel_id_to_key32(tun_key->tun_id);
 	struct udphdr *udp = (struct udphdr *)(buf);
-	struct vxlan_metadata *md;
+	const struct vxlan_metadata *md;
 	struct vxlanhdr *vxh;
 
 	if ((tun_key->tun_flags & TUNNEL_VXLAN_OPT) &&
@@ -134,7 +133,7 @@ static int mlx5e_gen_ip_tunnel_header_vxlan(char buf[],
 	vxh->vx_vni = vxlan_vni_field(tun_id);
 	if (tun_key->tun_flags & TUNNEL_VXLAN_OPT) {
 		md = ip_tunnel_info_opts((struct ip_tunnel_info *)e->tun_info);
-		vxlan_build_gbp_hdr(vxh, md);
+		vxlan_build_gbp_hdr(vxh, (struct vxlan_metadata *)md);
 	}
 
 	return 0;
@@ -155,11 +154,10 @@ static int mlx5e_tc_tun_parse_vxlan_gbp_option(struct mlx5e_priv *priv,
 	flow_rule_match_enc_opts(rule, &enc_opts);
 
 	if (memchr_inv(&enc_opts.mask->data, 0, sizeof(enc_opts.mask->data)) &&
-	    !MLX5_CAP_ESW_FT_FIELD_SUPPORT_2(priv->mdev, tunnel_header_0_1)) {
+			!MLX5_CAP_ESW_FT_FIELD_SUPPORT_2(priv->mdev, tunnel_header_0_1)) {
 #ifdef HAVE_TC_CLS_OFFLOAD_EXTACK
 		NL_SET_ERR_MSG_MOD(extack, "Matching on VxLAN GBP is not supported");
 #endif
-		netdev_warn(priv->netdev, "Matching on VxLAN GBP is not supported\n");
 		return -EOPNOTSUPP;
 	}
 
@@ -167,16 +165,14 @@ static int mlx5e_tc_tun_parse_vxlan_gbp_option(struct mlx5e_priv *priv,
 #ifdef HAVE_TC_CLS_OFFLOAD_EXTACK
 		NL_SET_ERR_MSG_MOD(extack, "Wrong VxLAN option type: not GBP");
 #endif
-		netdev_warn(priv->netdev, "Wrong VxLAN option type: not GBP\n");
 		return -EOPNOTSUPP;
 	}
 
 	if (enc_opts.key->len != sizeof(*gbp) ||
-	    enc_opts.mask->len != sizeof(*gbp_mask)) {
+			enc_opts.mask->len != sizeof(*gbp_mask)) {
 #ifdef HAVE_TC_CLS_OFFLOAD_EXTACK
 		NL_SET_ERR_MSG_MOD(extack, "VxLAN GBP option/mask len is not 32 bits");
 #endif
-		netdev_warn(priv->netdev, "VxLAN GBP option/mask len is not 32 bits\n");
 		return -EINVAL;
 	}
 
@@ -191,7 +187,6 @@ static int mlx5e_tc_tun_parse_vxlan_gbp_option(struct mlx5e_priv *priv,
 		NL_SET_ERR_MSG_MOD(extack, "Wrong VxLAN GBP mask\n");
 #endif
 #endif
-		netdev_warn(priv->netdev, "Wrong VxLAN GBP mask(0x%08X)\n", *gbp_mask);
 		return -EINVAL;
 	}
 
@@ -297,4 +292,3 @@ struct mlx5e_tc_tunnel vxlan_tunnel = {
 	.encap_info_equal     = mlx5e_tc_tun_encap_info_equal_vxlan,
 	.get_remote_ifindex   = mlx5e_tc_tun_get_remote_ifindex,
 };
-#endif /* HAVE_TCF_TUNNEL_INFO */

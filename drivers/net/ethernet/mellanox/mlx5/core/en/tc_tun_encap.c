@@ -5,9 +5,7 @@
 #include <net/arp.h>
 #include <net/ipv6_stubs.h>
 #endif
-#ifdef HAVE_FIB_NOTIFIER_HEADER_FILE
 #include <net/fib_notifier.h>
-#endif
 #ifdef HAVE_FIB_INFO_NH
 #include <net/nexthop.h>
 #endif
@@ -18,7 +16,6 @@
 #include "rep/tc.h"
 #include "diag/en_tc_tracepoint.h"
 
-#ifdef HAVE_TCF_TUNNEL_INFO
 enum {
 	MLX5E_ROUTE_ENTRY_VALID     = BIT(0),
 };
@@ -33,8 +30,7 @@ static int mlx5e_set_int_port_tunnel(struct mlx5e_priv *priv,
 
 	route_dev = dev_get_by_index(dev_net(e->out_dev), e->route_dev_ifindex);
 
-	if (!route_dev || !netif_is_ovs_master(route_dev) ||
-	    attr->parse_attr->filter_dev == e->out_dev)
+	if (!route_dev || !netif_is_ovs_master(route_dev))
 		goto out;
 
 	err = mlx5e_set_fwd_to_int_port_actions(priv, attr, e->route_dev_ifindex,
@@ -108,7 +104,6 @@ int mlx5e_tc_set_attr_rx_tun(struct mlx5e_tc_flow *flow,
 #if IS_ENABLED(CONFIG_INET) && IS_ENABLED(CONFIG_IPV6)
 	else if (ip_version == 6) {
 		int ipv6_size = MLX5_FLD_SZ_BYTES(ipv6_layout, ipv6);
-		struct in6_addr zerov6 = {};
 
 		daddr = MLX5_ADDR_OF(fte_match_param, spec->match_value,
 				     outer_headers.dst_ipv4_dst_ipv6.ipv6_layout.ipv6);
@@ -116,8 +111,8 @@ int mlx5e_tc_set_attr_rx_tun(struct mlx5e_tc_flow *flow,
 				     outer_headers.src_ipv4_src_ipv6.ipv6_layout.ipv6);
 		memcpy(&tun_attr->dst_ip.v6, daddr, ipv6_size);
 		memcpy(&tun_attr->src_ip.v6, saddr, ipv6_size);
-		if (!memcmp(&tun_attr->dst_ip.v6, &zerov6, sizeof(zerov6)) ||
-		    !memcmp(&tun_attr->src_ip.v6, &zerov6, sizeof(zerov6)))
+		if (ipv6_addr_any(&tun_attr->dst_ip.v6) ||
+		    ipv6_addr_any(&tun_attr->src_ip.v6))
 			return 0;
 	}
 #endif
@@ -330,7 +325,6 @@ void mlx5e_take_all_encap_flows(struct mlx5e_encap_entry *e, struct list_head *f
 /* Takes reference to all flows attached to route and adds the flows to
  * flow_list using 'tmp_list' list_head in mlx5e_tc_flow.
  */
-#ifdef HAVE_FIB_NOTIFIER_HEADER_FILE
 static void mlx5e_take_all_route_decap_flows(struct mlx5e_route_entry *r,
 					     struct list_head *flow_list)
 {
@@ -339,7 +333,6 @@ static void mlx5e_take_all_route_decap_flows(struct mlx5e_route_entry *r,
 	list_for_each_entry(flow, &r->decap_flows, decap_routes)
 		mlx5e_take_tmp_flow(flow, flow_list, 0);
 }
-#endif
 
 typedef bool (match_cb)(struct mlx5e_encap_entry *);
 
@@ -787,7 +780,6 @@ out:
 	return err;
 }
 
-#ifdef HAVE_FIB_NOTIFIER_HEADER_FILE
 static int mlx5e_update_vf_tunnel(struct mlx5_eswitch *esw,
 				  struct mlx5_esw_flow_attr *attr,
 				  struct mlx5e_tc_mod_hdr_acts *mod_hdr_acts,
@@ -822,7 +814,6 @@ out:
 		dev_put(route_dev);
 	return err;
 }
-#endif
 
 static unsigned int mlx5e_route_tbl_get_last_update(struct mlx5e_priv *priv)
 {
@@ -1169,7 +1160,6 @@ static void mlx5e_route_dealloc(struct mlx5e_priv *priv,
 	kfree_rcu(r, rcu);
 }
 
-#ifdef HAVE_FIB_NOTIFIER_HEADER_FILE
 static void mlx5e_route_put(struct mlx5e_priv *priv, struct mlx5e_route_entry *r)
 {
 	struct mlx5_eswitch *esw = priv->mdev->priv.eswitch;
@@ -1182,7 +1172,6 @@ static void mlx5e_route_put(struct mlx5e_priv *priv, struct mlx5e_route_entry *r
 
 	mlx5e_route_dealloc(priv, r);
 }
-#endif
 
 static void mlx5e_route_put_locked(struct mlx5e_priv *priv, struct mlx5e_route_entry *r)
 {
@@ -1260,7 +1249,6 @@ mlx5e_route_get_create(struct mlx5e_priv *priv,
 	return r;
 }
 
-#ifdef HAVE_FIB_NOTIFIER_HEADER_FILE
 static struct mlx5e_route_entry *
 mlx5e_route_lookup_for_update(struct mlx5e_tc_tun_encap *encap, struct mlx5e_route_key *key)
 {
@@ -1323,7 +1311,6 @@ mlx5e_route_enqueue_update(struct mlx5e_priv *priv,
 
 	return 0;
 }
-#endif
 
 int mlx5e_attach_decap_route(struct mlx5e_priv *priv,
 			     struct mlx5e_tc_flow *flow)
@@ -1364,7 +1351,6 @@ int mlx5e_attach_decap_route(struct mlx5e_priv *priv,
 	/* Routing changed concurrently. FIB event handler might have missed new
 	 * entry, schedule update.
 	 */
-#ifdef HAVE_FIB_NOTIFIER_HEADER_FILE
 	if (tbl_time_before != tbl_time_after) {
 		err = mlx5e_route_enqueue_update(priv, r, FIB_EVENT_ENTRY_REPLACE);
 		if (err) {
@@ -1372,7 +1358,6 @@ int mlx5e_attach_decap_route(struct mlx5e_priv *priv,
 			goto out;
 		}
 	}
-#endif
 
 	flow->decap_route = r;
 	list_add(&flow->decap_routes, &r->decap_flows);
@@ -1428,7 +1413,6 @@ static int mlx5e_attach_encap_route(struct mlx5e_priv *priv,
 	/* Routing changed concurrently. FIB event handler might have missed new
 	 * entry, schedule update.
 	 */
-#ifdef HAVE_FIB_NOTIFIER_HEADER_FILE
 	if (tbl_time_before != tbl_time_after) {
 		err = mlx5e_route_enqueue_update(priv, r, FIB_EVENT_ENTRY_REPLACE);
 		if (err) {
@@ -1436,7 +1420,6 @@ static int mlx5e_attach_encap_route(struct mlx5e_priv *priv,
 			return err;
 		}
 	}
-#endif
 
 	flow->encap_routes[out_index].r = r;
 	if (new_encap_entry)
@@ -1494,7 +1477,6 @@ static void mlx5e_detach_encap_route(struct mlx5e_priv *priv,
 	mlx5e_route_dealloc(priv, r);
 }
 
-#ifdef HAVE_FIB_NOTIFIER_HEADER_FILE
 static void mlx5e_invalidate_encap(struct mlx5e_priv *priv,
 				   struct mlx5e_encap_entry *e,
 				   struct list_head *encap_flows)
@@ -1771,9 +1753,7 @@ out:
 	dev_put(event_data->ul_dev);
 	kfree(event_data);
 }
-#endif
 
-#ifdef HAVE_FIB_NOTIFIER_INFO_HAS_FAMILY
 static struct mlx5e_tc_fib_event_data *
 mlx5e_init_fib_work_ipv4(struct mlx5e_priv *priv,
 			 struct net_device *ul_dev,
@@ -1830,7 +1810,6 @@ mlx5e_init_fib_work_ipv6(struct mlx5e_priv *priv,
 			 unsigned long event,
 			 struct fib_notifier_info *info)
 {
-#ifdef HAVE_FIB6_ENTRY_NOTIFIER_INFO
 	struct fib6_entry_notifier_info *fen_info;
 	struct mlx5e_tc_fib_event_data *fib_work;
 	struct mlx5e_route_entry *r;
@@ -1851,10 +1830,8 @@ mlx5e_init_fib_work_ipv6(struct mlx5e_priv *priv,
 	if (!fib_work)
 		return ERR_PTR(-ENOMEM);
 
-#ifdef HAVE_FIB6_INFO_IN_FIB6_ENTRY_NOTIFIER_INFO
 	memcpy(&key.endpoint_ip.v6, &fen_info->rt->fib6_dst.addr,
 	       sizeof(fen_info->rt->fib6_dst.addr));
-#endif
 	key.ip_version = 6;
 
 	/* Can't fail after this point because releasing reference to r
@@ -1871,14 +1848,11 @@ mlx5e_init_fib_work_ipv6(struct mlx5e_priv *priv,
 
 out:
 	kfree(fib_work);
-#endif
 	return NULL;
 }
-#endif
 
 static int mlx5e_tc_tun_fib_event(struct notifier_block *nb, unsigned long event, void *ptr)
 {
-#ifdef HAVE_FIB_NOTIFIER_HEADER_FILE
 	struct mlx5e_tc_fib_event_data *fib_work;
 	struct fib_notifier_info *info = ptr;
 	struct mlx5e_tc_tun_encap *encap;
@@ -1893,21 +1867,17 @@ static int mlx5e_tc_tun_fib_event(struct notifier_block *nb, unsigned long event
 	switch (event) {
 	case FIB_EVENT_ENTRY_REPLACE:
 	case FIB_EVENT_ENTRY_DEL:
-#ifdef HAVE_FIB_NOTIFIER_INFO_HAS_FAMILY
 		if (info->family == AF_INET)
 			fib_work = mlx5e_init_fib_work_ipv4(priv, ul_dev, encap, event, info);
 		else if (info->family == AF_INET6)
 			fib_work = mlx5e_init_fib_work_ipv6(priv, ul_dev, encap, event, info);
 		else
 			return NOTIFY_DONE;
-#endif
 
 		if (!IS_ERR_OR_NULL(fib_work)) {
 			queue_work(priv->wq, &fib_work->work);
 		} else if (IS_ERR(fib_work)) {
-#ifdef HAVE_NETDEV_NOTIFIER_INFO_EXTACK
 			NL_SET_ERR_MSG_MOD(info->extack, "Failed to init fib work");
-#endif
 			mlx5_core_warn(priv->mdev, "Failed to init fib work, %ld\n",
 				       PTR_ERR(fib_work));
 		}
@@ -1916,7 +1886,6 @@ static int mlx5e_tc_tun_fib_event(struct notifier_block *nb, unsigned long event
 	default:
 		return NOTIFY_DONE;
 	}
-#endif
 
 	return NOTIFY_DONE;
 }
@@ -1961,4 +1930,3 @@ void mlx5e_tc_tun_cleanup(struct mlx5e_tc_tun_encap *encap)
 	flush_workqueue(encap->priv->wq); /* flush fib event works */
 	kvfree(encap);
 }
-#endif /* HAVE_TCF_TUNNEL_INFO */

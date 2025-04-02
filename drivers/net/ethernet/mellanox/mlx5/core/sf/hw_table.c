@@ -244,7 +244,6 @@ static void mlx5_sf_hw_table_hwc_cleanup(struct mlx5_sf_hwc_table *hwc)
 	kfree(hwc->sfs);
 }
 
-#ifdef HAVE_DEVLINK_RESOURCE_SUPPORT
 static void mlx5_sf_hw_table_res_unregister(struct mlx5_core_dev *dev)
 {
 #ifdef HAVE_DEVL_RESOURCES_UNREGISTER
@@ -287,30 +286,26 @@ static int mlx5_sf_hw_table_res_register(struct mlx5_core_dev *dev, u16 max_fn,
 				      &size_params);
 #endif /* HAVE_DEVL_RESOURCE_REGISTER */
 }
-#endif /* HAVE_DEVLINK_RESOURCE_SUPPORT */
 
 int mlx5_sf_hw_table_init(struct mlx5_core_dev *dev)
 {
 	struct mlx5_sf_hw_table *table;
 	u16 max_ext_fn = 0;
 	u16 ext_base_id = 0;
-	u16 max_fn = 0;
 	u16 base_id;
+	u16 max_fn;
 	int err;
 
 	if (!mlx5_vhca_event_supported(dev))
 		return 0;
 
-	if (mlx5_sf_supported(dev))
-		max_fn = mlx5_sf_max_functions(dev);
+	max_fn = mlx5_sf_max_functions(dev);
 
 	err = mlx5_esw_sf_max_hpf_functions(dev, &max_ext_fn, &ext_base_id);
 	if (err)
 		return err;
-#ifdef HAVE_DEVLINK_RESOURCE_SUPPORT
 	if (mlx5_sf_hw_table_res_register(dev, max_fn, max_ext_fn))
 		mlx5_core_dbg(dev, "failed to register max SFs resources");
-#endif
 	if (!max_fn && !max_ext_fn)
 		return 0;
 
@@ -343,9 +338,7 @@ table_err:
 	mutex_destroy(&table->table_lock);
 	kfree(table);
 alloc_err:
-#ifdef HAVE_DEVLINK_RESOURCE_SUPPORT
 	mlx5_sf_hw_table_res_unregister(dev);
-#endif
 	return err;
 }
 
@@ -356,15 +349,12 @@ void mlx5_sf_hw_table_cleanup(struct mlx5_core_dev *dev)
 	if (!table)
 		goto res_unregister;
 
-	mutex_destroy(&table->table_lock);
 	mlx5_sf_hw_table_hwc_cleanup(&table->hwc[MLX5_SF_HWC_EXTERNAL]);
 	mlx5_sf_hw_table_hwc_cleanup(&table->hwc[MLX5_SF_HWC_LOCAL]);
 	mutex_destroy(&table->table_lock);
 	kfree(table);
 res_unregister:
-#ifdef HAVE_DEVLINK_RESOURCE_SUPPORT
 	mlx5_sf_hw_table_res_unregister(dev);
-#endif
 	return;
 }
 

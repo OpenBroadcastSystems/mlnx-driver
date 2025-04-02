@@ -122,14 +122,7 @@ void mlx5i_sq_xmit(struct mlx5e_txqsq *sq, struct sk_buff *skb,
 #else
 		   );
 #endif
-#ifdef HAVE_NDO_GET_STATS64_RET_VOID
 void mlx5i_get_stats(struct net_device *dev, struct rtnl_link_stats64 *stats);
-#elif defined(HAVE_NDO_GET_STATS64)
-struct rtnl_link_stats64 * mlx5i_get_stats(struct net_device *dev,
-					   struct rtnl_link_stats64 *stats);
-#else
-struct net_device_stats * mlx5i_get_stats(struct net_device *dev);
-#endif
 
 /* Reference management for child to parent interfaces. */
 struct net_device *mlx5i_parent_get(struct net_device *netdev);

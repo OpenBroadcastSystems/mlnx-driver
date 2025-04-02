@@ -6,20 +6,12 @@
 #ifndef _NVME_H
 #define _NVME_H
 
-#ifndef HAVE_BLK_TYPES_REQ_DRV
-#undef CONFIG_NVME_MULTIPATH
-#endif
-
-#ifndef HAVE_NVME_AUTH_TRANSFORM_KEY_U8
+#ifndef HAVE_NVME_AUTH_TRANSFORM_KEY_DHCHAP
 #undef CONFIG_NVME_AUTH
 #endif
 
 #ifndef HAVE_BLK_QUEUE_MAX_ACTIVE_ZONES
 #undef CONFIG_BLK_DEV_ZONED
-#endif
-
-#ifndef HAVE_PCIE_FIND_ROOT_PORT
-#undef CONFIG_ACPI
 #endif
 
 #ifdef HAVE_BLK_INTEGRITY_H
@@ -40,8 +32,9 @@
 #include <linux/t10-pi.h>
 
 #include <trace/events/block.h>
-
 #include <linux/xarray.h>
+
+extern const struct pr_ops nvme_pr_ops;
 
 extern unsigned int nvme_io_timeout;
 #define NVME_IO_TIMEOUT	(nvme_io_timeout * HZ)
@@ -60,13 +53,8 @@ extern unsigned int admin_timeout;
 #define  NVME_INLINE_METADATA_SG_CNT  1
 #endif
 #else /* HAVE_SG_ALLOC_TABLE_CHAINED_NENTS_FIRST_CHUNK_PARAM */
-#ifdef HAVE_SCSI_MAX_SG_SEGMENTS
-#define  NVME_INLINE_SG_CNT SCSI_MAX_SG_SEGMENTS
-#define  NVME_INLINE_METADATA_SG_CNT SCSI_MAX_SG_SEGMENTS
-#else
 #define  NVME_INLINE_SG_CNT SG_CHUNK_SIZE
 #define  NVME_INLINE_METADATA_SG_CNT SG_CHUNK_SIZE
-#endif
 #endif
 
 /*
@@ -98,19 +86,11 @@ enum nvme_quirks {
 	 */
 	NVME_QUIRK_IDENTIFY_CNS			= (1 << 1),
 
-#ifdef HAVE_BLK_QUEUE_MAX_WRITE_ZEROES_SECTORS
 	/*
 	 * The controller deterministically returns O's on reads to
 	 * logical blocks that deallocate was called on.
 	 */
 	NVME_QUIRK_DEALLOCATE_ZEROES		= (1 << 2),
-#else
-	/*
-	 * The controller deterministically returns O's on reads to discarded
-	 * logical blocks.
-	 */
-	NVME_QUIRK_DISCARD_ZEROES		= (1 << 2),
-#endif
 
 	/*
 	 * The controller needs a delay before starts checking the device
@@ -196,6 +176,11 @@ enum nvme_quirks {
 	 * No temperature thresholds for channels other than 0 (Composite).
 	 */
 	NVME_QUIRK_NO_SECONDARY_TEMP_THRESH	= (1 << 19),
+
+	/*
+	 * Disables simple suspend/resume path.
+	 */
+	NVME_QUIRK_FORCE_NO_SIMPLE_SUSPEND	= (1 << 20),
 };
 
 /*
@@ -235,7 +220,6 @@ static inline u16 nvme_req_qid(struct request *req)
 {
 	if (!req->q->queuedata)
 		return 0;
-
 #ifdef HAVE_REQUEST_MQ_HCTX
 	return req->mq_hctx->queue_num + 1;
 #else
@@ -293,12 +277,15 @@ enum nvme_ctrl_flags {
 	NVME_CTRL_ADMIN_Q_STOPPED	= 1,
 	NVME_CTRL_STARTED_ONCE		= 2,
 	NVME_CTRL_STOPPED		= 3,
+	NVME_CTRL_SKIP_ID_CNS_CS	= 4,
+	NVME_CTRL_DIRTY_CAPABILITY	= 5,
+	NVME_CTRL_FROZEN		= 6,
 };
 
 struct nvme_ctrl {
 	bool comp_seen;
-	enum nvme_ctrl_state state;
 	bool identified;
+	enum nvme_ctrl_state state;
 	spinlock_t lock;
 	struct mutex scan_lock;
 	const struct nvme_ctrl_ops *ops;
@@ -336,8 +323,8 @@ struct nvme_ctrl {
 	char name[12];
 	u16 cntlid;
 
-	u32 ctrl_config;
 	u16 mtfa;
+	u32 ctrl_config;
 	u32 queue_count;
 
 	u64 cap;
@@ -386,9 +373,6 @@ struct nvme_ctrl {
 	struct nvme_command ka_cmd;
 	unsigned long ka_last_check_time;
 	struct work_struct fw_act_work;
-#ifndef HAVE_BLK_QUEUE_VIRT_BOUNDARY
-	bool sg_gaps_support;
-#endif
 	unsigned long events;
 
 #ifdef CONFIG_NVME_MULTIPATH
@@ -418,10 +402,10 @@ struct nvme_ctrl {
 	bool apst_enabled;
 
 	/* PCIe only: */
+	u16 hmmaxd;
 	u32 hmpre;
 	u32 hmmin;
 	u32 hmminds;
-	u16 hmmaxd;
 
 	/* Fabrics only */
 	u32 ioccsz;
@@ -589,9 +573,7 @@ struct nvme_ctrl_ops {
 #define NVME_F_FABRICS			(1 << 0)
 #define NVME_F_METADATA_SUPPORTED	(1 << 1)
 #define NVME_F_BLOCKING			(1 << 2)
-#if !defined(HAVE_DMA_PCI_P2PDMA_SUPPORTED) || defined(HAVE_QUEUE_FLAG_PCI_P2PDMA)
 #define NVME_F_PCI_P2PDMA	(1 << 2)
-#endif
 
 	const struct attribute_group **dev_attr_groups;
 	int (*reg_read32)(struct nvme_ctrl *ctrl, u32 off, u32 *val);
@@ -755,20 +737,6 @@ static inline bool nvme_is_path_error(u16 status)
 	return (status & 0x700) == 0x300;
 }
 
-#ifndef HAVE_BLK_RQ_NR_PAYLOAD_BYTES
-static inline unsigned nvme_map_len(struct request *rq)
-{
-#ifdef HAVE_BLK_TYPES_REQ_OP_DISCARD
-	if (req_op(rq) == REQ_OP_DISCARD)
-#else
-	if (rq->cmd_flags & REQ_DISCARD)
-#endif
-		return sizeof(struct nvme_dsm_range);
-	else
-		return blk_rq_bytes(rq);
-}
-#endif
-
 /*
  * Fill in the status and result information from the CQE, and then figure out
  * if blk-mq will need to use IPI magic to complete the request, and if yes do
@@ -795,11 +763,7 @@ static inline bool nvme_try_complete_req(struct request *req, __le16 status,
 #ifdef HAVE_BLK_MQ_COMPLETE_REQUEST_REMOTE
 	return blk_mq_complete_request_remote(req);
 #else
-#ifdef HAVE_BLK_MQ_COMPLETE_REQUEST_HAS_2_PARAMS
-	blk_mq_complete_request(req, 0);
-#else
 	blk_mq_complete_request(req);
-#endif
 	return true;
 #endif
 }
@@ -858,18 +822,10 @@ void nvme_start_ctrl(struct nvme_ctrl *ctrl);
 void nvme_stop_ctrl(struct nvme_ctrl *ctrl);
 int nvme_init_ctrl_finish(struct nvme_ctrl *ctrl, bool was_suspended);
 int nvme_alloc_admin_tag_set(struct nvme_ctrl *ctrl, struct blk_mq_tag_set *set,
-#ifdef HAVE_BLK_MQ_TAG_SET_HAS_CONST_OPS
 		const struct blk_mq_ops *ops, unsigned int cmd_size);
-#else
-		struct blk_mq_ops *ops, unsigned int cmd_size);
-#endif
 void nvme_remove_admin_tag_set(struct nvme_ctrl *ctrl);
 int nvme_alloc_io_tag_set(struct nvme_ctrl *ctrl, struct blk_mq_tag_set *set,
-#ifdef HAVE_BLK_MQ_TAG_SET_HAS_CONST_OPS
 		const struct blk_mq_ops *ops, unsigned int nr_maps,
-#else
-		struct blk_mq_ops *ops, unsigned int nr_maps,
-#endif
 		unsigned int cmd_size);
 void nvme_remove_io_tag_set(struct nvme_ctrl *ctrl);
 
@@ -890,7 +846,6 @@ void nvme_wait_freeze(struct nvme_ctrl *ctrl);
 int nvme_wait_freeze_timeout(struct nvme_ctrl *ctrl, long timeout);
 void nvme_start_freeze(struct nvme_ctrl *ctrl);
 
-#ifdef HAVE_BLK_TYPES_REQ_OP_DRV_OUT
 #ifdef HAVE_BLK_TYPES_REQ_OPF
 static inline enum req_opf nvme_req_op(struct nvme_command *cmd)
 #else
@@ -899,22 +854,10 @@ static inline enum req_op nvme_req_op(struct nvme_command *cmd)
 {
 	return nvme_is_write(cmd) ? REQ_OP_DRV_OUT : REQ_OP_DRV_IN;
 }
-#endif
 
 #define NVME_QID_ANY -1
 
-#ifndef HAVE_BLK_TYPES_REQ_OP_DRV_OUT
-#ifdef HAVE_BLK_MQ_ALLOC_REQUEST_HAS_3_PARAMS
-struct request *nvme_alloc_request(struct request_queue *q,
-		struct nvme_command *cmd, blk_mq_req_flags_t flags);
-#else
-struct request *nvme_alloc_request(struct request_queue *q,
-		struct nvme_command *cmd, gfp_t gfp, bool reserved);
-#endif
-#endif
-#ifdef HAVE_BLK_TYPES_REQ_OP_DRV_OUT
 void nvme_init_request(struct request *req, struct nvme_command *cmd);
-#endif
 void nvme_cleanup_cmd(struct request *req);
 blk_status_t nvme_setup_cmd(struct nvme_ns *ns, struct request *req);
 blk_status_t nvme_fail_nonready_command(struct nvme_ctrl *ctrl,
@@ -934,17 +877,10 @@ static inline bool nvme_check_ready(struct nvme_ctrl *ctrl, struct request *rq,
 }
 int nvme_submit_sync_cmd(struct request_queue *q, struct nvme_command *cmd,
 		void *buf, unsigned bufflen);
-#ifdef HAVE_BLK_MQ_ALLOC_REQUEST_HAS_3_PARAMS
 int __nvme_submit_sync_cmd(struct request_queue *q, struct nvme_command *cmd,
 		union nvme_result *result, void *buffer, unsigned bufflen,
 		int qid, int at_head,
 		blk_mq_req_flags_t flags);
-#else
-int __nvme_submit_sync_cmd(struct request_queue *q, struct nvme_command *cmd,
-		union nvme_result *result, void *buffer, unsigned bufflen,
-		unsigned timeout, int qid, int at_head, gfp_t gfp, bool reserved,
-		bool poll);
-#endif
 int nvme_set_features(struct nvme_ctrl *dev, unsigned int fid,
 		      unsigned int dword11, void *buffer, size_t buflen,
 		      u32 *result);
@@ -964,29 +900,35 @@ void nvme_put_ns_head(struct nvme_ns_head *head);
 int nvme_cdev_add(struct cdev *cdev, struct device *cdev_device,
 		const struct file_operations *fops, struct module *owner);
 void nvme_cdev_del(struct cdev *cdev, struct device *cdev_device);
+#ifdef HAVE_GENDISK_OPEN_MODE
+int nvme_ioctl(struct block_device *bdev, blk_mode_t mode,
+#else
 int nvme_ioctl(struct block_device *bdev, fmode_t mode,
+#endif
 		unsigned int cmd, unsigned long arg);
 long nvme_ns_chr_ioctl(struct file *file, unsigned int cmd, unsigned long arg);
+#ifdef HAVE_GENDISK_OPEN_MODE
+int nvme_ns_head_ioctl(struct block_device *bdev, blk_mode_t mode,
+#else
 int nvme_ns_head_ioctl(struct block_device *bdev, fmode_t mode,
+#endif
 		unsigned int cmd, unsigned long arg);
 long nvme_ns_head_chr_ioctl(struct file *file, unsigned int cmd,
 		unsigned long arg);
 long nvme_dev_ioctl(struct file *file, unsigned int cmd,
 		unsigned long arg);
-#if defined(HAVE_FILE_OPERATIONS_URING_CMD_IOPOLL) && defined(HAVE_IO_URING_CMD_COOKIE)
+#if defined(HAVE_FILE_OPERATIONS_URING_CMD_IOPOLL) && defined(HAVE_IO_URING_CMD_H)
 int nvme_ns_chr_uring_cmd_iopoll(struct io_uring_cmd *ioucmd,
 		struct io_comp_batch *iob, unsigned int poll_flags);
-int nvme_ns_head_chr_uring_cmd_iopoll(struct io_uring_cmd *ioucmd,
-		struct io_comp_batch *iob, unsigned int poll_flags);
 #endif
-#ifdef HAVE_FILE_OPERATIONS_URING_CMD
+#if defined(HAVE_FILE_OPERATIONS_URING_CMD) && defined(HAVE_IO_URING_CMD_H)
 int nvme_ns_chr_uring_cmd(struct io_uring_cmd *ioucmd,
 		unsigned int issue_flags);
 int nvme_ns_head_chr_uring_cmd(struct io_uring_cmd *ioucmd,
 		unsigned int issue_flags);
 #endif
 int nvme_getgeo(struct block_device *bdev, struct hd_geometry *geo);
-#ifdef HAVE_FILE_OPERATIONS_URING_CMD
+#if defined(HAVE_FILE_OPERATIONS_URING_CMD) && defined(HAVE_IO_URING_CMD_H)
 int nvme_dev_uring_cmd(struct io_uring_cmd *ioucmd, unsigned int issue_flags);
 #endif
 
@@ -998,7 +940,11 @@ extern const struct attribute_group nvme_ns_id_attr_group;
 extern const struct pr_ops nvme_pr_ops;
 extern const struct block_device_operations nvme_ns_head_ops;
 extern const struct attribute_group nvme_dev_attrs_group;
+extern const struct attribute_group *nvme_subsys_attrs_groups[];
+extern const struct attribute_group *nvme_dev_attr_groups[];
+extern const struct block_device_operations nvme_bdev_ops;
 
+void nvme_delete_ctrl_sync(struct nvme_ctrl *ctrl);
 struct nvme_ns *nvme_find_path(struct nvme_ns_head *head);
 #ifdef CONFIG_NVME_MULTIPATH
 static inline bool nvme_ctrl_use_ana(struct nvme_ctrl *ctrl)
@@ -1102,11 +1048,9 @@ static inline void nvme_mpath_init_ctrl(struct nvme_ctrl *ctrl)
 static inline int nvme_mpath_init_identify(struct nvme_ctrl *ctrl,
 		struct nvme_id_ctrl *id)
 {
-#ifdef HAVE_BLK_TYPES_REQ_DRV
 	if (ctrl->subsys->cmic & NVME_CTRL_CMIC_ANA)
 		dev_warn(ctrl->device,
  "Please enable CONFIG_NVME_MULTIPATH for full support of multi-port devices.\n");
-#endif
 	return 0;
 }
 static inline void nvme_mpath_update(struct nvme_ctrl *ctrl)
@@ -1252,16 +1196,6 @@ static inline bool nvme_multi_css(struct nvme_ctrl *ctrl)
 {
 	return (ctrl->ctrl_config & NVME_CC_CSS_MASK) == NVME_CC_CSS_CSI;
 }
-#ifndef HAVE_BLK_RQ_NR_PHYS_SEGMENTS
-static inline unsigned short blk_rq_nr_phys_segments(struct request *rq)
-{
-#ifdef HAVE_REQUEST_RQ_FLAGS
-	if (rq->rq_flags & RQF_SPECIAL_PAYLOAD)
-		return 1;
-#endif
-	return rq->nr_phys_segments;
-}
-#endif
 
 #ifdef CONFIG_NVME_VERBOSE_ERRORS
 const unsigned char *nvme_get_error_status_str(u16 status);

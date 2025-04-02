@@ -4,7 +4,6 @@
  * Copyright (c) 2017-2018 Western Digital Corporation or its
  * affiliates.
  */
-#ifdef HAVE_FS_HAS_KIOCB
 #ifdef pr_fmt
 #undef pr_fmt
 #endif
@@ -211,9 +210,7 @@ static bool nvmet_file_execute_io(struct nvmet_req *req, int ki_flags)
 	 * A NULL ki_complete ask for synchronous execution, which we want
 	 * for the IOCB_NOWAIT case.
 	 */
-#ifdef HAVE_IOCB_NOWAIT
 	if (!(ki_flags & IOCB_NOWAIT))
-#endif
 		req->f.iocb.ki_complete = nvmet_file_io_done;
 
 	ret = nvmet_file_submit_bvec(req, pos, bv_cnt, total_len, ki_flags);
@@ -221,7 +218,6 @@ static bool nvmet_file_execute_io(struct nvmet_req *req, int ki_flags)
 	switch (ret) {
 	case -EIOCBQUEUED:
 		return true;
-#ifdef HAVE_IOCB_NOWAIT
 	case -EAGAIN:
 		if (WARN_ON_ONCE(!(ki_flags & IOCB_NOWAIT)))
 			goto complete;
@@ -235,7 +231,6 @@ static bool nvmet_file_execute_io(struct nvmet_req *req, int ki_flags)
 		if ((ki_flags & IOCB_NOWAIT))
 			return false;
 		break;
-#endif
 	}
 
 complete:
@@ -286,14 +281,10 @@ static void nvmet_file_execute_rw(struct nvmet_req *req)
 		req->f.mpool_alloc = false;
 
 	if (req->ns->buffered_io) {
-#ifdef HAVE_IOCB_NOWAIT
 		if (likely(!req->f.mpool_alloc) &&
-#ifdef HAVE_FMODE_NOWAIT
 		    (req->ns->file->f_mode & FMODE_NOWAIT) &&
-#endif
 		    nvmet_file_execute_io(req, IOCB_NOWAIT))
 			return;
-#endif
 		nvmet_file_submit_buffered_io(req);
 	} else
 		nvmet_file_execute_io(req, 0);
@@ -429,4 +420,3 @@ u16 nvmet_file_parse_io_cmd(struct nvmet_req *req)
 		return nvmet_report_invalid_opcode(req);
 	}
 }
-#endif /* HAVE_FS_HAS_KIOCB */

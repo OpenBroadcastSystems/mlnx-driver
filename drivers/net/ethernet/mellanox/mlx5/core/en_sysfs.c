@@ -67,13 +67,7 @@ static ssize_t mlx5e_store_tc_num(struct device *device,
 {
 	struct mlx5e_priv *priv = netdev_priv(to_net_dev(device));
 	struct net_device *netdev = priv->netdev;
-#if defined(HAVE_NDO_SETUP_TC_TAKES_TC_SETUP_TYPE) || defined(HAVE_NDO_SETUP_TC_RH_EXTENDED)
-#ifdef HAVE_TC_MQPRIO_QOPT_OFFLOAD
 	struct tc_mqprio_qopt_offload mqprio = {{ 0 }};
-#else
-	struct tc_mqprio_qopt mqprio = { 0 };
-#endif
-#endif
 	int tc_num;
 	int err = 0;
 
@@ -86,17 +80,9 @@ static ssize_t mlx5e_store_tc_num(struct device *device,
 		return -EINVAL;
 
 	rtnl_lock();
-#if defined(HAVE_NDO_SETUP_TC_TAKES_TC_SETUP_TYPE) || defined(HAVE_NDO_SETUP_TC_RH_EXTENDED)
 	netdev_set_num_tc(netdev, tc_num);
-#ifdef HAVE_TC_MQPRIO_QOPT_OFFLOAD
 	mqprio.qopt.num_tc = tc_num;
-#else
-	mqprio.num_tc = tc_num;
-#endif
 	mlx5e_setup_tc_mqprio(priv, &mqprio);
-#else
-	mlx5e_setup_tc(netdev, tc_num);
-#endif
 	rtnl_unlock();
 	return count;
 }
@@ -952,23 +938,9 @@ static ssize_t mlx5e_store_force_local_lb(struct device *device,
 	struct mlx5_core_dev *mdev = priv->mdev;
 	bool disable;
 	int err;
-#ifndef HAVE_KSTRTOBOOL
-	int udata;
-
-	err = sscanf(buf, "%d", &udata);
-	if (err != 1)
-		return -EINVAL;
-
-	if (udata >> 1)
-		return -EINVAL;
-
-	disable = udata ? true : false;
-#else
 	err = kstrtobool(buf, &disable);
 	if (err)
 		return -EINVAL;
-#endif
-
 	if (mdev->local_lb.user_force_disable != disable) {
 		mdev->local_lb.user_force_disable = disable;
 		mlx5_nic_vport_update_local_lb(mdev,
@@ -982,6 +954,7 @@ static DEVICE_ATTR(force_local_lb_disable, S_IRUGO | S_IWUSR,
 		   mlx5e_show_force_local_lb,
 		   mlx5e_store_force_local_lb);
 
+#ifndef HAVE_PAGE_POOL_DEFRAG_PAGE
 static ssize_t mlx5e_show_log_rx_page_cache_mult_limit(struct device *device,
 						       struct device_attribute *attr,
 						       char *buf)
@@ -1027,6 +1000,17 @@ static ssize_t mlx5e_store_log_rx_page_cache_mult_limit(struct device *device,
 static DEVICE_ATTR(log_mult_limit, S_IRUGO | S_IWUSR,
 		   mlx5e_show_log_rx_page_cache_mult_limit,
 		   mlx5e_store_log_rx_page_cache_mult_limit);
+
+static struct attribute *mlx5e_log_rx_page_cache_attrs[] = {
+	&dev_attr_log_mult_limit.attr,
+	NULL,
+};
+
+static struct attribute_group rx_page_cache_group = {
+	.name = "rx_page_cache",
+	.attrs = mlx5e_log_rx_page_cache_attrs,
+};
+#endif /*HAVE_PAGE_POOL_DEFRAG_PAGE*/
 
 static struct attribute *mlx5e_settings_attrs[] = {
 	&dev_attr_hfunc.attr,
@@ -1093,16 +1077,6 @@ static struct attribute *mlx5e_phy_stat_attrs[] = {
 static struct attribute_group phy_stat_group = {
 	.name = "phy_stats",
 	.attrs = mlx5e_phy_stat_attrs,
-};
-
-static struct attribute *mlx5e_log_rx_page_cache_attrs[] = {
-	&dev_attr_log_mult_limit.attr,
-	NULL,
-};
-
-static struct attribute_group rx_page_cache_group = {
-	.name = "rx_page_cache",
-	.attrs = mlx5e_log_rx_page_cache_attrs,
 };
 
 static int update_qos_sysfs(struct net_device *dev,
@@ -1517,7 +1491,7 @@ static struct device_attribute *mlx5_class_attributes[] = {
 	&dev_attr_hp_oob_cnt,
 };
 
-int hp_sysfs_init(struct mlx5e_priv *priv)
+static int hp_sysfs_init(struct mlx5e_priv *priv)
 {
 	struct device *device = &priv->netdev->dev;
 	int i, err;
@@ -1531,7 +1505,7 @@ int hp_sysfs_init(struct mlx5e_priv *priv)
 	return 0;
 }
 
-void hp_sysfs_cleanup(struct mlx5e_priv *priv)
+static void hp_sysfs_cleanup(struct mlx5e_priv *priv)
 {
 	struct device *device = &priv->netdev->dev;
 	int i;
@@ -1542,10 +1516,10 @@ void hp_sysfs_cleanup(struct mlx5e_priv *priv)
 
 #else
 
-int hp_sysfs_init(struct mlx5e_priv *priv)
+static int hp_sysfs_init(struct mlx5e_priv *priv)
 { return 0; }
 
-void hp_sysfs_cleanup(struct mlx5e_priv *priv)
+static void hp_sysfs_cleanup(struct mlx5e_priv *priv)
 {}
 
 #endif /*CONFIG_MLX5_CLS_ACT*/
@@ -1557,21 +1531,12 @@ int mlx5e_sysfs_create(struct net_device *dev)
 	int err = 0;
 	int i;
 
-	if (mlx5_core_is_vf(priv->mdev) || mlx5_core_is_sf(priv->mdev))
+	if (mlx5_core_is_sf(priv->mdev))
 		return 0;
-
-	res->compat.ecn_root_kobj = kobject_create_and_add("ecn", &dev->dev.kobj);
-
-	for (i = 1; i < MLX5E_CONG_PROTOCOL_NUM; i++) {
-		res->compat.ecn_ctx[i].ecn_proto_kobj =
-			kobject_create_and_add(mlx5e_get_cong_protocol(i),
-					       res->compat.ecn_root_kobj);
-		mlx5e_fill_attributes(priv, i);
-	}
 
 	err = sysfs_create_group(&dev->dev.kobj, &settings_group);
 	if (err)
-		goto remove_attributes;
+		return err;
 
 	err = update_settings_sysfs(dev, priv->mdev);
 	if (err)
@@ -1593,21 +1558,39 @@ int mlx5e_sysfs_create(struct net_device *dev)
 	if (err)
 		goto remove_debug_group;
 
+#ifndef HAVE_PAGE_POOL_DEFRAG_PAGE
 	err = sysfs_create_group(&dev->dev.kobj, &rx_page_cache_group);
-
 	if (err)
 		goto remove_phy_stat_group;
-
+#endif
 	err = hp_sysfs_init(priv);
 	if (err)
+#ifndef HAVE_PAGE_POOL_DEFRAG_PAGE
 		goto remove_rx_page_cache_group;
+#else
+		goto remove_phy_stat_group;
+#endif
 
 	mlx5_eswitch_compat_sysfs_init(dev);
 
+	if (mlx5_core_is_vf(priv->mdev))
+		return 0;
+
+	res->compat.ecn_root_kobj = kobject_create_and_add("ecn", &dev->dev.kobj);
+
+	for (i = 1; i < MLX5E_CONG_PROTOCOL_NUM; i++) {
+		res->compat.ecn_ctx[i].ecn_proto_kobj =
+			kobject_create_and_add(mlx5e_get_cong_protocol(i),
+					       res->compat.ecn_root_kobj);
+		mlx5e_fill_attributes(priv, i);
+	}
+
 	return 0;
 
+#ifndef HAVE_PAGE_POOL_DEFRAG_PAGE
 remove_rx_page_cache_group:
 	sysfs_remove_group(&dev->dev.kobj, &rx_page_cache_group);
+#endif
 remove_phy_stat_group:
 	sysfs_remove_group(&dev->dev.kobj, &phy_stat_group);
 remove_debug_group:
@@ -1616,14 +1599,6 @@ remove_qos_group:
 	sysfs_remove_group(&dev->dev.kobj, &qos_group);
 remove_settings_group:
 	sysfs_remove_group(&dev->dev.kobj, &settings_group);
-remove_attributes:
-	for (i = 1; i < MLX5E_CONG_PROTOCOL_NUM; i++) {
-		mlx5e_remove_attributes(priv, i);
-		kobject_put(res->compat.ecn_ctx[i].ecn_proto_kobj);
-	}
-
-	kobject_put(res->compat.ecn_root_kobj);
-	res->compat.ecn_root_kobj = NULL;
 
 	return err;
 }
@@ -1634,10 +1609,7 @@ void mlx5e_sysfs_remove(struct net_device *dev)
 	struct mlx5e_resources *res = &priv->mdev->mlx5e_res;
 	int i;
 
-	if (mlx5_core_is_vf(priv->mdev) || mlx5_core_is_sf(priv->mdev))
-		return;
-
-	if (!res->compat.ecn_root_kobj)
+	if (mlx5_core_is_sf(priv->mdev))
 		return;
 
 	mlx5_eswitch_compat_sysfs_cleanup(dev);
@@ -1646,8 +1618,16 @@ void mlx5e_sysfs_remove(struct net_device *dev)
 	sysfs_remove_group(&dev->dev.kobj, &debug_group);
 	sysfs_remove_group(&dev->dev.kobj, &settings_group);
 	sysfs_remove_group(&dev->dev.kobj, &phy_stat_group);
+#ifndef HAVE_PAGE_POOL_DEFRAG_PAGE
 	sysfs_remove_group(&dev->dev.kobj, &rx_page_cache_group);
+#endif
 	hp_sysfs_cleanup(priv);
+
+	if (mlx5_core_is_vf(priv->mdev))
+		return;
+
+	if (!res->compat.ecn_root_kobj)
+		return;
 
 	for (i = 1; i < MLX5E_CONG_PROTOCOL_NUM; i++) {
 		mlx5e_remove_attributes(priv, i);

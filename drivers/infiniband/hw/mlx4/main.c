@@ -35,8 +35,8 @@
 #include <linux/errno.h>
 
 #define DRV_NAME	"mlx4_ib"
-#define DRV_VERSION	"24.01-0.3.3"
-#define DRV_RELDATE	"01 Feb 2024"
+#define DRV_VERSION	"24.04-0.6.6"
+#define DRV_RELDATE	"30 Apr 2024"
 
 MODULE_AUTHOR("Vladimir Sokolovsky");
 MODULE_DESCRIPTION("mlx4_ib dummy kernel module");

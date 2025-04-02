@@ -71,20 +71,20 @@ int mlx5e_xdp_max_mtu(struct mlx5e_params *params, struct mlx5e_xsk_param *xsk)
 }
 
 static inline bool
-mlx5e_xmit_xdp_buff(struct mlx5e_xdpsq *sq, struct mlx5e_rq *rq,
-		    struct mlx5e_alloc_unit *au, struct xdp_buff *xdp)
+mlx5e_xmit_xdp_buff(struct mlx5e_xdpsq *sq,
+		    struct mlx5e_rq *rq,
+#ifndef HAVE_PAGE_POOL_DEFRAG_PAGE
+		    struct mlx5e_alloc_unit *au,
+#endif
+		    struct xdp_buff *xdp)
 {
 	struct page *page = virt_to_page(xdp->data);
-	struct skb_shared_info *sinfo = NULL;
-	struct mlx5e_xmit_data xdptxd;
-	struct mlx5e_xdp_info xdpi;
+	struct mlx5e_xmit_data_frags xdptxdf = {};
+	struct mlx5e_xmit_data *xdptxd;
 	struct xdp_frame *xdpf;
 	dma_addr_t dma_addr;
-#ifdef HAVE_XDP_HAS_FRAGS
 	int i;
-#endif
 
-	page = !au ? NULL : au->page;
 #ifdef HAVE_XDP_CONVERT_BUFF_TO_FRAME
 	xdpf = xdp_convert_buff_to_frame(xdp);
 #else
@@ -93,8 +93,14 @@ mlx5e_xmit_xdp_buff(struct mlx5e_xdpsq *sq, struct mlx5e_rq *rq,
 	if (unlikely(!xdpf))
 		return false;
 
-	xdptxd.data = xdpf->data;
-	xdptxd.len  = xdpf->len;
+	xdptxd = &xdptxdf.xd;
+	xdptxd->data = xdpf->data;
+	xdptxd->len  = xdpf->len;
+#ifdef HAVE_XDP_HAS_FRAGS
+	xdptxd->has_frags = xdp_frame_has_frags(xdpf);
+#else
+	xdptxd->has_frags = false;
+#endif
 
 #ifdef HAVE_XSK_ZERO_COPY_SUPPORT
 	if (xdp->rxq->mem.type == MEM_TYPE_XSK_BUFF_POOL) {
@@ -110,24 +116,29 @@ mlx5e_xmit_xdp_buff(struct mlx5e_xdpsq *sq, struct mlx5e_rq *rq,
 		 */
 		__set_bit(MLX5E_RQ_FLAG_XDP_XMIT, rq->flags); /* non-atomic */
 
-		xdpi.mode = MLX5E_XDP_XMIT_MODE_FRAME;
+		if (unlikely(xdptxd->has_frags))
+			return false;
 
-		dma_addr = dma_map_single(sq->pdev, xdptxd.data, xdptxd.len,
+		dma_addr = dma_map_single(sq->pdev, xdptxd->data, xdptxd->len,
 					  DMA_TO_DEVICE);
 		if (dma_mapping_error(sq->pdev, dma_addr)) {
 			xdp_return_frame(xdpf);
 			return false;
 		}
 
-		xdptxd.dma_addr     = dma_addr;
-		xdpi.frame.xdpf     = xdpf;
-		xdpi.frame.dma_addr = dma_addr;
+		xdptxd->dma_addr = dma_addr;
 
 		if (unlikely(!INDIRECT_CALL_2(sq->xmit_xdp_frame, mlx5e_xmit_xdp_frame_mpwqe,
-					      mlx5e_xmit_xdp_frame, sq, &xdptxd, NULL, 0)))
+					      mlx5e_xmit_xdp_frame, sq, xdptxd, 0)))
 			return false;
 
-		mlx5e_xdpi_fifo_push(&sq->db.xdpi_fifo, &xdpi);
+		/* xmit_mode == MLX5E_XDP_XMIT_MODE_FRAME */
+		mlx5e_xdpi_fifo_push(&sq->db.xdpi_fifo,
+				     (union mlx5e_xdp_info) { .mode = MLX5E_XDP_XMIT_MODE_FRAME });
+		mlx5e_xdpi_fifo_push(&sq->db.xdpi_fifo,
+				     (union mlx5e_xdp_info) { .frame.xdpf = xdpf });
+		mlx5e_xdpi_fifo_push(&sq->db.xdpi_fifo,
+				     (union mlx5e_xdp_info) { .frame.dma_addr = dma_addr });
 		return true;
 	}
 #endif
@@ -138,9 +149,6 @@ mlx5e_xmit_xdp_buff(struct mlx5e_xdpsq *sq, struct mlx5e_rq *rq,
 	 * mode.
 	 */
 
-	xdpi.mode = MLX5E_XDP_XMIT_MODE_PAGE;
-	xdpi.page.rq = rq;
-
 #ifdef HAVE_PAGE_POOL_GET_DMA_ADDR
 	dma_addr = page_pool_get_dma_addr(page) + (xdpf->data - (void *)xdpf);
 #elif defined(HAVE_PAGE_DMA_ADDR_ARRAY)
@@ -150,14 +158,15 @@ mlx5e_xmit_xdp_buff(struct mlx5e_xdpsq *sq, struct mlx5e_rq *rq,
 #else
 	dma_addr = au->addr + (xdpf->data - (void *)xdpf);
 #endif
-	dma_sync_single_for_device(sq->pdev, dma_addr, xdptxd.len, DMA_BIDIRECTIONAL);
+	dma_sync_single_for_device(sq->pdev, dma_addr, xdptxd->len, DMA_BIDIRECTIONAL);
 
 #ifdef HAVE_XDP_HAS_FRAGS
-	if (unlikely(xdp_frame_has_frags(xdpf))) {
-		sinfo = xdp_get_shared_info_from_frame(xdpf);
+	if (xdptxd->has_frags) {
+		xdptxdf.sinfo = xdp_get_shared_info_from_frame(xdpf);
+		xdptxdf.dma_arr = NULL;
 
-		for (i = 0; i < sinfo->nr_frags; i++) {
-			skb_frag_t *frag = &sinfo->frags[i];
+		for (i = 0; i < xdptxdf.sinfo->nr_frags; i++) {
+			skb_frag_t *frag = &xdptxdf.sinfo->frags[i];
 			dma_addr_t addr;
 			u32 len;
 
@@ -170,25 +179,48 @@ mlx5e_xmit_xdp_buff(struct mlx5e_xdpsq *sq, struct mlx5e_rq *rq,
 	}
 #endif
 
-	xdptxd.dma_addr = dma_addr;
+	xdptxd->dma_addr = dma_addr;
 
 	if (unlikely(!INDIRECT_CALL_2(sq->xmit_xdp_frame, mlx5e_xmit_xdp_frame_mpwqe,
-				      mlx5e_xmit_xdp_frame, sq, &xdptxd, sinfo, 0)))
+				      mlx5e_xmit_xdp_frame, sq, xdptxd, 0)))
 		return false;
 
-	xdpi.page.au = *au;
-	mlx5e_xdpi_fifo_push(&sq->db.xdpi_fifo, &xdpi);
+	/* xmit_mode == MLX5E_XDP_XMIT_MODE_PAGE */
+	mlx5e_xdpi_fifo_push(&sq->db.xdpi_fifo,
+			     (union mlx5e_xdp_info) { .mode = MLX5E_XDP_XMIT_MODE_PAGE });
 
-#ifdef HAVE_XDP_HAS_FRAGS
-	if (unlikely(xdp_frame_has_frags(xdpf))) {
-		for (i = 0; i < sinfo->nr_frags; i++) {
-			skb_frag_t *frag = &sinfo->frags[i];
-
-			xdpi.page.au.page = skb_frag_page(frag);
-			mlx5e_xdpi_fifo_push(&sq->db.xdpi_fifo, &xdpi);
-		}
-	}
+#ifndef HAVE_PAGE_POOL_DEFRAG_PAGE
+	mlx5e_xdpi_fifo_push(&sq->db.xdpi_fifo,
+				     (union mlx5e_xdp_info) { .page.rq = rq });
 #endif
+
+#ifdef HAVE_PAGE_POOL_DEFRAG_PAGE
+#define _SET_PAGE_IN_XDP_INFO(_page) { .page.page = _page }
+#else
+#define _SET_PAGE_IN_XDP_INFO(_page) { .page.au.page = _page }
+#endif
+
+	if (xdptxd->has_frags) {
+		mlx5e_xdpi_fifo_push(&sq->db.xdpi_fifo,
+				     (union mlx5e_xdp_info)
+				     { .page.num = 1 + xdptxdf.sinfo->nr_frags });
+		mlx5e_xdpi_fifo_push(&sq->db.xdpi_fifo,
+				     (union mlx5e_xdp_info) _SET_PAGE_IN_XDP_INFO(page) );
+		for (i = 0; i < xdptxdf.sinfo->nr_frags; i++) {
+			skb_frag_t *frag = &xdptxdf.sinfo->frags[i];
+
+			mlx5e_xdpi_fifo_push(&sq->db.xdpi_fifo,
+					     (union mlx5e_xdp_info)
+					     _SET_PAGE_IN_XDP_INFO(skb_frag_page(frag)));
+		}
+	} else {
+		mlx5e_xdpi_fifo_push(&sq->db.xdpi_fifo,
+				     (union mlx5e_xdp_info) { .page.num = 1 });
+		mlx5e_xdpi_fifo_push(&sq->db.xdpi_fifo,
+				     (union mlx5e_xdp_info) _SET_PAGE_IN_XDP_INFO(page));
+	}
+
+#undef _SET_PAGE_IN_XDP_INFO
 
 	return true;
 }
@@ -282,17 +314,24 @@ const struct xdp_metadata_ops mlx5e_xdp_metadata_ops = {
 #endif
 
 /* returns true if packet was consumed by xdp */
-bool mlx5e_xdp_handle(struct mlx5e_rq *rq, struct mlx5e_alloc_unit *au,
+bool mlx5e_xdp_handle(struct mlx5e_rq *rq,
+#ifndef HAVE_PAGE_POOL_DEFRAG_PAGE
+		      struct mlx5e_alloc_unit *au,
+#endif
 		      struct bpf_prog *prog, struct mlx5e_xdp_buff *mxbuf)
 {
 	struct xdp_buff *xdp = &mxbuf->xdp;
+#ifndef HAVE_PAGE_POOL_DEFRAG_PAGE
 	struct page *page;
+#endif
 	u32 act;
 #ifdef HAVE_XDP_SUPPORT
 	int err;
 #endif
 
+#ifndef HAVE_PAGE_POOL_DEFRAG_PAGE
 	page = !au ? NULL : au->page;
+#endif
 	act = bpf_prog_run_xdp(prog, xdp);
 #ifdef HAVE_XSK_ZERO_COPY_SUPPORT
 #ifndef HAVE_XSK_BUFF_ALLOC
@@ -311,32 +350,30 @@ bool mlx5e_xdp_handle(struct mlx5e_rq *rq, struct mlx5e_alloc_unit *au,
 	case XDP_PASS:
 		return false;
 	case XDP_TX:
+#ifdef HAVE_PAGE_POOL_DEFRAG_PAGE
+		if (unlikely(!mlx5e_xmit_xdp_buff(rq->xdpsq, rq, xdp)))
+#else
 		if (unlikely(!mlx5e_xmit_xdp_buff(rq->xdpsq, rq, au, xdp)))
+#endif
 			goto xdp_abort;
 		__set_bit(MLX5E_RQ_FLAG_XDP_XMIT, rq->flags); /* non-atomic */
 		return true;
 #ifdef HAVE_XDP_SUPPORT
 	case XDP_REDIRECT:
-#ifdef HAVE_XSK_ZERO_COPY_SUPPORT
-		if (xdp->rxq->mem.type != MEM_TYPE_XSK_BUFF_POOL)
-#endif
-		{
-			page_ref_sub(page, au->refcnt_bias);
-			au->refcnt_bias = 0;
-		}
 		/* When XDP enabled then page-refcnt==1 here */
 		err = xdp_do_redirect(rq->netdev, xdp, prog);
 		if (unlikely(err))
 			goto xdp_abort;
 		__set_bit(MLX5E_RQ_FLAG_XDP_XMIT, rq->flags);
 		__set_bit(MLX5E_RQ_FLAG_XDP_REDIRECT, rq->flags);
-#ifdef HAVE_XSK_ZERO_COPY_SUPPORT
-		if (xdp->rxq->mem.type != MEM_TYPE_XSK_BUFF_POOL)
-#endif
+#ifndef HAVE_PAGE_POOL_DEFRAG_PAGE
+		if (au && xdp->rxq->mem.type != MEM_TYPE_XSK_BUFF_POOL) {
 #ifdef HAVE_PAGE_DMA_ADDR
 			mlx5e_page_dma_unmap(rq, virt_to_page(xdp->data));
 #else
 			mlx5e_page_dma_unmap(rq, au);
+#endif
+	}
 #endif
 		rq->stats->xdp_redirect++;
 		return true;
@@ -350,7 +387,7 @@ bool mlx5e_xdp_handle(struct mlx5e_rq *rq, struct mlx5e_alloc_unit *au,
 		fallthrough;
 	case XDP_ABORTED:
 xdp_abort:
-#if defined(HAVE_TRACE_XDP_EXCEPTION) && !defined(MLX_DISABLE_TRACEPOINTS)
+#if !defined(MLX_DISABLE_TRACEPOINTS)
 		trace_xdp_exception(rq->netdev, prog, act);
 		fallthrough;
 #endif
@@ -395,13 +432,6 @@ bool mlx5e_xdp_handle_old(struct mlx5e_rq *rq, struct mlx5e_alloc_unit *au,
 		return true;
 #ifdef HAVE_XDP_SUPPORT
 	case XDP_REDIRECT:
-#ifdef HAVE_XSK_ZERO_COPY_SUPPORT
-       		if (au && xdp->rxq->mem.type != MEM_TYPE_XSK_BUFF_POOL)
-#endif
-		{
-			page_ref_sub(page, au->refcnt_bias);
-			au->refcnt_bias = 0;
-		}
 		/* When XDP enabled then page-refcnt==1 here */
 		err = xdp_do_redirect(rq->netdev, xdp, prog);
 		if (unlikely(err))
@@ -428,7 +458,7 @@ bool mlx5e_xdp_handle_old(struct mlx5e_rq *rq, struct mlx5e_alloc_unit *au,
 		fallthrough;
 	case XDP_ABORTED:
 xdp_abort:
-#if defined(HAVE_TRACE_XDP_EXCEPTION) && !defined(MLX_DISABLE_TRACEPOINTS)
+#if !defined(MLX_DISABLE_TRACEPOINTS)
 		trace_xdp_exception(rq->netdev, prog, act);
 		fallthrough;
 #endif
@@ -542,26 +572,45 @@ INDIRECT_CALLABLE_SCOPE int mlx5e_xmit_xdp_frame_check_mpwqe(struct mlx5e_xdpsq 
 
 INDIRECT_CALLABLE_SCOPE bool
 mlx5e_xmit_xdp_frame(struct mlx5e_xdpsq *sq, struct mlx5e_xmit_data *xdptxd,
-		     struct skb_shared_info *sinfo, int check_result);
+		     int check_result);
 
 INDIRECT_CALLABLE_SCOPE bool
 mlx5e_xmit_xdp_frame_mpwqe(struct mlx5e_xdpsq *sq, struct mlx5e_xmit_data *xdptxd,
-			   struct skb_shared_info *sinfo, int check_result)
+			   int check_result)
 {
 	struct mlx5e_tx_mpwqe *session = &sq->mpwqe;
 	struct mlx5e_xdpsq_stats *stats = sq->stats;
+	struct mlx5e_xmit_data *p = xdptxd;
+#ifdef HAVE_PAGE_POOL_DEFRAG_PAGE
+	struct mlx5e_xmit_data tmp;
 
-	if (unlikely(sinfo)) {
-		/* MPWQE is enabled, but a multi-buffer packet is queued for
-		 * transmission. MPWQE can't send fragmented packets, so close
-		 * the current session and fall back to a regular WQE.
-		 */
-		if (unlikely(sq->mpwqe.wqe))
-			mlx5e_xdp_mpwqe_complete(sq);
-		return mlx5e_xmit_xdp_frame(sq, xdptxd, sinfo, 0);
+	if (xdptxd->has_frags) {
+		struct mlx5e_xmit_data_frags *xdptxdf =
+			container_of(xdptxd, struct mlx5e_xmit_data_frags, xd);
+
+		if (!!xdptxd->len + xdptxdf->sinfo->nr_frags > 1) {
+			/* MPWQE is enabled, but a multi-buffer packet is queued for
+			 * transmission. MPWQE can't send fragmented packets, so close
+			 * the current session and fall back to a regular WQE.
+			 */
+			if (unlikely(sq->mpwqe.wqe))
+				mlx5e_xdp_mpwqe_complete(sq);
+			return mlx5e_xmit_xdp_frame(sq, xdptxd, 0);
+		}
+		if (!xdptxd->len) {
+			skb_frag_t *frag = &xdptxdf->sinfo->frags[0];
+
+			tmp.data = skb_frag_address(frag);
+			tmp.len = skb_frag_size(frag);
+			tmp.dma_addr = xdptxdf->dma_arr ? xdptxdf->dma_arr[0] :
+				page_pool_get_dma_addr(skb_frag_page(frag)) +
+				skb_frag_off(frag);
+			p = &tmp;
+		}
 	}
+#endif
 
-	if (unlikely(xdptxd->len > sq->hw_mtu)) {
+	if (unlikely(p->len > sq->hw_mtu)) {
 		stats->err++;
 		return false;
 	}
@@ -579,7 +628,7 @@ mlx5e_xmit_xdp_frame_mpwqe(struct mlx5e_xdpsq *sq, struct mlx5e_xmit_data *xdptx
 		mlx5e_xdp_mpwqe_session_start(sq);
 	}
 
-	mlx5e_xdp_mpwqe_add_dseg(sq, xdptxd, stats);
+	mlx5e_xdp_mpwqe_add_dseg(sq, p, stats);
 
 	if (unlikely(mlx5e_xdp_mpwqe_is_full(session, sq->max_sq_mpw_wqebbs)))
 		mlx5e_xdp_mpwqe_complete(sq);
@@ -607,10 +656,12 @@ INDIRECT_CALLABLE_SCOPE int mlx5e_xmit_xdp_frame_check(struct mlx5e_xdpsq *sq)
 
 INDIRECT_CALLABLE_SCOPE bool
 mlx5e_xmit_xdp_frame(struct mlx5e_xdpsq *sq, struct mlx5e_xmit_data *xdptxd,
-		     struct skb_shared_info *sinfo, int check_result)
+		     int check_result)
 {
 	struct mlx5_wq_cyc       *wq   = &sq->wq;
-#ifdef HAVE_XDP_HAS_FRAGS
+#ifdef HAVE_PAGE_POOL_DEFRAG_PAGE
+	struct mlx5e_xmit_data_frags *xdptxdf =
+		container_of(xdptxd, struct mlx5e_xmit_data_frags, xd);
 	struct mlx5_wqe_ctrl_seg *cseg;
 	struct mlx5_wqe_data_seg *dseg;
 	struct mlx5_wqe_eth_seg *eseg;
@@ -627,34 +678,49 @@ mlx5e_xmit_xdp_frame(struct mlx5e_xdpsq *sq, struct mlx5e_xmit_data *xdptxd,
 	dma_addr_t dma_addr = xdptxd->dma_addr;
 	u32 dma_len = xdptxd->len;
 	u16 ds_cnt, inline_hdr_sz;
-#ifdef HAVE_XDP_HAS_FRAGS
+#ifdef HAVE_PAGE_POOL_DEFRAG_PAGE
+	unsigned int frags_size;
 	u8 num_wqebbs = 1;
 	int num_frags = 0;
+	bool inline_ok;
+	bool linear;
 	u16 pi;
 #endif
 
 	struct mlx5e_xdpsq_stats *stats = sq->stats;
-#ifndef HAVE_XDP_HAS_FRAGS
+#ifndef HAVE_PAGE_POOL_DEFRAG_PAGE
 	net_prefetchw(wqe);
 #endif
 
+#ifdef HAVE_PAGE_POOL_DEFRAG_PAGE
+	inline_ok = sq->min_inline_mode == MLX5_INLINE_MODE_NONE ||
+		dma_len >= MLX5E_XDP_MIN_INLINE;
+	frags_size = xdptxd->has_frags ? xdptxdf->sinfo->xdp_frags_size : 0;
+
+	if (unlikely(!inline_ok || sq->hw_mtu < dma_len + frags_size)) {
+#else
 	if (unlikely(dma_len < MLX5E_XDP_MIN_INLINE || sq->hw_mtu < dma_len)) {
+#endif
 		stats->err++;
 		return false;
 	}
 
-#ifdef HAVE_XDP_HAS_FRAGS
-	ds_cnt = MLX5E_TX_WQE_EMPTY_DS_COUNT + 1;
+	inline_hdr_sz = 0;
+
+#ifdef HAVE_PAGE_POOL_DEFRAG_PAGE
 	if (sq->min_inline_mode != MLX5_INLINE_MODE_NONE)
-		ds_cnt++;
+		inline_hdr_sz = MLX5E_XDP_MIN_INLINE;
+
+	linear = !!(dma_len - inline_hdr_sz);
+	ds_cnt = MLX5E_TX_WQE_EMPTY_DS_COUNT + linear + !!inline_hdr_sz;
 
 	/* check_result must be 0 if sinfo is passed. */
 	if (!check_result) {
 		int stop_room = 1;
 
-		if (unlikely(sinfo)) {
-			ds_cnt += sinfo->nr_frags;
-			num_frags = sinfo->nr_frags;
+		if (xdptxd->has_frags) {
+			ds_cnt += xdptxdf->sinfo->nr_frags;
+			num_frags = xdptxdf->sinfo->nr_frags;
 			num_wqebbs = DIV_ROUND_UP(ds_cnt, MLX5_SEND_WQEBB_NUM_DS);
 			/* Assuming MLX5_CAP_GEN(mdev, max_wqe_sz_sq) is big
 			 * enough to hold all fragments.
@@ -672,7 +738,7 @@ mlx5e_xmit_xdp_frame(struct mlx5e_xdpsq *sq, struct mlx5e_xmit_data *xdptxd,
 		return false;
 
 
-#ifdef HAVE_XDP_HAS_FRAGS
+#ifdef HAVE_PAGE_POOL_DEFRAG_PAGE
 	pi = mlx5e_xdpsq_get_next_pi(sq, num_wqebbs);
 	wqe = mlx5_wq_cyc_get_wqe(wq, pi);
 	net_prefetchw(wqe);
@@ -683,18 +749,16 @@ mlx5e_xmit_xdp_frame(struct mlx5e_xdpsq *sq, struct mlx5e_xmit_data *xdptxd,
 #else
 	ds_cnt = MLX5E_TX_WQE_EMPTY_DS_COUNT + 1;
 #endif
-	inline_hdr_sz = 0;
 
 	/* copy the inline part if required */
-	if (sq->min_inline_mode != MLX5_INLINE_MODE_NONE) {
+	if (inline_hdr_sz) {
 		memcpy(eseg->inline_hdr.start, xdptxd->data, sizeof(eseg->inline_hdr.start));
 		memcpy(dseg, xdptxd->data + sizeof(eseg->inline_hdr.start),
-		       MLX5E_XDP_MIN_INLINE - sizeof(eseg->inline_hdr.start));
-		dma_len  -= MLX5E_XDP_MIN_INLINE;
-		dma_addr += MLX5E_XDP_MIN_INLINE;
-		inline_hdr_sz = MLX5E_XDP_MIN_INLINE;
+		       inline_hdr_sz - sizeof(eseg->inline_hdr.start));
+		dma_len  -= inline_hdr_sz;
+		dma_addr += inline_hdr_sz;
 		dseg++;
-#ifndef HAVE_XDP_HAS_FRAGS
+#ifndef HAVE_PAGE_POOL_DEFRAG_PAGE
 		ds_cnt++;
 #endif
 	}
@@ -703,17 +767,23 @@ mlx5e_xmit_xdp_frame(struct mlx5e_xdpsq *sq, struct mlx5e_xmit_data *xdptxd,
 		eseg->cs_flags = MLX5_ETH_WQE_L3_CSUM | MLX5_ETH_WQE_L4_CSUM;
 
 	/* write the dma part */
-	dseg->addr       = cpu_to_be64(dma_addr);
-	dseg->byte_count = cpu_to_be32(dma_len);
+#ifdef HAVE_PAGE_POOL_DEFRAG_PAGE
+	if (linear) {
+#endif
+		dseg->addr       = cpu_to_be64(dma_addr);
+		dseg->byte_count = cpu_to_be32(dma_len);
+		dseg->lkey       = sq->mkey_be;
+		dseg++;
+#ifdef HAVE_PAGE_POOL_DEFRAG_PAGE
+	}
+#endif
 
 	cseg->opmod_idx_opcode = cpu_to_be32((sq->pc << 8) | MLX5_OPCODE_SEND);
 
-	if (unlikely(test_bit(MLX5E_SQ_STATE_XDP_MULTIBUF, &sq->state))) {
-#ifdef HAVE_XDP_HAS_FRAGS
-		u8 num_pkts = 1 + num_frags;
+	if (test_bit(MLX5E_SQ_STATE_XDP_MULTIBUF, &sq->state)) {
+#ifdef HAVE_PAGE_POOL_DEFRAG_PAGE
 		int i;
 #else
-		u8 num_pkts = 1;
 		u8 num_wqebbs;
 #endif
 #ifdef struct_group
@@ -726,29 +796,31 @@ mlx5e_xmit_xdp_frame(struct mlx5e_xdpsq *sq, struct mlx5e_xmit_data *xdptxd,
 		memset(eseg, 0, sizeof(*eseg) - sizeof(eseg->trailer));
 
 		eseg->inline_hdr.sz = cpu_to_be16(inline_hdr_sz);
-		dseg->lkey = sq->mkey_be;
-#ifdef HAVE_XDP_HAS_FRAGS
+
+#ifdef HAVE_PAGE_POOL_DEFRAG_PAGE
 		for (i = 0; i < num_frags; i++) {
-			skb_frag_t *frag = &sinfo->frags[i];
+			skb_frag_t *frag = &xdptxdf->sinfo->frags[i];
 			dma_addr_t addr;
 
-			addr = page_pool_get_dma_addr(skb_frag_page(frag)) +
+			addr = xdptxdf->dma_arr ? xdptxdf->dma_arr[i] :
+				page_pool_get_dma_addr(skb_frag_page(frag)) +
 				skb_frag_off(frag);
 
-			dseg++;
 			dseg->addr = cpu_to_be64(addr);
 			dseg->byte_count = cpu_to_be32(skb_frag_size(frag));
 			dseg->lkey = sq->mkey_be;
+			dseg++;
 		}
 #endif
 
 		cseg->qpn_ds = cpu_to_be32((sq->sqn << 8) | ds_cnt);
-#ifndef HAVE_XDP_HAS_FRAGS
+#ifndef HAVE_PAGE_POOL_DEFRAG_PAGE
 		num_wqebbs = DIV_ROUND_UP(ds_cnt, MLX5_SEND_WQEBB_NUM_DS);
 #endif
+
 		sq->db.wqe_info[pi] = (struct mlx5e_xdp_wqe_info) {
 			.num_wqebbs = num_wqebbs,
-			.num_pkts = num_pkts,
+			.num_pkts = 1,
 		};
 
 		sq->pc += num_wqebbs;
@@ -765,41 +837,89 @@ mlx5e_xmit_xdp_frame(struct mlx5e_xdpsq *sq, struct mlx5e_xmit_data *xdptxd,
 }
 
 static void mlx5e_free_xdpsq_desc(struct mlx5e_xdpsq *sq,
-				  struct mlx5e_xdp_wqe_info *wi,
+				  struct mlx5e_xdp_wqe_info *wi
 #ifdef HAVE_XSK_ZERO_COPY_SUPPORT
-				  u32 *xsk_frames,
+				  , u32 *xsk_frames
 #endif
-				  bool recycle
+#ifndef HAVE_PAGE_POOL_DEFRAG_PAGE
+				  , bool recycle
+#endif
 #ifdef HAVE_XDP_FRAME_BULK
-				  , struct xdp_frame_bulk *bq)
-#else
-				  )
+				  , struct xdp_frame_bulk *bq
 #endif
+				  )
 {
 	struct mlx5e_xdp_info_fifo *xdpi_fifo = &sq->db.xdpi_fifo;
 	u16 i;
 
 	for (i = 0; i < wi->num_pkts; i++) {
-		struct mlx5e_xdp_info xdpi = mlx5e_xdpi_fifo_pop(xdpi_fifo);
+		union mlx5e_xdp_info xdpi = mlx5e_xdpi_fifo_pop(xdpi_fifo);
 
 		switch (xdpi.mode) {
-		case MLX5E_XDP_XMIT_MODE_FRAME:
+		case MLX5E_XDP_XMIT_MODE_FRAME: {
 			/* XDP_TX from the XSK RQ and XDP_REDIRECT */
-			dma_unmap_single(sq->pdev, xdpi.frame.dma_addr,
-					 xdpi.frame.xdpf->len, DMA_TO_DEVICE);
+			struct xdp_frame *xdpf;
+			dma_addr_t dma_addr;
+
+			xdpi = mlx5e_xdpi_fifo_pop(xdpi_fifo);
+			xdpf = xdpi.frame.xdpf;
+			xdpi = mlx5e_xdpi_fifo_pop(xdpi_fifo);
+			dma_addr = xdpi.frame.dma_addr;
+
+			dma_unmap_single(sq->pdev, dma_addr,
+					 xdpf->len, DMA_TO_DEVICE);
+#ifdef HAVE_XDP_HAS_FRAGS
+			if (xdp_frame_has_frags(xdpf)) {
+				struct skb_shared_info *sinfo;
+				int j;
+
+				sinfo = xdp_get_shared_info_from_frame(xdpf);
+				for (j = 0; j < sinfo->nr_frags; j++) {
+					skb_frag_t *frag = &sinfo->frags[j];
+
+					xdpi = mlx5e_xdpi_fifo_pop(xdpi_fifo);
+					dma_addr = xdpi.frame.dma_addr;
+
+					dma_unmap_single(sq->pdev, dma_addr,
+							 skb_frag_size(frag), DMA_TO_DEVICE);
+				}
+			}
+#endif
 #ifdef HAVE_XDP_FRAME_BULK
-			xdp_return_frame_bulk(xdpi.frame.xdpf, bq);
-#elif defined(HAVE_XDP_FRAME)
-			xdp_return_frame(xdpi.frame.xdpf);
+			xdp_return_frame_bulk(xdpf, bq);
 #else
 			/* Assumes order0 page*/
-			put_page(virt_to_page(xdpi.frame.xdpf->data));
+			put_page(virt_to_page(xdpf->data));
 #endif
 			break;
-		case MLX5E_XDP_XMIT_MODE_PAGE:
+		}
+		case MLX5E_XDP_XMIT_MODE_PAGE: {
 			/* XDP_TX from the regular RQ */
-			mlx5e_page_release_dynamic(xdpi.page.rq, &xdpi.page.au, recycle);
+			u8 num, n = 0;
+#ifndef HAVE_PAGE_POOL_DEFRAG_PAGE
+			struct mlx5e_rq *rq = NULL;
+
+			xdpi = mlx5e_xdpi_fifo_pop(xdpi_fifo);
+			rq = xdpi.page.rq;
+#endif
+			xdpi = mlx5e_xdpi_fifo_pop(xdpi_fifo);
+			num = xdpi.page.num;
+
+			do {
+				xdpi = mlx5e_xdpi_fifo_pop(xdpi_fifo);
+#ifdef HAVE_PAGE_POOL_DEFRAG_PAGE
+
+				/* No need to check ((page->pp_magic & ~0x3UL) == PP_SIGNATURE)
+				 * as we know this is a page_pool page.
+				 */
+				page_pool_recycle_direct(xdpi.page.page->pp, xdpi.page.page);
+#else
+				mlx5e_page_release_dynamic(rq, &xdpi.page.au, recycle);
+#endif
+			} while (++n < num);
+
 			break;
+		}
 #ifdef HAVE_XSK_ZERO_COPY_SUPPORT
 		case MLX5E_XDP_XMIT_MODE_XSK:
 			/* AF_XDP send */
@@ -864,7 +984,9 @@ bool mlx5e_poll_xdpsq_cq(struct mlx5e_cq *cq)
 #ifdef HAVE_XSK_ZERO_COPY_SUPPORT
 					     , &xsk_frames
 #endif
-					     , true
+#ifndef HAVE_PAGE_POOL_DEFRAG_PAGE
+					     , true 
+#endif
 #ifdef HAVE_XDP_FRAME_BULK
 					     , &bq
 #endif
@@ -933,7 +1055,9 @@ void mlx5e_free_xdpsq_descs(struct mlx5e_xdpsq *sq)
 #ifdef HAVE_XSK_ZERO_COPY_SUPPORT
 				     , &xsk_frames
 #endif
+#ifndef HAVE_PAGE_POOL_DEFRAG_PAGE
 				     , false
+#endif
 #ifdef HAVE_XDP_FRAME_BULK
 				     , &bq
 #endif
@@ -942,7 +1066,6 @@ void mlx5e_free_xdpsq_descs(struct mlx5e_xdpsq *sq)
 
 #ifdef HAVE_XDP_FRAME_BULK
 	xdp_flush_frame_bulk(&bq);
-
 	rcu_read_unlock();
 #endif
 
@@ -982,8 +1105,6 @@ void mlx5e_set_xmit_fp(struct mlx5e_xdpsq *sq, bool is_mpw)
 		mlx5e_xmit_xdp_frame_mpwqe : mlx5e_xmit_xdp_frame;
 }
 
-#ifdef HAVE_NDO_XDP_XMIT
-#ifndef HAVE_NDO_XDP_FLUSH
 int mlx5e_xdp_xmit(struct net_device *dev, int n, struct xdp_frame **frames,
 		   u32 flags)
 {
@@ -1008,127 +1129,93 @@ int mlx5e_xdp_xmit(struct net_device *dev, int n, struct xdp_frame **frames,
 	sq = &priv->channels.c[sq_num]->xdpsq;
 
 	for (i = 0; i < n; i++) {
+		struct mlx5e_xmit_data_frags xdptxdf = {};
 		struct xdp_frame *xdpf = frames[i];
-		struct mlx5e_xmit_data xdptxd;
-		struct mlx5e_xdp_info xdpi;
+		dma_addr_t dma_arr[MAX_SKB_FRAGS];
+		struct mlx5e_xmit_data *xdptxd;
 		bool ret;
 
-		xdptxd.data = xdpf->data;
-		xdptxd.len = xdpf->len;
-		xdptxd.dma_addr = dma_map_single(sq->pdev, xdptxd.data,
-						 xdptxd.len, DMA_TO_DEVICE);
+		xdptxd = &xdptxdf.xd;
+		xdptxd->data = xdpf->data;
+		xdptxd->len = xdpf->len;
+#ifdef HAVE_PAGE_POOL_DEFRAG_PAGE
+		xdptxd->has_frags = xdp_frame_has_frags(xdpf);
+#else
+		xdptxd->has_frags = false;
+#endif
+		xdptxd->dma_addr = dma_map_single(sq->pdev, xdptxd->data,
+						  xdptxd->len, DMA_TO_DEVICE);
 
-		if (unlikely(dma_mapping_error(sq->pdev, xdptxd.dma_addr)))
+		if (unlikely(dma_mapping_error(sq->pdev, xdptxd->dma_addr)))
 			break;
 
-		xdpi.mode           = MLX5E_XDP_XMIT_MODE_FRAME;
-		xdpi.frame.xdpf     = xdpf;
-		xdpi.frame.dma_addr = xdptxd.dma_addr;
+#ifdef HAVE_PAGE_POOL_DEFRAG_PAGE
+		if (xdptxd->has_frags) {
+			int j;
+
+			xdptxdf.sinfo = xdp_get_shared_info_from_frame(xdpf);
+			xdptxdf.dma_arr = dma_arr;
+			for (j = 0; j < xdptxdf.sinfo->nr_frags; j++) {
+				skb_frag_t *frag = &xdptxdf.sinfo->frags[j];
+
+				dma_arr[j] = dma_map_single(sq->pdev, skb_frag_address(frag),
+							    skb_frag_size(frag), DMA_TO_DEVICE);
+
+				if (!dma_mapping_error(sq->pdev, dma_arr[j]))
+					continue;
+				/* mapping error */
+				while (--j >= 0)
+					dma_unmap_single(sq->pdev, dma_arr[j],
+							 skb_frag_size(&xdptxdf.sinfo->frags[j]),
+							 DMA_TO_DEVICE);
+				goto out;
+			}
+		}
+#endif
 
 		ret = INDIRECT_CALL_2(sq->xmit_xdp_frame, mlx5e_xmit_xdp_frame_mpwqe,
-				      mlx5e_xmit_xdp_frame, sq, &xdptxd, NULL, 0);
+				      mlx5e_xmit_xdp_frame, sq, xdptxd, 0);
 		if (unlikely(!ret)) {
-			dma_unmap_single(sq->pdev, xdptxd.dma_addr,
-					 xdptxd.len, DMA_TO_DEVICE);
+			int j;
+
+			dma_unmap_single(sq->pdev, xdptxd->dma_addr,
+					 xdptxd->len, DMA_TO_DEVICE);
+			if (!xdptxd->has_frags)
+				break;
+			for (j = 0; j < xdptxdf.sinfo->nr_frags; j++)
+				dma_unmap_single(sq->pdev, dma_arr[j],
+						 skb_frag_size(&xdptxdf.sinfo->frags[j]),
+						 DMA_TO_DEVICE);
 			break;
 		}
-		mlx5e_xdpi_fifo_push(&sq->db.xdpi_fifo, &xdpi);
+
+		/* xmit_mode == MLX5E_XDP_XMIT_MODE_FRAME */
+		mlx5e_xdpi_fifo_push(&sq->db.xdpi_fifo,
+				     (union mlx5e_xdp_info) { .mode = MLX5E_XDP_XMIT_MODE_FRAME });
+		mlx5e_xdpi_fifo_push(&sq->db.xdpi_fifo,
+				     (union mlx5e_xdp_info) { .frame.xdpf = xdpf });
+		mlx5e_xdpi_fifo_push(&sq->db.xdpi_fifo,
+				     (union mlx5e_xdp_info) { .frame.dma_addr = xdptxd->dma_addr });
+		if (xdptxd->has_frags) {
+			int j;
+
+			for (j = 0; j < xdptxdf.sinfo->nr_frags; j++)
+				mlx5e_xdpi_fifo_push(&sq->db.xdpi_fifo,
+						     (union mlx5e_xdp_info)
+						     { .frame.dma_addr = dma_arr[j] });
+		}
 		nxmit++;
 	}
+#ifdef HAVE_PAGE_POOL_DEFRAG_PAGE
+out:
+#endif
+	if (sq->mpwqe.wqe)
+		mlx5e_xdp_mpwqe_complete(sq);
 
-	if (flags & XDP_XMIT_FLUSH) {
-		if (sq->mpwqe.wqe)
-			mlx5e_xdp_mpwqe_complete(sq);
+	if (flags & XDP_XMIT_FLUSH)
 		mlx5e_xmit_xdp_doorbell(sq);
-	}
 
 	return nxmit;
 }
-
-#else
-int mlx5e_xdp_xmit(struct net_device *dev, struct xdp_buff *xdp)
-{
-	struct mlx5e_priv *priv = netdev_priv(dev);
-	struct mlx5e_xmit_data xdptxd;
-	struct mlx5e_xdp_info xdpi;
-	struct xdp_frame *xdpf;
-	struct mlx5e_xdpsq *sq;
-	int sq_num;
-	int err = 0;
-
-	/* this flag is sufficient, no need to test internal sq state */
-	if (unlikely(!mlx5e_xdp_tx_is_enabled(priv)))
-		return -ENETDOWN;
-
-	sq_num = smp_processor_id();
-
-	if (unlikely(sq_num >= priv->channels.num))
-		return -ENXIO;
-
-	sq = &priv->channels.c[sq_num]->xdpsq;
-
-	xdpf = convert_to_xdp_frame(xdp);
-
-	if (unlikely(!xdpf))
-		return -EINVAL;
-
-	xdptxd.data = xdpf->data;
-	xdptxd.len  = xdpf->len;
-
-	xdptxd.dma_addr = dma_map_single(sq->pdev, xdptxd.data,
-					 xdptxd.len, DMA_TO_DEVICE);
-
-	if (unlikely(dma_mapping_error(sq->pdev, xdptxd.dma_addr))) {
-		err = -ENOMEM;
-		goto err_release_page;
-	}
-
-	xdpi.mode = MLX5E_XDP_XMIT_MODE_FRAME;
-	xdpi.frame.xdpf = xdpf;
-	xdpi.frame.dma_addr = xdptxd.dma_addr;
-
-	if (unlikely(!sq->xmit_xdp_frame(sq, &xdptxd, NULL, 0))) {
-		dma_unmap_single(sq->pdev, xdptxd.dma_addr,
-				 xdptxd.len, DMA_TO_DEVICE);
-		err = -ENOSPC;
-		goto err_release_page;
-	}
-
-	return 0;
-
-err_release_page:
-#ifdef HAVE_XDP_FRAME
-	xdp_return_frame_rx_napi(xdpf);
-#else
-	/* Assumes order0 page */
-	put_page(virt_to_page(xdpf->data));
-#endif
-
-	return err;
-}
-
-void mlx5e_xdp_flush(struct net_device *dev)
-{
-	struct mlx5e_priv *priv = netdev_priv(dev);
-	struct mlx5e_xdpsq *sq;
-	int sq_num;
-
-	/* this flag is sufficient, no need to test internal sq state */
-	if (unlikely(!mlx5e_xdp_tx_is_enabled(priv)))
-		return;
-
-	sq_num = smp_processor_id();
-
-	if (unlikely(sq_num >= priv->channels.num))
-		return;
-
-	sq = &priv->channels.c[sq_num]->xdpsq;
-
-	if (sq->mpwqe.wqe)
-		mlx5e_xdp_mpwqe_complete(sq);
-	mlx5e_xmit_xdp_doorbell(sq);
-}
-#endif
-#endif
 #endif
 

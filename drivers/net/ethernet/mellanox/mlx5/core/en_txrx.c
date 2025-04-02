@@ -58,7 +58,7 @@ static void mlx5e_handle_tx_dim(struct mlx5e_txqsq *sq)
 {
 	struct dim_sample *sample = &sq->dim_obj.sample;
 
-	if (unlikely(!test_bit(MLX5E_SQ_STATE_AM, &sq->state)))
+	if (unlikely(!test_bit(MLX5E_SQ_STATE_DIM, &sq->state)))
 		return;
 
 	dim_update_sample(sq->cq.event_ctr, sample->pkt_ctr, sample->byte_ctr, sample);
@@ -69,7 +69,7 @@ static void mlx5e_handle_rx_dim(struct mlx5e_rq *rq)
 {
 	struct dim_sample *sample = &rq->dim_obj.sample;
 
-	if (unlikely(!test_bit(MLX5E_RQ_STATE_AM, &rq->state)))
+	if (unlikely(!test_bit(MLX5E_RQ_STATE_DIM, &rq->state)))
 		return;
 
 	dim_update_sample(rq->cq.event_ctr, sample->pkt_ctr, sample->byte_ctr, sample);
@@ -200,9 +200,6 @@ int mlx5e_napi_poll(struct napi_struct *napi, int budget)
 #endif
 
 	ch_stats->poll++;
-#ifndef HAVE_NAPI_STATE_MISSED
-	clear_bit(MLX5E_CHANNEL_NAPI_SCHED, &c->flags);
-#endif
 
 	for (i = 0; i < c->num_tc; i++)
 		busy |= mlx5e_poll_tx_cq(&c->sq[i].cq, budget);
@@ -273,23 +270,12 @@ int mlx5e_napi_poll(struct napi_struct *napi, int budget)
 #ifdef HAVE_XSK_ZERO_COPY_SUPPORT
 		aff_change = true;
 #endif
-		if (budget && work_done == budget)
+		if (work_done == budget)
 			work_done--;
 	}
 
-#ifdef HAVE_NAPI_STATE_MISSED
 	if (unlikely(!napi_complete_done(napi, work_done)))
 		goto out;
-#else
- 	napi_complete_done(napi, work_done);
- 
-	/* avoid losing completion event during/after polling cqs */
-	if (test_bit(MLX5E_CHANNEL_NAPI_SCHED, &c->flags)) {
-		napi_schedule(napi);
-		goto out;
-	}
-#endif
-
 	ch_stats->arm++;
 
 	for (i = 0; i < c->num_tc; i++) {
@@ -336,9 +322,6 @@ void mlx5e_completion_event(struct mlx5_core_cq *mcq, struct mlx5_eqe *eqe)
 {
 	struct mlx5e_cq *cq = container_of(mcq, struct mlx5e_cq, mcq);
 
-#ifndef HAVE_NAPI_STATE_MISSED
-	set_bit(MLX5E_CHANNEL_NAPI_SCHED, cq->ch_flags);
-#endif
 	napi_schedule(cq->napi);
 	cq->event_ctr++;
 	cq->ch_stats->events++;

@@ -733,6 +733,7 @@ void mlx5fv_cmd_clean_migf_resources(struct mlx5_vf_migration_file *migf)
 	mlx5vf_cmd_dealloc_pd(migf);
 }
 
+#ifndef HAVE_VFIO_COMBINE_IOVA_RANGES
 static void combine_ranges(struct rb_root_cached *root, u32 cur_nodes,
 			   u32 req_nodes)
 {
@@ -778,6 +779,7 @@ static void combine_ranges(struct rb_root_cached *root, u32 cur_nodes,
 		cur_nodes--;
 	}
 }
+#endif
 
 static int mlx5vf_create_tracker(struct mlx5_core_dev *mdev,
 				 struct mlx5vf_pci_core_device *mvdev,
@@ -801,7 +803,11 @@ static int mlx5vf_create_tracker(struct mlx5_core_dev *mdev,
 	int i;
 
 	if (num_ranges > max_num_range) {
+#ifdef HAVE_VFIO_COMBINE_IOVA_RANGES
+		vfio_combine_iova_ranges(ranges, nnodes, max_num_range);
+#else
 		combine_ranges(ranges, nnodes, max_num_range);
+#endif
 		num_ranges = max_num_range;
 	}
 
@@ -1026,8 +1032,8 @@ static int mlx5vf_create_cq(struct mlx5_core_dev *mdev,
 		goto err_buff;
 	}
 
-	vector = raw_smp_processor_id() % mlx5_comp_vectors_count(mdev);
-	err = mlx5_vector2eqn(mdev, vector, &eqn);
+	vector = raw_smp_processor_id() % mlx5_comp_vectors_max(mdev);
+	err = mlx5_comp_eqn_get(mdev, vector, &eqn);
 	if (err)
 		goto err_vec;
 

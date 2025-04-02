@@ -120,17 +120,15 @@ static inline bool mlx5e_accel_tx_begin(struct net_device *dev,
 					struct sk_buff *skb,
 					struct mlx5e_accel_tx_state *state)
 {
-#ifdef HAVE_NETIF_F_GSO_UDP_L4
 	if (skb_is_gso(skb) && skb_shinfo(skb)->gso_type & SKB_GSO_UDP_L4)
 		mlx5e_udp_gso_handle_tx_skb(skb);
-#endif
 
 #ifdef CONFIG_MLX5_EN_TLS
 	/* May send WQEs. */
 #ifdef HAVE_TLS_IS_SKB_TX_DEVICE_OFFLOADED
 	if (tls_is_skb_tx_device_offloaded(skb))
 #else
-	if (mlx5e_ktls_skb_offloaded(skb))
+ 	if (mlx5e_ktls_skb_offloaded(skb))
 #endif
 		if (unlikely(!mlx5e_ktls_handle_tx_skb(dev, sq, skb,
 						       &state->tls)))
@@ -144,7 +142,7 @@ static inline bool mlx5e_accel_tx_begin(struct net_device *dev,
 	}
 #endif
 
-#ifdef CONFIG_MLX5_EN_MACSEC
+#ifdef CONFIG_MLX5_MACSEC
 	if (unlikely(mlx5e_macsec_skb_is_offload(skb))) {
 		struct mlx5e_priv *priv = netdev_priv(dev);
 
@@ -187,7 +185,7 @@ static inline void mlx5e_accel_tx_eseg(struct mlx5e_priv *priv,
 #endif
 #endif
 
-#ifdef CONFIG_MLX5_EN_MACSEC
+#ifdef CONFIG_MLX5_MACSEC
 	if (unlikely(mlx5e_macsec_skb_is_offload(skb)))
 		mlx5e_macsec_tx_build_eseg(priv->macsec, skb, eseg);
 #endif
@@ -226,11 +224,7 @@ static inline void mlx5e_accel_cleanup_rx(struct mlx5e_priv *priv)
 
 static inline int mlx5e_accel_init_tx(struct mlx5e_priv *priv)
 {
-#ifdef HAVE_KTLS_STRUCTS
 	return mlx5e_ktls_init_tx(priv);
-#else
-	return 0;
-#endif
 }
 
 static inline void mlx5e_accel_cleanup_tx(struct mlx5e_priv *priv)

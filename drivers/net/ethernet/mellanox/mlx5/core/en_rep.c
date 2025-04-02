@@ -37,7 +37,7 @@
 #include <net/act_api.h>
 #include <net/devlink.h>
 #include <net/ipv6_stubs.h>
-#if defined(HAVE_UDP_TUNNEL_RX_INFO) && defined(HAVE_KERNEL_WITH_VXLAN_SUPPORT_ON) && defined(HAVE_DEVLINK_HAS_RELOAD_UP_DOWN)
+#if defined(HAVE_KERNEL_WITH_VXLAN_SUPPORT_ON) && defined(HAVE_DEVLINK_HAS_RELOAD_UP_DOWN)
 #include <net/udp_tunnel.h>
 #endif
 
@@ -66,9 +66,9 @@
 #endif
 #include "en_accel/ipsec.h"
 #include "en/tc/int_port.h"
-#include <generated/utsrelease.h>
 #include "en/ptp.h"
 #include "en/fs_ethtool.h"
+#include <generated/utsrelease.h>
 #include "compat.h"
 
 #define MLX5E_REP_PARAMS_DEF_NUM_CHANNELS 1
@@ -82,9 +82,9 @@ static void mlx5e_rep_get_drvinfo(struct net_device *dev,
 	struct mlx5_core_dev *mdev = priv->mdev;
 	int count;
 
-	strlcpy(drvinfo->driver, mlx5e_rep_driver_name,
+        strscpy(drvinfo->driver, mlx5e_rep_driver_name,
 		sizeof(drvinfo->driver));
-	strlcpy(drvinfo->version, UTS_RELEASE, sizeof(drvinfo->version));
+	strscpy(drvinfo->version, UTS_RELEASE, sizeof(drvinfo->version));
 	count = snprintf(drvinfo->fw_version, sizeof(drvinfo->fw_version),
 			 "%d.%d.%04d (%.16s)", fw_rev_maj(mdev),
 			 fw_rev_min(mdev), fw_rev_sub(mdev), mdev->board_id);
@@ -288,6 +288,40 @@ out:
 	kvfree(out);
 }
 
+static int mlx5e_rep_query_aggr_q_counter(struct mlx5_core_dev *dev, int vport, void *out)
+{
+	u32 in[MLX5_ST_SZ_DW(query_q_counter_in)] = {};
+
+	MLX5_SET(query_q_counter_in, in, opcode, MLX5_CMD_OP_QUERY_Q_COUNTER);
+	MLX5_SET(query_q_counter_in, in, other_vport, 1);
+	MLX5_SET(query_q_counter_in, in, vport_number, vport);
+	MLX5_SET(query_q_counter_in, in, aggregate, 1);
+
+	return mlx5_cmd_exec_inout(dev, query_q_counter, in, out);
+}
+
+static void mlx5e_rep_update_vport_q_counter(struct mlx5e_priv *priv)
+{
+	struct mlx5e_rep_stats *rep_stats = &priv->stats.rep_stats;
+	u32 out[MLX5_ST_SZ_DW(query_q_counter_out)] = {};
+	struct mlx5e_rep_priv *rpriv = priv->ppriv;
+	struct mlx5_eswitch_rep *rep = rpriv->rep;
+	int err;
+
+	if (!MLX5_CAP_GEN(priv->mdev, q_counter_other_vport) ||
+	    !MLX5_CAP_GEN(priv->mdev, q_counter_aggregation))
+		return;
+
+	err = mlx5e_rep_query_aggr_q_counter(priv->mdev, rep->vport, out);
+	if (err) {
+		netdev_warn(priv->netdev, "failed reading stats on vport %d, error %d\n",
+			    rep->vport, err);
+		return;
+	}
+
+	rep_stats->rx_vport_out_of_buffer = MLX5_GET(query_q_counter_out, out, out_of_buffer);
+}
+
 static void mlx5e_rep_get_strings(struct net_device *dev,
 				  u32 stringset, uint8_t *data)
 {
@@ -436,10 +470,8 @@ static const struct ethtool_ops mlx5e_rep_ethtool_ops = {
 	.get_strings       = mlx5e_rep_get_strings,
 	.get_sset_count    = mlx5e_rep_get_sset_count,
 	.get_ethtool_stats = mlx5e_rep_get_ethtool_stats,
-#ifdef HAVE_GET_SET_LINK_KSETTINGS
 	.get_link_ksettings  = mlx5e_get_link_ksettings,
 	.set_link_ksettings  = mlx5e_set_link_ksettings,
-#endif
 	.get_ringparam     = mlx5e_rep_get_ringparam,
 	.set_ringparam     = mlx5e_rep_set_ringparam,
 	.get_channels      = mlx5e_rep_get_channels,
@@ -479,15 +511,13 @@ static void mlx5e_sqs2vport_stop(struct mlx5_eswitch *esw,
 }
 
 static int mlx5e_sqs2vport_add_peers_rules(struct mlx5_eswitch *esw, struct mlx5_eswitch_rep *rep,
-					   struct mlx5_devcom *devcom,
 					   struct mlx5e_rep_sq *rep_sq, int i)
 {
-	struct mlx5_eswitch *peer_esw = NULL;
 	struct mlx5_flow_handle *flow_rule;
-	int tmp;
+	struct mlx5_devcom_comp_dev *tmp;
+	struct mlx5_eswitch *peer_esw;
 
-	mlx5_devcom_for_each_peer_entry(devcom, MLX5_DEVCOM_ESW_OFFLOADS,
-					peer_esw, tmp) {
+	mlx5_devcom_for_each_peer_entry(esw->devcom, peer_esw, tmp) {
 		u16 peer_rule_idx = MLX5_CAP_GEN(peer_esw->dev, vhca_id);
 		struct mlx5e_rep_sq_peer *sq_peer;
 		int err;
@@ -523,7 +553,6 @@ static int mlx5e_sqs2vport_start(struct mlx5_eswitch *esw,
 	struct mlx5_flow_handle *flow_rule;
 	struct mlx5e_rep_priv *rpriv;
 	struct mlx5e_rep_sq *rep_sq;
-	struct mlx5_devcom *devcom;
 	bool devcom_locked = false;
 	int err;
 	int i;
@@ -531,10 +560,10 @@ static int mlx5e_sqs2vport_start(struct mlx5_eswitch *esw,
 	if (esw->mode != MLX5_ESWITCH_OFFLOADS)
 		return 0;
 
-	devcom = esw->dev->priv.devcom;
 	rpriv = mlx5e_rep_to_rep_priv(rep);
-	if (mlx5_devcom_comp_is_ready(devcom, MLX5_DEVCOM_ESW_OFFLOADS) &&
-	    mlx5_devcom_for_each_peer_begin(devcom, MLX5_DEVCOM_ESW_OFFLOADS))
+
+	if (mlx5_devcom_comp_is_ready(esw->devcom) &&
+	    mlx5_devcom_for_each_peer_begin(esw->devcom))
 		devcom_locked = true;
 
 	for (i = 0; i < sqns_num; i++) {
@@ -557,7 +586,7 @@ static int mlx5e_sqs2vport_start(struct mlx5_eswitch *esw,
 
 		xa_init(&rep_sq->sq_peer);
 		if (devcom_locked) {
-			err = mlx5e_sqs2vport_add_peers_rules(esw, rep, devcom, rep_sq, i);
+			err = mlx5e_sqs2vport_add_peers_rules(esw, rep, rep_sq, i);
 			if (err) {
 				mlx5_eswitch_del_send_to_vport_rule(rep_sq->send_to_vport_rule);
 				xa_destroy(&rep_sq->sq_peer);
@@ -570,7 +599,7 @@ static int mlx5e_sqs2vport_start(struct mlx5_eswitch *esw,
 	}
 
 	if (devcom_locked)
-		mlx5_devcom_for_each_peer_end(devcom, MLX5_DEVCOM_ESW_OFFLOADS);
+		mlx5_devcom_for_each_peer_end(esw->devcom);
 
 	return 0;
 
@@ -578,7 +607,7 @@ out_err:
 	mlx5e_sqs2vport_stop(esw, rep);
 
 	if (devcom_locked)
-		mlx5_devcom_for_each_peer_end(devcom, MLX5_DEVCOM_ESW_OFFLOADS);
+		mlx5_devcom_for_each_peer_end(esw->devcom);
 
 	return err;
 }
@@ -795,7 +824,7 @@ bool mlx5e_is_uplink_rep(const struct mlx5e_priv *priv)
 	return (rep->vport == MLX5_VPORT_UPLINK);
 }
 
-#if defined(HAVE_NDO_GET_PORT_PARENT_ID) || defined(HAVE_SWITCHDEV_OPS) || defined(HAVE_SWITCHDEV_H_COMPAT)
+#if defined(HAVE_NDO_GET_PORT_PARENT_ID) || defined(HAVE_SWITCHDEV_OPS)
 #ifdef HAVE_DEVLINK_PORT_ATTRS_PCI_PF_SET
 void
 #else
@@ -839,8 +868,7 @@ static int mlx5e_rep_sf_port_parent_id(struct net_device *dev,
 #endif
 
 #if  !defined(HAVE_DEVLINK_PORT_ATTRS_PCI_SF_SET_GET_4_PARAMS) && \
-     !defined(HAVE_DEVLINK_PORT_ATTRS_PCI_SF_SET_GET_5_PARAMS) && \
-     (defined(HAVE_NDO_GET_PHYS_PORT_NAME) || defined(HAVE_NDO_GET_PHYS_PORT_NAME_EXTENDED))
+     !defined(HAVE_DEVLINK_PORT_ATTRS_PCI_SF_SET_GET_5_PARAMS)
 static int mlx5e_rep_sf_get_phys_port_name(struct net_device *dev,
 					   char *buf, size_t len)
 {
@@ -870,7 +898,6 @@ static int mlx5e_rep_sf_get_phys_port_name(struct net_device *dev,
 	return 0;
 }
 #endif
-#if defined(HAVE_NDO_HAS_OFFLOAD_STATS_GETS_NET_DEVICE) || defined(HAVE_NDO_HAS_OFFLOAD_STATS_EXTENDED)
 bool mlx5e_rep_has_offload_stats(const struct net_device *dev, int attr_id)
 {
 	switch (attr_id) {
@@ -880,9 +907,7 @@ bool mlx5e_rep_has_offload_stats(const struct net_device *dev, int attr_id)
 
 	return false;
 }
-#endif
 
-#if defined(HAVE_NDO_GET_OFFLOAD_STATS) || defined(HAVE_NDO_GET_OFFLOAD_STATS_EXTENDED)
 static int
 mlx5e_get_sw_stats64(const struct net_device *dev,
 		     struct rtnl_link_stats64 *stats)
@@ -903,28 +928,15 @@ int mlx5e_rep_get_offload_stats(int attr_id, const struct net_device *dev,
 
 	return -EINVAL;
 }
-#endif
 
 static
-#ifdef HAVE_NDO_GET_STATS64_RET_VOID
 void mlx5e_rep_get_stats(struct net_device *dev, struct rtnl_link_stats64 *stats)
-#elif defined(HAVE_NDO_GET_STATS64)
-struct rtnl_link_stats64 * mlx5e_rep_get_stats(struct net_device *dev, struct rtnl_link_stats64 *stats)
-#else
-struct net_device_stats * mlx5e_rep_get_stats(struct net_device *dev)
-#endif
 {
 	struct mlx5e_priv *priv = netdev_priv(dev);
-#if !defined(HAVE_NDO_GET_STATS64) && !defined(HAVE_NDO_GET_STATS64_RET_VOID)
-	struct net_device_stats *stats = &priv->netdev_stats;
-#endif
 
 	/* update HW stats in background for next time */
 	mlx5e_queue_update_stats(priv);
-	memcpy(stats, &priv->stats.vf_vport, sizeof(*stats));
-#ifndef HAVE_NDO_GET_STATS64_RET_VOID
-	return stats;
-#endif
+	mlx5e_stats_copy_rep_stats(stats, &priv->stats.rep_stats);
 }
 
 static int mlx5e_rep_change_mtu(struct net_device *netdev, int new_mtu)
@@ -967,72 +979,38 @@ static int mlx5e_rep_change_carrier(struct net_device *dev, bool new_carrier)
 }
 
 static const struct net_device_ops mlx5e_netdev_ops_rep = {
-#ifdef HAVE_NET_DEVICE_OPS_EXTENDED
-	.ndo_size = sizeof(struct net_device_ops),
-#endif
 	.ndo_open                = mlx5e_rep_open,
 	.ndo_stop                = mlx5e_rep_close,
 	.ndo_start_xmit          = mlx5e_xmit,
 #ifdef CONFIG_MLX5_CLS_ACT
 #if defined(HAVE_TC_FLOWER_OFFLOAD) || defined(HAVE_FLOW_CLS_OFFLOAD)
-#ifdef HAVE_NDO_SETUP_TC_RH_EXTENDED
-        .extended.ndo_setup_tc_rh = mlx5e_rep_setup_tc,
-#else
         .ndo_setup_tc            = mlx5e_rep_setup_tc,
-#endif
 #endif
 #endif	/* CONFIG_MLX5_CLS_ACT */
 #ifndef HAVE_NET_DEVICE_HAS_DEVLINK_PORT
 #ifdef HAVE_NDO_GET_DEVLINK_PORT
 	.ndo_get_devlink_port    = mlx5e_rep_get_devlink_port,
 #else
-#ifdef HAVE_NDO_GET_PHYS_PORT_NAME
         .ndo_get_phys_port_name  = mlx5e_rep_get_phys_port_name,
-#elif defined(HAVE_NDO_GET_PHYS_PORT_NAME_EXTENDED)
-        .extended.ndo_get_phys_port_name = mlx5e_rep_get_phys_port_name,
-#endif
 #ifdef HAVE_NDO_GET_PORT_PARENT_ID
 	.ndo_get_port_parent_id  = mlx5e_rep_get_port_parent_id,
 #endif
 #endif
 #endif /* HAVE_NET_DEVICE_HAS_DEVLINK_PORT */
-#if defined(HAVE_NDO_GET_STATS64) || defined(HAVE_NDO_GET_STATS64_RET_VOID)
 	.ndo_get_stats64         = mlx5e_rep_get_stats,
-#else
-	.ndo_get_stats           = mlx5e_rep_get_stats,
-#endif
-#ifdef HAVE_NDO_HAS_OFFLOAD_STATS_GETS_NET_DEVICE
 	.ndo_has_offload_stats	 = mlx5e_rep_has_offload_stats,
-#elif defined(HAVE_NDO_HAS_OFFLOAD_STATS_EXTENDED)
-	.extended.ndo_has_offload_stats   = mlx5e_rep_has_offload_stats,
-#endif
-#ifdef HAVE_NDO_GET_OFFLOAD_STATS
 	.ndo_get_offload_stats	 = mlx5e_rep_get_offload_stats,
-#elif defined(HAVE_NDO_GET_OFFLOAD_STATS_EXTENDED)
-	.extended.ndo_get_offload_stats   = mlx5e_rep_get_offload_stats,
-#endif
-#ifdef HAVE_NDO_CHANGE_MTU_EXTENDED
-        .extended.ndo_change_mtu = mlx5e_rep_change_mtu,
-#else
         .ndo_change_mtu          = mlx5e_rep_change_mtu,
-#endif
 	.ndo_change_carrier      = mlx5e_rep_change_carrier,
 };
 
 static const struct net_device_ops mlx5e_netdev_ops_rep_sf = {
-#ifdef HAVE_NET_DEVICE_OPS_EXTENDED
-	.ndo_size = sizeof(struct net_device_ops),
-#endif
 	.ndo_open                = mlx5e_rep_open,
 	.ndo_stop                = mlx5e_rep_close,
 	.ndo_start_xmit          = mlx5e_xmit,
 #ifdef CONFIG_MLX5_CLS_ACT
 #if defined(HAVE_TC_FLOWER_OFFLOAD) || defined(HAVE_FLOW_CLS_OFFLOAD)
-#ifdef HAVE_NDO_SETUP_TC_RH_EXTENDED
-	.extended.ndo_setup_tc_rh = mlx5e_rep_setup_tc,
-#else
 	.ndo_setup_tc            = mlx5e_rep_setup_tc,
-#endif
 #endif
 #endif
 #ifdef HAVE_NDO_GET_DEVLINK_PORT
@@ -1040,37 +1018,17 @@ static const struct net_device_ops mlx5e_netdev_ops_rep_sf = {
 #endif
 #if  !defined(HAVE_DEVLINK_PORT_ATTRS_PCI_SF_SET_GET_4_PARAMS) && \
      !defined(HAVE_DEVLINK_PORT_ATTRS_PCI_SF_SET_GET_5_PARAMS)
-#ifdef HAVE_NDO_GET_PHYS_PORT_NAME
 	.ndo_get_phys_port_name  = mlx5e_rep_sf_get_phys_port_name,
-#elif defined(HAVE_NDO_GET_PHYS_PORT_NAME_EXTENDED)
-	.extended.ndo_get_phys_port_name = mlx5e_rep_sf_get_phys_port_name,
-#endif
 #endif /* !defined(HAVE_DEVLINK_PORT_ATTRS_PCI_SF_SET_GET_4_PARAMS) && !defined(HAVE_DEVLINK_PORT_ATTRS_PCI_SF_SET_GET_5_PARAMS) */
 #if  !defined(HAVE_DEVLINK_PORT_ATTRS_PCI_SF_SET_GET_4_PARAMS) && \
      !defined(HAVE_DEVLINK_PORT_ATTRS_PCI_SF_SET_GET_5_PARAMS) && \
      defined(HAVE_NDO_GET_PORT_PARENT_ID)
 	.ndo_get_port_parent_id  = mlx5e_rep_sf_port_parent_id,
 #endif
-#if defined(HAVE_NDO_GET_STATS64) || defined(HAVE_NDO_GET_STATS64_RET_VOID)
 	.ndo_get_stats64         = mlx5e_rep_get_stats,
-#else
-	.ndo_get_stats           = mlx5e_rep_get_stats,
-#endif
-#ifdef HAVE_NDO_HAS_OFFLOAD_STATS_GETS_NET_DEVICE
 	.ndo_has_offload_stats   = mlx5e_rep_has_offload_stats,
-#elif defined(HAVE_NDO_HAS_OFFLOAD_STATS_EXTENDED)
-	.extended.ndo_has_offload_stats   = mlx5e_rep_has_offload_stats,
-#endif
-#ifdef HAVE_NDO_GET_OFFLOAD_STATS
 	.ndo_get_offload_stats   = mlx5e_rep_get_offload_stats,
-#elif defined(HAVE_NDO_GET_OFFLOAD_STATS_EXTENDED)
-	.extended.ndo_get_offload_stats   = mlx5e_rep_get_offload_stats,
-#endif
-#ifdef HAVE_NDO_CHANGE_MTU_EXTENDED
-	.extended.ndo_change_mtu = mlx5e_rep_change_mtu,
-#else
 	.ndo_change_mtu          = mlx5e_rep_change_mtu,
-#endif
 };
 
 bool mlx5e_eswitch_uplink_rep(const struct net_device *netdev)
@@ -1124,10 +1082,10 @@ static void mlx5e_build_rep_params(struct net_device *netdev)
 	/* RQ */
 	mlx5e_build_rq_params(mdev, params);
 
-#ifdef HAVE_XDP_SET_FEATURES_FLAG
 	/* If netdev is already registered (e.g. move from nic profile to uplink,
 	 * RTNL lock must be held before triggering netdev notifiers.
 	 */
+#ifdef HAVE_XDP_SET_FEATURES_FLAG
 	if (take_rtnl)
 		rtnl_lock();
 	/* update XDP supported features */
@@ -1215,7 +1173,9 @@ static int mlx5e_init_ul_rep(struct mlx5_core_dev *mdev,
 {
 	struct mlx5e_priv *priv = netdev_priv(netdev);
 
-	priv->dfs_root = debugfs_create_dir("nic", mlx5_debugfs_get_dev_root(mdev));
+	priv->dfs_root = debugfs_create_dir("nic",
+					    mlx5_debugfs_get_dev_root(mdev));
+
 	priv->fs = mlx5e_fs_init(priv->profile, mdev,
 				 !test_bit(MLX5E_STATE_DESTROYING, &priv->state),
 				 priv->dfs_root);
@@ -1382,26 +1342,22 @@ static int mlx5e_init_rep_dedicated_rq(struct mlx5e_priv *priv)
 	struct mlx5_core_dev *mdev = priv->mdev;
 	int err;
 
-	priv->rx_res = mlx5e_rx_res_alloc();
-	if (!priv->rx_res) {
-		err = -ENOMEM;
-		goto err_free_fs;
-	}
-
 	mlx5e_fs_init_l2_addr(priv->fs, priv->netdev);
 
 	err = mlx5e_open_drop_rq(priv, &priv->drop_rq);
 	if (err) {
 		mlx5_core_err(mdev, "open drop rq failed, %d\n", err);
-		goto err_rx_res_free;
+		goto err_free_fs;
 	}
 
-	err = mlx5e_rx_res_init(priv->rx_res, priv->mdev, 0,
-				priv->max_nch, priv->drop_rq.rqn,
-				&priv->channels.params.packet_merge,
-				priv->channels.params.num_channels);
-	if (err)
+	priv->rx_res = mlx5e_rx_res_create(priv->mdev, 0, priv->max_nch, priv->drop_rq.rqn,
+					   &priv->channels.params.packet_merge,
+					   priv->channels.params.num_channels);
+	if (IS_ERR(priv->rx_res)) {
+		err = PTR_ERR(priv->rx_res);
+		mlx5_core_err(mdev, "Create rx resources failed, err=%d\n", err);
 		goto err_close_drop_rq;
+	}
 
 	err = mlx5e_create_rep_ttc_table(priv);
 	if (err)
@@ -1432,11 +1388,9 @@ err_destroy_ttc_table:
 	mlx5_destroy_ttc_table(mlx5e_fs_get_ttc(priv->fs, false));
 err_destroy_rx_res:
 	mlx5e_rx_res_destroy(priv->rx_res);
+	priv->rx_res = ERR_PTR(-EINVAL);
 err_close_drop_rq:
 	mlx5e_close_drop_rq(&priv->drop_rq);
-err_rx_res_free:
-	mlx5e_rx_res_free(priv->rx_res);
-	priv->rx_res = NULL;
 err_free_fs:
 	mlx5e_fs_cleanup(priv->fs);
 	priv->fs = NULL;
@@ -1464,9 +1418,8 @@ static void mlx5e_cleanup_rep_dedicated_rq(struct mlx5e_priv *priv)
 	mlx5e_esw_offloads_pet_cleanup(priv->mdev->priv.eswitch);
 	mlx5_destroy_ttc_table(mlx5e_fs_get_ttc(priv->fs, false));
 	mlx5e_rx_res_destroy(priv->rx_res);
+	priv->rx_res = ERR_PTR(-EINVAL);
 	mlx5e_close_drop_rq(&priv->drop_rq);
-	mlx5e_rx_res_free(priv->rx_res);
-	priv->rx_res = NULL;
 }
 
 static int mlx5e_rep_metadata_insert(struct mlx5e_priv *priv, struct mlx5_eswitch_rep *rep)
@@ -1676,6 +1629,12 @@ static int mlx5e_update_rep_rx(struct mlx5e_priv *priv)
 	return 0;
 }
 
+static void mlx5e_rep_stats_update_ndo_stats(struct mlx5e_priv *priv)
+{
+	mlx5e_stats_update_ndo_stats(priv);
+	mlx5e_rep_update_vport_q_counter(priv);
+}
+
 static int mlx5e_rep_event_mpesw(struct mlx5e_priv *priv)
 {
 	struct mlx5e_rep_priv *rpriv = priv->ppriv;
@@ -1720,21 +1679,13 @@ static void mlx5e_uplink_rep_enable(struct mlx5e_priv *priv)
 {
 	struct net_device *netdev = priv->netdev;
 	struct mlx5_core_dev *mdev = priv->mdev;
-#if defined(HAVE_NET_DEVICE_MIN_MAX_MTU) || defined(HAVE_NET_DEVICE_MIN_MAX_MTU_EXTENDED)
 	u16 max_mtu;
-#endif
 
 	mlx5e_ipsec_init(priv);
 
-#ifdef HAVE_NET_DEVICE_MIN_MAX_MTU
 	netdev->min_mtu = ETH_MIN_MTU;
 	mlx5_query_port_max_mtu(priv->mdev, &max_mtu, 1);
 	netdev->max_mtu = MLX5E_HW2SW_MTU(&priv->channels.params, max_mtu);
-#elif defined(HAVE_NET_DEVICE_MIN_MAX_MTU_EXTENDED)
-	netdev->extended->min_mtu = ETH_MIN_MTU;
-	mlx5_query_port_max_mtu(priv->mdev, &max_mtu, 1);
-	netdev->extended->max_mtu = MLX5E_HW2SW_MTU(&priv->channels.params, max_mtu);
-#endif
 	mlx5e_set_dev_port_mtu(priv);
 
 	mlx5e_rep_tc_enable(priv);
@@ -1755,7 +1706,7 @@ static void mlx5e_uplink_rep_enable(struct mlx5e_priv *priv)
 		mlx5e_open(netdev);
 #ifdef HAVE_UDP_TUNNEL_NIC_INFO
 	udp_tunnel_nic_reset_ntf(priv->netdev);
-#elif defined(HAVE_UDP_TUNNEL_RX_INFO) && defined(HAVE_KERNEL_WITH_VXLAN_SUPPORT_ON) && defined(HAVE_DEVLINK_HAS_RELOAD_UP_DOWN)
+#elif defined(HAVE_KERNEL_WITH_VXLAN_SUPPORT_ON) && defined(HAVE_DEVLINK_HAS_RELOAD_UP_DOWN)
 	if (mlx5_vxlan_allowed(priv->mdev->vxlan))
 		udp_tunnel_get_rx_info(priv->netdev);
 #endif
@@ -1773,7 +1724,7 @@ static void mlx5e_uplink_rep_disable(struct mlx5e_priv *priv)
 	if (netif_running(priv->netdev))
 		mlx5e_close(priv->netdev);
 #ifndef HAVE_UDP_TUNNEL_NIC_INFO
-#if defined(HAVE_UDP_TUNNEL_RX_INFO) && defined(HAVE_KERNEL_WITH_VXLAN_SUPPORT_ON) && defined(HAVE_DEVLINK_HAS_RELOAD_UP_DOWN)
+#if defined(HAVE_KERNEL_WITH_VXLAN_SUPPORT_ON) && defined(HAVE_DEVLINK_HAS_RELOAD_UP_DOWN)
 	if (mlx5_vxlan_allowed(priv->mdev->vxlan))
 		udp_tunnel_drop_rx_info(priv->netdev);
 #endif
@@ -1836,7 +1787,6 @@ static unsigned int mlx5e_ul_rep_stats_grps_num(struct mlx5e_priv *priv)
 }
 
 #ifdef HAVE_NETDEV_DEVLINK_PORT
-#ifdef HAVE_HEALTH_REPORTER_DIAGNOSE
 static int
 mlx5e_rep_vnic_reporter_diagnose(struct devlink_health_reporter *reporter,
 				 struct devlink_fmsg *fmsg
@@ -1847,7 +1797,6 @@ mlx5e_rep_vnic_reporter_diagnose(struct devlink_health_reporter *reporter,
 {
 	struct mlx5e_rep_priv *rpriv = devlink_health_reporter_priv(reporter);
 	struct mlx5_eswitch_rep *rep = rpriv->rep;
-
 #ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
 	mlx5_reporter_vnic_diagnose_counters(rep->esw->dev, fmsg, rep->vport,
 				                                             true);
@@ -1857,13 +1806,10 @@ mlx5e_rep_vnic_reporter_diagnose(struct devlink_health_reporter *reporter,
 			rep->vport, true);
 #endif
 }
-#endif /* HAVE_HEALTH_REPORTER_DIAGNOSE */
 
 static const struct devlink_health_reporter_ops mlx5_rep_vnic_reporter_ops = {
 	.name = "vnic",
-#ifdef HAVE_HEALTH_REPORTER_DIAGNOSE
 	.diagnose = mlx5e_rep_vnic_reporter_diagnose,
-#endif
 };
 
 static void mlx5e_rep_vnic_reporter_create(struct mlx5e_priv *priv,
@@ -1912,7 +1858,7 @@ static const struct mlx5e_profile mlx5e_rep_profile = {
 	.enable		        = mlx5e_rep_enable,
 	.disable	        = mlx5e_rep_disable,
 	.update_rx		= mlx5e_update_rep_rx,
-	.update_stats           = mlx5e_stats_update_ndo_stats,
+	.update_stats           = mlx5e_rep_stats_update_ndo_stats,
 	.rx_handlers            = &mlx5e_rx_handlers_rep,
 	.max_tc			= 1,
 	.stats_grps		= mlx5e_rep_stats_grps,
@@ -1956,9 +1902,10 @@ mlx5e_vport_uplink_rep_load(struct mlx5_core_dev *dev, struct mlx5_eswitch_rep *
 		return err;
 
 	err = mlx5e_netdev_change_profile(priv, &mlx5e_uplink_rep_profile,
-					  rpriv);
-	if (err)
+					   rpriv);
+ 	if (err)
 		goto err_metadata_insert;
+
 #ifndef HAVE_NETDEV_DEVLINK_PORT
 #ifdef HAVE_DEVLINK_PORT_ATRRS_SET_GET_SUPPORT
 	dl_port = mlx5_esw_offloads_devlink_port(dev->priv.eswitch, rpriv->rep->vport);
@@ -1976,7 +1923,7 @@ mlx5e_vport_uplink_rep_load(struct mlx5_core_dev *dev, struct mlx5_eswitch_rep *
 	mlx5_rep_sysfs_init(rpriv);
 	mlx5e_ipsec_build_netdev(priv);
 
-	return 0;
+ 	return 0;
 
 err_metadata_insert:
 	xa_destroy(&rpriv->vport_rep_map);
@@ -2087,7 +2034,12 @@ mlx5e_vport_vf_rep_load(struct mlx5_core_dev *dev, struct mlx5_eswitch_rep *rep)
 
 #if defined(HAVE_DEVLINK_PORT_ATRRS_SET_GET_SUPPORT) && !defined(HAVE_NETDEV_DEVLINK_PORT)
 	dl_port = mlx5_esw_offloads_devlink_port(dev->priv.eswitch, rpriv->rep->vport);
+#if  !defined(HAVE_DEVLINK_PORT_ATTRS_PCI_SF_SET_GET_4_PARAMS) && \
+     !defined(HAVE_DEVLINK_PORT_ATTRS_PCI_SF_SET_GET_5_PARAMS)
+	if ((dl_port) && !mlx5_esw_is_sf_vport(dev->priv.eswitch, rpriv->rep->vport))
+#else
 	if (dl_port)
+#endif
 #ifdef HAVE_DEVLINK_PORT_TYPE_ETH_SET_GET_1_PARAM
 		devlink_port_type_eth_set(dl_port);
 #else
@@ -2168,7 +2120,12 @@ mlx5e_vport_rep_unload(struct mlx5_eswitch_rep *rep)
 	mlx5e_rep_metadata_remove(priv, rep, false);
 #if defined(HAVE_DEVLINK_PORT_ATRRS_SET_GET_SUPPORT) && !defined(HAVE_NETDEV_DEVLINK_PORT)
 	dl_port = mlx5_esw_offloads_devlink_port(dev->priv.eswitch, rpriv->rep->vport);
+#if  !defined(HAVE_DEVLINK_PORT_ATTRS_PCI_SF_SET_GET_4_PARAMS) && \
+     !defined(HAVE_DEVLINK_PORT_ATTRS_PCI_SF_SET_GET_5_PARAMS)
+	if ((dl_port) && !mlx5_esw_is_sf_vport(dev->priv.eswitch, rpriv->rep->vport))
+#else
 	if (dl_port)
+#endif
 		devlink_port_type_clear(dl_port);
 #endif
 	unregister_netdev(netdev);

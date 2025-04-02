@@ -38,9 +38,7 @@ static const int mlxfw_fsm_state_errno[] = {
 } while (0)
 
 static int mlxfw_fsm_state_err(struct mlxfw_dev *mlxfw_dev,
-#ifdef HAVE_NETLINK_EXT_ACK
 			       struct netlink_ext_ack *extack,
-#endif
 			       enum mlxfw_fsm_state_err err)
 {
 	enum mlxfw_fsm_state_err fsm_state_err;
@@ -50,75 +48,45 @@ static int mlxfw_fsm_state_err(struct mlxfw_dev *mlxfw_dev,
 
 	switch (fsm_state_err) {
 	case MLXFW_FSM_STATE_ERR_ERROR:
-#ifdef HAVE_NETLINK_EXT_ACK
 		MLXFW_ERR_MSG(mlxfw_dev, extack, "general error", err);
-#else
-		pr_err("%s: general error, err (%d)\n", MLXFW_ERR_PRFX , fsm_state_err);
-#endif
 		break;
+
 	case MLXFW_FSM_STATE_ERR_REJECTED_DIGEST_ERR:
-#ifdef HAVE_NETLINK_EXT_ACK
 		MLXFW_ERR_MSG(mlxfw_dev, extack, "component hash mismatch", err);
-#else
-		pr_err("%s: component hash mismatch, err (%d)\n", MLXFW_ERR_PRFX , fsm_state_err);
-#endif
 		break;
+
 	case MLXFW_FSM_STATE_ERR_REJECTED_NOT_APPLICABLE:
-#ifdef HAVE_NETLINK_EXT_ACK
 		MLXFW_ERR_MSG(mlxfw_dev, extack, "component not applicable", err);
-#else
-		pr_err("%s: component not applicable, err (%d)\n", MLXFW_ERR_PRFX , fsm_state_err);
-#endif
 		break;
+
 	case MLXFW_FSM_STATE_ERR_REJECTED_UNKNOWN_KEY:
-#ifdef HAVE_NETLINK_EXT_ACK
 		MLXFW_ERR_MSG(mlxfw_dev, extack, "unknown key", err);
-#else
-		pr_err("%s: unknown key, err (%d)\n", MLXFW_ERR_PRFX , fsm_state_err);
-#endif
 		break;
+
 	case MLXFW_FSM_STATE_ERR_REJECTED_AUTH_FAILED:
-#ifdef HAVE_NETLINK_EXT_ACK
 		MLXFW_ERR_MSG(mlxfw_dev, extack, "authentication failed", err);
-#else
-		pr_err("%s: authentication failed, err (%d)\n", MLXFW_ERR_PRFX , fsm_state_err);
-#endif
 		break;
+
 	case MLXFW_FSM_STATE_ERR_REJECTED_UNSIGNED:
-#ifdef HAVE_NETLINK_EXT_ACK
 		MLXFW_ERR_MSG(mlxfw_dev, extack, "component was not signed", err);
-#else
-		pr_err("%s: component was not signed, err (%d)\n", MLXFW_ERR_PRFX , fsm_state_err);
-#endif
 		break;
+
 	case MLXFW_FSM_STATE_ERR_REJECTED_KEY_NOT_APPLICABLE:
-#ifdef HAVE_NETLINK_EXT_ACK
 		MLXFW_ERR_MSG(mlxfw_dev, extack, "key not applicable", err);
-#else
-		pr_err("%s: key not applicable, err (%d)\n", MLXFW_ERR_PRFX , fsm_state_err);
-#endif
 		break;
+
 	case MLXFW_FSM_STATE_ERR_REJECTED_BAD_FORMAT:
-#ifdef HAVE_NETLINK_EXT_ACK
 		MLXFW_ERR_MSG(mlxfw_dev, extack, "bad format", err);
-#else
-		pr_err("%s: bad format, err (%d)\n", MLXFW_ERR_PRFX , fsm_state_err);
-#endif
 		break;
+
 	case MLXFW_FSM_STATE_ERR_BLOCKED_PENDING_RESET:
-#ifdef HAVE_NETLINK_EXT_ACK
 		MLXFW_ERR_MSG(mlxfw_dev, extack, "pending reset", err);
-#else
-		pr_err("%s: pending reset, err (%d)\n", MLXFW_ERR_PRFX , fsm_state_err);
-#endif
 		break;
+
 	case MLXFW_FSM_STATE_ERR_OK:
+
 	case MLXFW_FSM_STATE_ERR_MAX:
-#ifdef HAVE_NETLINK_EXT_ACK
 		MLXFW_ERR_MSG(mlxfw_dev, extack, "unknown error", err);
-#else
-		pr_err("%s: unknown error, err (%d)\n", MLXFW_ERR_PRFX , fsm_state_err);
-#endif
 		break;
 	}
 
@@ -127,9 +95,7 @@ static int mlxfw_fsm_state_err(struct mlxfw_dev *mlxfw_dev,
 
 static int mlxfw_fsm_state_wait(struct mlxfw_dev *mlxfw_dev, u32 fwhandle,
 				enum mlxfw_fsm_state fsm_state
-#ifdef HAVE_NETLINK_EXT_ACK
 				, struct netlink_ext_ack *extack
-#endif
 				)
 {
 	enum mlxfw_fsm_state_err fsm_state_err;
@@ -142,29 +108,19 @@ retry:
 	err = mlxfw_dev->ops->fsm_query_state(mlxfw_dev, fwhandle,
 					      &curr_fsm_state, &fsm_state_err);
 	if (err) {
-#ifdef HAVE_NETLINK_EXT_ACK
 		MLXFW_ERR_MSG(mlxfw_dev, extack, "FSM state query failed", err);
-#else
-		pr_err("%s: FSM state query failed, err (%d)\n", MLXFW_ERR_PRFX , err);
-#endif
 		return err;
 	}
 
 	if (fsm_state_err != MLXFW_FSM_STATE_ERR_OK)
 		return mlxfw_fsm_state_err(mlxfw_dev,
-#ifdef HAVE_NETLINK_EXT_ACK
 			       	extack, 
-#endif
 				fsm_state_err);
 
 	if (curr_fsm_state != fsm_state) {
 		if (--times == 0) {
-#ifdef HAVE_NETLINK_EXT_ACK
 			MLXFW_ERR_MSG(mlxfw_dev, extack,
 				      "Timeout reached on FSM state change", -ETIMEDOUT);
-#else
-			pr_err("%s: Timeout reached on FSM state change, err (%d)\n", MLXFW_ERR_PRFX , -ETIMEDOUT);
-#endif
 			return -ETIMEDOUT;
 		}
 		msleep(MLXFW_FSM_STATE_WAIT_CYCLE_MS);
@@ -175,9 +131,7 @@ retry:
 
 static int
 mlxfw_fsm_reactivate_err(struct mlxfw_dev *mlxfw_dev,
-#ifdef HAVE_NETLINK_EXT_ACK
 			 struct netlink_ext_ack *extack, 
-#endif
 			 u8 err)
 {
 	enum mlxfw_fsm_reactivate_status status;
@@ -191,84 +145,52 @@ mlxfw_fsm_reactivate_err(struct mlxfw_dev *mlxfw_dev,
 
 	switch (status) {
 	case MLXFW_FSM_REACTIVATE_STATUS_BUSY:
-#ifdef HAVE_NETLINK_EXT_ACK
 		MLXFW_REACT_ERR("busy", err);
-#else 
-		pr_err("%s: busy, err (%d)\n", MXFW_REACT_PRFX , err);
-#endif
 		break;
+
 	case MLXFW_FSM_REACTIVATE_STATUS_PROHIBITED_FW_VER_ERR:
-#ifdef HAVE_NETLINK_EXT_ACK
 		MLXFW_REACT_ERR("prohibited fw ver", err);
-#else 
-		pr_err("%s: prohibited fw ver, err (%d)\n", MXFW_REACT_PRFX , err);
-#endif
 		break;
+
 	case MLXFW_FSM_REACTIVATE_STATUS_FIRST_PAGE_COPY_FAILED:
-#ifdef HAVE_NETLINK_EXT_ACK
 		MLXFW_REACT_ERR("first page copy failed", err);
-#else 
-		pr_err("%s: first page copy failed, err (%d)\n", MXFW_REACT_PRFX , err);
-#endif
 		break;
+
 	case MLXFW_FSM_REACTIVATE_STATUS_FIRST_PAGE_ERASE_FAILED:
-#ifdef HAVE_NETLINK_EXT_ACK
 		MLXFW_REACT_ERR("first page erase failed", err);
-#else 
-		pr_err("%s: first page erase failed, err (%d)\n", MXFW_REACT_PRFX , err);
-#endif
 		break;
+
 	case MLXFW_FSM_REACTIVATE_STATUS_FIRST_PAGE_RESTORE_FAILED:
-#ifdef HAVE_NETLINK_EXT_ACK
 		MLXFW_REACT_ERR("first page restore failed", err);
-#else 
-		pr_err("%s: first page restore failed, err (%d)\n", MXFW_REACT_PRFX , err);
-#endif
 		break;
+
 	case MLXFW_FSM_REACTIVATE_STATUS_CANDIDATE_FW_DEACTIVATION_FAILED:
-#ifdef HAVE_NETLINK_EXT_ACK
 		MLXFW_REACT_ERR("candidate fw deactivation failed", err);
-#else 
-		pr_err("%s: candidate fw deactivation failed, err (%d)\n", MXFW_REACT_PRFX , err);
-#endif
 		break;
+
 	case MLXFW_FSM_REACTIVATE_STATUS_ERR_DEVICE_RESET_REQUIRED:
-#ifdef HAVE_NETLINK_EXT_ACK
 		MLXFW_REACT_ERR("device reset required", err);
-#else 
-		pr_err("%s: device reset required, err (%d)\n", MXFW_REACT_PRFX , err);
-#endif
 		break;
+
 	case MLXFW_FSM_REACTIVATE_STATUS_ERR_FW_PROGRAMMING_NEEDED:
-#ifdef HAVE_NETLINK_EXT_ACK
 		MLXFW_REACT_ERR("fw programming needed", err);
-#else 
-		pr_err("%s: fw progamming needed, err (%d)\n", MXFW_REACT_PRFX , err);
-#endif
 		break;
+
 	case MLXFW_FSM_REACTIVATE_STATUS_FW_ALREADY_ACTIVATED:
-#ifdef HAVE_NETLINK_EXT_ACK
 		MLXFW_REACT_ERR("fw already activated", err);
-#else 
-		pr_err("%s: fw already activated, err (%d)\n", MXFW_REACT_PRFX , err);
-#endif
 		break;
+
 	case MLXFW_FSM_REACTIVATE_STATUS_OK:
+
 	case MLXFW_FSM_REACTIVATE_STATUS_MAX:
-#ifdef HAVE_NETLINK_EXT_ACK
 		MLXFW_REACT_ERR("unexpected error", err);
-#else 
-		pr_err("%s: unexpected error, err (%d)\n", MXFW_REACT_PRFX , err);
-#endif
 		break;
 	}
 	return -EREMOTEIO;
 };
 
 static int mlxfw_fsm_reactivate(struct mlxfw_dev *mlxfw_dev,
-#ifdef HAVE_NETLINK_EXT_ACK
 				struct netlink_ext_ack *extack,
-#endif
 				bool *supported)
 {
 	u8 status;
@@ -284,12 +206,8 @@ static int mlxfw_fsm_reactivate(struct mlxfw_dev *mlxfw_dev,
 	}
 
 	if (err) {
-#ifdef HAVE_NETLINK_EXT_ACK
 		MLXFW_ERR_MSG(mlxfw_dev, extack,
 			      "Could not reactivate firmware flash", err);
-#else
-		pr_err("%s: Could not reactivate firmware flash, err (%d)\n", MLXFW_ERR_PRFX , err);
-#endif
 		return err;
 	}
 
@@ -298,9 +216,7 @@ static int mlxfw_fsm_reactivate(struct mlxfw_dev *mlxfw_dev,
 		return 0;
 
 	return mlxfw_fsm_reactivate_err(mlxfw_dev,
-#ifdef HAVE_NETLINK_EXT_ACK
 		       	extack, 
-#endif
 			status);
 }
 
@@ -327,9 +243,7 @@ static int mlxfw_flash_component(struct mlxfw_dev *mlxfw_dev,
 				 u32 fwhandle,
 				 struct mlxfw_mfa2_component *comp,
 				 bool reactivate_supp
-#ifdef HAVE_NETLINK_EXT_ACK
 				 ,struct netlink_ext_ack *extack
-#endif
 				 )
 {
 	u16 comp_max_write_size;
@@ -347,69 +261,41 @@ static int mlxfw_flash_component(struct mlxfw_dev *mlxfw_dev,
 					      &comp_max_size, &comp_align_bits,
 					      &comp_max_write_size);
 	if (err) {
-#ifdef HAVE_NETLINK_EXT_ACK
 		MLXFW_ERR_MSG(mlxfw_dev, extack, "FSM component query failed", err);
-#else
-		pr_err("%s: FSM component query failed, err (%d)\n", MLXFW_ERR_PRFX , err);
-#endif
 		return err;
 	}
 
 	if (comp->data_size > comp_max_size) {
-#ifdef HAVE_NETLINK_EXT_ACK
 		MLXFW_ERR_MSG(mlxfw_dev, extack,
 			      "Component size is bigger than limit", -EINVAL);
-#else
-		pr_err("%s: Component size is bigger than limit, err (%d)\n", MLXFW_ERR_PRFX, -EINVAL);
-#endif
 		return -EINVAL;
 	}
 
 	comp_max_write_size = MLXFW_ALIGN_DOWN(comp_max_write_size,
 					       comp_align_bits);
-#ifdef HAVE_NETLINK_EXT_ACK
 	mlxfw_dbg(mlxfw_dev, "Component update\n");
-#else
-	pr_debug("Component update\n");
-#endif
 	mlxfw_status_notify(mlxfw_dev, "Updating component", comp_name, 0, 0);
 	err = mlxfw_dev->ops->fsm_component_update(mlxfw_dev, fwhandle,
 						   comp->index,
 						   comp->data_size);
 	if (err) {
 		if (!reactivate_supp)
-#ifdef HAVE_NETLINK_EXT_ACK
 			MLXFW_ERR_MSG(mlxfw_dev, extack,
 				      "FSM component update failed, FW reactivate is not supported",
 				      err);
-#else
-		pr_err("%s: FSM component update failed, FW reactivate is not supported, err (%d)\n",
-		       MLXFW_ERR_PRFX , err);
-#endif
 		else
-#ifdef HAVE_NETLINK_EXT_ACK
 			MLXFW_ERR_MSG(mlxfw_dev, extack,
 				      "FSM component update failed", err);
-#else
-	pr_err("%s: FSM component update failed, err (%d)\n", MLXFW_ERR_PRFX , err);
-#endif
-
 		return err;
 	}
 
 	err = mlxfw_fsm_state_wait(mlxfw_dev, fwhandle,
 				   MLXFW_FSM_STATE_DOWNLOAD
-#ifdef HAVE_NETLINK_EXT_ACK
 				   , extack
-#endif
 				   );
 	if (err)
 		goto err_out;
-#ifdef HAVE_NETLINK_EXT_ACK
 	mlxfw_dbg(mlxfw_dev, "Component download\n");
-#else
-	pr_debug("Component download\n");
-#endif
 	mlxfw_status_notify(mlxfw_dev, "Downloading component",
 			    comp_name, 0, comp->data_size);
 	for (offset = 0;
@@ -422,12 +308,8 @@ static int mlxfw_flash_component(struct mlxfw_dev *mlxfw_dev,
 							 block_ptr, block_size,
 							 offset);
 		if (err) {
-#ifdef HAVE_NETLINK_EXT_ACK
 			MLXFW_ERR_MSG(mlxfw_dev, extack,
 				      "Component download failed", err);
-#else
-		pr_err("%s: Component download failed, err (%d)\n", MLXFW_ERR_PRFX , err);
-#endif
 			goto err_out;
 		}
 		mlxfw_status_notify(mlxfw_dev, "Downloading component",
@@ -435,29 +317,19 @@ static int mlxfw_flash_component(struct mlxfw_dev *mlxfw_dev,
 				    comp->data_size);
 	}
 
-#ifdef HAVE_NETLINK_EXT_ACK
 	mlxfw_dbg(mlxfw_dev, "Component verify\n");
-#else
-	pr_debug("Component verify\n");
-#endif
 	mlxfw_status_notify(mlxfw_dev, "Verifying component", comp_name, 0, 0);
 	err = mlxfw_dev->ops->fsm_component_verify(mlxfw_dev, fwhandle,
 						   comp->index);
 	if (err) {
-#ifdef HAVE_NETLINK_EXT_ACK
 		MLXFW_ERR_MSG(mlxfw_dev, extack,
 			      "FSM component verify failed", err);
-#else
-		pr_err("%s: FSM component verify failed, err (%d)\n", MLXFW_ERR_PRFX , err);
-#endif
 		goto err_out;
 	}
 
 	err = mlxfw_fsm_state_wait(mlxfw_dev, fwhandle,
 				   MLXFW_FSM_STATE_LOCKED
-#ifdef HAVE_NETLINK_EXT_ACK
 				   , extack
-#endif
 				   );
 	if (err)
 		goto err_out;
@@ -471,9 +343,7 @@ err_out:
 static int mlxfw_flash_components(struct mlxfw_dev *mlxfw_dev, u32 fwhandle,
 				  struct mlxfw_mfa2_file *mfa2_file,
 				  bool reactivate_supp
-#ifdef HAVE_NETLINK_EXT_ACK
 				  , struct netlink_ext_ack *extack
-#endif
 				  )
 {
 	u32 component_count;
@@ -484,12 +354,8 @@ static int mlxfw_flash_components(struct mlxfw_dev *mlxfw_dev, u32 fwhandle,
 					      mlxfw_dev->psid_size,
 					      &component_count);
 	if (err) {
-#ifdef HAVE_NETLINK_EXT_ACK
 		MLXFW_ERR_MSG(mlxfw_dev, extack,
 			      "Could not find device PSID in MFA2 file", err);
-#else
-		pr_err("%s: Could not find device PSID in MFA2 file, err (%d)\n", MLXFW_ERR_PRFX , err);
-#endif
 		return err;
 	}
 
@@ -500,28 +366,16 @@ static int mlxfw_flash_components(struct mlxfw_dev *mlxfw_dev, u32 fwhandle,
 						     mlxfw_dev->psid_size, i);
 		if (IS_ERR(comp)) {
 			err = PTR_ERR(comp);
-#ifdef HAVE_NETLINK_EXT_ACK
 			MLXFW_ERR_MSG(mlxfw_dev, extack,
 				      "Failed to get MFA2 component", err);
-#else
-		pr_err("%s: Failed to get MFA2 component, err (%d)\n", MLXFW_ERR_PRFX , err);
-#endif
 			return err;
 		}
 
-#ifdef HAVE_NETLINK_EXT_ACK
 		mlxfw_info(mlxfw_dev, "Flashing component type %d\n",
 			   comp->index);
-#else
-		pr_info("Flashing component type %d\n", comp->index);
-#endif
 
 		err = mlxfw_flash_component(mlxfw_dev, fwhandle, comp,
-					    reactivate_supp
-#ifdef HAVE_NETLINK_EXT_ACK
-					    , extack
-#endif
-					    );
+					    reactivate_supp, extack);
 		mlxfw_mfa2_file_component_put(comp);
 		if (err)
 			return err;
@@ -531,9 +385,7 @@ static int mlxfw_flash_components(struct mlxfw_dev *mlxfw_dev, u32 fwhandle,
 
 int mlxfw_firmware_flash(struct mlxfw_dev *mlxfw_dev,
 			 const struct firmware *firmware
-#ifdef HAVE_NETLINK_EXT_ACK
 			 , struct netlink_ext_ack *extack
-#endif
 			 )
 {
 	struct mlxfw_mfa2_file *mfa2_file;
@@ -542,118 +394,76 @@ int mlxfw_firmware_flash(struct mlxfw_dev *mlxfw_dev,
 	int err;
 
 	if (!mlxfw_mfa2_check(firmware)) {
-#ifdef HAVE_NETLINK_EXT_ACK
 		MLXFW_ERR_MSG(mlxfw_dev, extack,
 			      "Firmware file is not MFA2", -EINVAL);
-#else
-		pr_err("%s: Firmware file is not MFA2, err (%d)\n", MLXFW_ERR_PRFX , -EINVAL);
-#endif
 		return -EINVAL;
 	}
 
 	mfa2_file = mlxfw_mfa2_file_init(firmware);
 	if (IS_ERR(mfa2_file)) {
 		err = PTR_ERR(mfa2_file);
-#ifdef HAVE_NETLINK_EXT_ACK
 		MLXFW_ERR_MSG(mlxfw_dev, extack,
 			      "Failed to initialize MFA2 firmware file", err);
-#else
-		pr_err("%s: Failed to initialize MFA2 firmware file, err (%d)\n", MLXFW_ERR_PRFX , err);
-#endif
 		return err;
 	}
 
-#ifdef HAVE_NETLINK_EXT_ACK
 	mlxfw_info(mlxfw_dev, "Initialize firmware flash process\n");
-#else
-	pr_info("Initialize firmware flash process\n");
-#endif
 	mlxfw_status_notify(mlxfw_dev, "Initializing firmware flash process",
 			    NULL, 0, 0);
 	err = mlxfw_dev->ops->fsm_lock(mlxfw_dev, &fwhandle);
 	if (err) {
-#ifdef HAVE_NETLINK_EXT_ACK
 		MLXFW_ERR_MSG(mlxfw_dev, extack,
 			      "Could not lock the firmware FSM", err);
-#else
-		pr_err("%s: Could not lock the firmware FSM, err (%d)\n", MLXFW_ERR_PRFX , err);
-#endif
 		goto err_fsm_lock;
 	}
 
 	err = mlxfw_fsm_state_wait(mlxfw_dev, fwhandle,
 				   MLXFW_FSM_STATE_LOCKED
-#ifdef HAVE_NETLINK_EXT_ACK
 				   , extack
-#endif
 				   );
 	if (err)
 		goto err_state_wait_idle_to_locked;
 
 	err = mlxfw_fsm_reactivate(mlxfw_dev, 
-#ifdef HAVE_NETLINK_EXT_ACK
 			extack, 
-#endif
 			&reactivate_supp);
 	if (err)
 		goto err_fsm_reactivate;
 
 	err = mlxfw_fsm_state_wait(mlxfw_dev, fwhandle,
 				   MLXFW_FSM_STATE_LOCKED
-#ifdef HAVE_NETLINK_EXT_ACK
 				   , extack
-#endif
 				   );
 	if (err)
 		goto err_state_wait_reactivate_to_locked;
 
 	err = mlxfw_flash_components(mlxfw_dev, fwhandle, mfa2_file,
 				     reactivate_supp
-#ifdef HAVE_NETLINK_EXT_ACK
 				     , extack
-#endif
 				     );
 	if (err)
 		goto err_flash_components;
 
-#ifdef HAVE_NETLINK_EXT_ACK
 	mlxfw_dbg(mlxfw_dev, "Activate image\n");
-#else
-	pr_debug("Activate image\n");
-#endif
 	mlxfw_status_notify(mlxfw_dev, "Activating image", NULL, 0, 0);
 	err = mlxfw_dev->ops->fsm_activate(mlxfw_dev, fwhandle);
 	if (err) {
-#ifdef HAVE_NETLINK_EXT_ACK
 		MLXFW_ERR_MSG(mlxfw_dev, extack,
 			      "Could not activate the downloaded image", err);
-#else
-		pr_err("%s: Could not activate the downloaded image, err (%d)\n", MLXFW_ERR_PRFX , err);
-#endif
 		goto err_fsm_activate;
 	}
 
 	err = mlxfw_fsm_state_wait(mlxfw_dev, fwhandle,
 				   MLXFW_FSM_STATE_LOCKED
-#ifdef HAVE_NETLINK_EXT_ACK
 				   , extack
-#endif
 				   );
 	if (err)
 		goto err_state_wait_activate_to_locked;
 
-#ifdef HAVE_NETLINK_EXT_ACK
 	mlxfw_dbg(mlxfw_dev, "Handle release\n");
-#else
-	pr_debug("Handle release\n");
-#endif
 	mlxfw_dev->ops->fsm_release(mlxfw_dev, fwhandle);
 
-#ifdef HAVE_NETLINK_EXT_ACK
 	mlxfw_info(mlxfw_dev, "Firmware flash done\n");
-#else
-	pr_info("Firmware flash done\n");
-#endif
 	mlxfw_status_notify(mlxfw_dev, "Firmware flash done", NULL, 0, 0);
 	mlxfw_mfa2_file_fini(mfa2_file);
 

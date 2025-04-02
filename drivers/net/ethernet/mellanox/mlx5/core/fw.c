@@ -215,17 +215,14 @@ int mlx5_query_hca_caps(struct mlx5_core_dev *dev)
 			return err;
 	}
 
-	if (MLX5_CAP_GEN(dev, debug))
-		mlx5_core_get_caps_mode(dev, MLX5_CAP_DEBUG, HCA_CAP_OPMOD_GET_CUR);
-
 	if (MLX5_CAP_GEN(dev, debug)) {
-		err = mlx5_core_get_caps(dev, MLX5_CAP_DEBUG);
+		err = mlx5_core_get_caps_mode(dev, MLX5_CAP_DEBUG, HCA_CAP_OPMOD_GET_CUR);
 		if (err)
 			return err;
 	}
 
 	if (MLX5_CAP_GEN(dev, nvmf_target_offload)) {
-		err = mlx5_core_get_caps(dev, MLX5_CAP_NVMF);
+		err = mlx5_core_get_caps_mode(dev, MLX5_CAP_NVMF, HCA_CAP_OPMOD_GET_CUR);
 		if (err)
 			return err;
 	}
@@ -253,13 +250,11 @@ int mlx5_query_hca_caps(struct mlx5_core_dev *dev)
 			return err;
 	}
 
-#ifdef HAVE_UAPI_LINUX_TLS_H
 	if (MLX5_CAP_GEN(dev, tls_tx) || MLX5_CAP_GEN(dev, tls_rx)) {
 		err = mlx5_core_get_caps_mode(dev, MLX5_CAP_TLS, HCA_CAP_OPMOD_GET_CUR);
 		if (err)
 			return err;
 	}
-#endif
 
 	if (MLX5_CAP_GEN_64(dev, general_obj_types) &
 		MLX5_GENERAL_OBJ_TYPES_CAP_VIRTIO_NET_Q) {
@@ -711,19 +706,14 @@ static const struct mlxfw_dev_ops mlx5_mlxfw_dev_ops = {
 
 int mlx5_firmware_flash(struct mlx5_core_dev *dev,
 			const struct firmware *firmware
-#ifdef HAVE_NETLINK_EXT_ACK
-			, struct netlink_ext_ack *extack
-#endif
-			)
+			, struct netlink_ext_ack *extack)
 {
 	struct mlx5_mlxfw_dev mlx5_mlxfw_dev = {
 		.mlxfw_dev = {
 			.ops = &mlx5_mlxfw_dev_ops,
 			.psid = dev->board_id,
 			.psid_size = strlen(dev->board_id),
-#ifdef HAVE_DEVLINK_H
 			.devlink = priv_to_devlink(dev),
-#endif
 		},
 		.mlx5_core_dev = dev
 	};
@@ -737,11 +727,7 @@ int mlx5_firmware_flash(struct mlx5_core_dev *dev,
 	}
 
 	return mlxfw_firmware_flash(&mlx5_mlxfw_dev.mlxfw_dev,
-				    firmware
-#ifdef HAVE_NETLINK_EXT_ACK
-				    , extack
-#endif
-				    );
+				    firmware , extack);
 }
 
 static int mlx5_reg_mcqi_version_query(struct mlx5_core_dev *dev,

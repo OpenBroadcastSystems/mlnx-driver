@@ -6,10 +6,6 @@
 #ifndef _NVMET_H
 #define _NVMET_H
 
-#ifndef HAVE_NVME_AUTH_TRANSFORM_KEY_U8
-#undef CONFIG_NVME_TARGET_AUTH
-#endif
-
 #include <linux/dma-mapping.h>
 #include <linux/types.h>
 #include <linux/device.h>
@@ -27,6 +23,10 @@
 #include <linux/radix-tree.h>
 #include <linux/t10-pi.h>
 #include <linux/xarray.h>
+
+#ifndef HAVE_NVME_AUTH_TRANSFORM_KEY_DHCHAP
+#undef CONFIG_NVME_TARGET_AUTH
+#endif
 
 #ifdef HAVE_BLK_INTEGRITY_H
 #define HAVE_BLKDEV_BIO_INTEGRITY_BYTES
@@ -69,6 +69,11 @@
 
 struct nvmet_ns {
 	struct percpu_ref	ref;
+#ifdef HAVE_BDEV_FILE_OPEN_BY_PATH
+	struct file		*bdev_file;
+#elif defined(HAVE_BDEV_RELEASE)
+	struct bdev_handle	*bdev_handle;
+#endif
 	struct block_device	*bdev;
 	struct pci_dev		*pdev;
 	struct file		*file;
@@ -93,10 +98,9 @@ struct nvmet_ns {
 	mempool_t		*bvec_pool;
 
 	bool			offloadble;
-
 	u32			offload_cmd_tmo_us;
-	int			use_p2pmem;
 	struct pci_dev		*p2p_dev;
+	int			use_p2pmem;
 	int			pi_type;
 	int			metadata_size;
 	u8			csi;
@@ -125,8 +129,8 @@ struct nvmet_sq {
 	u32			sqhd;
 	bool			sqhd_disabled;
 #ifdef CONFIG_NVME_TARGET_AUTH
-	struct delayed_work	auth_expired_work;
 	bool			authenticated;
+	struct delayed_work	auth_expired_work;
 	u16			dhchap_tid;
 	u16			dhchap_status;
 	int			dhchap_step;
@@ -442,9 +446,6 @@ struct nvmet_req {
 	struct nvmet_ns		*ns;
 	struct scatterlist	*sg;
 	struct scatterlist	*metadata_sg;
-#ifdef HAVE_RH7_STRUCT_BIO_AUX
-	struct bio_aux		bio_aux;
-#endif
 	struct bio_vec		inline_bvec[NVMET_MAX_INLINE_BIOVEC];
 	union {
 		struct {
@@ -452,9 +453,7 @@ struct nvmet_req {
 		} b;
 		struct {
 			bool			mpool_alloc;
-#ifdef HAVE_FS_HAS_KIOCB
 			struct kiocb            iocb;
-#endif
 			struct bio_vec          *bvec;
 			struct work_struct      work;
 		} f;
@@ -541,9 +540,7 @@ void nvmet_stop_keep_alive_timer(struct nvmet_ctrl *ctrl);
 u16 nvmet_parse_connect_cmd(struct nvmet_req *req);
 void nvmet_bdev_set_limits(struct block_device *bdev, struct nvme_id_ns *id);
 u16 nvmet_bdev_parse_io_cmd(struct nvmet_req *req);
-#ifdef HAVE_FS_HAS_KIOCB
 u16 nvmet_file_parse_io_cmd(struct nvmet_req *req);
-#endif
 #ifdef HAVE_BIO_ADD_ZONE_APPEND_PAGE
 u16 nvmet_bdev_zns_parse_io_cmd(struct nvmet_req *req);
 #endif
@@ -619,13 +616,8 @@ void nvmet_offload_ctx_configfs_del(struct nvmet_offload_ctx *ctx);
 void nvmet_referral_enable(struct nvmet_port *parent, struct nvmet_port *port);
 void nvmet_referral_disable(struct nvmet_port *parent, struct nvmet_port *port);
 
-#ifdef CONFIG_COMPAT_SCATTERLIST_SG_PCOPY_TO_BUFFER
 u16 nvmet_copy_to_sgl(struct nvmet_req *req, off_t off, const void *buf,
 		size_t len);
-#else
-u16 nvmet_copy_to_sgl(struct nvmet_req *req, off_t off, void *buf,
-		size_t len);
-#endif
 u16 nvmet_copy_from_sgl(struct nvmet_req *req, off_t off, void *buf,
 		size_t len);
 u16 nvmet_zero_sgl(struct nvmet_req *req, off_t off, size_t len);
@@ -680,29 +672,21 @@ extern struct rw_semaphore nvmet_ana_sem;
 bool nvmet_host_allowed(struct nvmet_subsys *subsys, const char *hostnqn);
 
 int nvmet_bdev_ns_enable(struct nvmet_ns *ns);
-#ifdef HAVE_FS_HAS_KIOCB
 int nvmet_file_ns_enable(struct nvmet_ns *ns);
-#endif
 void nvmet_bdev_ns_disable(struct nvmet_ns *ns);
-#ifdef HAVE_FS_HAS_KIOCB
 void nvmet_file_ns_disable(struct nvmet_ns *ns);
-#endif
 u16 nvmet_bdev_flush(struct nvmet_req *req);
 u16 nvmet_file_flush(struct nvmet_req *req);
 void nvmet_ns_changed(struct nvmet_subsys *subsys, u32 nsid);
 void nvmet_bdev_ns_revalidate(struct nvmet_ns *ns);
-#ifdef HAVE_FS_HAS_KIOCB
 void nvmet_file_ns_revalidate(struct nvmet_ns *ns);
-#endif
 bool nvmet_ns_revalidate(struct nvmet_ns *ns);
-#ifdef HAVE_BLK_STATUS_T
 u16 blk_to_nvme_status(struct nvmet_req *req, blk_status_t blk_sts);
-#endif
 
 #ifdef HAVE_BIO_ADD_ZONE_APPEND_PAGE
 bool nvmet_bdev_zns_enable(struct nvmet_ns *ns);
 void nvmet_execute_identify_ctrl_zns(struct nvmet_req *req);
-void nvmet_execute_identify_cns_cs_ns(struct nvmet_req *req);
+void nvmet_execute_identify_ns_zns(struct nvmet_req *req);
 #endif
 void nvmet_bdev_execute_zone_mgmt_recv(struct nvmet_req *req);
 void nvmet_bdev_execute_zone_mgmt_send(struct nvmet_req *req);
@@ -806,14 +790,6 @@ static inline bool nvmet_use_inline_bvec(struct nvmet_req *req)
 {
 	return req->transfer_len <= NVMET_MAX_INLINE_DATA_LEN &&
 	       req->sg_cnt <= NVMET_MAX_INLINE_BIOVEC;
-}
-
-static inline void nvmet_req_cns_error_complete(struct nvmet_req *req)
-{
-	pr_debug("unhandled identify cns %d on qid %d\n",
-	       req->cmd->identify.cns, req->sq->qid);
-	req->error_loc = offsetof(struct nvme_identify, cns);
-	nvmet_req_complete(req, NVME_SC_INVALID_FIELD | NVME_SC_DNR);
 }
 
 static inline void nvmet_req_bio_put(struct nvmet_req *req, struct bio *bio)

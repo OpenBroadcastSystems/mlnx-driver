@@ -300,7 +300,7 @@ int mlx5e_rep_get_phys_port_name(struct net_device *dev,
 				 char *buf, size_t len);
 #endif
 
-#if defined(HAVE_NDO_GET_PORT_PARENT_ID) || defined(HAVE_SWITCHDEV_OPS) || defined(HAVE_SWITCHDEV_H_COMPAT)
+#if defined(HAVE_NDO_GET_PORT_PARENT_ID) || defined(HAVE_SWITCHDEV_OPS)
 #ifdef HAVE_DEVLINK_PORT_ATTRS_PCI_PF_SET
 void
 #else

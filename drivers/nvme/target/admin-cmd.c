@@ -374,10 +374,8 @@ static void nvmet_execute_get_log_page(struct nvmet_req *req)
 	nvmet_req_complete(req, NVME_SC_INVALID_FIELD | NVME_SC_DNR);
 }
 
-#ifdef HAVE_BLKDEV_ISSUE_ZEROOUT
 static bool nvmet_is_write_zeroes(struct nvmet_ctrl *ctrl)
 {
-#ifdef HAVE_BDEV_WRITE_ZEROES_SECTORS
 	struct nvmet_ns *ns;
 	unsigned long idx;
 
@@ -385,11 +383,7 @@ static bool nvmet_is_write_zeroes(struct nvmet_ctrl *ctrl)
 		if (!bdev_write_zeroes_sectors(ns->bdev))
 			return false;
 	return true;
-#else
-	return false;
-#endif
 }
-#endif
 
 static void nvmet_execute_identify_ctrl(struct nvmet_req *req)
 {
@@ -398,9 +392,6 @@ static void nvmet_execute_identify_ctrl(struct nvmet_req *req)
 	struct nvme_id_ctrl *id;
 	u32 cmd_capsule_size;
 	u16 status = 0;
-#ifdef HAVE_STRSCPY
-	ssize_t res;
-#endif
 
 	if (!subsys->subsys_discovered) {
 		mutex_lock(&subsys->lock);
@@ -439,7 +430,7 @@ static void nvmet_execute_identify_ctrl(struct nvmet_req *req)
 	id->cmic = NVME_CTRL_CMIC_MULTI_PORT | NVME_CTRL_CMIC_MULTI_CTRL |
 		NVME_CTRL_CMIC_ANA;
 
-	/* Limit MDTS according to transport capability
+	/* Limit MDTS according to transport capability 
 	 *
 	 *  limit the data transfer size in offload case according to device
 	 *  capability.
@@ -490,15 +481,11 @@ static void nvmet_execute_identify_ctrl(struct nvmet_req *req)
 
 	id->nn = cpu_to_le32(NVMET_MAX_NAMESPACES);
 	id->mnan = cpu_to_le32(NVMET_MAX_NAMESPACES);
-#ifdef HAVE_BLKDEV_ISSUE_ZEROOUT
 	if (!req->port->offload || nvmet_is_write_zeroes(ctrl))
 		id->oncs = cpu_to_le16(NVME_CTRL_ONCS_DSM |
 				NVME_CTRL_ONCS_WRITE_ZEROES);
 	else
 		id->oncs = cpu_to_le16(NVME_CTRL_ONCS_DSM);
-#else
-	id->oncs = cpu_to_le16(NVME_CTRL_ONCS_DSM);
-#endif
 
 	/* XXX: don't report vwc if the underlying device is write through */
 	id->vwc = NVME_CTRL_VWC_PRESENT;
@@ -516,11 +503,7 @@ static void nvmet_execute_identify_ctrl(struct nvmet_req *req)
 	if (ctrl->sqe_inline_size)
 		id->sgls |= cpu_to_le32(1 << 20);
 
-#ifdef HAVE_STRSCPY
-	res = strscpy(id->subnqn, ctrl->subsys->subsysnqn, sizeof(id->subnqn));
-#else
-	strlcpy(id->subnqn, ctrl->subsys->subsysnqn, sizeof(id->subnqn));
-#endif
+	strscpy(id->subnqn, ctrl->subsys->subsysnqn, sizeof(id->subnqn));
 
 	/*
 	 * Max command capsule size is sqe + in-capsule data size.
@@ -740,23 +723,6 @@ out:
 	nvmet_req_complete(req, status);
 }
 
-static bool nvmet_handle_identify_desclist(struct nvmet_req *req)
-{
-	switch (req->cmd->identify.csi) {
-	case NVME_CSI_NVM:
-		nvmet_execute_identify_desclist(req);
-		return true;
-	case NVME_CSI_ZNS:
-		if (IS_ENABLED(CONFIG_BLK_DEV_ZONED)) {
-			nvmet_execute_identify_desclist(req);
-			return true;
-		}
-		return false;
-	default:
-		return false;
-	}
-}
-
 static void nvmet_execute_identify_ctrl_nvm(struct nvmet_req *req)
 {
 	/* Not supported: return zeroes */
@@ -773,21 +739,30 @@ static void nvmet_execute_identify(struct nvmet_req *req)
 	case NVME_ID_CNS_NS:
 		nvmet_execute_identify_ns(req);
 		return;
-	case NVME_ID_CNS_CS_NS:
-#ifdef HAVE_BIO_ADD_ZONE_APPEND_PAGE
-		if (IS_ENABLED(CONFIG_BLK_DEV_ZONED)) {
-			switch (req->cmd->identify.csi) {
-			case NVME_CSI_ZNS:
-				return nvmet_execute_identify_cns_cs_ns(req);
-			default:
-				break;
-			}
-		}
-#endif
-		break;
 	case NVME_ID_CNS_CTRL:
 		nvmet_execute_identify_ctrl(req);
 		return;
+	case NVME_ID_CNS_NS_ACTIVE_LIST:
+		nvmet_execute_identify_nslist(req);
+		return;
+	case NVME_ID_CNS_NS_DESC_LIST:
+		nvmet_execute_identify_desclist(req);
+		return;
+	case NVME_ID_CNS_CS_NS:
+#ifdef HAVE_BIO_ADD_ZONE_APPEND_PAGE
+		switch (req->cmd->identify.csi) {
+		case NVME_CSI_NVM:
+			/* Not supported */
+			break;
+		case NVME_CSI_ZNS:
+			if (IS_ENABLED(CONFIG_BLK_DEV_ZONED)) {
+				nvmet_execute_identify_ns_zns(req);
+				return;
+			}
+			break;
+		}
+#endif
+		break;
 	case NVME_ID_CNS_CS_CTRL:
 		switch (req->cmd->identify.csi) {
 		case NVME_CSI_NVM:
@@ -803,16 +778,12 @@ static void nvmet_execute_identify(struct nvmet_req *req)
 #endif
 		}
 		break;
-	case NVME_ID_CNS_NS_ACTIVE_LIST:
-		nvmet_execute_identify_nslist(req);
-		return;
-	case NVME_ID_CNS_NS_DESC_LIST:
-		if (nvmet_handle_identify_desclist(req) == true)
-			return;
-		break;
 	}
 
-	nvmet_req_cns_error_complete(req);
+	pr_debug("unhandled identify cns %d on qid %d\n",
+	       req->cmd->identify.cns, req->sq->qid);
+	req->error_loc = offsetof(struct nvme_identify, cns);
+	nvmet_req_complete(req, NVME_SC_INVALID_FIELD | NVME_SC_DNR);
 }
 
 /*
@@ -834,11 +805,9 @@ static u16 nvmet_write_protect_flush_sync(struct nvmet_req *req)
 {
 	u16 status;
 
-#ifdef HAVE_FS_HAS_KIOCB
 	if (req->ns->file)
 		status = nvmet_file_flush(req);
 	else
-#endif
 		status = nvmet_bdev_flush(req);
 
 	if (status)

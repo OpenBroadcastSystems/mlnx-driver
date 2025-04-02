@@ -187,7 +187,11 @@ static umode_t nvme_hwmon_is_visible(const void *_data,
 	return 0;
 }
 
+#ifdef HAVE_HWMON_CHIP_INFO_CONST_INFO
+static const struct hwmon_channel_info *const nvme_hwmon_info[] = {
+#else
 static const struct hwmon_channel_info *nvme_hwmon_info[] = {
+#endif
 	HWMON_CHANNEL_INFO(chip, HWMON_C_REGISTER_TZ),
 	HWMON_CHANNEL_INFO(temp,
 			   HWMON_T_INPUT | HWMON_T_MAX | HWMON_T_MIN |

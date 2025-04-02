@@ -29,7 +29,7 @@ int mlx5_devlink_sf_port_new(struct devlink *devlink,
 #ifdef HAVE_DEVLINK_PORT_OPS
 int mlx5_devlink_sf_port_del(struct devlink *devlink,
 			     struct devlink_port *dl_port,
- 			     struct netlink_ext_ack *extack);
+			     struct netlink_ext_ack *extack);
 #else
 int mlx5_devlink_sf_port_del(struct devlink *devlink, unsigned int port_index,
 			     struct netlink_ext_ack *extack);

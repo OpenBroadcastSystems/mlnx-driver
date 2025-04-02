@@ -47,18 +47,10 @@ static int mlx5i_change_mtu(struct net_device *netdev, int new_mtu);
 static const struct net_device_ops mlx5i_netdev_ops = {
 	.ndo_open                = mlx5i_open,
 	.ndo_stop                = mlx5i_close,
-#if defined(HAVE_NDO_GET_STATS64) || defined(HAVE_NDO_GET_STATS64_RET_VOID)
        .ndo_get_stats64         = mlx5i_get_stats,
-#else
-	.ndo_get_stats           = mlx5i_get_stats,
-#endif
        .ndo_init                = mlx5i_dev_init,
        .ndo_uninit              = mlx5i_dev_cleanup,
-#ifndef HAVE_NDO_CHANGE_MTU_EXTENDED
        .ndo_change_mtu          = mlx5i_change_mtu,
-#else
-	.extended.ndo_change_mtu          = mlx5i_change_mtu,
-#endif
 
 #ifdef HAVE_NDO_ETH_IOCTL
 	.ndo_eth_ioctl            = mlx5i_ioctl,
@@ -66,9 +58,6 @@ static const struct net_device_ops mlx5i_netdev_ops = {
 	.ndo_do_ioctl		  = mlx5i_ioctl,
 #endif
 
-#ifdef HAVE_NET_DEVICE_OPS_EXTENDED
-	.ndo_size = sizeof(struct net_device_ops),
-#endif
 };
 
 /* IPoIB mlx5 netdev profile */
@@ -113,18 +102,10 @@ void set_lro_features_bit(struct mlx5e_priv *priv)
 int mlx5i_init(struct mlx5_core_dev *mdev, struct net_device *netdev)
 {
 	struct mlx5e_priv *priv  = mlx5i_epriv(netdev);
-#ifndef HAVE_NET_DEVICE_MIN_MAX_MTU
-	u16 max_mtu;
-#endif
 
 	netif_carrier_off(netdev);
 	mlx5e_set_netdev_mtu_boundaries(priv);
-#ifdef HAVE_NET_DEVICE_MIN_MAX_MTU
 	netdev->mtu = netdev->max_mtu;
-#else
-	mlx5_query_port_max_mtu(mdev, &max_mtu, 1);
-	netdev->mtu = max_mtu;
-#endif
 
 	mlx5e_build_nic_params(priv,
 #ifdef HAVE_XSK_ZERO_COPY_SUPPORT
@@ -194,20 +175,10 @@ static void mlx5i_grp_sw_update_stats(struct mlx5e_priv *priv)
 	priv->stats.sw.tx_queue_dropped = s.tx_dropped;
 }
 
-#ifdef HAVE_NDO_GET_STATS64_RET_VOID
 void mlx5i_get_stats(struct net_device *dev, struct rtnl_link_stats64 *stats)
-#elif defined(HAVE_NDO_GET_STATS64)
-struct rtnl_link_stats64 * mlx5i_get_stats(struct net_device *dev,
-					   struct rtnl_link_stats64 *stats)
-#else
-struct net_device_stats * mlx5i_get_stats(struct net_device *dev)
-#endif
 {
 	struct mlx5e_priv     *priv   = mlx5i_epriv(dev);
 	struct mlx5e_sw_stats *sstats = &priv->stats.sw;
-#if !defined(HAVE_NDO_GET_STATS64) && !defined(HAVE_NDO_GET_STATS64_RET_VOID)
-	struct net_device_stats *stats = &priv->netdev_stats;
-#endif
 
 	mlx5i_grp_sw_update_stats(priv);
 
@@ -216,10 +187,6 @@ struct net_device_stats * mlx5i_get_stats(struct net_device *dev)
 	stats->tx_packets = sstats->tx_packets;
 	stats->tx_bytes   = sstats->tx_bytes;
 	stats->tx_dropped = sstats->tx_queue_dropped;
-
-#ifndef HAVE_NDO_GET_STATS64_RET_VOID
-	return stats;
-#endif
 }
 
 struct net_device *mlx5i_parent_get(struct net_device *netdev)
@@ -483,12 +450,6 @@ static int mlx5i_init_rx(struct mlx5e_priv *priv)
 		return -ENOMEM;
 	}
 
-	priv->rx_res = mlx5e_rx_res_alloc();
-	if (!priv->rx_res) {
-		err = -ENOMEM;
-		goto err_free_fs;
-	}
-
 	mlx5e_create_q_counters(priv);
 
 	err = mlx5e_open_drop_rq(priv, &priv->drop_rq);
@@ -497,12 +458,13 @@ static int mlx5i_init_rx(struct mlx5e_priv *priv)
 		goto err_destroy_q_counters;
 	}
 
-	err = mlx5e_rx_res_init(priv->rx_res, priv->mdev, 0,
-				priv->max_nch, priv->drop_rq.rqn,
-				&priv->channels.params.packet_merge,
-				priv->channels.params.num_channels);
-	if (err)
+	priv->rx_res = mlx5e_rx_res_create(priv->mdev, 0, priv->max_nch, priv->drop_rq.rqn,
+					   &priv->channels.params.packet_merge,
+					   priv->channels.params.num_channels);
+	if (IS_ERR(priv->rx_res)) {
+		err = PTR_ERR(priv->rx_res);
 		goto err_close_drop_rq;
+	}
 
 	err = mlx5i_create_flow_steering(priv);
 	if (err)
@@ -512,13 +474,11 @@ static int mlx5i_init_rx(struct mlx5e_priv *priv)
 
 err_destroy_rx_res:
 	mlx5e_rx_res_destroy(priv->rx_res);
+	priv->rx_res = ERR_PTR(-EINVAL);
 err_close_drop_rq:
 	mlx5e_close_drop_rq(&priv->drop_rq);
 err_destroy_q_counters:
 	mlx5e_destroy_q_counters(priv);
-	mlx5e_rx_res_free(priv->rx_res);
-	priv->rx_res = NULL;
-err_free_fs:
 	mlx5e_fs_cleanup(priv->fs);
 	return err;
 }
@@ -527,10 +487,9 @@ static void mlx5i_cleanup_rx(struct mlx5e_priv *priv)
 {
 	mlx5i_destroy_flow_steering(priv);
 	mlx5e_rx_res_destroy(priv->rx_res);
+	priv->rx_res = ERR_PTR(-EINVAL);
 	mlx5e_close_drop_rq(&priv->drop_rq);
 	mlx5e_destroy_q_counters(priv);
-	mlx5e_rx_res_free(priv->rx_res);
-	priv->rx_res = NULL;
 	mlx5e_fs_cleanup(priv->fs);
 }
 
@@ -884,10 +843,8 @@ static int mlx5_rdma_setup_rn(struct ib_device *ibdev, u32 port_num,
 	rn->detach_mcast = mlx5i_detach_mcast;
 	rn->set_id = mlx5i_set_pkey_index;
 
-#ifdef HAVE_NET_DEVICE_NEEDS_FREE_NETDEV
 	netdev->priv_destructor = mlx5_rdma_netdev_free;
 	netdev->needs_free_netdev = 1;
-#endif
 
 	return 0;
 
@@ -922,9 +879,6 @@ int mlx5_rdma_rn_get_params(struct mlx5_core_dev *mdev,
 		.rxqs = nch,
 		.param = mdev,
 		.initialize_rdma_netdev = mlx5_rdma_setup_rn,
-#ifndef HAVE_NET_DEVICE_NEEDS_FREE_NETDEV
-		.uninitialize_rdma_netdev = mlx5_rdma_netdev_free,
-#endif
 	};
 
 	return 0;

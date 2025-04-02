@@ -6,7 +6,6 @@
 
 #include <net/devlink.h>
 
-#ifdef HAVE_DEVLINK_RESOURCE_SUPPORT
 enum mlx5_devlink_resource_id {
 	MLX5_DL_RES_MAX_LOCAL_SFS = 1,
 	MLX5_DL_RES_MAX_EXTERNAL_SFS,
@@ -14,7 +13,6 @@ enum mlx5_devlink_resource_id {
 	__MLX5_ID_RES_MAX,
 	MLX5_ID_RES_MAX = __MLX5_ID_RES_MAX - 1,
 };
-#endif
 
 enum mlx5_devlink_param_id {
 	MLX5_DEVLINK_PARAM_ID_BASE = DEVLINK_PARAM_GENERIC_ID_MAX,
@@ -73,6 +71,27 @@ mlx5_devlink_ct_action_on_nat_conns_set(struct devlink *devlink, u32 id,
 int
 mlx5_devlink_ct_action_on_nat_conns_get(struct devlink *devlink, u32 id,
 					struct devlink_param_gset_ctx *ctx);
+
+#ifdef HAVE_DEVLINK_PARAM_GENERIC_ID_ENABLE_ETH
+static inline bool mlx5_core_is_eth_enabled(struct mlx5_core_dev *dev)
+{
+#if defined(HAVE_DEVLINK_PARAM_REGISTER) || defined(HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET)
+	union devlink_param_value val;
+	int err;
+
+#ifdef HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET
+	err = devl_param_driverinit_value_get(priv_to_devlink(dev),
+#else
+	err = devlink_param_driverinit_value_get(priv_to_devlink(dev),
+#endif
+					      DEVLINK_PARAM_GENERIC_ID_ENABLE_ETH,
+					      &val);
+	return err ? false : val.vbool;
+#else
+	return true;
+#endif
+}
+#endif
 
 int
 mlx5_devlink_ct_labels_mapping_set(struct devlink *devlink, u32 id,

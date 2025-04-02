@@ -31,14 +31,14 @@ static int mlx5_sf_dev_probe(struct auxiliary_device *adev, const struct auxilia
 	mdev->priv.adev_idx = adev->id;
 	sf_dev->mdev = mdev;
 
-#if defined(HAVE_DEVLINK_PARAM_REGISTER) || defined(HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET)
+#if defined(HAVE_LIGHT_SFS)
 	/* Only local SFs do light probe */
 	if (MLX5_ESWITCH_MANAGER(sf_dev->parent_mdev) &&
 	    !mlx5_devm_is_devm_sf(sf_dev->parent_mdev, sf_dev->sfnum))
 		mlx5_dev_set_lightweight(mdev);
 #endif
 
-	err = mlx5_mdev_init(mdev, MLX5_DEFAULT_PROF);
+	err = mlx5_mdev_init(mdev, MLX5_SF_PROF);
 	if (err) {
 		mlx5_core_warn(mdev, "mlx5_mdev_init on err=%d\n", err);
 		goto mdev_err;
@@ -59,7 +59,7 @@ static int mlx5_sf_dev_probe(struct auxiliary_device *adev, const struct auxilia
 		goto remap_err;
 	}
 
-#if defined(HAVE_DEVLINK_PARAM_REGISTER) || defined(HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET)
+#if defined(HAVE_LIGHT_SFS)
 	if (mlx5_dev_is_lightweight(sf_dev->mdev))
 		err = mlx5_init_one_light(mdev);
 	else
@@ -99,17 +99,12 @@ static void mlx5_sf_dev_remove(struct auxiliary_device *adev)
 #ifdef HAVE_DEVLINK_REGISTER_GET_1_PARAMS
 	devlink_unregister(devlink);
 #endif
-#if defined(HAVE_DEVLINK_PARAM_REGISTER) || defined(HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET)
+#if defined(HAVE_LIGHT_SFS)
 	if (mlx5_dev_is_lightweight(sf_dev->mdev))
 		mlx5_uninit_one_light(sf_dev->mdev);
 	else
 #endif
 		mlx5_uninit_one(sf_dev->mdev);
-
-	/* health work might still be active, and it needs pci bar in
-	 * order to know the NIC state. Therefore, drain the health WQ
-	 * before removing the pci bars
-	 */
 	iounmap(sf_dev->mdev->iseg);
 	mlx5_mdev_uninit(sf_dev->mdev);
 	mlx5_devlink_free(devlink);
@@ -148,6 +143,7 @@ int mlx5_sf_driver_register(void)
 	err = auxiliary_driver_register(&mlx5_sf_driver);
 	if (err)
 		goto err;
+
 	return 0;
 err:
 	mlx5_sf_cfg_driver_unregister();

@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0 OR Linux-OpenIB
 /* Copyright (c) 2018 Mellanox Technologies. */
 
-#ifdef HAVE_TCF_TUNNEL_INFO
-
 #include <net/gre.h>
 #include "en/tc_tun.h"
 
@@ -98,4 +96,3 @@ struct mlx5e_tc_tunnel gre_tunnel = {
 	.parse_tunnel         = mlx5e_tc_tun_parse_gretap,
 	.encap_info_equal     = mlx5e_tc_tun_encap_info_equal_generic,
 };
-#endif /* HAVE_TCF_TUNNEL_INFO */

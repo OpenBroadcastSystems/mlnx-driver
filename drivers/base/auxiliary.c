@@ -211,7 +211,6 @@ static int auxiliary_bus_probe(struct device *dev)
 	struct auxiliary_device *auxdev = to_auxiliary_dev(dev);
 	int ret;
 
-#ifdef HAVE_DEV_PM_DOMAIN_ATTACH
 	ret = dev_pm_domain_attach(dev, true);
 
 #ifdef HAVE_BASECODE_EXTRAS
@@ -225,18 +224,10 @@ static int auxiliary_bus_probe(struct device *dev)
 		dev_warn(dev, "Failed to attach to PM Domain : %d\n", ret);
 		return ret;
 	}
-#else
-	acpi_dev_pm_attach(dev, true);
-#endif
 
 	ret = auxdrv->probe(auxdev, auxiliary_match_id(auxdrv->id_table, auxdev));
 	if (ret)
-#ifdef HAVE_DEV_PM_DOMAIN_ATTACH
 		dev_pm_domain_detach(dev, true);
-#else
-		acpi_dev_pm_detach(dev, true);
-#endif
-
 	return ret;
 }
 
@@ -251,11 +242,7 @@ static int auxiliary_bus_remove(struct device *dev)
 
 	if (auxdrv->remove)
 		auxdrv->remove(auxdev);
-#ifdef HAVE_DEV_PM_DOMAIN_ATTACH
 	dev_pm_domain_detach(dev, true);
-#else
-	acpi_dev_pm_detach(dev, true);
-#endif
 
 #ifndef HAVE_BUS_TYPE_REMOVE_RETURN_VOID
 	return 0;

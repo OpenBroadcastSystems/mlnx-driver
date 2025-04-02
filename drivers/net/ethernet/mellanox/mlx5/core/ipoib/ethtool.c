@@ -40,7 +40,7 @@ static void mlx5i_get_drvinfo(struct net_device *dev,
 	struct mlx5e_priv *priv = mlx5i_epriv(dev);
 
 	mlx5e_ethtool_get_drvinfo(priv, drvinfo);
-       strlcpy(drvinfo->driver, KBUILD_MODNAME "[ib_ipoib]",
+        strscpy(drvinfo->driver, KBUILD_MODNAME "[ib_ipoib]",
 		sizeof(drvinfo->driver));
 }
 
@@ -238,7 +238,6 @@ static u32 mlx5i_get_speed_settings(u16 ib_link_width_oper, u16 ib_proto_oper)
 	return rate * width;
 }
 
-#ifdef HAVE_GET_SET_LINK_KSETTINGS
 static int mlx5i_get_link_ksettings(struct net_device *netdev,
 				    struct ethtool_link_ksettings *link_ksettings)
 {
@@ -266,7 +265,6 @@ static int mlx5i_get_link_ksettings(struct net_device *netdev,
 
 	return 0;
 }
-#endif
 
 #ifdef HAVE_ETHTOOL_GET_SET_SETTINGS
 static int mlx5i_get_port_settings(struct net_device *netdev,
@@ -317,11 +315,7 @@ static int mlx5i_get_settings(struct net_device *netdev,
 
 static u32 mlx5i_flow_type_mask(u32 flow_type)
 {
-#ifdef HAVE_FLOW_RSS
 	return flow_type & ~(FLOW_EXT | FLOW_MAC_EXT | FLOW_RSS);
-#else
-	return flow_type & ~(FLOW_EXT | FLOW_MAC_EXT);
-#endif
 }
 
 static int mlx5i_set_rxnfc(struct net_device *dev, struct ethtool_rxnfc *cmd)
@@ -373,9 +367,7 @@ const struct ethtool_ops mlx5i_ethtool_ops = {
 	.get_ts_info        = mlx5i_get_ts_info,
 	.get_rxnfc          = mlx5i_get_rxnfc,
 	.set_rxnfc          = mlx5i_set_rxnfc,
-#ifdef HAVE_GET_SET_LINK_KSETTINGS
 	.get_link_ksettings = mlx5i_get_link_ksettings,
-#endif
 #ifdef HAVE_ETHTOOL_GET_SET_SETTINGS
 	.get_settings       = mlx5i_get_settings,
 #endif
@@ -386,9 +378,7 @@ const struct ethtool_ops mlx5i_pkey_ethtool_ops = {
 	.get_drvinfo        = mlx5i_get_drvinfo,
 	.get_link           = ethtool_op_get_link,
 	.get_ts_info        = mlx5i_get_ts_info,
-#ifdef HAVE_GET_SET_LINK_KSETTINGS
 	.get_link_ksettings = mlx5i_get_link_ksettings,
-#endif
 #ifdef HAVE_ETHTOOL_GET_SET_SETTINGS
 	.get_settings	    = mlx5i_get_settings,
 #endif

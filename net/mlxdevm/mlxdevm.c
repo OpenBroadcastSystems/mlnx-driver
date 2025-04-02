@@ -2192,9 +2192,6 @@ mlxdevm_nl_cmd_port_new_doit(struct sk_buff *skb, struct genl_info *info)
 	struct mlxdevm_port_new_attrs new_attrs = {};
 	struct mlxdevm *dev;
 	unsigned int new_port_index;
-#ifdef HAVE_DEVLINK_PORT_OPS
-	struct devlink_port *devlink_port;
-#endif
 	int err;
 
 	mutex_lock(&mlxdevm_mutex);
@@ -2241,17 +2238,10 @@ mlxdevm_nl_cmd_port_new_doit(struct sk_buff *skb, struct genl_info *info)
 		new_attrs.sfnum_valid = true;
 	}
 
-#ifdef HAVE_DEVLINK_PORT_OPS
-	err = dev->ops->port_new(dev, &new_attrs, extack, &devlink_port);
-#else
 	err = dev->ops->port_new(dev, &new_attrs, extack, &new_port_index);
-#endif
 	if (err)
 		goto out;
 
-#ifdef HAVE_DEVLINK_PORT_OPS
-	new_port_index = devlink_port->index;
-#endif
 	err = mlxdevm_port_new_notifiy(dev, new_port_index, info);
 	if (err && err != -ENODEV) {
 		/* Fail to send the response; destroy newly created port. */

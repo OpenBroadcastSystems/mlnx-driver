@@ -169,13 +169,8 @@ static int nvmet_rdma_srq_size = 1024;
 module_param_cb(srq_size, &srq_size_ops, &nvmet_rdma_srq_size, 0644);
 MODULE_PARM_DESC(srq_size, "set Shared Receive Queue (SRQ) size, should >= 256 (default: 1024)");
 
-#ifdef HAVE_PARAM_OPS_ULLONG
 static unsigned long long nvmet_rdma_offload_mem_start = 0;
 module_param_named(offload_mem_start, nvmet_rdma_offload_mem_start, ullong, 0444);
-#else
-static unsigned long nvmet_rdma_offload_mem_start = 0;
-module_param_named(offload_mem_start, nvmet_rdma_offload_mem_start, ulong, 0444);
-#endif
 MODULE_PARM_DESC(offload_mem_start,
 		 "Start address of the memory dedicated for P2P data transfer. If not set, the driver will allocate 1MB staging buffer per offload context."
 		 "Using bigger staging buffer will improve performance. Must be contiguous and aligned to" __stringify(PAGE_SIZE) "(default:0)");
@@ -654,11 +649,7 @@ static void nvmet_rdma_set_sig_domain(struct blk_integrity *bi,
 	domain->sig_type = IB_SIG_TYPE_T10_DIF;
 	domain->sig.dif.bg_type = IB_T10DIF_CRC;
 #ifdef CONFIG_BLK_DEV_INTEGRITY
-#ifdef HAVE_BLK_INTEGRITY_SECTOR_SIZE
-	domain->sig.dif.pi_interval = 1 << bi->sector_size;
-#else
 	domain->sig.dif.pi_interval = 1 << bi->interval_exp;
-#endif
 #endif
 	domain->sig.dif.ref_tag = le32_to_cpu(cmd->rw.reftag);
 	if (control & NVME_RW_PRINFO_PRCHK_REF)
@@ -2109,7 +2100,6 @@ static void nvmet_rdma_remove_port(struct nvmet_port *nport)
 static void nvmet_rdma_disc_port_addr(struct nvmet_req *req,
 		struct nvmet_port *nport, char *traddr)
 {
-#ifdef HAVE_INET_ADDR_IS_ANY
 	struct nvmet_rdma_port *port = nport->priv;
 	struct rdma_cm_id *cm_id = port->cm_id;
 
@@ -2123,9 +2113,6 @@ static void nvmet_rdma_disc_port_addr(struct nvmet_req *req,
 	} else {
 		memcpy(traddr, nport->disc_addr.traddr, NVMF_TRADDR_SIZE);
 	}
-#else
-	memcpy(traddr, nport->disc_addr.traddr, NVMF_TRADDR_SIZE);
-#endif
 }
 
 static u8 nvmet_rdma_get_mdts(const struct nvmet_ctrl *ctrl)

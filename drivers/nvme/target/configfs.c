@@ -4,7 +4,7 @@
  * Copyright (c) 2015-2016 HGST, a Western Digital Company.
  */
 
-#ifndef HAVE_NVME_AUTH_TRANSFORM_KEY_U8
+#ifndef HAVE_NVME_AUTH_TRANSFORM_KEY_DHCHAP
 #undef CONFIG_NVME_TARGET_AUTH
 #endif
 
@@ -28,6 +28,7 @@
 #endif
 #include <crypto/hash.h>
 #include <crypto/kpp.h>
+#include <linux/nospec.h>
 
 #include "nvmet.h"
 
@@ -515,12 +516,7 @@ static ssize_t nvmet_ns_device_path_store(struct config_item *item,
 
 	kfree(ns->device_path);
 	ret = -ENOMEM;
-#ifdef HAVE_KMEMDUP_NUL
 	ns->device_path = kmemdup_nul(page, len, GFP_KERNEL);
-#else
-	ns->device_path = kstrndup(page, len, GFP_KERNEL);
-#endif
-
 	if (!ns->device_path)
 		goto out_unlock;
 
@@ -671,6 +667,7 @@ static ssize_t nvmet_ns_ana_grpid_store(struct config_item *item,
 
 	down_write(&nvmet_ana_sem);
 	oldgrpid = ns->anagrpid;
+	newgrpid = array_index_nospec(newgrpid, NVMET_MAX_ANAGRPS);
 	nvmet_ana_group_enabled[newgrpid]++;
 	ns->anagrpid = newgrpid;
 	nvmet_ana_group_enabled[oldgrpid]--;
@@ -937,7 +934,6 @@ static MLX_CONFIG_ITEM_TYPE_CONST struct config_item_type nvmet_ns_type = {
 	.ct_owner		= THIS_MODULE,
 };
 
-#ifdef HAVE_CONFIGFS_REGISTER_GROUP
 static ssize_t nvmet_offload_ctx_traddr_show(struct config_item *item, char *page)
 {
 	struct nvmet_offload_ctx *ctx = to_nvmet_offload_ctx(item);
@@ -1003,7 +999,6 @@ static MLX_CONFIG_ITEM_TYPE_CONST struct config_item_type nvmet_offload_ctx_type
 static MLX_CONFIG_ITEM_TYPE_CONST struct config_item_type nvmet_offload_ctxs_type = {
 	.ct_owner		= THIS_MODULE,
 };
-#endif
 
 static struct config_group *nvmet_ns_make(struct config_group *group,
 		const char *name)
@@ -1028,14 +1023,10 @@ static struct config_group *nvmet_ns_make(struct config_group *group,
 	if (!ns)
 		goto out;
 	config_group_init_type_name(&ns->group, name, &nvmet_ns_type);
-
-#ifdef HAVE_CONFIGFS_REGISTER_GROUP
 	config_group_init_type_name(&ns->offload_ctxs_group,
 			"offload_ctxs", &nvmet_offload_ctxs_type);
 	configfs_add_default_group(&ns->offload_ctxs_group,
 			&ns->group);
-#endif
-
 	pr_info("adding nsid %d to subsystem %s\n", nsid, subsys->subsysnqn);
 
 	return &ns->group;
@@ -1268,13 +1259,8 @@ out_free_link:
 	return ret;
 }
 
-#ifndef HAVE_CONFIGFS_DROP_LINK_RETURNS_INT
 static void nvmet_port_subsys_drop_link(struct config_item *parent,
 		struct config_item *target)
-#else
-static int nvmet_port_subsys_drop_link(struct config_item *parent,
-		struct config_item *target)
-#endif
 {
 	struct nvmet_port *port = to_nvmet_port(parent->ci_parent);
 	struct nvmet_subsys *subsys = to_subsys(target);
@@ -1286,11 +1272,7 @@ static int nvmet_port_subsys_drop_link(struct config_item *parent,
 			goto found;
 	}
 	up_write(&nvmet_config_sem);
-#ifndef HAVE_CONFIGFS_DROP_LINK_RETURNS_INT
 	return;
-#else
-	return -EINVAL;
-#endif
 
 found:
 	list_del(&p->entry);
@@ -1305,9 +1287,6 @@ found:
 		nvmet_uninit_offload_subsystem_port_attrs(subsys);
 	up_write(&nvmet_config_sem);
 	kfree(p);
-#ifdef HAVE_CONFIGFS_DROP_LINK_RETURNS_INT
-	return 0;
-#endif
 }
 
 static struct configfs_item_operations nvmet_port_subsys_item_ops = {
@@ -1362,14 +1341,8 @@ out_free_link:
 	return ret;
 }
 
-#ifndef HAVE_CONFIGFS_DROP_LINK_RETURNS_INT
 static void nvmet_allowed_hosts_drop_link(struct config_item *parent,
 		struct config_item *target)
-#else
-static int nvmet_allowed_hosts_drop_link(struct config_item *parent,
-		struct config_item *target)
-
-#endif
 {
 	struct nvmet_subsys *subsys = to_subsys(parent->ci_parent);
 	struct nvmet_host *host = to_host(target);
@@ -1381,11 +1354,7 @@ static int nvmet_allowed_hosts_drop_link(struct config_item *parent,
 			goto found;
 	}
 	up_write(&nvmet_config_sem);
-#ifndef HAVE_CONFIGFS_DROP_LINK_RETURNS_INT
 	return;
-#else
-	return -EINVAL;
-#endif
 
 found:
 	list_del(&p->entry);
@@ -1393,9 +1362,6 @@ found:
 
 	up_write(&nvmet_config_sem);
 	kfree(p);
-#ifdef HAVE_CONFIGFS_DROP_LINK_RETURNS_INT
-	return 0;
-#endif
 }
 
 static struct configfs_item_operations nvmet_allowed_hosts_item_ops = {
@@ -1665,11 +1631,7 @@ static ssize_t nvmet_subsys_attr_model_store_locked(struct nvmet_subsys *subsys,
 			return -EINVAL;
 	}
 
-#ifdef HAVE_KMEMDUP_NUL
 	val = kmemdup_nul(page, len, GFP_KERNEL);
-#else
-	val = kstrndup(page, len, GFP_KERNEL);
-#endif
 	if (!val)
 		return -ENOMEM;
 	kfree(subsys->model_number);
@@ -1776,11 +1738,7 @@ static ssize_t nvmet_subsys_attr_firmware_store_locked(struct nvmet_subsys *subs
 			return -EINVAL;
 	}
 
-#ifdef HAVE_KMEMDUP_NUL
 	val = kmemdup_nul(page, len, GFP_KERNEL);
-#else
-	val = kstrndup(page, len, GFP_KERNEL);
-#endif
 	if (!val)
 		return -ENOMEM;
 
@@ -2230,6 +2188,7 @@ static struct config_group *nvmet_ana_groups_make_group(
 	grp->grpid = grpid;
 
 	down_write(&nvmet_ana_sem);
+	grpid = array_index_nospec(grpid, NVMET_MAX_ANAGRPS);
 	nvmet_ana_group_enabled[grpid]++;
 	up_write(&nvmet_ana_sem);
 
@@ -2561,19 +2520,16 @@ static struct configfs_subsystem nvmet_configfs_subsystem = {
 
 void nvmet_offload_ctx_configfs_del(struct nvmet_offload_ctx *ctx)
 {
-#ifdef HAVE_CONFIGFS_REGISTER_GROUP
 	if (d_inode(ctx->group.cg_item.ci_dentry)) {
 		pr_info("Removing offload ctx %d from configfs\n", ctx->id);
 		configfs_unregister_group(&ctx->group);
 	}
-#endif
 }
 EXPORT_SYMBOL_GPL(nvmet_offload_ctx_configfs_del);
 
 int nvmet_offload_ctx_configfs_create(struct nvmet_offload_ctx *ctx)
 {
 	int res = 0;
-#ifdef HAVE_CONFIGFS_REGISTER_GROUP
 	char name[CONFIGFS_ITEM_NAME_LEN];
 
 	sprintf(name, "%d", ctx->id);
@@ -2586,7 +2542,6 @@ int nvmet_offload_ctx_configfs_create(struct nvmet_offload_ctx *ctx)
 	if (res)
 		pr_err("failed to register configfs group for offload ctx %s\n",
 		       name);
-#endif
 
 	return res;
 }

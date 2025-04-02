@@ -214,7 +214,7 @@ struct mlx5e_sw_stats {
 	u64 rx_oversize_pkts_sw_drop;
 	u64 rx_buff_alloc_err;
 	u64 rx_cqe_compress_blks;
-	u64 rx_cqe_compress_pkts;
+#ifndef HAVE_PAGE_POOL_DEFRAG_PAGE
 	u64 rx_cache_reuse;
 	u64 rx_cache_full;
 	u64 rx_cache_empty;
@@ -223,8 +223,16 @@ struct mlx5e_sw_stats {
 	u64 rx_cache_rdc;
 	u64 rx_cache_alloc;
 	u64 rx_cache_waive;
+#endif
+	u64 rx_cqe_compress_pkts;
 	u64 rx_congst_umr;
+#ifdef CONFIG_MLX5_EN_ARFS
+	u64 rx_arfs_add;
+	u64 rx_arfs_request_in;
+	u64 rx_arfs_request_out;
+	u64 rx_arfs_expired;
 	u64 rx_arfs_err;
+#endif
 	u64 rx_recover;
 	u64 rx_pet_hdr_lookup_drop;
 	u64 rx_pet_mdata_lookup_drop;
@@ -248,7 +256,6 @@ struct mlx5e_sw_stats {
 	u64 rx_pp_recycle_released_ref;
 #endif
 #ifdef CONFIG_MLX5_EN_TLS
-#ifdef HAVE_UAPI_LINUX_TLS_H
 	u64 tx_tls_encrypted_packets;
 	u64 tx_tls_encrypted_bytes;
 	u64 tx_tls_ooo;
@@ -269,7 +276,6 @@ struct mlx5e_sw_stats {
 	u64 rx_tls_resync_res_retry;
 	u64 rx_tls_resync_res_skip;
 	u64 rx_tls_err;
-#endif /* HAVE_UAPI_LINUX_TLS_H */
 #endif
 
 	u64 rx_xsk_packets;
@@ -290,7 +296,6 @@ struct mlx5e_sw_stats {
 	u64 rx_xsk_cqe_compress_blks;
 	u64 rx_xsk_cqe_compress_pkts;
 	u64 rx_xsk_congst_umr;
-	u64 rx_xsk_arfs_err;
 	u64 tx_xsk_xmit;
 	u64 tx_xsk_mpwqe;
 	u64 tx_xsk_inlnw;
@@ -393,6 +398,7 @@ struct mlx5e_rq_stats {
 	u64 buff_alloc_err;
 	u64 cqe_compress_blks;
 	u64 cqe_compress_pkts;
+#ifndef HAVE_PAGE_POOL_DEFRAG_PAGE
 	u64 cache_reuse;
 	u64 cache_full;
 	u64 cache_empty;
@@ -401,8 +407,15 @@ struct mlx5e_rq_stats {
 	u64 cache_rdc;
 	u64 cache_alloc;
 	u64 cache_waive;
+#endif
 	u64 congst_umr;
+#ifdef CONFIG_MLX5_EN_ARFS
+	u64 arfs_add;
+	u64 arfs_request_in;
+	u64 arfs_request_out;
+	u64 arfs_expired;
 	u64 arfs_err;
+#endif
 	u64 recover;
 	u64 pet_hdr_lookup_drop;
 	u64 pet_mdata_lookup_drop;
@@ -420,7 +433,6 @@ struct mlx5e_rq_stats {
 	u64 pp_recycle_released_ref;
 #endif
 #ifdef CONFIG_MLX5_EN_TLS
-#ifdef HAVE_UAPI_LINUX_TLS_H
 	u64 tls_decrypted_packets;
 	u64 tls_decrypted_bytes;
 	u64 tls_resync_req_pkt;
@@ -431,7 +443,6 @@ struct mlx5e_rq_stats {
 	u64 tls_resync_res_retry;
 	u64 tls_resync_res_skip;
 	u64 tls_err;
-#endif /* HAVE_UAPI_LINUX_TLS_H */
 #endif
 };
 
@@ -503,9 +514,7 @@ struct mlx5e_ptp_cq_stats {
 	u64 err_cqe;
 	u64 abort;
 	u64 abort_abs_diff_ns;
-	u64 resync_cqe;
-	u64 resync_event;
-	u64 ooo_cqe_drop;
+	u64 late_cqe;
 };
 
 struct mlx5e_rep_stats {
@@ -523,6 +532,7 @@ struct mlx5e_rep_stats {
 	u64 tx_vport_rdma_multicast_bytes;
 	u64 vport_loopback_packets;
 	u64 vport_loopback_bytes;
+	u64 rx_vport_out_of_buffer;
 };
 
 struct mlx5e_stats {
@@ -531,10 +541,20 @@ struct mlx5e_stats {
 	struct mlx5e_vnic_env_stats vnic;
 	struct mlx5e_vport_stats vport;
 	struct mlx5e_pport_stats pport;
-	struct rtnl_link_stats64 vf_vport;
 	struct mlx5e_pcie_stats pcie;
 	struct mlx5e_rep_stats rep_stats;
 };
+
+static inline void mlx5e_stats_copy_rep_stats(struct rtnl_link_stats64 *vf_vport,
+					      struct mlx5e_rep_stats *rep_stats)
+{
+	memset(vf_vport, 0, sizeof(*vf_vport));
+	vf_vport->rx_packets = rep_stats->vport_rx_packets;
+	vf_vport->tx_packets = rep_stats->vport_tx_packets;
+	vf_vport->rx_bytes = rep_stats->vport_rx_bytes;
+	vf_vport->tx_bytes = rep_stats->vport_tx_bytes;
+	vf_vport->rx_missed_errors = rep_stats->rx_vport_out_of_buffer;
+}
 
 extern mlx5e_stats_grp_t mlx5e_nic_stats_grps[];
 unsigned int mlx5e_nic_stats_grps_num(struct mlx5e_priv *priv);

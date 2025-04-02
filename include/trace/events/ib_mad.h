@@ -18,19 +18,11 @@
 
 #ifdef CONFIG_TRACEPOINTS
 
-#ifdef HAVE_TRACE_EVENTS_H
 struct trace_event_raw_ib_mad_send_template;
-#else
-struct ftrace_raw_ib_mad_send_template;
-#endif /* HAVE_TRACE_EVENTS_H */
 
 static void create_mad_addr_info(struct ib_mad_send_wr_private *mad_send_wr,
 			  struct ib_mad_qp_info *qp_info,
-#ifdef HAVE_TRACE_EVENTS_H
 			  struct trace_event_raw_ib_mad_send_template *entry);
-#else
-			  struct ftrace_raw_ib_mad_send_template *entry);
-#endif
 
 #endif
 
