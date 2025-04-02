@@ -169,7 +169,11 @@ static int mlx5i_get_coalesce(struct net_device *netdev,
 }
 
 static int mlx5i_get_ts_info(struct net_device *netdev,
+#ifdef HAVE_STRUCT_KERNEL_ETHTOOL_TS_INFO
+			     struct kernel_ethtool_ts_info *info)
+#else
 			     struct ethtool_ts_info *info)
+#endif
 {
 	struct mlx5e_priv *priv = mlx5i_epriv(netdev);
 
@@ -248,7 +252,7 @@ static int mlx5i_get_link_ksettings(struct net_device *netdev,
 	int speed, ret;
 
 	ret = mlx5_query_ib_port_oper(mdev, &ib_link_width_oper, &ib_proto_oper,
-				      1);
+				      1, 0);
 	if (ret)
 		return ret;
 
@@ -275,7 +279,7 @@ static int mlx5i_get_port_settings(struct net_device *netdev,
 	u32 out[MLX5_ST_SZ_DW(ptys_reg)] = {0};
 	int ret;
 
-	ret = mlx5_query_port_ptys(mdev, out, sizeof(out), MLX5_PTYS_IB, 1);
+	ret = mlx5_query_port_ptys(mdev, out, sizeof(out), MLX5_PTYS_IB, 1, 0);
 	if (ret)
 		return ret;
 

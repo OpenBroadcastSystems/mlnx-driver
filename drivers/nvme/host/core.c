@@ -23,7 +23,7 @@
 #include <linux/nvme_ioctl.h>
 #include <linux/pm_qos.h>
 #include <linux/ratelimit.h>
-#include <asm/unaligned.h>
+#include <linux/unaligned.h>
 
 #include "nvme.h"
 #include "fabrics.h"
@@ -1943,11 +1943,22 @@ int nvme_getgeo(struct block_device *bdev, struct hd_geometry *geo)
 
 #ifdef CONFIG_BLK_DEV_INTEGRITY
 #ifdef HAVE_BLK_INTEGRITY_DEVICE_CAPABLE
+#ifdef HAVE_BLK_INTEGRITY_CSUM_CRC64
+static bool nvme_init_integrity(struct gendisk *disk, struct nvme_ns_head *head,
+		struct queue_limits *lim)
+#else
 static bool nvme_init_integrity(struct gendisk *disk, struct nvme_ns_head *head)
+#endif
 {
+#ifdef HAVE_BLK_INTEGRITY_CSUM_CRC64
+	struct blk_integrity *bi = &lim->integrity;
+
+	memset(bi, 0, sizeof(*bi));
+#else
 	struct blk_integrity integrity = { };
 
 	blk_integrity_unregister(disk);
+#endif
 
 	if (!head->ms)
 		return true;
@@ -1965,17 +1976,31 @@ static bool nvme_init_integrity(struct gendisk *disk, struct nvme_ns_head *head)
 #ifdef HAVE_EXT_PI_REF_TAG
 		switch (head->guard_type) {
 		case NVME_NVM_NS_16B_GUARD:
+#ifdef HAVE_BLK_INTEGRITY_CSUM_CRC64
+			bi->csum_type = BLK_INTEGRITY_CSUM_CRC;
+			bi->tag_size = sizeof(u16) + sizeof(u32);
+			bi->flags |= BLK_INTEGRITY_DEVICE_CAPABLE;
+#else
 			integrity.profile = &t10_pi_type3_crc;
 			integrity.tag_size = sizeof(u16) + sizeof(u32);
 			integrity.flags |= BLK_INTEGRITY_DEVICE_CAPABLE;
+#endif
 			break;
 		case NVME_NVM_NS_64B_GUARD:
+#ifdef HAVE_BLK_INTEGRITY_CSUM_CRC64
+			bi->csum_type = BLK_INTEGRITY_CSUM_CRC64;
+			bi->tag_size = sizeof(u16) + 6;
+			bi->flags |= BLK_INTEGRITY_DEVICE_CAPABLE;
+#else
 			integrity.profile = &ext_pi_type3_crc64;
 			integrity.tag_size = sizeof(u16) + 6;
 			integrity.flags |= BLK_INTEGRITY_DEVICE_CAPABLE;
+#endif
 			break;
 		default:
+#ifndef HAVE_BLK_INTEGRITY_CSUM_CRC64
 			integrity.profile = NULL;
+#endif
 			break;
 		}
 #else
@@ -1989,17 +2014,33 @@ static bool nvme_init_integrity(struct gendisk *disk, struct nvme_ns_head *head)
 #ifdef HAVE_EXT_PI_REF_TAG
 		switch (head->guard_type) {
 		case NVME_NVM_NS_16B_GUARD:
+#ifdef HAVE_BLK_INTEGRITY_CSUM_CRC64
+			bi->csum_type = BLK_INTEGRITY_CSUM_CRC;
+			bi->tag_size = sizeof(u16);
+			bi->flags |= BLK_INTEGRITY_DEVICE_CAPABLE |
+				     BLK_INTEGRITY_REF_TAG;
+#else
 			integrity.profile = &t10_pi_type1_crc;
 			integrity.tag_size = sizeof(u16);
 			integrity.flags |= BLK_INTEGRITY_DEVICE_CAPABLE;
+#endif
 			break;
 		case NVME_NVM_NS_64B_GUARD:
+#ifdef HAVE_BLK_INTEGRITY_CSUM_CRC64
+			bi->csum_type = BLK_INTEGRITY_CSUM_CRC64;
+			bi->tag_size = sizeof(u16);
+			bi->flags |= BLK_INTEGRITY_DEVICE_CAPABLE |
+				     BLK_INTEGRITY_REF_TAG;
+#else
 			integrity.profile = &ext_pi_type1_crc64;
 			integrity.tag_size = sizeof(u16);
 			integrity.flags |= BLK_INTEGRITY_DEVICE_CAPABLE;
+#endif
 			break;
 		default:
+#ifndef HAVE_BLK_INTEGRITY_CSUM_CRC64
 			integrity.profile = NULL;
+#endif
 			break;
 		}
 #else
@@ -2009,15 +2050,22 @@ static bool nvme_init_integrity(struct gendisk *disk, struct nvme_ns_head *head)
 #endif
 		break;
 	default:
+#ifndef HAVE_BLK_INTEGRITY_CSUM_CRC64
 		integrity.profile = NULL;
+#endif
 		break;
 	}
 
+#ifdef HAVE_BLK_INTEGRITY_CSUM_CRC64
+	bi->tuple_size = head->ms;
+	bi->pi_offset = head->pi_offset;
+#else
 	integrity.tuple_size = head->ms;
 #ifdef HAVE_BLK_INTEGRITY_PI_OFFSET
 	integrity.pi_offset = head->pi_offset;
 #endif
 	blk_integrity_register(disk, &integrity);
+#endif
 	return true;
 }
 #else
@@ -2624,7 +2672,9 @@ static int nvme_update_ns_info_generic(struct nvme_ns *ns,
 static int nvme_update_ns_info_block(struct nvme_ns *ns,
 		struct nvme_ns_info *info)
 {
+#ifndef HAVE_BLK_INTEGRITY_CSUM_CRC64
 	bool vwc = ns->ctrl->vwc & NVME_CTRL_VWC_PRESENT;
+#endif
 	struct queue_limits lim;
 	struct nvme_id_ns_nvm *nvm = NULL;
 	struct nvme_zone_info zi = {};
@@ -2677,20 +2727,32 @@ static int nvme_update_ns_info_block(struct nvme_ns *ns,
 	if (IS_ENABLED(CONFIG_BLK_DEV_ZONED) &&
 	    ns->head->ids.csi == NVME_CSI_ZNS)
 		nvme_update_zone_info(ns, &lim, &zi);
-	ret = queue_limits_commit_update(ns->disk->queue, &lim);
-	if (ret) {
-		blk_mq_unfreeze_queue(ns->disk->queue);
-		goto out;
-	}
 
+
+#ifdef HAVE_BLK_INTEGRITY_CSUM_CRC64
+	if (ns->ctrl->vwc & NVME_CTRL_VWC_PRESENT)
+		lim.features |= BLK_FEAT_WRITE_CACHE | BLK_FEAT_FUA;
+	else
+		lim.features &= ~(BLK_FEAT_WRITE_CACHE | BLK_FEAT_FUA);
+#endif
 	/*
 	 * Register a metadata profile for PI, or the plain non-integrity NVMe
 	 * metadata masquerading as Type 0 if supported, otherwise reject block
 	 * I/O to namespaces with metadata except when the namespace supports
 	 * PI, as it can strip/insert in that case.
 	 */
+#ifdef HAVE_BLK_INTEGRITY_CSUM_CRC64
+	if (!nvme_init_integrity(ns->disk, ns->head, &lim))
+#else
 	if (!nvme_init_integrity(ns->disk, ns->head))
+#endif
 		capacity = 0;
+
+	ret = queue_limits_commit_update(ns->disk->queue, &lim);
+	if (ret) {
+		blk_mq_unfreeze_queue(ns->disk->queue);
+		goto out;
+	}
 
 #if defined HAVE_BD_SET_NR_SECTORS || defined HAVE_BD_SET_SIZE
 #ifdef HAVE_SET_CAPACITY_REVALIDATE_AND_NOTIFY
@@ -2717,7 +2779,9 @@ static int nvme_update_ns_info_block(struct nvme_ns *ns,
 	if ((id->dlfeat & 0x7) == 0x1 && (id->dlfeat & (1 << 3)))
 		ns->head->features |= NVME_NS_DEAC;
 	set_disk_ro(ns->disk, nvme_ns_is_readonly(ns, info));
+#ifndef HAVE_BLK_INTEGRITY_CSUM_CRC64
 	blk_queue_write_cache(ns->disk->queue, vwc, vwc);
+#endif
 	set_bit(NVME_NS_READY, &ns->flags);
 	blk_mq_unfreeze_queue(ns->disk->queue);
 
@@ -2780,6 +2844,7 @@ static int nvme_update_ns_info(struct nvme_ns *ns, struct nvme_ns_info *info)
 		struct queue_limits lim;
 #endif
 		blk_mq_freeze_queue(ns->head->disk->queue);
+#ifndef HAVE_QUEUE_LIMITS_COMMIT_UPDATE
 		if (unsupported)
 			ns->head->disk->flags |= GENHD_FL_HIDDEN;
 		else
@@ -2787,6 +2852,7 @@ static int nvme_update_ns_info(struct nvme_ns *ns, struct nvme_ns_info *info)
 		set_capacity_and_notify(ns->head->disk, get_capacity(ns->disk));
 		set_disk_ro(ns->head->disk, nvme_ns_is_readonly(ns, info));
 		nvme_mpath_revalidate_paths(ns);
+#endif
 
 		/*
 		 * queue_limits mixes values that are the hardware limitations
@@ -2811,7 +2877,19 @@ static int nvme_update_ns_info(struct nvme_ns *ns, struct nvme_ns_info *info)
 		lim.io_opt = ns_lim->io_opt;
 		queue_limits_stack_bdev(&lim, ns->disk->part0, 0,
 					ns->head->disk->disk_name);
+		if (unsupported)
+			ns->head->disk->flags |= GENHD_FL_HIDDEN;
+		else
+#ifdef HAVE_BLK_INTEGRITY_CSUM_CRC64
+			nvme_init_integrity(ns->head->disk, ns->head, &lim);
+#else
+			nvme_init_integrity(ns->head->disk, ns->head);
+#endif
 		ret = queue_limits_commit_update(ns->head->disk->queue, &lim);
+
+		set_capacity_and_notify(ns->head->disk, get_capacity(ns->disk));
+		set_disk_ro(ns->head->disk, nvme_ns_is_readonly(ns, info));
+		nvme_mpath_revalidate_paths(ns);
 #else
 		blk_stack_limits(&ns->head->disk->queue->limits,
 				 &ns->queue->limits, 0);
@@ -4007,7 +4085,7 @@ static const struct file_operations nvme_dev_fops = {
 	.release	= nvme_dev_release,
 	.unlocked_ioctl	= nvme_dev_ioctl,
 	.compat_ioctl	= compat_ptr_ioctl,
-#if defined(HAVE_FILE_OPERATIONS_URING_CMD) && defined(HAVE_IO_URING_CMD_H)
+#if defined(HAVE_FILE_OPERATIONS_URING_CMD) && defined(HAVE_IO_URING_CMD_H) && defined(HAVE_BIO_INTEGRITY_MAP_USER)
 	.uring_cmd	= nvme_dev_uring_cmd,
 #endif
 };
@@ -4114,10 +4192,10 @@ static const struct file_operations nvme_ns_chr_fops = {
 	.release	= nvme_ns_chr_release,
 	.unlocked_ioctl	= nvme_ns_chr_ioctl,
 	.compat_ioctl	= compat_ptr_ioctl,
-#if defined(HAVE_FILE_OPERATIONS_URING_CMD) && defined(HAVE_IO_URING_CMD_H)
+#if defined(HAVE_FILE_OPERATIONS_URING_CMD) && defined(HAVE_IO_URING_CMD_H) && defined(HAVE_BIO_INTEGRITY_MAP_USER)
 	.uring_cmd	= nvme_ns_chr_uring_cmd,
 #endif
-#if defined(HAVE_FILE_OPERATIONS_URING_CMD_IOPOLL) && defined(HAVE_IO_URING_CMD_H)
+#if defined(HAVE_FILE_OPERATIONS_URING_CMD_IOPOLL) && defined(HAVE_IO_URING_CMD_H) && defined(HAVE_BIO_INTEGRITY_MAP_USER)
 	.uring_cmd_iopoll = nvme_ns_chr_uring_cmd_iopoll,
 #endif
 };
@@ -4362,6 +4440,9 @@ static void nvme_ns_add_to_ctrl_list(struct nvme_ns *ns)
 
 static void nvme_alloc_ns(struct nvme_ctrl *ctrl, struct nvme_ns_info *info)
 {
+#ifdef HAVE_BLK_INTEGRITY_CSUM_CRC64
+	struct queue_limits lim = { };
+#endif
 	struct nvme_ns *ns;
 	struct gendisk *disk;
 #if defined HAVE_BD_SET_NR_SECTORS || defined HAVE_BD_SET_SIZE || defined HAVE_REVALIDATE_DISK_SIZE
@@ -4375,11 +4456,21 @@ static void nvme_alloc_ns(struct nvme_ctrl *ctrl, struct nvme_ns_info *info)
 		return;
 
 #ifdef HAVE_BLK_MQ_ALLOC_DISK
-#  ifdef HAVE_BLK_MQ_ALLOC_DISK_3_PARAMS
+#ifdef HAVE_BLK_INTEGRITY_CSUM_CRC64
+	if (ctrl->opts && ctrl->opts->data_digest)
+		lim.features |= BLK_FEAT_STABLE_WRITES;
+	if (ctrl->ops->supports_pci_p2pdma &&
+	    ctrl->ops->supports_pci_p2pdma(ctrl))
+		lim.features |= BLK_FEAT_PCI_P2PDMA;
+
+	disk = blk_mq_alloc_disk(ctrl->tagset, &lim, ns);
+#else
+#ifdef HAVE_BLK_MQ_ALLOC_DISK_3_PARAMS
 	disk = blk_mq_alloc_disk(ctrl->tagset, NULL, ns);
-#  else
+#else
 	disk = blk_mq_alloc_disk(ctrl->tagset, ns);
-#  endif
+#endif
+#endif /* HAVE_BLK_INTEGRITY_CSUM_CRC64 */
 	if (IS_ERR(disk))
 		goto out_free_ns;
 	disk->fops = &nvme_bdev_ops;
@@ -4388,23 +4479,24 @@ static void nvme_alloc_ns(struct nvme_ctrl *ctrl, struct nvme_ns_info *info)
 	ns->disk = disk;
 	ns->queue = disk->queue;
 #else
-#  ifdef HAVE_BLK_MQ_ALLOC_QUEUE
+#ifdef HAVE_BLK_MQ_ALLOC_QUEUE
 	ns->queue = blk_mq_alloc_queue(ctrl->tagset, NULL, NULL);
-#  else
+#else
 	ns->queue = blk_mq_init_queue(ctrl->tagset);
-#  endif
+#endif
 	if (IS_ERR(ns->queue))
 		goto out_free_ns;
 #endif
 
+#ifndef HAVE_BLK_INTEGRITY_CSUM_CRC64
 #ifdef HAVE_REQUEST_QUEUE_BACKING_DEV_INFO
 	if (ctrl->opts && ctrl->opts->data_digest)
-#  ifdef HAVE_QUEUE_FLAG_STABLE_WRITES
+#ifdef HAVE_QUEUE_FLAG_STABLE_WRITES
 		blk_queue_flag_set(QUEUE_FLAG_STABLE_WRITES, ns->queue);
-#  else
+#else
 		ns->queue->backing_dev_info->capabilities
 			|= BDI_CAP_STABLE_WRITES;
-#  endif
+#endif
 #endif
 
 	blk_queue_flag_set(QUEUE_FLAG_NONROT, ns->queue);
@@ -4416,6 +4508,7 @@ static void nvme_alloc_ns(struct nvme_ctrl *ctrl, struct nvme_ns_info *info)
 	if (ctrl->ops->flags & NVME_F_PCI_P2PDMA)
 		blk_queue_flag_set(QUEUE_FLAG_PCI_P2PDMA, ns->queue);
 #endif
+#endif /* HAVE_BLK_INTEGRITY_CSUM_CRC64 */
 
 #ifndef HAVE_BLK_MQ_ALLOC_DISK
 	ns->queue->queuedata = ns;
@@ -4429,13 +4522,6 @@ static void nvme_alloc_ns(struct nvme_ctrl *ctrl, struct nvme_ns_info *info)
 #else
 		goto out_free_queue;
 
-#if defined HAVE_BD_SET_NR_SECTORS || defined HAVE_BD_SET_SIZE || defined HAVE_REVALIDATE_DISK_SIZE
-	 ns->head->lba_shift = 9; /* set to a default value for 512 until disk is validated */
-
-	 blk_queue_logical_block_size(ns->queue, 1 << ns->head->lba_shift);
-	 nvme_set_ctrl_limits(ctrl, ns->queue);
-#endif
-
 	disk = alloc_disk_node(0, node);
 	if (!disk)
 		goto out_unlink_ns;
@@ -4446,11 +4532,16 @@ static void nvme_alloc_ns(struct nvme_ctrl *ctrl, struct nvme_ns_info *info)
 #  if !defined(HAVE_DEVICE_ADD_DISK) && !defined(HAVE_DEVICE_ADD_DISK_3_ARGS)
 	disk->driverfs_dev = ctrl->device;
 #  endif
-#  ifdef HAVE_GENHD_FL_EXT_DEVT
-	disk->flags = GENHD_FL_EXT_DEVT;
-#  endif
 #endif /* HAVE_BLK_MQ_ALLOC_DISK */
+#ifdef HAVE_GENHD_FL_EXT_DEVT
+	disk->flags = GENHD_FL_EXT_DEVT;
+#endif
+#if defined HAVE_BD_SET_NR_SECTORS || defined HAVE_BD_SET_SIZE || defined HAVE_REVALIDATE_DISK_SIZE
+	 ns->head->lba_shift = 9; /* set to a default value for 512 until disk is validated */
 
+	 blk_queue_logical_block_size(ns->queue, 1 << ns->head->lba_shift);
+	 nvme_set_ctrl_limits(ctrl, ns->queue);
+#endif
 	/*
 	 * If multipathing is enabled, the device name for all disks and not
 	 * just those that represent shared namespaces needs to be based on the
@@ -5316,16 +5407,24 @@ int nvme_alloc_io_tag_set(struct nvme_ctrl *ctrl, struct blk_mq_tag_set *set,
 		return ret;
 
 	if (ctrl->ops->flags & NVME_F_FABRICS) {
+#ifdef HAVE_BLK_INTEGRITY_CSUM_CRC64
+		struct queue_limits lim = {
+			.features	= BLK_FEAT_SKIP_TAGSET_QUIESCE,
+		};
+
+		ctrl->connect_q = blk_mq_alloc_queue(set, &lim, NULL);
+#else
 #ifdef HAVE_BLK_MQ_ALLOC_QUEUE
 		ctrl->connect_q = blk_mq_alloc_queue(set, NULL, NULL);
 #else
 		ctrl->connect_q = blk_mq_init_queue(set);
 #endif
+#endif
         	if (IS_ERR(ctrl->connect_q)) {
 			ret = PTR_ERR(ctrl->connect_q);
 			goto out_free_tag_set;
 		}
-#ifdef HAVE_BLK_MQ_QUEIESCE_TAGSET
+#if defined(HAVE_BLK_MQ_QUEIESCE_TAGSET) && !defined(HAVE_BLK_INTEGRITY_CSUM_CRC64)
 		blk_queue_flag_set(QUEUE_FLAG_SKIP_TAGSET_QUIESCE,
 				   ctrl->connect_q);
 #endif

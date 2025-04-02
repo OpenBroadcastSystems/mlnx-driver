@@ -95,16 +95,29 @@ static void nvmet_bdev_ns_enable_integrity(struct nvmet_ns *ns)
 
 	struct blk_integrity *bi = bdev_get_integrity(ns->bdev);
 
-	if (bi) {
-		ns->metadata_size = bi->tuple_size;
-		if (bi->profile == &t10_pi_type1_crc)
-			ns->pi_type = NVME_NS_DPS_PI_TYPE1;
-		else if (bi->profile == &t10_pi_type3_crc)
-			ns->pi_type = NVME_NS_DPS_PI_TYPE3;
-		else
-			/* Unsupported metadata type */
-			ns->metadata_size = 0;
-	}
+        if (!bi)
+                return;
+
+#ifdef HAVE_BLK_INTEGRITY_CSUM_CRC64
+        if (bi->csum_type == BLK_INTEGRITY_CSUM_CRC) {
+                ns->metadata_size = bi->tuple_size;
+                if (bi->flags & BLK_INTEGRITY_REF_TAG)
+                        ns->pi_type = NVME_NS_DPS_PI_TYPE1;
+                else
+                        ns->pi_type = NVME_NS_DPS_PI_TYPE3;
+        } else {
+                ns->metadata_size = 0;
+        }
+#else
+	ns->metadata_size = bi->tuple_size;
+	if (bi->profile == &t10_pi_type1_crc)
+		ns->pi_type = NVME_NS_DPS_PI_TYPE1;
+	else if (bi->profile == &t10_pi_type3_crc)
+		ns->pi_type = NVME_NS_DPS_PI_TYPE3;
+	else
+		/* Unsupported metadata type */
+		ns->metadata_size = 0;
+#endif
 #endif
 }
 

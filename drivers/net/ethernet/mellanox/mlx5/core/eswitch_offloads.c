@@ -2697,6 +2697,8 @@ static void __esw_offloads_unload_rep(struct mlx5_eswitch *esw,
 				      struct mlx5_eswitch_rep *rep, u8 rep_type)
 {
 	if (atomic_read(&rep->rep_data[rep_type].state) == REP_LOADED) {
+		if (rep_type == REP_ETH)
+			__esw_offloads_unload_rep(esw, rep, REP_IB);
 		atomic_set(&rep->rep_data[rep_type].state, REP_REGISTERED);
 		esw->offloads.rep_ops[rep_type]->unload(rep);
 	}
@@ -2791,7 +2793,7 @@ int mlx5_esw_offloads_load_rep(struct mlx5_eswitch *esw, struct mlx5_vport *vpor
 
 load_err:
 #ifdef HAVE_DEVLINK_PORT_ATRRS_SET_GET_SUPPORT
-	mlx5_esw_offloads_devlink_port_unregister(esw, vport);
+	mlx5_esw_offloads_devlink_port_unregister(vport);
 #endif
 	return err;
 }
@@ -2804,7 +2806,7 @@ void mlx5_esw_offloads_unload_rep(struct mlx5_eswitch *esw, struct mlx5_vport *v
 	mlx5_esw_offloads_rep_unload(esw, vport->vport);
 
 #ifdef HAVE_DEVLINK_PORT_ATRRS_SET_GET_SUPPORT
-	mlx5_esw_offloads_devlink_port_unregister(esw, vport);
+	mlx5_esw_offloads_devlink_port_unregister(vport);
 #endif
 }
 

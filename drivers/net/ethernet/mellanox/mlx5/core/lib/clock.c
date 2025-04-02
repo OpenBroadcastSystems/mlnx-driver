@@ -478,12 +478,14 @@ static int mlx5_ptp_adjfreq(struct ptp_clock_info *ptp, s32 delta)
 	int neg_adj = 0;
 	u32 diff;
 	u64 adj;
-	int err;
 
 	mdev = container_of(clock, struct mlx5_core_dev, clock);
-	err = mlx5_ptp_freq_adj_real_time(mdev, delta);
-	if (err)
-		return err;
+	if (mlx5_modify_mtutc_allowed(mdev)) {
+		int err = mlx5_ptp_freq_adj_real_time(mdev, delta);
+
+		if (err)
+			return err;
+	}
 
 	if (delta < 0) {
 		neg_adj = 1;
@@ -748,15 +750,12 @@ static int perout_conf_npps_real_time(struct mlx5_core_dev *mdev, struct ptp_clo
 	return 0;
 }
 
+#ifdef HAVE_PTP_PEROUT_DUTY_CYCLE
 static bool mlx5_perout_verify_flags(struct mlx5_core_dev *mdev, unsigned int flags)
 {
-	return ((!mlx5_npps_real_time_supported(mdev) && flags) ||
-#ifdef HAVE_PTP_PEROUT_DUTY_CYCLE
-		(mlx5_npps_real_time_supported(mdev) && flags & ~PTP_PEROUT_DUTY_CYCLE));
-#else
-		(mlx5_npps_real_time_supported(mdev) && flags));
-#endif
+	return ((!mlx5_npps_real_time_supported(mdev) && flags) || (mlx5_npps_real_time_supported(mdev) && flags & ~PTP_PEROUT_DUTY_CYCLE));
 }
+#endif
 
 static int mlx5_perout_configure(struct ptp_clock_info *ptp,
 				 struct ptp_clock_request *rq,
@@ -781,7 +780,11 @@ static int mlx5_perout_configure(struct ptp_clock_info *ptp,
 		return -EOPNOTSUPP;
 
 	/* Reject requests with unsupported flags */
+#ifdef HAVE_PTP_PEROUT_DUTY_CYCLE
 	if (mlx5_perout_verify_flags(mdev, rq->perout.flags))
+#else
+	if (rq->perout.flags)
+#endif
 		return -EOPNOTSUPP;
 
 	if (rq->perout.index >= clock->ptp_info.n_pins)

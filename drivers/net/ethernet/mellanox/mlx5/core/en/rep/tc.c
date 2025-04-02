@@ -1040,17 +1040,11 @@ forward:
 	else
 		napi_gro_receive(rq->cq.napi, skb);
 
-#ifndef HAVE_NETDEV_PUT
-	if (tc_priv.fwd_dev)
-#endif
-		dev_put(tc_priv.fwd_dev);
+	dev_put(tc_priv.fwd_dev);
 
 	return;
 
 free_skb:
-#ifndef HAVE_NETDEV_PUT
-	if (tc_priv.fwd_dev)
-#endif
-		dev_put(tc_priv.fwd_dev);
+	dev_put(tc_priv.fwd_dev);
 	dev_kfree_skb_any(skb);
 }

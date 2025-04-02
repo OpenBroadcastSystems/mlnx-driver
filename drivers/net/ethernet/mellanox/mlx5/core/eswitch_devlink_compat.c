@@ -107,10 +107,36 @@ struct devlink_compat_op {
 	char *compat_name;
 };
 
+#if defined(HAVE_DEVL_PORT_REGISTER) && defined(HAVE_DEVL_TRAP_GROUPS_REGISTER)
+static int mlx5_devlink_eswitch_mode_set_compat(struct devlink *devlink, u16 mode
+#ifdef HAVE_DEVLINK_ESWITCH_MODE_SET_EXTACK
+
+						, struct netlink_ext_ack *extack
+#endif
+)
+{
+int ret;
+devl_lock(devlink);
+
+ret = mlx5_devlink_eswitch_mode_set(devlink, mode
+#ifdef HAVE_DEVLINK_ESWITCH_MODE_SET_EXTACK
+				    , extack
+#endif
+);
+devl_unlock(devlink);
+
+return ret;
+}
+#endif
+
 static struct devlink_compat_op devlink_compat_ops[] =  {
 	{
 		.read_u16 = mlx5_devlink_eswitch_mode_get,
+#if defined(HAVE_DEVL_PORT_REGISTER) && defined(HAVE_DEVL_TRAP_GROUPS_REGISTER)
+		.write_u16 = mlx5_devlink_eswitch_mode_set_compat,
+#else
 		.write_u16 = mlx5_devlink_eswitch_mode_set,
+#endif
 		.map = mode_to_str,
 		.map_size = ARRAY_SIZE(mode_to_str),
 		.compat_name = "mode",

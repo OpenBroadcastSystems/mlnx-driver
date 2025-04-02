@@ -628,6 +628,27 @@ void mlx5e_page_dma_unmap(struct mlx5e_rq *rq,
 #ifndef HAVE_PAGE_POOL_DEFRAG_PAGE
 void mlx5e_page_release_dynamic(struct mlx5e_rq *rq, struct mlx5e_alloc_unit *au, bool recycle)
 {
+#ifndef HAVE_XSK_BUFF_ALLOC_BATCH
+#ifdef HAVE_XSK_ZERO_COPY_SUPPORT
+#ifdef HAVE_NETDEV_BPF_XSK_BUFF_POOL
+	if (rq->xsk_pool) {
+#else
+	if (rq->umem) {
+#endif
+		/* The `recycle` parameter is ignored, and the page is always
+		 * put into the Reuse Ring, because there is no way to return
+		 * the page to the userspace when the interface goes down.
+		 */
+#ifdef HAVE_XSK_BUFF_ALLOC
+		xsk_buff_free(au->xsk);
+#else
+		mlx5e_xsk_page_release(rq, au);
+#endif
+		return;
+	}
+#endif /* HAVE_XSK_ZERO_COPY_SUPPORT */
+#endif /* HAVE_XSK_BUFF_ALLOC_BATCH */
+
 #ifdef HAVE_NET_PAGE_POOL_H
 	if (likely(recycle)) {
 		if (mlx5e_rx_cache_put(rq, au))
@@ -2704,12 +2725,14 @@ mlx5e_skb_from_cqe_nonlinear(struct mlx5e_rq *rq, struct mlx5e_wqe_frag_info *wi
 #else
 	if (has_frags) {
 #endif
+		struct mlx5e_wqe_frag_info *pwi;
+
 		/* sinfo->nr_frags is reset by build_skb, calculate again. */
 		xdp_update_skb_shared_info(skb, wi - head_wi - 1,
 					   sinfo->xdp_frags_size, truesize,
 					   xdp_buff_is_frag_pfmemalloc(&mxbuf.xdp));
 
-		for (struct mlx5e_wqe_frag_info *pwi = head_wi + 1; pwi < wi; pwi++)
+		for (pwi = head_wi + 1; pwi < wi; pwi++)
 			pwi->frag_page->frags++;
 	}
 

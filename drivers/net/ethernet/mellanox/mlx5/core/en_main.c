@@ -5104,9 +5104,17 @@ static netdev_features_t mlx5e_fix_features(struct net_device *netdev,
 
 	if (mlx5e_is_uplink_rep(priv)) {
 		features = mlx5e_fix_uplink_rep_features(netdev, features);
+#ifdef HAVE_NETDEV_NETNS_LOCAL
+		netdev->netns_local = true;
+#else
 		features |= NETIF_F_NETNS_LOCAL;
+#endif
 	} else {
+#ifdef HAVE_NETDEV_NETNS_LOCAL
+		netdev->netns_local = false;
+#else
 		features &= ~NETIF_F_NETNS_LOCAL;
+#endif
 	}
 
 	mutex_unlock(&priv->state_lock);
@@ -6186,18 +6194,6 @@ const struct net_device_ops mlx5e_netdev_ops = {
 	.ndo_get_offload_stats   = mlx5e_get_offload_stats,
 #endif /* CONFIG_MLX5_ESWITCH */
 };
-
-u32 mlx5e_choose_lro_timeout(struct mlx5_core_dev *mdev, u32 wanted_timeout)
-{
-	int i;
-
-	/* The supported periods are organized in ascending order */
-	for (i = 0; i < MLX5E_LRO_TIMEOUT_ARR_SIZE - 1; i++)
-		if (MLX5_CAP_ETH(mdev, lro_timer_supported_periods[i]) >= wanted_timeout)
-			break;
-
-	return MLX5_CAP_ETH(mdev, lro_timer_supported_periods[i]);
-}
 
 static void mlx5e_init_delay_drop(struct mlx5e_priv *priv,
 				  struct mlx5e_params *params)
@@ -7511,9 +7507,9 @@ static int _mlx5e_probe(struct auxiliary_device *adev)
 		goto err_devlink_cleanup;
 	}
 
-	err = mlx5e_resume(adev);
+	err = _mlx5e_resume(adev);
 	if (err) {
-		mlx5_core_err(mdev, "mlx5e_resume failed, %d\n", err);
+		mlx5_core_err(mdev, "_mlx5e_resume failed, %d\n", err);
 		goto err_profile_cleanup;
 	}
 
@@ -7591,7 +7587,9 @@ static void _mlx5e_remove(struct auxiliary_device *adev)
 	mlx5e_sysfs_remove(priv->netdev);
 	unregister_netdev(priv->netdev);
 	_mlx5e_suspend(adev, false);
-	priv->profile->cleanup(priv);
+	/* Avoid cleanup if profile rollback failed. */
+	if (priv->profile)
+		priv->profile->cleanup(priv);
 #ifdef HAVE_DEVLINK_PER_AUXDEV
 	mlx5e_destroy_netdev(priv);
 	mlx5e_devlink_port_unregister(mlx5e_dev);

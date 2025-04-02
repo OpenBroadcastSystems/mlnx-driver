@@ -24,7 +24,7 @@
 #include <linux/mutex.h>
 #include <linux/scatterlist.h>
 #include <linux/nvme.h>
-#include <asm/unaligned.h>
+#include <linux/unaligned.h>
 #include <linux/refcount.h>
 
 #include <rdma/ib_verbs.h>
@@ -172,7 +172,7 @@ static void nvme_rdma_complete_rq(struct request *rq);
 static const struct blk_mq_ops nvme_rdma_mq_ops;
 static const struct blk_mq_ops nvme_rdma_admin_mq_ops;
 
-#if !defined HAVE_PUT_UNALIGNED_LE24 && !defined HAVE_PUT_UNALIGNED_LE24_ASM_GENERIC
+#if !defined HAVE_PUT_UNALIGNED_LE24 && !defined HAVE_PUT_UNALIGNED_LE24_ASM_GENERIC && !defined(HAVE_LINUX_UNALIGNED_H)
 static inline void put_unaligned_le24(u32 val, u8 *p)
 {
 	*p++ = val;
@@ -1596,7 +1596,11 @@ static int nvme_rdma_dma_map_req(struct ib_device *ibdev, struct request *rq,
 			(struct scatterlist *)(req->metadata_sgl + 1);
 #ifdef HAVE_SG_ALLOC_TABLE_CHAINED_NENTS_FIRST_CHUNK_PARAM
 		ret = sg_alloc_table_chained(&req->metadata_sgl->sg_table,
+#ifdef HAVE_BLK_RQ_INTEGRITY_MAP_USER
+				rq->nr_integrity_segments,
+#else
 				blk_rq_count_integrity_sg(rq->q, rq->bio),
+#endif
 				req->metadata_sgl->sg_table.sgl,
 				NVME_INLINE_METADATA_SG_CNT);
 #else
@@ -1609,8 +1613,14 @@ static int nvme_rdma_dma_map_req(struct ib_device *ibdev, struct request *rq,
 			goto out_unmap_sg;
 		}
 
+#ifdef HAVE_BLK_RQ_MAP_INTEGRITY_SG_GET_2_PARAMS
+		req->metadata_sgl->nents = blk_rq_map_integrity_sg(rq,
+				req->metadata_sgl->sg_table.sgl);
+#else
 		req->metadata_sgl->nents = blk_rq_map_integrity_sg(rq->q,
 				rq->bio, req->metadata_sgl->sg_table.sgl);
+#endif
+
 		*pi_count = ib_dma_map_sg(ibdev,
 					  req->metadata_sgl->sg_table.sgl,
 					  req->metadata_sgl->nents,

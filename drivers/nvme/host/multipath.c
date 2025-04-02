@@ -570,10 +570,10 @@ static const struct file_operations nvme_ns_head_chr_fops = {
 	.release	= nvme_ns_head_chr_release,
 	.unlocked_ioctl	= nvme_ns_head_chr_ioctl,
 	.compat_ioctl	= compat_ptr_ioctl,
-#if defined(HAVE_FILE_OPERATIONS_URING_CMD) && defined(HAVE_IO_URING_CMD_H)
+#if defined(HAVE_FILE_OPERATIONS_URING_CMD) && defined(HAVE_IO_URING_CMD_H) && defined(HAVE_BIO_INTEGRITY_MAP_USER)
 	.uring_cmd	= nvme_ns_head_chr_uring_cmd,
 #endif
-#if defined(HAVE_FILE_OPERATIONS_URING_CMD_IOPOLL) && defined(HAVE_IO_URING_CMD_H)
+#if defined(HAVE_FILE_OPERATIONS_URING_CMD_IOPOLL) && defined(HAVE_IO_URING_CMD_H) && defined(HAVE_BIO_INTEGRITY_MAP_USER)
 	.uring_cmd_iopoll = nvme_ns_chr_uring_cmd_iopoll,
 #endif
 };
@@ -624,7 +624,9 @@ int nvme_mpath_alloc_disk(struct nvme_ctrl *ctrl, struct nvme_ns_head *head)
 #ifdef HAVE_QUEUE_LIMITS_COMMIT_UPDATE
 	struct queue_limits lim;
 #endif
+#ifndef HAVE_BLK_INTEGRITY_CSUM_CRC64
 	bool vwc = false;
+#endif
 
 	mutex_init(&head->lock);
 	bio_list_init(&head->requeue_list);
@@ -642,6 +644,9 @@ int nvme_mpath_alloc_disk(struct nvme_ctrl *ctrl, struct nvme_ns_head *head)
 #ifdef HAVE_QUEUE_LIMITS_COMMIT_UPDATE
 	blk_set_stacking_limits(&lim);
 	lim.dma_alignment = 3;
+#ifdef HAVE_BLK_INTEGRITY_CSUM_CRC64
+	lim.features |= BLK_FEAT_IO_STAT | BLK_FEAT_NOWAIT | BLK_FEAT_POLL;
+#endif
 	if (head->ids.csi != NVME_CSI_ZNS)
 		lim.max_zone_append_sectors = 0;
 
@@ -708,11 +713,12 @@ int nvme_mpath_alloc_disk(struct nvme_ctrl *ctrl, struct nvme_ns_head *head)
 	sprintf(head->disk->disk_name, "nvme%dn%d",
 			ctrl->subsys->instance, head->instance);
 #ifdef HAVE_BLK_ALLOC_DISK
+#ifndef HAVE_BLK_INTEGRITY_CSUM_CRC64
 	blk_queue_flag_set(QUEUE_FLAG_NONROT, head->disk->queue);
 	blk_queue_flag_set(QUEUE_FLAG_NOWAIT, head->disk->queue);
-#  if defined HAVE_BDEV_START_IO_ACCT || defined HAVE_BDEV_START_IO_ACCT_3_PARAM
+#if defined HAVE_BDEV_START_IO_ACCT || defined HAVE_BDEV_START_IO_ACCT_3_PARAM
 	blk_queue_flag_set(QUEUE_FLAG_IO_STAT, head->disk->queue);
-#  endif
+#endif
 	/*
 	 * This assumes all controllers that refer to a namespace either
 	 * support poll queues or not.  That is not a strict guarantee,
@@ -722,6 +728,7 @@ int nvme_mpath_alloc_disk(struct nvme_ctrl *ctrl, struct nvme_ns_head *head)
 	if (ctrl->tagset->nr_maps > HCTX_TYPE_POLL &&
 	    ctrl->tagset->map[HCTX_TYPE_POLL].nr_queues)
 		blk_queue_flag_set(QUEUE_FLAG_POLL, head->disk->queue);
+#endif
 
 #  ifndef HAVE_QUEUE_LIMITS_COMMIT_UPDATE
 	/* set to a default value of 512 until the disk is validated */
@@ -729,10 +736,12 @@ int nvme_mpath_alloc_disk(struct nvme_ctrl *ctrl, struct nvme_ns_head *head)
 	blk_set_stacking_limits(&head->disk->queue->limits);
 	blk_queue_dma_alignment(head->disk->queue, 3);
 #  endif
+#ifndef HAVE_BLK_INTEGRITY_CSUM_CRC64
 	/* we need to propagate up the VMC settings */
 	if (ctrl->vwc & NVME_CTRL_VWC_PRESENT)
 		vwc = true;
 	blk_queue_write_cache(head->disk->queue, vwc, vwc);
+#endif
 	return 0;
 #else
 	return 0;
@@ -1067,6 +1076,7 @@ void nvme_mpath_add_disk(struct nvme_ns *ns, __le32 anagrpid)
 		ns->ana_state = NVME_ANA_OPTIMIZED;
 		nvme_mpath_set_live(ns);
 	}
+#ifndef HAVE_BLK_INTEGRITY_CSUM_CRC64
 #ifdef HAVE_QUEUE_FLAG_STABLE_WRITES
 	if (blk_queue_stable_writes(ns->queue) && ns->head->disk)
 		blk_queue_flag_set(QUEUE_FLAG_STABLE_WRITES,
@@ -1079,6 +1089,7 @@ void nvme_mpath_add_disk(struct nvme_ns *ns, __le32 anagrpid)
 			disk->queue->backing_dev_info->capabilities |=
 					 BDI_CAP_STABLE_WRITES;
 	}
+#endif
 #endif
 
 #ifdef CONFIG_BLK_DEV_ZONED

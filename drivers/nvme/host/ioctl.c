@@ -3,6 +3,12 @@
  * Copyright (c) 2011-2014, Intel Corporation.
  * Copyright (c) 2017-2021 Christoph Hellwig.
  */
+#ifdef HAVE_BIO_INTEGRITY_H
+#include <linux/bio-integrity.h>
+#endif
+#ifdef HAVE_BLK_INTEGRITY_H
+#include <linux/blk-integrity.h>
+#endif
 #include <linux/ptrace.h>	/* for force_successful_syscall_return */
 #include <linux/nvme_ioctl.h>
 #ifdef HAVE_IO_URING_CMD_H
@@ -188,7 +194,8 @@ static int nvme_map_user_request(struct request *req, u64 ubuffer,
 		u32 meta_seed,
 #ifdef HAVE_IO_URING_CMD_H
 		struct io_uring_cmd *ioucmd,
-#elif !defined(HAVE_BIO_INTEGRITY_MAP_USER)
+#endif
+#ifndef HAVE_BIO_INTEGRITY_MAP_USER
 		void **metap,
 #endif
 		unsigned int flags)
@@ -246,11 +253,11 @@ static int nvme_map_user_request(struct request *req, u64 ubuffer,
 				GFP_KERNEL);
 		kfree(iov);
 	}
-#endif
+#endif /* HAVE_BLK_RQ_MAP_USER_IO */
 #else
 	ret = blk_rq_map_user(q, req, NULL, nvme_to_user_ptr(ubuffer), bufflen,
 			GFP_KERNEL);
-#endif
+#endif /* HAVE_NVME_IOCTL_IO64_CMD_VEC */
 
 	if (ret)
 		goto out;
@@ -260,37 +267,39 @@ static int nvme_map_user_request(struct request *req, u64 ubuffer,
 	if (bdev) {
 		bio_set_dev(bio, bdev);
 		if (meta_buffer && meta_len) {
+#ifdef HAVE_BLK_RQ_INTEGRITY_MAP_USER
+			ret = blk_rq_integrity_map_user(req, meta_buffer, meta_len,
+							meta_seed);
+#else
 			ret = bio_integrity_map_user(bio, meta_buffer, meta_len,
 						     meta_seed);
+#endif
 			if (ret)
 				goto out_unmap;
+#ifndef HAVE_BLK_RQ_INTEGRITY_MAP_USER
 			req->cmd_flags |= REQ_INTEGRITY;
+#endif
 		}
 	}
 #else
 #ifdef HAVE_BIO_BI_DISK
-		bio->bi_disk = disk;
-		if (disk && meta_buffer && meta_len) {
-#elif defined HAVE_ENUM_BIO_REMAPPED
-	if (bdev)
-		bio_set_dev(bio, bdev);
-
-	if (bdev && meta_buffer && meta_len) {
+	bio->bi_disk = disk;
+	if (disk && meta_buffer && meta_len) {
 #elif defined HAVE_ENUM_BIO_REMAPPED
 	if (bdev)
 		bio_set_dev(bio, bdev);
 
 	if (bdev && meta_buffer && meta_len) {
 #else
-		if (disk) {
-			bio->bi_bdev = bdget_disk(disk, 0);
-			if (!bio->bi_bdev) {
-				ret = -ENODEV;
-				goto out_unmap;
-			}
+	if (disk) {
+		bio->bi_bdev = bdget_disk(disk, 0);
+		if (!bio->bi_bdev) {
+			ret = -ENODEV;
+			goto out_unmap;
 		}
-		if (disk && meta_buffer && meta_len) {
-#endif
+	}
+	if (disk && meta_buffer && meta_len) {
+#endif /* HAVE_BIO_BI_DISK */
 		meta = nvme_add_user_metadata(req, meta_buffer, meta_len,
 					meta_seed);
 
@@ -341,7 +350,8 @@ static int nvme_submit_user_cmd(struct request_queue *q,
 				meta_len, meta_seed,
 #ifdef HAVE_IO_URING_CMD_H
 				NULL,
-#elif !defined(HAVE_BIO_INTEGRITY_MAP_USER)
+#endif
+#ifndef HAVE_BIO_INTEGRITY_MAP_USER
 				&meta,
 #endif
 				flags);
@@ -584,7 +594,7 @@ struct nvme_uring_data {
 	__u32	timeout_ms;
 };
 
-#ifdef HAVE_IO_URING_CMD_H
+#if defined(HAVE_IO_URING_CMD_H) && defined(HAVE_BIO_INTEGRITY_MAP_USER)
 /*
  * This overlays struct io_uring_cmd pdu.
  * Expect build errors if this grows larger than that.
@@ -830,7 +840,7 @@ long nvme_ns_chr_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 	return nvme_ns_ioctl(ns, cmd, argp, 0, open_for_write);
 }
 
-#ifdef HAVE_IO_URING_CMD_H
+#if defined(HAVE_IO_URING_CMD_H) && defined(HAVE_BIO_INTEGRITY_MAP_USER)
 static int nvme_uring_cmd_checks(unsigned int issue_flags)
 {
 
@@ -974,7 +984,7 @@ out_unlock:
 	return ret;
 }
 
-#ifdef HAVE_IO_URING_CMD_H
+#if defined(HAVE_IO_URING_CMD_H) && defined(HAVE_BIO_INTEGRITY_MAP_USER)
 int nvme_ns_head_chr_uring_cmd(struct io_uring_cmd *ioucmd,
 		unsigned int issue_flags)
 {
@@ -992,7 +1002,7 @@ int nvme_ns_head_chr_uring_cmd(struct io_uring_cmd *ioucmd,
 #endif /* HAVE_IO_URING_CMD_H */
 #endif /* CONFIG_NVME_MULTIPATH */
 
-#ifdef HAVE_IO_URING_CMD_H
+#if defined(HAVE_IO_URING_CMD_H) && defined(HAVE_BIO_INTEGRITY_MAP_USER)
 int nvme_dev_uring_cmd(struct io_uring_cmd *ioucmd, unsigned int issue_flags)
 {
 	struct nvme_ctrl *ctrl = ioucmd->file->private_data;

@@ -83,6 +83,9 @@ static void mlx5_sf_dev_remove_aux(struct mlx5_core_dev *dev,
 	trace_mlx5_sf_dev_del(dev, sf_dev, id);
 
 	auxiliary_device_delete(&sf_dev->adev);
+#if !defined(HAVE_AUX_DEV_IRQS_SYSFS) && !defined(CONFIG_AUXILIARY_BUS)
+	mutex_destroy(&sf_dev->sysfs.lock);
+#endif
 	auxiliary_device_uninit(&sf_dev->adev);
 }
 
@@ -127,8 +130,14 @@ static void mlx5_sf_dev_add(struct mlx5_core_dev *dev, u16 sf_index, u16 fn_id, 
 		goto add_err;
 	}
 
+#if !defined(HAVE_AUX_DEV_IRQS_SYSFS) && !defined(CONFIG_AUXILIARY_BUS)
+	mutex_init(&sf_dev->sysfs.lock);
+#endif
 	err = auxiliary_device_add(&sf_dev->adev);
 	if (err) {
+#if !defined(HAVE_AUX_DEV_IRQS_SYSFS) && !defined(CONFIG_AUXILIARY_BUS)
+		mutex_destroy(&sf_dev->sysfs.lock);
+#endif
 		auxiliary_device_uninit(&sf_dev->adev);
 		goto add_err;
 	}

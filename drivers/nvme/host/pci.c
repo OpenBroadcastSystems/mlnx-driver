@@ -1200,10 +1200,17 @@ static blk_status_t nvme_map_metadata(struct nvme_dev *dev, struct request *req,
 		struct nvme_command *cmnd)
 {
 	struct nvme_iod *iod = blk_mq_rq_to_pdu(req);
+#ifdef HAVE_RQ_INTEGRITY_RETURN_BIO_VEC
+	struct bio_vec bv = rq_integrity_vec(req);
+#endif
 
 #if defined(HAVE_BLKDEV_DMA_MAP_BVEC) && defined(HAVE_BLKDEV_REQ_BVEC)
+#ifdef HAVE_RQ_INTEGRITY_RETURN_BIO_VEC
+	iod->meta_dma = dma_map_bvec(dev->dev, &bv, rq_dma_dir(req), 0);
+#else
 	iod->meta_dma = dma_map_bvec(dev->dev, rq_integrity_vec(req),
 			rq_dma_dir(req), 0);
+#endif
 	if (dma_mapping_error(dev->dev, iod->meta_dma))
 		return BLK_STS_IOERR;
 	cmnd->rw.metadata = cpu_to_le64(iod->meta_dma);
@@ -1371,7 +1378,11 @@ static __always_inline void nvme_pci_unmap_rq(struct request *req)
 #if defined(HAVE_BLKDEV_DMA_MAP_BVEC) && defined(HAVE_BLKDEV_REQ_BVEC)
 
 		dma_unmap_page(dev->dev, iod->meta_dma,
+#ifdef HAVE_RQ_INTEGRITY_RETURN_BIO_VEC
+			       rq_integrity_vec(req).bv_len, rq_dma_dir(req));
+#else
 			       rq_integrity_vec(req)->bv_len, rq_dma_dir(req));
+#endif
 #else
 		dma_unmap_sg(dev->dev, &iod->meta_sg, 1, rq_data_dir(req));
 #endif

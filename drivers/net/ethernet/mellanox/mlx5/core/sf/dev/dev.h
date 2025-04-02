@@ -10,8 +10,19 @@
 
 #define MLX5_SF_DEV_ID_NAME "sf"
 
+/* syfs is needed here to support
+ * ("driver core: auxiliary bus: show auxiliary device IRQs")
+ * on v5.11..v6.10 kernels
+ */
 struct mlx5_sf_dev {
 	struct auxiliary_device adev;
+#if !defined(HAVE_AUX_DEV_IRQS_SYSFS) && !defined(CONFIG_AUXILIARY_BUS)
+	struct {
+		struct xarray irqs;
+		struct mutex lock; /* Synchronize irq sysfs creation */
+		bool irq_dir_exists;
+	} sysfs;
+#endif
 	struct mlx5_core_dev *parent_mdev;
 	struct mlx5_core_dev *mdev;
 	phys_addr_t bar_base_addr;
