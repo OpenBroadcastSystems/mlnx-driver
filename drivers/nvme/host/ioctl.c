@@ -684,7 +684,7 @@ static void nvme_uring_cmd_end_io(struct request *req, blk_status_t err)
 {
 	struct io_uring_cmd *ioucmd = req->end_io_data;
 	struct nvme_uring_cmd_pdu *pdu = nvme_uring_cmd_pdu(ioucmd);
-#ifdef HAVE_FILE_OPERATIONS_URING_CMD_IOPOLL
+#if defined(HAVE_FILE_OPERATIONS_URING_CMD_IOPOLL) && defined(HAVE_IO_URING_CMD_COOKIE)
 	void *cookie = READ_ONCE(ioucmd->cookie);
 #endif
 
@@ -695,7 +695,7 @@ static void nvme_uring_cmd_end_io(struct request *req, blk_status_t err)
 		pdu->nvme_status = nvme_req(req)->status;
 	pdu->u.result = le64_to_cpu(nvme_req(req)->result.u64);
 
-#ifdef HAVE_FILE_OPERATIONS_URING_CMD_IOPOLL
+#if defined(HAVE_FILE_OPERATIONS_URING_CMD_IOPOLL) && defined(HAVE_IO_URING_CMD_COOKIE)
 	/*
 	 * For iopoll, complete it directly.
 	 * Otherwise, move the completion to task work.
@@ -726,14 +726,14 @@ static void nvme_uring_cmd_end_io_meta(struct request *req,
 {
 	struct io_uring_cmd *ioucmd = req->end_io_data;
 	struct nvme_uring_cmd_pdu *pdu = nvme_uring_cmd_pdu(ioucmd);
-#ifdef HAVE_FILE_OPERATIONS_URING_CMD_IOPOLL
+#if defined(HAVE_FILE_OPERATIONS_URING_CMD_IOPOLL) && defined(HAVE_IO_URING_CMD_COOKIE)
 	void *cookie = READ_ONCE(ioucmd->cookie);
 #endif
 
 	req->bio = pdu->bio;
 	pdu->req = req;
 
-#ifdef HAVE_FILE_OPERATIONS_URING_CMD_IOPOLL
+#if defined(HAVE_FILE_OPERATIONS_URING_CMD_IOPOLL) && defined(HAVE_IO_URING_CMD_COOKIE)
 	/*
 	 * For iopoll, complete it directly.
 	 * Otherwise, move the completion to task work.
@@ -814,7 +814,7 @@ static int nvme_uring_cmd_io(struct nvme_ctrl *ctrl, struct nvme_ns *ns,
 		rq_flags |= REQ_NOWAIT;
 		blk_flags = BLK_MQ_REQ_NOWAIT;
 	}
-#ifdef HAVE_FILE_OPERATIONS_URING_CMD_IOPOLL
+#if defined(HAVE_FILE_OPERATIONS_URING_CMD_IOPOLL) && defined(HAVE_IO_URING_CMD_COOKIE)
 	if (issue_flags & IO_URING_F_IOPOLL)
 		rq_flags |= REQ_POLLED;
 
@@ -841,7 +841,7 @@ retry:
 		if (ret)
 			return ret;
 	}
-#ifdef HAVE_FILE_OPERATIONS_URING_CMD_IOPOLL
+#if defined(HAVE_FILE_OPERATIONS_URING_CMD_IOPOLL) && defined(HAVE_IO_URING_CMD_COOKIE)
 	if (issue_flags & IO_URING_F_IOPOLL && rq_flags & REQ_POLLED) {
 		if (unlikely(!req->bio)) {
 			/* we can't poll this, so alloc regular req instead */
@@ -996,7 +996,7 @@ long nvme_ns_chr_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 #ifdef HAVE_FILE_OPERATIONS_URING_CMD
 static int nvme_uring_cmd_checks(unsigned int issue_flags)
 {
-#ifndef HAVE_FILE_OPERATIONS_URING_CMD_IOPOLL
+#if !defined(HAVE_FILE_OPERATIONS_URING_CMD_IOPOLL) || !defined(HAVE_IO_URING_CMD_COOKIE)
 	/* IOPOLL not supported yet */
 	if (issue_flags & IO_URING_F_IOPOLL)
 		return -EOPNOTSUPP;
@@ -1043,7 +1043,7 @@ int nvme_ns_chr_uring_cmd(struct io_uring_cmd *ioucmd, unsigned int issue_flags)
 }
 #endif
 
-#ifdef HAVE_FILE_OPERATIONS_URING_CMD_IOPOLL
+#if defined(HAVE_FILE_OPERATIONS_URING_CMD_IOPOLL) && defined(HAVE_IO_URING_CMD_COOKIE)
 int nvme_ns_chr_uring_cmd_iopoll(struct io_uring_cmd *ioucmd,
 				 struct io_comp_batch *iob,
 				 unsigned int poll_flags)
@@ -1168,7 +1168,7 @@ int nvme_ns_head_chr_uring_cmd(struct io_uring_cmd *ioucmd,
 	return ret;
 }
 
-#ifdef HAVE_FILE_OPERATIONS_URING_CMD_IOPOLL
+#if defined(HAVE_FILE_OPERATIONS_URING_CMD_IOPOLL) && defined(HAVE_IO_URING_CMD_COOKIE)
 int nvme_ns_head_chr_uring_cmd_iopoll(struct io_uring_cmd *ioucmd,
 				      struct io_comp_batch *iob,
 				      unsigned int poll_flags)
@@ -1200,7 +1200,7 @@ int nvme_dev_uring_cmd(struct io_uring_cmd *ioucmd, unsigned int issue_flags)
 	struct nvme_ctrl *ctrl = ioucmd->file->private_data;
 	int ret;
 
-#ifdef HAVE_FILE_OPERATIONS_URING_CMD_IOPOLL
+#if defined(HAVE_FILE_OPERATIONS_URING_CMD_IOPOLL) && defined(HAVE_IO_URING_CMD_COOKIE)
 	/* IOPOLL not supported yet */
 	if (issue_flags & IO_URING_F_IOPOLL)
 		return -EOPNOTSUPP;

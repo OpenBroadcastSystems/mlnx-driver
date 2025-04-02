@@ -144,7 +144,7 @@ mlx5_lag_get_next_fib_dev(struct mlx5_lag *ldev,
 	i = 0;
 	if (current_dev) {
 		for (; i < nhs; i++) {
-#ifdef HAVE_FIB_INFO_NH //TODO VALENTINE - Review!
+#ifdef HAVE_FIB_INFO_NH
 			_fib_dev = fib_info_nh(fi, i)->fib_nh_dev;
 #else
 #ifdef HAVE_FIB_NH_DEV
@@ -160,7 +160,7 @@ mlx5_lag_get_next_fib_dev(struct mlx5_lag *ldev,
 		}
 	}
 	for (; i < nhs; i++) {
-#ifdef HAVE_FIB_INFO_NH //TODO VALENTINE - Review!
+#ifdef HAVE_FIB_INFO_NH
 		_fib_dev = fib_info_nh(fi, i)->fib_nh_dev;
 #else
 #ifdef HAVE_FIB_NH_DEV

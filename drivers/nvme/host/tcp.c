@@ -2619,7 +2619,7 @@ static void nvme_tcp_map_queues(struct blk_mq_tag_set *set)
 #endif
 {
 #ifdef HAVE_BLK_MQ_HCTX_TYPE
-	struct nvme_tcp_ctrl *ctrl = set->driver_data;
+	struct nvme_tcp_ctrl *ctrl = to_tcp_ctrl(set->driver_data);
 	struct nvmf_ctrl_options *opts = ctrl->ctrl.opts;
 
 	if (opts->nr_write_queues && ctrl->io_queues[HCTX_TYPE_READ]) {

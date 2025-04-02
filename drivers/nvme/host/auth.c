@@ -2,7 +2,7 @@
 /*
  * Copyright (c) 2020 Hannes Reinecke, SUSE Linux
  */
-#ifdef HAVE_NVME_AUTH_H
+#ifdef HAVE_NVME_AUTH_TRANSFORM_KEY_U8
 #include <linux/crc32.h>
 #include <linux/base64.h>
 #include <linux/prandom.h>

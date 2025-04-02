@@ -4,7 +4,7 @@
  * Copyright (c) 2015-2016 HGST, a Western Digital Company.
  */
 
-#ifndef HAVE_NVME_AUTH_H
+#ifndef HAVE_NVME_AUTH_TRANSFORM_KEY_U8
 #undef CONFIG_NVME_TARGET_AUTH
 #endif
 
@@ -477,7 +477,7 @@ static ssize_t nvmet_param_offload_passthrough_sqe_rw_store(
 	if (nvmet_is_port_enabled(port, __func__))
 		return -EACCES;
 
-	if (strtobool(page, &enable))
+	if (kstrtobool(page, &enable))
 		return -EINVAL;
 
 	port->offload_passthrough_sqe_rw = enable;
@@ -1902,7 +1902,7 @@ static ssize_t nvmet_subsys_attr_offload_store(struct config_item *item,
 	int ret = 0;
 	unsigned long idx;
 
-	if (strtobool(page, &offload))
+	if (kstrtobool(page, &offload))
 		return -EINVAL;
 
 	down_write(&nvmet_config_sem);

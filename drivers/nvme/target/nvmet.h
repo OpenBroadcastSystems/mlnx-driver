@@ -6,7 +6,7 @@
 #ifndef _NVMET_H
 #define _NVMET_H
 
-#ifndef HAVE_NVME_AUTH_H
+#ifndef HAVE_NVME_AUTH_TRANSFORM_KEY_U8
 #undef CONFIG_NVME_TARGET_AUTH
 #endif
 

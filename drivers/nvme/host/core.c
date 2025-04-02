@@ -30,7 +30,7 @@
 
 #include "nvme.h"
 #include "fabrics.h"
-#ifdef HAVE_NVME_AUTH_H
+#ifdef HAVE_NVME_AUTH_TRANSFORM_KEY_U8
 #include <linux/nvme-auth.h>
 #endif
 
@@ -5011,7 +5011,7 @@ static const struct file_operations nvme_ns_chr_fops = {
 #ifdef HAVE_FILE_OPERATIONS_URING_CMD
 	.uring_cmd	= nvme_ns_chr_uring_cmd,
 #endif
-#ifdef HAVE_FILE_OPERATIONS_URING_CMD_IOPOLL
+#if defined(HAVE_FILE_OPERATIONS_URING_CMD_IOPOLL) && defined(HAVE_IO_URING_CMD_COOKIE)
 	.uring_cmd_iopoll = nvme_ns_chr_uring_cmd_iopoll,
 #endif
 };

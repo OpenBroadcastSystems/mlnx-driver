@@ -11,7 +11,12 @@ void mlx5_reporter_vnic_create(struct mlx5_core_dev *dev);
 void mlx5_reporter_vnic_destroy(struct mlx5_core_dev *dev);
 
 #ifdef HAVE_HEALTH_REPORTER_DIAGNOSE
-int mlx5_reporter_vnic_diagnose_counters(struct mlx5_core_dev *dev,
+#ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
+void
+#else
+int
+#endif
+mlx5_reporter_vnic_diagnose_counters(struct mlx5_core_dev *dev,
 					 struct devlink_fmsg *fmsg,
 					 u16 vport_num, bool other_vport);
 #endif

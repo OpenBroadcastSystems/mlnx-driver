@@ -46,6 +46,9 @@
 #endif
 #include <linux/sizes.h>
 #include <linux/pci-p2pdma.h>
+#ifdef CONFIG_NVME_POLL
+#include <linux/delay.h>
+#endif
 
 #include "trace.h"
 #include "nvme.h"
@@ -3846,9 +3849,9 @@ static void nvme_poll_work(struct work_struct *work)
 #endif
 	}
 
+	usleep_range(1000, 2000);
 	if (dev->ctrl.run_poll_work)
-		queue_delayed_work(nvme_wq, &dev->ctrl.poll_work,
-				   DIV_ROUND_UP(HZ, 1000));
+		queue_delayed_work(nvme_wq, &dev->ctrl.poll_work, 0);
 }
 #endif
 
