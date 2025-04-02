@@ -1186,7 +1186,8 @@ static int mlx5e_alloc_rq(struct mlx5e_params *params,
 #endif
 
 #ifndef HAVE_PAGE_POOL_DEFRAG_PAGE
-		cache_init_sz = wq_sz * MLX5_MPWRQ_MAX_PAGES_PER_WQE;
+		cache_init_sz = rq->mpwqe.pages_per_wqe <<
+			mlx5e_mpwqe_get_log_rq_size(mdev, params, xsk);
 #endif
 		rq->mpwqe.log_stride_sz = mlx5e_mpwqe_get_log_stride_size(mdev, params, xsk);
 		rq->mpwqe.num_strides =
@@ -1219,6 +1220,11 @@ static int mlx5e_alloc_rq(struct mlx5e_params *params,
 		rq->wqe.wq.db = &rq->wqe.wq.db[MLX5_RCV_DBR];
 
 		wq_sz = mlx5_wq_cyc_get_size(&rq->wqe.wq);
+
+#if defined(HAVE_XSK_ZERO_COPY_SUPPORT) && !defined(HAVE_XSK_BUFF_ALLOC)
+		if (xsk)
+		    num_xsk_frames = wq_sz << rq->wqe.info.log_num_frags;
+#endif
 
 #ifndef HAVE_PAGE_POOL_DEFRAG_PAGE
 		cache_init_sz = wq_sz;
@@ -3163,7 +3169,6 @@ void mlx5e_trigger_napi_sched(struct napi_struct *napi)
 
 static int mlx5e_open_channel(struct mlx5e_priv *priv, int ix,
 			      struct mlx5e_params *params,
-			      struct mlx5e_channel_param *cparam,
 #ifdef HAVE_XSK_ZERO_COPY_SUPPORT
 #ifdef HAVE_NETDEV_BPF_XSK_BUFF_POOL
 			      struct xsk_buff_pool *xsk_pool,
@@ -3175,6 +3180,7 @@ static int mlx5e_open_channel(struct mlx5e_priv *priv, int ix,
 			      struct mlx5e_channel **cp)
 {
 	struct net_device *netdev = priv->netdev;
+	struct mlx5e_channel_param *cparam;
 	struct mlx5_core_dev *mdev;
 	const struct cpumask *aff;
 #ifdef HAVE_XSK_ZERO_COPY_SUPPORT
@@ -3204,8 +3210,15 @@ static int mlx5e_open_channel(struct mlx5e_priv *priv, int ix,
 	aff = irq_get_affinity_mask(irq);
 #endif
 	c = kvzalloc_node(sizeof(*c), GFP_KERNEL, cpu_to_node(cpu));
-	if (!c)
-		return -ENOMEM;
+	cparam = kvzalloc(sizeof(*cparam), GFP_KERNEL);
+	if (!c || !cparam) {
+		err = -ENOMEM;
+		goto err_free;
+	}
+
+	err = mlx5e_build_channel_param(mdev, params, cparam);
+	if (err)
+		goto err_free;
 
 	c->priv     = priv;
 	c->mdev     = mdev;
@@ -3249,6 +3262,7 @@ static int mlx5e_open_channel(struct mlx5e_priv *priv, int ix,
 
 	*cp = c;
 
+	kvfree(cparam);
 	return 0;
 
 #ifdef HAVE_XSK_ZERO_COPY_SUPPORT
@@ -3259,6 +3273,8 @@ err_close_queues:
 err_napi_del:
 	netif_napi_del(&c->napi);
 
+err_free:
+	kvfree(cparam);
 	kvfree(c);
 
 	return err;
@@ -3344,20 +3360,14 @@ static void mlx5e_close_channel(struct mlx5e_channel *c)
 int mlx5e_open_channels(struct mlx5e_priv *priv,
 			struct mlx5e_channels *chs)
 {
-	struct mlx5e_channel_param *cparam;
 	int err = -ENOMEM;
 	int i;
 
 	chs->num = chs->params.num_channels;
 
 	chs->c = kcalloc(chs->num, sizeof(struct mlx5e_channel *), GFP_KERNEL);
-	cparam = kvzalloc(sizeof(struct mlx5e_channel_param), GFP_KERNEL);
-	if (!chs->c || !cparam)
-		goto err_free;
-
-	err = mlx5e_build_channel_param(priv->mdev, &chs->params, cparam);
-	if (err)
-		goto err_free;
+	if (!chs->c)
+		goto err_out;
 
 	for (i = 0; i < chs->num; i++) {
 #ifdef HAVE_XSK_ZERO_COPY_SUPPORT
@@ -3369,8 +3379,9 @@ int mlx5e_open_channels(struct mlx5e_priv *priv,
 
 		if (chs->params.xdp_prog)
 			xsk_pool = mlx5e_xsk_get_pool(&chs->params, chs->params.xsk, i);
+
 #endif
-		err = mlx5e_open_channel(priv, i, &chs->params, cparam,
+		err = mlx5e_open_channel(priv, i, &chs->params,
 #ifdef HAVE_XSK_ZERO_COPY_SUPPORT
 					xsk_pool,
 #endif
@@ -3392,7 +3403,6 @@ int mlx5e_open_channels(struct mlx5e_priv *priv,
 	}
 
 	mlx5e_health_channels_update(priv);
-	kvfree(cparam);
 	return 0;
 
 err_close_ptp:
@@ -3402,10 +3412,8 @@ err_close_ptp:
 err_close_channels:
 	for (i--; i >= 0; i--)
 		mlx5e_close_channel(chs->c[i]);
-
-err_free:
 	kfree(chs->c);
-	kvfree(cparam);
+err_out:
 	chs->num = 0;
 	return err;
 }
@@ -6510,6 +6518,8 @@ static void mlx5e_build_nic_netdev(struct net_device *netdev)
 
 	netdev->features         |= NETIF_F_HIGHDMA;
 	netdev->features         |= NETIF_F_HW_VLAN_STAG_FILTER;
+
+	netdev->priv_flags       |= IFF_UNICAST_FLT;
 
 #ifdef HAVE_STRUCT_HOP_JUMBO_HDR
 	netif_set_tso_max_size(netdev, GSO_MAX_SIZE);

@@ -2530,10 +2530,12 @@ static int __nvme_revalidate_disk(struct gendisk *disk, struct nvme_id_ns *id)
 	ns->head->features = 0;
 	ns->head->ms = le16_to_cpu(id->lbaf[lbaf].ms);
 	/* the PI implementation requires metadata equal t10 pi tuple size */
-	if (ns->head->ms == sizeof(struct t10_pi_tuple))
+	if (ns->head->ms == sizeof(struct t10_pi_tuple)) {
 		ns->head->pi_type = id->dps & NVME_NS_DPS_PI_MASK;
-	else
+		ns->head->pi_size = sizeof(struct t10_pi_tuple);
+	} else {
 		ns->head->pi_type = 0;
+	}
 
 	if (ns->head->ms) {
 		/*
