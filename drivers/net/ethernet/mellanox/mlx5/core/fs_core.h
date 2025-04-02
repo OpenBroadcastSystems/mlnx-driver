@@ -181,7 +181,7 @@ struct mlx5_flow_rule {
 
 struct mlx5_flow_handle {
 	int num_rules;
-	struct mlx5_flow_rule *rule[];
+	struct mlx5_flow_rule *rule[] __counted_by(num_rules);
 };
 
 /* Type of children is mlx5_flow_group */
@@ -206,11 +206,7 @@ struct mlx5_flow_table {
 	/* FWD rules that point on this flow table */
 	struct list_head		fwd_rules;
 	u32				flags;
-#if !defined(HAVE_RHLTABLE) && defined(HAVE_NETNS_FRAGS_RHASHTABLE)
-	struct bp_rhltable              fgs_hash;
-#else
 	struct rhltable			fgs_hash;
-#endif
 	enum mlx5_flow_table_miss_action def_miss_action;
 	struct mlx5_flow_namespace	*ns;
 };
@@ -279,11 +275,7 @@ struct mlx5_flow_group {
 	struct ida			fte_allocator;
 	u32				id;
 	struct rhashtable		ftes_hash;
-#if !defined(HAVE_RHLTABLE) && defined(HAVE_NETNS_FRAGS_RHASHTABLE)
-	struct bp_rhlist_head		hash;
-#else
 	struct rhlist_head		hash;
-#endif
 };
 
 struct mlx5_flow_root_namespace {

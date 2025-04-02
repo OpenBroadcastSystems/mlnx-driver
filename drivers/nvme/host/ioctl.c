@@ -109,62 +109,62 @@ static void __user *nvme_to_user_ptr(uintptr_t ptrval)
 
 #ifndef HAVE_BIO_INTEGRITY_MAP_USER
 static void *nvme_add_user_metadata(struct request *req, void __user *ubuf,
-		unsigned len, u32 seed)
+	       unsigned len, u32 seed)
 {
-	struct bio_integrity_payload *bip;
-	int ret = -ENOMEM;
-	void *buf;
-	struct bio *bio = req->bio;
+       struct bio_integrity_payload *bip;
+       int ret = -ENOMEM;
+       void *buf;
+       struct bio *bio = req->bio;
 
-	buf = kmalloc(len, GFP_KERNEL);
-	if (!buf)
-		goto out;
+       buf = kmalloc(len, GFP_KERNEL);
+       if (!buf)
+	       goto out;
 
-	if (req_op(req) == REQ_OP_DRV_OUT) {
-		ret = -EFAULT;
-		if (copy_from_user(buf, ubuf, len))
-			goto out_free_meta;
-	} else {
-		memset(buf, 0, len);
-	}
+       if (req_op(req) == REQ_OP_DRV_OUT) {
+	       ret = -EFAULT;
+	       if (copy_from_user(buf, ubuf, len))
+		       goto out_free_meta;
+       } else {
+	       memset(buf, 0, len);
+       }
 
-	bip = bio_integrity_alloc(bio, GFP_KERNEL, 1);
-	if (IS_ERR(bip)) {
-		ret = PTR_ERR(bip);
-		goto out_free_meta;
-	}
+       bip = bio_integrity_alloc(bio, GFP_KERNEL, 1);
+       if (IS_ERR(bip)) {
+	       ret = PTR_ERR(bip);
+	       goto out_free_meta;
+       }
 
 /* Using 5e70d0acf082 instead of 80814b8e359 as it has no new symbols */
 #ifndef HAVE_PCIE_CAPABILITY_CLEAR_AND_SET_WORD_LOCKED
 	bip->bip_iter.bi_size = len;
 #endif
-	bip->bip_iter.bi_sector = seed;
-	ret = bio_integrity_add_page(bio, virt_to_page(buf), len,
-			offset_in_page(buf));
-	if (ret != len) {
-		ret = -ENOMEM;
-		goto out_free_meta;
-	}
+       bip->bip_iter.bi_sector = seed;
+       ret = bio_integrity_add_page(bio, virt_to_page(buf), len,
+		       offset_in_page(buf));
+       if (ret != len) {
+	       ret = -ENOMEM;
+	       goto out_free_meta;
+       }
 
-	req->cmd_flags |= REQ_INTEGRITY;
-	return buf;
-
+       req->cmd_flags |= REQ_INTEGRITY;
+       return buf;
 out_free_meta:
-	kfree(buf);
+       kfree(buf);
 out:
-	return ERR_PTR(ret);
+       return ERR_PTR(ret);
 }
 
 static int nvme_finish_user_metadata(struct request *req, void __user *ubuf,
-		void *meta, unsigned len, int ret)
+	       void *meta, unsigned len, int ret)
 {
-	if (!ret && req_op(req) == REQ_OP_DRV_IN &&
-	    copy_to_user(ubuf, meta, len))
-		ret = -EFAULT;
-	kfree(meta);
-	return ret;
+       if (!ret && req_op(req) == REQ_OP_DRV_IN &&
+	   copy_to_user(ubuf, meta, len))
+	       ret = -EFAULT;
+       kfree(meta);
+       return ret;
 }
 #endif
+
 static struct request *nvme_alloc_user_request(struct request_queue *q,
 		struct nvme_command *cmd,
 #ifdef HAVE_BLK_OPF_T
@@ -276,6 +276,11 @@ static int nvme_map_user_request(struct request *req, u64 ubuffer,
 		bio_set_dev(bio, bdev);
 
 	if (bdev && meta_buffer && meta_len) {
+#elif defined HAVE_ENUM_BIO_REMAPPED
+	if (bdev)
+		bio_set_dev(bio, bdev);
+
+	if (bdev && meta_buffer && meta_len) {
 #else
 		if (disk) {
 			bio->bi_bdev = bdget_disk(disk, 0);
@@ -340,6 +345,7 @@ static int nvme_submit_user_cmd(struct request_queue *q,
 				&meta,
 #endif
 				flags);
+
 		if (ret)
 			return ret;
 	}
@@ -412,10 +418,10 @@ static int nvme_submit_io(struct nvme_ns *ns, struct nvme_user_io __user *uio)
 		return -EINVAL;
 	}
 
-	length = (io.nblocks + 1) << ns->lba_shift;
+	length = (io.nblocks + 1) << ns->head->lba_shift;
 
 	if ((io.control & NVME_RW_PRINFO_PRACT) &&
-	    ns->ms == sizeof(struct t10_pi_tuple)) {
+	    (ns->head->ms == ns->head->pi_size)) {
 		/*
 		 * Protection information is stripped/inserted by the
 		 * controller.
@@ -425,11 +431,11 @@ static int nvme_submit_io(struct nvme_ns *ns, struct nvme_user_io __user *uio)
 		meta_len = 0;
 		metadata = NULL;
 	} else {
-		meta_len = (io.nblocks + 1) * ns->ms;
+		meta_len = (io.nblocks + 1) * ns->head->ms;
 		metadata = nvme_to_user_ptr(io.metadata);
 	}
 
-	if (ns->features & NVME_NS_EXT_LBAS) {
+	if (ns->head->features & NVME_NS_EXT_LBAS) {
 		length += meta_len;
 		meta_len = 0;
 	} else if (meta_len) {
@@ -1019,15 +1025,15 @@ static int nvme_dev_user_cmd(struct nvme_ctrl *ctrl, void __user *argp,
 		bool open_for_write)
 {
 	struct nvme_ns *ns;
-	int ret;
+	int ret, srcu_idx;
 
-	down_read(&ctrl->namespaces_rwsem);
+	srcu_idx = srcu_read_lock(&ctrl->srcu);
 	if (list_empty(&ctrl->namespaces)) {
 		ret = -ENOTTY;
 		goto out_unlock;
 	}
 
-	ns = list_first_entry(&ctrl->namespaces, struct nvme_ns, list);
+	ns = list_first_or_null_rcu(&ctrl->namespaces, struct nvme_ns, list);
 	if (ns != list_last_entry(&ctrl->namespaces, struct nvme_ns, list)) {
 		dev_warn(ctrl->device,
 			"NVME_IOCTL_IO_CMD not supported when multiple namespaces present!\n");
@@ -1037,15 +1043,18 @@ static int nvme_dev_user_cmd(struct nvme_ctrl *ctrl, void __user *argp,
 
 	dev_warn(ctrl->device,
 		"using deprecated NVME_IOCTL_IO_CMD ioctl on the char device!\n");
-	kref_get(&ns->kref);
-	up_read(&ctrl->namespaces_rwsem);
+	if (!nvme_get_ns(ns)) {
+		ret = -ENXIO;
+		goto out_unlock;
+	}
+	srcu_read_unlock(&ctrl->srcu, srcu_idx);
 
 	ret = nvme_user_cmd(ctrl, ns, argp, 0, open_for_write);
 	nvme_put_ns(ns);
 	return ret;
 
 out_unlock:
-	up_read(&ctrl->namespaces_rwsem);
+	srcu_read_unlock(&ctrl->srcu, srcu_idx);
 	return ret;
 }
 

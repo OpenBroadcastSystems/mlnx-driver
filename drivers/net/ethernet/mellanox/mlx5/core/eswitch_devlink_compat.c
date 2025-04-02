@@ -95,7 +95,12 @@ struct devlink_compat_op {
 	int (*read_param_bool)(struct devlink *devlink, u32 id,
 			       struct devlink_param_gset_ctx *ctx);
 	int (*write_param_bool)(struct devlink *devlink, u32 id,
+#ifdef HAVE_DEVLINK_PARAM_SET_FUNCTION_POINTER_HAS_EXTACK
+				struct devlink_param_gset_ctx *ctx,
+				struct netlink_ext_ack *extack);
+#else
 				struct devlink_param_gset_ctx *ctx);
+#endif
 
 	char **map;
 	int map_size;
@@ -334,7 +339,11 @@ static ssize_t esw_compat_write(struct kobject *kobj,
 		struct devlink_param_gset_ctx ctx;
 
 		ctx.val.vbool = set;
+#ifdef HAVE_DEVLINK_PARAM_SET_FUNCTION_POINTER_HAS_EXTACK
+		ret = op->write_param_bool(devlink, 0, &ctx, &ack);
+#else
 		ret = op->write_param_bool(devlink, 0, &ctx);
+#endif
 	} else if (op->write_vport_match_mode)
 		ret = op->write_vport_match_mode(devlink, set);
 	else if (op->write_enum_ipsec)

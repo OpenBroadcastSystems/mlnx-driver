@@ -479,7 +479,6 @@ static void mlx5e_page_release_fragmented(struct mlx5e_rq *rq,
 		page_pool_put_defragged_page(rq->page_pool, page, -1, true);
 #endif
 }
-
 #else /* HAVE_PAGE_POOL_DEFRAG_PAGE */
 static inline bool mlx5e_rx_cache_get(struct mlx5e_rq *rq, struct mlx5e_alloc_unit *au)
 {
@@ -626,47 +625,6 @@ void mlx5e_page_dma_unmap(struct mlx5e_rq *rq,
 }
 #endif
 
-#if !defined(HAVE_PAGE_POOL_RELEASE_PAGE) && defined(HAVE_PAGE_POOL_DEFRAG_PAGE)
-static void page_pool_clear_pp_info(struct page *page)
-{
-	page->pp_magic = 0;
-	page->pp = NULL;
-}
-
-/* Disconnects a page (from a page_pool).  API users can have a need
- * to disconnect a page (from a page_pool), to allow it to be used as
- * a regular page (that will eventually be returned to the normal
- * page-allocator via put_page).
- */
-void page_pool_release_page(struct page_pool *pool, struct page *page)
-{
-	dma_addr_t dma;
-	int count;
-
-	if (!(pool->p.flags & PP_FLAG_DMA_MAP))
-		/* Always account for inflight pages, even if we didn't
-		 * map them
-		 */
-		goto skip_dma_unmap;
-
-	dma = page_pool_get_dma_addr(page);
-
-	/* When page is unmapped, it cannot be returned to our pool */
-	dma_unmap_page_attrs(pool->p.dev, dma,
-			     PAGE_SIZE << pool->p.order, pool->p.dma_dir,
-			     DMA_ATTR_SKIP_CPU_SYNC | DMA_ATTR_WEAK_ORDERING);
-	page_pool_set_dma_addr(page, 0);
-skip_dma_unmap:
-	page_pool_clear_pp_info(page);
-
-	/* This may be the last page returned, releasing the pool, so
-	 * it is not safe to reference pool afterwards.
-	 */
-	count = atomic_inc_return_relaxed(&pool->pages_state_release_cnt);
-}
-EXPORT_SYMBOL(page_pool_release_page);
-#endif
-
 #ifndef HAVE_PAGE_POOL_DEFRAG_PAGE
 void mlx5e_page_release_dynamic(struct mlx5e_rq *rq, struct mlx5e_alloc_unit *au, bool recycle)
 {
@@ -688,8 +646,6 @@ void mlx5e_page_release_dynamic(struct mlx5e_rq *rq, struct mlx5e_alloc_unit *au
 		mlx5e_page_dma_unmap(rq, au);
 #endif
 #ifdef HAVE_PAGE_POOL_RELEASE_PAGE
-		page_pool_release_page(rq->page_pool, au->page);
-#elif defined(HAVE_PAGE_POOL_DEFRAG_PAGE)
 		page_pool_release_page(rq->page_pool, au->page);
 #endif
 		mlx5e_put_page(au->page);
@@ -979,8 +935,8 @@ err_free:
 	mlx5e_free_rx_wqes(rq, ix, total_alloc + refill_alloc);
 
 	for (i = 0; i < total_alloc + refill; i++) {
-		j = mlx5_wq_cyc_ctr2ix(&rq->wqe.wq, ix + i);
 		struct mlx5e_wqe_frag_info *frag;
+		j = mlx5_wq_cyc_ctr2ix(&rq->wqe.wq, ix + i);
 
 		frag = get_frag(rq, j);
 		for (k = 0; k < rq->wqe.info.num_frags; k++, frag++)
@@ -1787,10 +1743,13 @@ INDIRECT_CALLABLE_SCOPE bool mlx5e_post_rx_wqes(struct mlx5e_rq *rq)
 #ifdef HAVE_XDP_SUPPORT
 	if (!rq->xsk_pool) {
 		count = mlx5e_refill_rx_wqes(rq, head, wqe_bulk);
+#ifdef HAVE_SKIP_CALLING_NOP_SYNC_OPS //forwardport
+	} else if (likely(!dma_dev_need_sync(rq->pdev))) {
+#else
 	} else if (likely(!rq->xsk_pool->dma_need_sync)) {
+#endif
 		mlx5e_xsk_free_rx_wqes(rq, head, wqe_bulk);
 		count = mlx5e_xsk_alloc_rx_wqes_batched(rq, head, wqe_bulk);
-
 	} else {
 		mlx5e_xsk_free_rx_wqes(rq, head, wqe_bulk);
 		/* If dma_need_sync is true, it's more efficient to call
@@ -1857,7 +1816,7 @@ void mlx5e_free_icosq_descs(struct mlx5e_icosq *sq)
 		ci = mlx5_wq_cyc_ctr2ix(&sq->wq, sqcc);
 		wi = &sq->db.wqe_info[ci];
 		sqcc += wi->num_wqebbs;
-#if defined(HAVE_KTLS_RX_SUPPORT) && defined (CONFIG_MLX5_EN_TLS)
+#ifdef HAVE_KTLS_RX_SUPPORT
 		switch (wi->wqe_type) {
 		case MLX5E_ICOSQ_WQE_SET_PSV_TLS:
 			mlx5e_ktls_handle_ctx_completion(wi);
@@ -1939,7 +1898,7 @@ int mlx5e_poll_ico_cq(struct mlx5e_cq *cq)
 						     (struct mlx5_err_cqe *)cqe);
 				mlx5_wq_cyc_wqe_dump(&sq->wq, ci, wi->num_wqebbs);
 				if (!test_and_set_bit(MLX5E_SQ_STATE_RECOVERING, &sq->state))
-					queue_work(cq->priv->wq, &sq->recover_work);
+					queue_work(cq->workqueue, &sq->recover_work);
 				break;
 			}
 
@@ -1952,7 +1911,7 @@ int mlx5e_poll_ico_cq(struct mlx5e_cq *cq)
 			case MLX5E_ICOSQ_WQE_SHAMPO_HD_UMR:
 				mlx5e_handle_shampo_hd_umr(wi->shampo, sq);
 				break;
-#if defined(HAVE_KTLS_RX_SUPPORT) && defined (CONFIG_MLX5_EN_TLS)
+#ifdef HAVE_KTLS_RX_SUPPORT
 			case MLX5E_ICOSQ_WQE_UMR_TLS:
 				break;
 			case MLX5E_ICOSQ_WQE_SET_PSV_TLS:

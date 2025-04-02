@@ -16,8 +16,8 @@ void
 int
 #endif
 mlx5_reporter_vnic_diagnose_counters(struct mlx5_core_dev *dev,
-					 struct devlink_fmsg *fmsg,
-					 u16 vport_num, bool other_vport);
+					  struct devlink_fmsg *fmsg,
+					  u16 vport_num, bool other_vport);
 
 #endif /* HAVE_DEVLINK_HEALTH_REPORT_SUPPORT */
 #endif /* __MLX5_REPORTER_VNIC_H */

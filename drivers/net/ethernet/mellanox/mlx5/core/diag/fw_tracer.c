@@ -970,6 +970,7 @@ int mlx5_fw_tracer_get_saved_traces_objects(struct mlx5_fw_tracer *tracer,
 	else
 		start_index = 0;
 	end_index = (saved_traces_index - 1) & (SAVED_TRACES_NUM - 1);
+
 #ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
 	devlink_fmsg_arr_pair_nest_start(fmsg, "dump fw traces");
 #else
@@ -997,6 +998,7 @@ int mlx5_fw_tracer_get_saved_traces_objects(struct mlx5_fw_tracer *tracer,
 unlock:
 #endif
 	mutex_unlock(&tracer->st_arr.lock);
+
 #ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
 	return 0;
 #else

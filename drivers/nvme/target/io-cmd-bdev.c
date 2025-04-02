@@ -92,6 +92,7 @@ static void nvmet_bdev_ns_enable_integrity(struct nvmet_ns *ns)
 {
 #if defined(CONFIG_BLK_DEV_INTEGRITY) && \
 	defined(HAVE_BLKDEV_BIO_INTEGRITY_BYTES)
+
 	struct blk_integrity *bi = bdev_get_integrity(ns->bdev);
 
 	if (bi) {
@@ -126,7 +127,7 @@ int nvmet_bdev_ns_enable(struct nvmet_ns *ns)
 		ret = PTR_ERR(ns->bdev_file);
 		if (ret != -ENOTBLK) {
 			pr_err("failed to open block device %s: (%d)\n",
-			       ns->device_path, ret);
+					ns->device_path, ret);
 		}
 		ns->bdev_file = NULL;
 		return ret;
@@ -136,6 +137,7 @@ int nvmet_bdev_ns_enable(struct nvmet_ns *ns)
 #ifdef HAVE_BDEV_RELEASE
 	ns->bdev_handle = bdev_open_by_path(ns->device_path,
 			BLK_OPEN_READ | BLK_OPEN_WRITE, NULL, NULL);
+
 #elif defined(HAVE_GENDISK_OPEN_MODE)
 	ns->bdev = blkdev_get_by_path(ns->device_path,
 			BLK_OPEN_READ | BLK_OPEN_WRITE, NULL, NULL);
@@ -160,8 +162,8 @@ int nvmet_bdev_ns_enable(struct nvmet_ns *ns)
 	if (IS_ERR(ns->bdev)) {
 		ret = PTR_ERR(ns->bdev);
 		if (ret != -ENOTBLK) {
-			pr_err("failed to open block device %s: (%ld)\n",
-					ns->device_path, PTR_ERR(ns->bdev));
+			pr_err("failed to open block device %s: (%d)\n",
+					ns->device_path, ret);
 		}
 		ns->bdev = NULL;
 #endif

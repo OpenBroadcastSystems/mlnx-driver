@@ -39,8 +39,6 @@
 #include "devlink.h"
 #include "lag/lag.h"
 
-/* intf dev list mutex */
-static DEFINE_MUTEX(mlx5_intf_mutex);
 static DEFINE_IDA(mlx5_adev_ida);
 
 static bool is_eth_rep_supported(struct mlx5_core_dev *dev)
@@ -235,7 +233,7 @@ static bool is_dpll_supported(struct mlx5_core_dev *dev)
 		return false;
 
 	if (!MLX5_CAP_MCAM_REG2(dev, synce_registers)) {
-		mlx5_core_warn(dev, "Missing SyncE capability\n");
+		mlx5_core_dbg(dev, "Missing SyncE capability\n");
 		return false;
 	}
 
@@ -253,10 +251,16 @@ enum {
 	MLX5_INTERFACE_PROTOCOL_VNET,
 
 	MLX5_INTERFACE_PROTOCOL_DPLL,
+	MLX5_INTERFACE_PROTOCOL_FWCTL,
 	MLX5_INTERFACE_PROTOCOL_CTL,
 };
 
 static bool is_ctl_supported(struct mlx5_core_dev *dev)
+{
+	return MLX5_CAP_GEN(dev, uctx_cap);
+}
+
+static bool is_fwctl_supported(struct mlx5_core_dev *dev)
 {
 	return MLX5_CAP_GEN(dev, uctx_cap);
 }
@@ -292,6 +296,8 @@ static const struct mlx5_adev_device {
 					   .is_supported = &is_mp_supported },
 	[MLX5_INTERFACE_PROTOCOL_DPLL] = { .suffix = "dpll",
 					   .is_supported = &is_dpll_supported },
+	[MLX5_INTERFACE_PROTOCOL_FWCTL] = { .suffix = "fwctl",
+					    .is_supported = &is_fwctl_supported },
 	[MLX5_INTERFACE_PROTOCOL_CTL] = { .suffix = "ctl",
 					  .is_supported = &is_ctl_supported },
 };
@@ -386,9 +392,9 @@ static void del_adev(struct auxiliary_device *adev)
 #if defined(HAVE_LIGHT_SFS)
 void mlx5_dev_set_lightweight(struct mlx5_core_dev *dev)
 {
-	mutex_lock(&mlx5_intf_mutex);
+	mlx5_devcom_comp_lock(dev->priv.hca_devcom_comp);
 	dev->priv.flags |= MLX5_PRIV_FLAGS_DISABLE_ALL_ADEV;
-	mutex_unlock(&mlx5_intf_mutex);
+	mlx5_devcom_comp_unlock(dev->priv.hca_devcom_comp);
 }
 #endif
 
@@ -419,7 +425,7 @@ int mlx5_attach_device(struct mlx5_core_dev *dev)
 	devl_lock(devlink);
 #endif /* HAVE_DEVL_TRAP_GROUPS_REGISTER*/
 #endif /* HAVE_DEVL_PORT_REGISTER */
-	mutex_lock(&mlx5_intf_mutex);
+	mlx5_devcom_comp_lock(dev->priv.hca_devcom_comp);
 	priv->flags &= ~MLX5_PRIV_FLAGS_DETACH;
 #ifdef HAVE_DEVL_PORT_REGISTER
 	priv->flags |= MLX5_PRIV_FLAGS_MLX5E_LOCKED_FLOW;
@@ -470,7 +476,7 @@ int mlx5_attach_device(struct mlx5_core_dev *dev)
 #ifdef HAVE_DEVL_PORT_REGISTER
 	priv->flags &= ~MLX5_PRIV_FLAGS_MLX5E_LOCKED_FLOW;
 #endif
-	mutex_unlock(&mlx5_intf_mutex);
+	mlx5_devcom_comp_unlock(dev->priv.hca_devcom_comp);
 #if defined(HAVE_DEVL_PORT_REGISTER) && \
 	!defined(HAVE_DEVL_TRAP_GROUPS_REGISTER)
 	devl_unlock(devlink);
@@ -497,7 +503,7 @@ void mlx5_detach_device(struct mlx5_core_dev *dev, bool suspend)
 	devl_lock(devlink);
 #endif /* HAVE_DEVL_TRAP_GROUPS_REGISTER */
 #endif /* HAVE_DEVL_PORT_REGISTER */
-	mutex_lock(&mlx5_intf_mutex);
+	mlx5_devcom_comp_lock(dev->priv.hca_devcom_comp);
 #ifdef HAVE_DEVL_PORT_REGISTER
 	priv->flags |= MLX5_PRIV_FLAGS_MLX5E_LOCKED_FLOW;
 #endif
@@ -533,7 +539,7 @@ skip_suspend:
 	priv->flags &= ~MLX5_PRIV_FLAGS_MLX5E_LOCKED_FLOW;
 #endif
 	priv->flags |= MLX5_PRIV_FLAGS_DETACH;
-	mutex_unlock(&mlx5_intf_mutex);
+	mlx5_devcom_comp_unlock(dev->priv.hca_devcom_comp);
 #if defined(HAVE_DEVL_PORT_REGISTER) && \
 	!defined(HAVE_DEVL_TRAP_GROUPS_REGISTER)
 	devl_unlock(devlink);
@@ -556,10 +562,10 @@ int mlx5_register_device(struct mlx5_core_dev *dev)
 	devl_lock(devlink);
 #endif /* HAVE_DEVL_TRAP_GROUPS_REGISTER */
 #endif /* HAVE_DEVL_PORT_REGISTER */
-	mutex_lock(&mlx5_intf_mutex);
+	mlx5_devcom_comp_lock(dev->priv.hca_devcom_comp);
 	dev->priv.flags &= ~MLX5_PRIV_FLAGS_DISABLE_ALL_ADEV;
 	ret = mlx5_rescan_drivers_locked(dev);
-	mutex_unlock(&mlx5_intf_mutex);
+	mlx5_devcom_comp_unlock(dev->priv.hca_devcom_comp);
 #if defined(HAVE_DEVL_PORT_REGISTER) && \
 	!defined(HAVE_DEVL_TRAP_GROUPS_REGISTER)
 	devl_unlock(devlink);
@@ -582,11 +588,11 @@ void mlx5_unregister_device(struct mlx5_core_dev *dev)
 	devl_lock(devlink);
 #endif /* HAVE_DEVL_TRAP_GROUPS_REGISTER */
 #endif /* HAVE_DEVL_PORT_REGISTER */
-	mutex_lock(&mlx5_intf_mutex);
+	mlx5_devcom_comp_lock(dev->priv.hca_devcom_comp);
 	dev->priv.flags = MLX5_PRIV_FLAGS_DISABLE_ALL_ADEV;
 	dev->priv.flags &= ~MLX5_PRIV_FLAGS_DETACH;
 	mlx5_rescan_drivers_locked(dev);
-	mutex_unlock(&mlx5_intf_mutex);
+	mlx5_devcom_comp_unlock(dev->priv.hca_devcom_comp);
 #if defined(HAVE_DEVL_PORT_REGISTER) && \
 	!defined(HAVE_DEVL_TRAP_GROUPS_REGISTER)
 	devl_unlock(devlink);
@@ -669,7 +675,6 @@ int mlx5_rescan_drivers_locked(struct mlx5_core_dev *dev)
 	int err = 0;
 #endif
 
-	lockdep_assert_held(&mlx5_intf_mutex);
 	if (priv->flags & MLX5_PRIV_FLAGS_DETACH)
 		return 0;
 
@@ -701,95 +706,4 @@ bool mlx5_same_hw_devs(struct mlx5_core_dev *dev, struct mlx5_core_dev *peer_dev
 	psystem_guid = mlx5_query_nic_system_image_guid(peer_dev);
 
 	return (fsystem_guid && psystem_guid && fsystem_guid == psystem_guid);
-}
-
-static u32 mlx5_gen_pci_id(const struct mlx5_core_dev *dev)
-{
-	return (u32)((pci_domain_nr(dev->pdev->bus) << 16) |
-		     (dev->pdev->bus->number << 8) |
-		     PCI_SLOT(dev->pdev->devfn));
-}
-
-static int _next_phys_dev(struct mlx5_core_dev *mdev,
-			  const struct mlx5_core_dev *curr)
-{
-	if (!mlx5_core_is_pf(mdev))
-		return 0;
-
-	if (mdev == curr)
-		return 0;
-
-	if (!mlx5_same_hw_devs(mdev, (struct mlx5_core_dev *)curr) &&
-	    mlx5_gen_pci_id(mdev) != mlx5_gen_pci_id(curr))
-		return 0;
-
-	return 1;
-}
-
-static void *pci_get_other_drvdata(struct device *this, struct device *other)
-{
-	if (this->driver != other->driver)
-		return NULL;
-
-	return pci_get_drvdata(to_pci_dev(other));
-}
-
-#if defined(HAVE_LINUX_DEVICE_BUS_H) || defined(HAVE_BUS_FIND_DEVICE_GET_CONST)
-static int next_phys_dev_lag(struct device *dev, const void *data)
-#else
-static int next_phys_dev_lag(struct device *dev, void *data)
-#endif /* HAVE_BUS_FIND_DEVICE_GET_CONST || HAVE_LINUX_DEVICE_BUS_H */
-{
-	struct mlx5_core_dev *mdev, *this = (struct mlx5_core_dev *)data;
-
-	mdev = pci_get_other_drvdata(this->device, dev);
-	if (!mdev)
-		return 0;
-
-	if (!mlx5_lag_is_supported(mdev))
-		return 0;
-
-	return _next_phys_dev(mdev, data);
-}
-
-#if defined(HAVE_LINUX_DEVICE_BUS_H) || defined(HAVE_BUS_FIND_DEVICE_GET_CONST)
-struct mlx5_core_dev *mlx5_get_next_dev(struct mlx5_core_dev *dev,
-		int (*match)(struct device *dev, const void *data))
-#else
-struct mlx5_core_dev *mlx5_get_next_dev(struct mlx5_core_dev *dev,
-		int (*match)(struct device *dev, void *data))
-#endif
-{
-	struct device *next;
-
-	if (!mlx5_core_is_pf(dev))
-		return NULL;
-
-	next = bus_find_device(&pci_bus_type, NULL, dev, match);
-	if (!next)
-		return NULL;
-
-	put_device(next);
-	return pci_get_drvdata(to_pci_dev(next));
-}
-
-/* Must be called with intf_mutex held */
-struct mlx5_core_dev *mlx5_get_next_phys_dev_lag(struct mlx5_core_dev *dev)
-{
-	lockdep_assert_held(&mlx5_intf_mutex);
-	return mlx5_get_next_dev(dev, &next_phys_dev_lag);
-}
-
-void mlx5_dev_list_lock(void)
-{
-	mutex_lock(&mlx5_intf_mutex);
-}
-void mlx5_dev_list_unlock(void)
-{
-	mutex_unlock(&mlx5_intf_mutex);
-}
-
-int mlx5_dev_list_trylock(void)
-{
-	return mutex_trylock(&mlx5_intf_mutex);
 }

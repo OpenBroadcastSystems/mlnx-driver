@@ -81,8 +81,8 @@
 %endif
 
 %{!?_name: %global _name mlnx-en}
-%{!?_version: %global _version 24.04}
-%{!?_release: %global _release 0.7.0.0.g91fb8cd}
+%{!?_version: %global _version 24.07}
+%{!?_release: %global _release 0.6.1.0.g51d9270}
 %global _kmp_rel %{_release}%{?_kmp_build_num}%{?_dist}
 
 Name: %{_name}
@@ -102,7 +102,7 @@ BuildRoot: %{?build_root:%{build_root}}%{!?build_root:/var/tmp/MLNX_EN}
 Summary: mlnx-en kernel module(s)
 %description
 ConnectX Ehternet device driver
-The driver sources are located at: http://www.mellanox.com/downloads/Drivers/mlnx-en-24.04-0.7.0.tgz
+The driver sources are located at: http://www.mellanox.com/downloads/Drivers/mlnx-en-24.07-0.6.1.tgz
 
 %package doc
 Summary: Documentation for the Mellanox Ethernet Driver for Linux
@@ -110,7 +110,7 @@ Group: System/Kernel
 
 %description doc
 Documentation for the Mellanox Ethernet Driver for Linux
-The driver sources are located at: http://www.mellanox.com/downloads/Drivers/mlnx-en-24.04-0.7.0.tgz
+The driver sources are located at: http://www.mellanox.com/downloads/Drivers/mlnx-en-24.07-0.6.1.tgz
 
 %package sources
 Summary: Sources for the Mellanox Ethernet Driver for Linux
@@ -118,7 +118,7 @@ Group: System Environment/Libraries
 
 %description sources
 Sources for the Mellanox Ethernet Driver for Linux
-The driver sources are located at: http://www.mellanox.com/downloads/Drivers/mlnx-en-24.04-0.7.0.tgz
+The driver sources are located at: http://www.mellanox.com/downloads/Drivers/mlnx-en-24.07-0.6.1.tgz
 
 %package utils
 Summary: Utilities for the Mellanox Ethernet Driver for Linux
@@ -127,14 +127,14 @@ Requires: mlnx-tools >= 5.2.0
 
 %description utils
 Utilities for the Mellanox Ethernet Driver for Linux
-The driver sources are located at: http://www.mellanox.com/downloads/Drivers/mlnx-en-24.04-0.7.0.tgz
+The driver sources are located at: http://www.mellanox.com/downloads/Drivers/mlnx-en-24.07-0.6.1.tgz
 
 %package KMP
 Summary: mlnx-en kernel module(s)
 Group: System/Kernel
 %description KMP
 mlnx-en kernel module(s)
-The driver sources are located at: http://www.mellanox.com/downloads/Drivers/mlnx-en-24.04-0.7.0.tgz
+The driver sources are located at: http://www.mellanox.com/downloads/Drivers/mlnx-en-24.07-0.6.1.tgz
 
 # build KMP rpms?
 %if "%{KMP}" == "1"
@@ -159,7 +159,7 @@ Group: System Environment/Base
 Summary: Ethernet NIC Driver
 %description -n mlnx_en
 ConnectX Ehternet device driver
-The driver sources are located at: http://www.mellanox.com/downloads/Drivers/mlnx-en-24.04-0.7.0.tgz
+The driver sources are located at: http://www.mellanox.com/downloads/Drivers/mlnx-en-24.07-0.6.1.tgz
 %endif #end if "%{KMP}" == "1"
 
 #
@@ -232,7 +232,7 @@ for flavor in %{flavors_to_build}; do
 	cd $PWD/obj/$flavor
 	export KSRC=%{kernel_source $flavor}
 	export KVERSION=%{kernel_release $KSRC}
-	export MLNX_EN_PATCH_PARAMS="--kernel $KVERSION --kernel-sources $KSRC"
+	export MLNX_EN_PATCH_PARAMS="--kernel-version $KVERSION --kernel-sources $KSRC"
 	%if "%{MEMTRACK}" == "1"
 		export MLNX_EN_PATCH_PARAMS="$MLNX_EN_PATCH_PARAMS --with-memtrack"
 	%endif
@@ -243,7 +243,7 @@ for flavor in %{flavors_to_build}; do
 		export MLNX_EN_PATCH_PARAMS="$MLNX_EN_PATCH_PARAMS --without-mlxfw"
 	%endif
 	find compat -type f -exec touch -t 200012201010 '{}' \; || true
-	./scripts/mlnx_en_patch.sh $MLNX_EN_PATCH_PARAMS %{?_smp_mflags}
+	./configure --mlnx_en $MLNX_EN_PATCH_PARAMS %{?_smp_mflags}
 	make V=0 %{?_smp_mflags}
 	cd -
 done
@@ -255,7 +255,7 @@ for flavor in %{flavors_to_build}; do
 	cd $PWD/obj/$flavor
 	export KSRC=%{kernel_source $flavor}
 	export KVERSION=%{kernel_release $KSRC}
-	make install KSRC=$KSRC MODULES_DIR=$INSTALL_MOD_DIR DESTDIR=%{buildroot} KERNELRELEASE=$KVERSION
+	make install_modules KSRC=$KSRC MODULES_DIR=$INSTALL_MOD_DIR DESTDIR=%{buildroot} KERNELRELEASE=$KVERSION
 	# Cleanup unnecessary kernel-generated module dependency files.
 	find $INSTALL_MOD_PATH/lib/modules -iname 'modules.*' -exec rm {} \;
 	cd -

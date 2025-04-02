@@ -124,7 +124,8 @@ void nvme_failover_req(struct request *req)
 	blk_steal_bios(&ns->head->requeue_list, req);
 	spin_unlock_irqrestore(&ns->head->requeue_lock, flags);
 
-	blk_mq_end_request(req, 0);
+	nvme_req(req)->status = 0;
+	nvme_end_req(req);
 	kblockd_schedule_work(&ns->head->requeue_work);
 }
 
@@ -170,21 +171,22 @@ void nvme_mpath_end_request(struct request *rq)
 void nvme_kick_requeue_lists(struct nvme_ctrl *ctrl)
 {
 	struct nvme_ns *ns;
+	int srcu_idx;
 
-	down_read(&ctrl->namespaces_rwsem);
-	list_for_each_entry(ns, &ctrl->namespaces, list) {
+	srcu_idx = srcu_read_lock(&ctrl->srcu);
+	list_for_each_entry_rcu(ns, &ctrl->namespaces, list) {
 #ifdef HAVE_DISK_UEVENT
 		if (!ns->head->disk)
 			continue;
 		kblockd_schedule_work(&ns->head->requeue_work);
-		if (ctrl->state == NVME_CTRL_LIVE)
+		if (nvme_ctrl_state(ns->ctrl) == NVME_CTRL_LIVE)
 			disk_uevent(ns->head->disk, KOBJ_CHANGE);
 #else
-	if (ns->head->disk)
-		kblockd_schedule_work(&ns->head->requeue_work);
+		if (ns->head->disk)
+			kblockd_schedule_work(&ns->head->requeue_work);
 #endif
 	}
-	up_read(&ctrl->namespaces_rwsem);
+	srcu_read_unlock(&ctrl->srcu, srcu_idx);
 }
 
 static const char *nvme_ana_state_names[] = {
@@ -218,13 +220,14 @@ out:
 void nvme_mpath_clear_ctrl_paths(struct nvme_ctrl *ctrl)
 {
 	struct nvme_ns *ns;
+	int srcu_idx;
 
-	down_read(&ctrl->namespaces_rwsem);
-	list_for_each_entry(ns, &ctrl->namespaces, list) {
+	srcu_idx = srcu_read_lock(&ctrl->srcu);
+	list_for_each_entry_rcu(ns, &ctrl->namespaces, list) {
 		nvme_mpath_clear_current_path(ns);
 		kblockd_schedule_work(&ns->head->requeue_work);
 	}
-	up_read(&ctrl->namespaces_rwsem);
+	srcu_read_unlock(&ctrl->srcu, srcu_idx);
 }
 
 void nvme_mpath_revalidate_paths(struct nvme_ns *ns)
@@ -248,13 +251,14 @@ void nvme_mpath_revalidate_paths(struct nvme_ns *ns)
 
 static bool nvme_path_is_disabled(struct nvme_ns *ns)
 {
+	enum nvme_ctrl_state state = nvme_ctrl_state(ns->ctrl);
+
 	/*
 	 * We don't treat NVME_CTRL_DELETING as a disabled path as I/O should
 	 * still be able to complete assuming that the controller is connected.
 	 * Otherwise it will fail immediately and return to the requeue list.
 	 */
-	if (ns->ctrl->state != NVME_CTRL_LIVE &&
-	    ns->ctrl->state != NVME_CTRL_DELETING)
+	if (state != NVME_CTRL_LIVE && state != NVME_CTRL_DELETING)
 		return true;
 	if (test_bit(NVME_NS_ANA_PENDING, &ns->flags) ||
 	    !test_bit(NVME_NS_READY, &ns->flags))
@@ -271,7 +275,8 @@ static struct nvme_ns *__nvme_find_path(struct nvme_ns_head *head, int node)
 		if (nvme_path_is_disabled(ns))
 			continue;
 
-		if (READ_ONCE(head->subsys->iopolicy) == NVME_IOPOLICY_NUMA)
+		if (ns->ctrl->numa_node != NUMA_NO_NODE &&
+		    READ_ONCE(head->subsys->iopolicy) == NVME_IOPOLICY_NUMA)
 			distance = node_distance(node, ns->ctrl->numa_node);
 		else
 			distance = LOCAL_DISTANCE;
@@ -356,7 +361,7 @@ out:
 
 static inline bool nvme_path_is_optimized(struct nvme_ns *ns)
 {
-	return ns->ctrl->state == NVME_CTRL_LIVE &&
+	return nvme_ctrl_state(ns->ctrl) == NVME_CTRL_LIVE &&
 		ns->ana_state == NVME_ANA_OPTIMIZED;
 }
 
@@ -383,7 +388,7 @@ static bool nvme_available_path(struct nvme_ns_head *head)
 	list_for_each_entry_rcu(ns, &head->list, siblings) {
 		if (test_bit(NVME_CTRL_FAILFAST_EXPIRED, &ns->ctrl->flags))
 			continue;
-		switch (ns->ctrl->state) {
+		switch (nvme_ctrl_state(ns->ctrl)) {
 		case NVME_CTRL_LIVE:
 		case NVME_CTRL_RESETTING:
 		case NVME_CTRL_CONNECTING:
@@ -430,7 +435,7 @@ static blk_qc_t nvme_ns_head_make_request(struct request_queue *q,
 		return;
 #else
 #ifdef HAVE_BLK_QUEUE_SPLIT_1_PARAM
- 	blk_queue_split(&bio);
+	blk_queue_split(&bio);
 #else
 	blk_queue_split(q, &bio);
 #endif
@@ -448,10 +453,10 @@ static blk_qc_t nvme_ns_head_make_request(struct request_queue *q,
 #ifdef HAVE_TRACE_BLOCK_BIO_REMAP_4_PARAM
 		trace_block_bio_remap(bio->bi_disk->queue, bio,
 				      disk_devt(ns->head->disk),
-       			      bio->bi_iter.bi_sector);
+				      bio->bi_iter.bi_sector);
 #else
 		trace_block_bio_remap(bio, disk_devt(ns->head->disk),
- 				      bio->bi_iter.bi_sector);
+				      bio->bi_iter.bi_sector);
 #endif
 #ifdef HAVE_SUBMIT_BIO_NOACCT
 #ifdef HAVE_BIO_BI_COOKIE
@@ -616,6 +621,9 @@ int nvme_mpath_alloc_disk(struct nvme_ctrl *ctrl, struct nvme_ns_head *head)
 #ifndef HAVE_BLK_ALLOC_DISK
 	struct request_queue *q;
 #endif
+#ifdef HAVE_QUEUE_LIMITS_COMMIT_UPDATE
+	struct queue_limits lim;
+#endif
 	bool vwc = false;
 
 	mutex_init(&head->lock);
@@ -631,35 +639,45 @@ int nvme_mpath_alloc_disk(struct nvme_ctrl *ctrl, struct nvme_ns_head *head)
 	if (!(ctrl->subsys->cmic & NVME_CTRL_CMIC_MULTI_CTRL) || !multipath)
 		return 0;
 
-#ifdef HAVE_BLK_ALLOC_DISK
-#ifdef HAVE_BLK_ALLOC_DISK_2_PARAMS
+#ifdef HAVE_QUEUE_LIMITS_COMMIT_UPDATE
+	blk_set_stacking_limits(&lim);
+	lim.dma_alignment = 3;
+	if (head->ids.csi != NVME_CSI_ZNS)
+		lim.max_zone_append_sectors = 0;
+
+	head->disk = blk_alloc_disk(&lim, ctrl->numa_node);
+	if (IS_ERR(head->disk))
+		return PTR_ERR(head->disk);
+#else
+#  ifdef HAVE_BLK_ALLOC_DISK
+#    ifdef HAVE_BLK_ALLOC_DISK_2_PARAMS
 	head->disk = blk_alloc_disk(NULL, ctrl->numa_node);
-#else
+#    else
 	head->disk = blk_alloc_disk(ctrl->numa_node);
-#endif
-#else
-#ifdef HAVE_BLOCK_DEVICE_OPERATIONS_SUBMIT_BIO
+#    endif // ALLOC_DISK_2_PARAM
+#  else
+#    ifdef HAVE_BLOCK_DEVICE_OPERATIONS_SUBMIT_BIO
 	q = blk_alloc_queue(ctrl->numa_node);
-#else
-#ifdef HAVE_BLK_QUEUE_MAKE_REQUEST
-#ifdef HAVE_BLK_ALLOC_QUEUE_NODE_3_ARGS
+#    else
+#      ifdef HAVE_BLK_QUEUE_MAKE_REQUEST
+#        ifdef HAVE_BLK_ALLOC_QUEUE_NODE_3_ARGS
 	q = blk_alloc_queue_node(GFP_KERNEL, NUMA_NO_NODE, NULL);
-#else
-#ifdef HAVE_BLK_ALLOC_QUEUE_RH
+#        else
+#          ifdef HAVE_BLK_ALLOC_QUEUE_RH
 	q = blk_alloc_queue_rh(nvme_ns_head_make_request, ctrl->numa_node);
-#else
+#          else
 	q = blk_alloc_queue_node(GFP_KERNEL, ctrl->numa_node);
-#endif
-#endif
-#else
+#          endif // ALLOC_QUEUE_RH
+#        endif // ALLOC_QUEUE_NODE_3_ARGS
+#      else
 	q = blk_alloc_queue(nvme_ns_head_make_request, ctrl->numa_node);
-#endif
-#endif /* HAVE_BLOCK_DEVICE_OPERATIONS_SUBMIT_BIO */
+#      endif // QUEUE_MAKE_REQUEST
+#    endif // BLOCK_DEVICE_OPERATIONS_SUBMIT_BIO
 	if (!q)
 		goto out;
-#if defined(HAVE_BLK_QUEUE_MAKE_REQUEST) && !defined(HAVE_BLK_ALLOC_QUEUE_RH)
+#    if defined(HAVE_BLK_QUEUE_MAKE_REQUEST) && !defined(HAVE_BLK_ALLOC_QUEUE_RH)
 	blk_queue_make_request(q, nvme_ns_head_make_request);
-#endif
+#    endif
 	blk_queue_flag_set(QUEUE_FLAG_NONROT, q);
 	/* set to a default value for 512 until disk is validated */
 	blk_queue_logical_block_size(q, 512);
@@ -671,13 +689,14 @@ int nvme_mpath_alloc_disk(struct nvme_ctrl *ctrl, struct nvme_ns_head *head)
 	blk_queue_write_cache(q, vwc, vwc);
 
 	head->disk = alloc_disk(0);
-#endif /* HAVE_BLK_ALLOC_DISK */
+#  endif // BLK_ALLOC_DISK
 	if (!head->disk)
-#ifdef HAVE_BLK_ALLOC_DISK
+#  ifdef HAVE_BLK_ALLOC_DISK
 		return -ENOMEM;
-#else
+#  else
 		goto out_cleanup_queue;
-#endif
+#  endif
+#endif // QUEUE_LIMITS_COMMIT_UPDATE
 	head->disk->fops = &nvme_ns_head_ops;
 	head->disk->private_data = head;
 #ifndef HAVE_BLK_ALLOC_DISK
@@ -688,13 +707,12 @@ int nvme_mpath_alloc_disk(struct nvme_ctrl *ctrl, struct nvme_ns_head *head)
 #endif
 	sprintf(head->disk->disk_name, "nvme%dn%d",
 			ctrl->subsys->instance, head->instance);
-
 #ifdef HAVE_BLK_ALLOC_DISK
 	blk_queue_flag_set(QUEUE_FLAG_NONROT, head->disk->queue);
 	blk_queue_flag_set(QUEUE_FLAG_NOWAIT, head->disk->queue);
-#if defined HAVE_BDEV_START_IO_ACCT || defined HAVE_BDEV_START_IO_ACCT_3_PARAM
+#  if defined HAVE_BDEV_START_IO_ACCT || defined HAVE_BDEV_START_IO_ACCT_3_PARAM
 	blk_queue_flag_set(QUEUE_FLAG_IO_STAT, head->disk->queue);
-#endif
+#  endif
 	/*
 	 * This assumes all controllers that refer to a namespace either
 	 * support poll queues or not.  That is not a strict guarantee,
@@ -705,11 +723,12 @@ int nvme_mpath_alloc_disk(struct nvme_ctrl *ctrl, struct nvme_ns_head *head)
 	    ctrl->tagset->map[HCTX_TYPE_POLL].nr_queues)
 		blk_queue_flag_set(QUEUE_FLAG_POLL, head->disk->queue);
 
+#  ifndef HAVE_QUEUE_LIMITS_COMMIT_UPDATE
 	/* set to a default value of 512 until the disk is validated */
 	blk_queue_logical_block_size(head->disk->queue, 512);
 	blk_set_stacking_limits(&head->disk->queue->limits);
 	blk_queue_dma_alignment(head->disk->queue, 3);
-
+#  endif
 	/* we need to propagate up the VMC settings */
 	if (ctrl->vwc & NVME_CTRL_VWC_PRESENT)
 		vwc = true;
@@ -742,35 +761,34 @@ static void nvme_mpath_set_live(struct nvme_ns *ns)
 	 */
 #ifdef HAVE_DEVICE_ADD_DISK_3_ARGS
 	if (!test_and_set_bit(NVME_NSHEAD_DISK_LIVE, &head->flags)) {
-#ifdef HAVE_DEVICE_ADD_DISK_RETURN
+#  ifdef HAVE_DEVICE_ADD_DISK_RETURN
 		rc = device_add_disk(&head->subsys->dev, head->disk,
-				     nvme_ns_id_attr_groups);
+				     nvme_ns_attr_groups);
 		if (rc) {
 			clear_bit(NVME_NSHEAD_DISK_LIVE, &ns->flags);
 			return;
 		}
-#else
+#  else
 		device_add_disk(&head->subsys->dev, head->disk,
-				nvme_ns_id_attr_groups);
-#endif
+				nvme_ns_attr_groups);
+#  endif
 		nvme_add_ns_head_cdev(head);
 	}
 #else
 	if (!test_and_set_bit(NVME_NSHEAD_DISK_LIVE, &head->flags)) {
 		device_add_disk(&head->subsys->dev, head->disk);
 		if (sysfs_create_group(&disk_to_dev(head->disk)->kobj,
-				&nvme_ns_id_attr_group))
+				&nvme_ns_attr_group))
 			dev_warn(&head->subsys->dev,
 				 "failed to create id group.\n");
 	}
 #endif
-
 	mutex_lock(&head->lock);
 	if (nvme_path_is_optimized(ns)) {
 		int node, srcu_idx;
 
 		srcu_idx = srcu_read_lock(&head->srcu);
-		for_each_node(node)
+		for_each_online_node(node)
 			__nvme_find_path(head, node);
 		srcu_read_unlock(&head->srcu, srcu_idx);
 	}
@@ -849,7 +867,7 @@ static void nvme_update_ns_ana_state(struct nvme_ana_group_desc *desc,
 	 * controller is ready.
 	 */
 	if (nvme_state_is_live(ns->ana_state) &&
-	    ns->ctrl->state == NVME_CTRL_LIVE)
+	    nvme_ctrl_state(ns->ctrl) == NVME_CTRL_LIVE)
 		nvme_mpath_set_live(ns);
 }
 
@@ -859,6 +877,7 @@ static int nvme_update_ana_state(struct nvme_ctrl *ctrl,
 	u32 nr_nsids = le32_to_cpu(desc->nnsids), n = 0;
 	unsigned *nr_change_groups = data;
 	struct nvme_ns *ns;
+	int srcu_idx;
 
 	dev_dbg(ctrl->device, "ANA group %d: %s.\n",
 			le32_to_cpu(desc->grpid),
@@ -870,8 +889,8 @@ static int nvme_update_ana_state(struct nvme_ctrl *ctrl,
 	if (!nr_nsids)
 		return 0;
 
-	down_read(&ctrl->namespaces_rwsem);
-	list_for_each_entry(ns, &ctrl->namespaces, list) {
+	srcu_idx = srcu_read_lock(&ctrl->srcu);
+	list_for_each_entry_rcu(ns, &ctrl->namespaces, list) {
 		unsigned nsid;
 again:
 		nsid = le32_to_cpu(desc->nsids[n]);
@@ -884,7 +903,7 @@ again:
 		if (ns->head->ns_id > nsid)
 			goto again;
 	}
-	up_read(&ctrl->namespaces_rwsem);
+	srcu_read_unlock(&ctrl->srcu, srcu_idx);
 	return 0;
 }
 
@@ -930,7 +949,7 @@ static void nvme_ana_work(struct work_struct *work)
 {
 	struct nvme_ctrl *ctrl = container_of(work, struct nvme_ctrl, ana_work);
 
-	if (ctrl->state != NVME_CTRL_LIVE)
+	if (nvme_ctrl_state(ctrl) != NVME_CTRL_LIVE)
 		return;
 
 	nvme_read_ana_log(ctrl);
@@ -1085,7 +1104,7 @@ void nvme_mpath_shutdown_disk(struct nvme_ns_head *head)
 #else
 	if (test_bit(NVME_NSHEAD_DISK_LIVE, &head->flags)) {
 		sysfs_remove_group(&disk_to_dev(head->disk)->kobj,
-				   &nvme_ns_id_attr_group);
+				   &nvme_ns_attr_group);
 		del_gendisk(head->disk);
 	}
 #endif

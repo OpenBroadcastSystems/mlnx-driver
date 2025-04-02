@@ -20,8 +20,8 @@ void
 int
 #endif
 mlx5_reporter_vnic_diagnose_counters(struct mlx5_core_dev *dev,
-					 struct devlink_fmsg *fmsg,
-					 u16 vport_num, bool other_vport)
+					  struct devlink_fmsg *fmsg,
+					  u16 vport_num, bool other_vport)
 {
 	u32 in[MLX5_ST_SZ_DW(query_vnic_env_in)] = {};
 	struct mlx5_vnic_diag_stats vnic;
@@ -54,10 +54,10 @@ mlx5_reporter_vnic_diagnose_counters(struct mlx5_core_dev *dev,
 
 	if (MLX5_CAP_GEN(dev, vnic_env_queue_counters)) {
 #ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
-	devlink_fmsg_u32_pair_put(fmsg, "total_error_queues",
-			VNIC_ENV_GET(&vnic, total_error_queues));
-	devlink_fmsg_u32_pair_put(fmsg, "send_queue_priority_update_flow",
-			VNIC_ENV_GET(&vnic, send_queue_priority_update_flow));
+		devlink_fmsg_u32_pair_put(fmsg, "total_error_queues",
+					  VNIC_ENV_GET(&vnic, total_error_queues));
+		devlink_fmsg_u32_pair_put(fmsg, "send_queue_priority_update_flow",
+					  VNIC_ENV_GET(&vnic, send_queue_priority_update_flow));
 #else
 		err = devlink_fmsg_u32_pair_put(fmsg, "total_error_queues",
 						VNIC_ENV_GET(&vnic, total_error_queues));
@@ -71,13 +71,12 @@ mlx5_reporter_vnic_diagnose_counters(struct mlx5_core_dev *dev,
 			return err;
 #endif
 	}
-
 	if (MLX5_CAP_GEN(dev, eq_overrun_count)) {
 #ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
 		devlink_fmsg_u32_pair_put(fmsg, "comp_eq_overrun",
-				VNIC_ENV_GET(&vnic, comp_eq_overrun));
+					  VNIC_ENV_GET(&vnic, comp_eq_overrun));
 		devlink_fmsg_u32_pair_put(fmsg, "async_eq_overrun",
-				VNIC_ENV_GET(&vnic, async_eq_overrun));
+					  VNIC_ENV_GET(&vnic, async_eq_overrun));
 #else
 		err = devlink_fmsg_u32_pair_put(fmsg, "comp_eq_overrun",
 						VNIC_ENV_GET(&vnic, comp_eq_overrun));
@@ -90,25 +89,24 @@ mlx5_reporter_vnic_diagnose_counters(struct mlx5_core_dev *dev,
 			return err;
 #endif
 	}
-
 #ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
 	if (MLX5_CAP_GEN(dev, vnic_env_cq_overrun))
 		devlink_fmsg_u32_pair_put(fmsg, "cq_overrun",
-				VNIC_ENV_GET(&vnic, cq_overrun));
+					  VNIC_ENV_GET(&vnic, cq_overrun));
 	if (MLX5_CAP_GEN(dev, invalid_command_count))
 		devlink_fmsg_u32_pair_put(fmsg, "invalid_command",
-				VNIC_ENV_GET(&vnic, invalid_command));
+					  VNIC_ENV_GET(&vnic, invalid_command));
 	if (MLX5_CAP_GEN(dev, quota_exceeded_count))
 		devlink_fmsg_u32_pair_put(fmsg, "quota_exceeded_command",
-				VNIC_ENV_GET(&vnic, quota_exceeded_command));
+					  VNIC_ENV_GET(&vnic, quota_exceeded_command));
 	if (MLX5_CAP_GEN(dev, nic_receive_steering_discard))
 		devlink_fmsg_u64_pair_put(fmsg, "nic_receive_steering_discard",
-				VNIC_ENV_GET64(&vnic, nic_receive_steering_discard));
+					  VNIC_ENV_GET64(&vnic, nic_receive_steering_discard));
 	if (MLX5_CAP_GEN(dev, vnic_env_cnt_steering_fail)) {
 		devlink_fmsg_u64_pair_put(fmsg, "generated_pkt_steering_fail",
-				VNIC_ENV_GET64(&vnic, generated_pkt_steering_fail));
+					  VNIC_ENV_GET64(&vnic, generated_pkt_steering_fail));
 		devlink_fmsg_u64_pair_put(fmsg, "handled_pkt_steering_fail",
-				VNIC_ENV_GET64(&vnic, handled_pkt_steering_fail));
+					  VNIC_ENV_GET64(&vnic, handled_pkt_steering_fail));
 	}
 #else
 	if (MLX5_CAP_GEN(dev, vnic_env_cq_overrun)) {
@@ -186,6 +184,7 @@ static int mlx5_reporter_vnic_diagnose(struct devlink_health_reporter *reporter,
 	return mlx5_reporter_vnic_diagnose_counters(dev, fmsg, 0, false);
 #endif
 }
+
 static const struct devlink_health_reporter_ops mlx5_reporter_vnic_ops = {
 	.name = "vnic",
 	.diagnose = mlx5_reporter_vnic_diagnose,

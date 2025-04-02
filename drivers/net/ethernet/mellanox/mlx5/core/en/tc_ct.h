@@ -8,9 +8,7 @@
 #include <linux/mlx5/fs.h>
 #include <net/tc_act/tc_ct.h>
 
-#ifndef CONFIG_COMPAT_CLS_FLOWER_MOD
 #include "en.h"
-#endif
 
 struct mlx5_flow_attr;
 struct mlx5e_tc_mod_hdr_acts;

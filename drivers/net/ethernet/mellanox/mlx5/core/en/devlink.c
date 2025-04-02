@@ -12,20 +12,31 @@ struct mlx5e_dev *mlx5e_create_devlink(struct device *dev,
 {
 	struct mlx5e_dev *mlx5e_dev;
 	struct devlink *devlink;
+#ifdef HAVE_DEVLINK_INSTANCES_RELATIONSHIPS_EXPOSURE
+	int err;
+#endif
 
 #ifdef HAVE_DEVLINK_ALLOC_NS
 	devlink = devlink_alloc_ns(&mlx5e_devlink_ops, sizeof(*mlx5e_dev),
 				   devlink_net(priv_to_devlink(mdev)), dev);
-#else
+#else /* HAVE_DEVLINK_ALLOC_NS */
 #ifdef HAVE_DEVLINK_ALLOC_GET_3_PARAMS
 	devlink = devlink_alloc(&mlx5e_devlink_ops, sizeof(*mlx5e_dev), dev);
 #else
 	devlink = devlink_alloc(&mlx5e_devlink_ops, sizeof(*mlx5e_dev));
 #endif
 
-#endif
+#endif /* HAVE_DEVLINK_ALLOC_NS */
 	if (!devlink)
 		return ERR_PTR(-ENOMEM);
+#ifdef HAVE_DEVLINK_INSTANCES_RELATIONSHIPS_EXPOSURE
+	err = devl_nested_devlink_set(priv_to_devlink(mdev), devlink);
+	if (err) {
+		devlink_free(devlink);
+		return ERR_PTR(err);
+	}
+#endif
+
 #ifdef HAVE_DEVLINK_REGISTER_GET_1_PARAMS
 	devlink_register(devlink);
 #else
@@ -187,6 +198,7 @@ void mlx5e_devlink_port_unregister(struct mlx5e_priv *priv)
 #endif /* HAVE_DEVLINK_PER_AUXDEV */
 }
 
+#ifndef HAVE_NET_DEVICE_HAS_DEVLINK_PORT
 #ifdef HAVE_NDO_GET_DEVLINK_PORT
 struct devlink_port *mlx5e_get_devlink_port(struct net_device *dev)
 {
@@ -197,5 +209,6 @@ struct devlink_port *mlx5e_get_devlink_port(struct net_device *dev)
 
 	return mlx5e_devlink_get_dl_port(priv);
 }
-#endif
+#endif /* HAVE_NDO_GET_DEVLINK_PORT */
+#endif /* HAVE_NET_DEVICE_HAS_DEVLINK_PORT */
 #endif  /* HAVE_DEVLINK_PORT_ATRRS_SET_GET_SUPPORT */

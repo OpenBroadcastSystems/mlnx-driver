@@ -44,6 +44,7 @@ struct mlx5_dpll_synce_status {
 	bool oper_freq_measure;
 	s32 frequency_diff;
 #endif
+	enum mlx5_msees_failure_reason failure_reason;
 };
 
 static int
@@ -65,6 +66,7 @@ mlx5_dpll_synce_status_get(struct mlx5_core_dev *mdev,
 	synce_status->oper_freq_measure = MLX5_GET(msees_reg, out, oper_freq_measure);
 	synce_status->frequency_diff = MLX5_GET(msees_reg, out, frequency_diff);
 #endif
+	synce_status->failure_reason = MLX5_GET(msees_reg, out, failure_reason);
 	return 0;
 }
 
@@ -106,6 +108,28 @@ mlx5_dpll_lock_status_get(struct mlx5_dpll_synce_status *synce_status)
 		return DPLL_LOCK_STATUS_UNLOCKED;
 	}
 }
+
+#ifdef HAVE_NDO_LOCK_STATUS_GET_GET_ERROR_STATUS
+static enum dpll_lock_status_error
+mlx5_dpll_lock_status_error_get(struct mlx5_dpll_synce_status *synce_status)
+{
+	switch (synce_status->oper_status) {
+	case MLX5_MSEES_OPER_STATUS_FAIL_HOLDOVER:
+		fallthrough;
+	case MLX5_MSEES_OPER_STATUS_FAIL_FREE_RUNNING:
+		switch (synce_status->failure_reason) {
+		case MLX5_MSEES_FAILURE_REASON_PORT_DOWN:
+			return DPLL_LOCK_STATUS_ERROR_MEDIA_DOWN;
+		case MLX5_MSEES_FAILURE_REASON_TOO_HIGH_FREQUENCY_DIFF:
+			return DPLL_LOCK_STATUS_ERROR_FRACTIONAL_FREQUENCY_OFFSET_TOO_HIGH;
+		default:
+			return DPLL_LOCK_STATUS_ERROR_UNDEFINED;
+		}
+	default:
+		return DPLL_LOCK_STATUS_ERROR_NONE;
+	}
+}
+#endif
 
 static enum dpll_pin_state
 mlx5_dpll_pin_state_get(struct mlx5_dpll_synce_status *synce_status)
@@ -149,6 +173,9 @@ static int mlx5_dpll_device_lock_status_get(const struct dpll_device *dpll,
 	if (err)
 		return err;
 	*status = mlx5_dpll_lock_status_get(&synce_status);
+#ifdef HAVE_NDO_LOCK_STATUS_GET_GET_ERROR_STATUS
+	*status_error = mlx5_dpll_lock_status_error_get(&synce_status);
+#endif
 	return 0;
 }
 

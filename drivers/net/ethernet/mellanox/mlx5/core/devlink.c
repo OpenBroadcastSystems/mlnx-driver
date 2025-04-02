@@ -199,7 +199,9 @@ static int mlx5_devlink_reload_down(struct devlink *devlink,
 {
 	struct mlx5_core_dev *dev = devlink_priv(devlink);
 	struct pci_dev *pdev = dev->pdev;
+#ifndef HAVE_DEVL_RESOURCE_REGISTER
 	bool sf_dev_allocated;
+#endif
 	int ret = 0;
 
 #if defined(HAVE_LIGHT_SFS)
@@ -211,6 +213,7 @@ static int mlx5_devlink_reload_down(struct devlink *devlink,
 	}
 #endif
 
+#ifndef HAVE_DEVL_RESOURCE_REGISTER
 	sf_dev_allocated = mlx5_sf_dev_allocated(dev);
 	if (sf_dev_allocated) {
 		/* Reload results in deleting SF device which further results in
@@ -220,6 +223,7 @@ static int mlx5_devlink_reload_down(struct devlink *devlink,
 		NL_SET_ERR_MSG_MOD(extack, "reload is unsupported when SFs are allocated");
 		return -EOPNOTSUPP;
 	}
+#endif
 
 	if (mlx5_lag_is_active(dev)) {
 		NL_SET_ERR_MSG_MOD(extack, "reload is unsupported in Lag mode");
@@ -231,11 +235,6 @@ static int mlx5_devlink_reload_down(struct devlink *devlink,
 		return -EOPNOTSUPP;
 	}
 
-	if (mlx5_eswitch_mode_is_blocked(dev)) {
-		NL_SET_ERR_MSG_MOD(extack, "reload is unsupported if IPSec rules are configured");
-		return -EOPNOTSUPP;
-	}
-
 #ifdef HAVE_DEVLINK_RELOAD_DOWN_SUPPORT_RELOAD_ACTION
 	if (action == DEVLINK_RELOAD_ACTION_FW_ACTIVATE &&
 	    !dev->priv.fw_reset) {
@@ -243,6 +242,11 @@ static int mlx5_devlink_reload_down(struct devlink *devlink,
 		return -EOPNOTSUPP;
 	}
 #endif
+
+	if (mlx5_eswitch_mode_is_blocked(dev)) {
+		NL_SET_ERR_MSG_MOD(extack, "reload is unsupported if IPSec rules are configured");
+		return -EOPNOTSUPP;
+	}
 
 	if (mlx5_core_is_pf(dev) && pci_num_vf(pdev))
 		NL_SET_ERR_MSG_MOD(extack, "reload while VFs are present is unfavorable");
@@ -349,6 +353,17 @@ static int mlx5_devlink_reload(struct devlink *devlink,
                               struct netlink_ext_ack *extack)
 {
        struct mlx5_core_dev *dev = devlink_priv(devlink);
+	bool sf_dev_allocated;
+
+	sf_dev_allocated = mlx5_sf_dev_allocated(dev);
+	if (sf_dev_allocated) {
+		/* Reload results in deleting SF device which further results in
+		 * unregistering devlink instance while holding devlink_mutext.
+		 * Hence, do not support reload.
+		 */
+		NL_SET_ERR_MSG_MOD(extack, "reload is unsupported when SFs are allocated");
+		return -EOPNOTSUPP;
+	}
 
        mlx5_unload_one(dev, false);
        return load_one_and_check(dev, extack);
@@ -483,13 +498,14 @@ static const struct devlink_ops mlx5_devlink_ops = {
 #endif
 #endif /* HAVE_DEVLINK_PORT_OPS */
 #endif /* CONFIG_MLX5_ESWITCH */
-#if defined(CONFIG_MLX5_SF_MANAGER) && \
-   (defined(HAVE_DEVLINK_PORT_ATTRS_PCI_SF_SET_GET_4_PARAMS) || defined(HAVE_DEVLINK_PORT_ATTRS_PCI_SF_SET_GET_5_PARAMS))
+#ifdef CONFIG_MLX5_SF_MANAGER
+#if defined(HAVE_DEVLINK_PORT_ATTRS_PCI_SF_SET_GET_4_PARAMS) || defined(HAVE_DEVLINK_PORT_ATTRS_PCI_SF_SET_GET_5_PARAMS)
 	.port_new = mlx5_devlink_sf_port_new,
 #ifndef HAVE_NDO_PORT_DEL_IN_DEVLINK_PORT
 	.port_del = mlx5_devlink_sf_port_del,
 #endif
-#endif
+#endif /* defined(HAVE_DEVLINK_PORT_ATTRS_PCI_SF_SET_GET_4_PARAMS) || defined(HAVE_DEVLINK_PORT_ATTRS_PCI_SF_SET_GET_5_PARAMS) */
+#endif /* CONFIG_MLX5_SF_MANAGER */
 #if defined(CONFIG_MLX5_SF_MANAGER) && \
     defined(HAVE_DEVLINK_HAS_PORT_FUNCTION_STATE_GET) && \
     !defined(HAVE_DEVLINK_PORT_OPS)
@@ -710,7 +726,12 @@ static void mlx5_devlink_hairpin_params_init_values(struct devlink *devlink)
 #endif
 
 static int mlx5_devlink_ct_max_offloaded_conns_set(struct devlink *devlink, u32 id,
+#ifdef HAVE_DEVLINK_PARAM_SET_FUNCTION_POINTER_HAS_EXTACK
+						   struct devlink_param_gset_ctx *ctx,
+						   struct netlink_ext_ack *extack)
+#else
 						   struct devlink_param_gset_ctx *ctx)
+#endif
 {
 	struct mlx5_core_dev *dev = devlink_priv(devlink);
 
@@ -767,7 +788,7 @@ static void mlx5_devlink_set_params_init_values(struct devlink *devlink)
 	union devlink_param_value value;
 
 #ifdef HAVE_DEVLINK_PARAM_GENERIC_ID_ENABLE_ROCE
-	value.vbool = MLX5_CAP_GEN(dev, roce);
+	value.vbool = MLX5_CAP_GEN(dev, roce) && !mlx5_dev_is_lightweight(dev);
 #ifdef HAVE_DEVL_PARAM_DRIVERINIT_VALUE_GET
 	devl_param_driverinit_value_set(devlink,
 #else
@@ -1325,7 +1346,12 @@ void mlx5_devlink_params_unregister(struct devlink *devlink)
 
 int
 mlx5_devlink_ct_action_on_nat_conns_set(struct devlink *devlink, u32 id,
+#ifdef HAVE_DEVLINK_PARAM_SET_FUNCTION_POINTER_HAS_EXTACK
+					struct devlink_param_gset_ctx *ctx,
+					struct netlink_ext_ack *extack)
+#else
 					struct devlink_param_gset_ctx *ctx)
+#endif
 {
 	struct mlx5_core_dev *dev = devlink_priv(devlink);
 
@@ -1345,7 +1371,12 @@ mlx5_devlink_ct_action_on_nat_conns_get(struct devlink *devlink, u32 id,
 
 int
 mlx5_devlink_ct_labels_mapping_set(struct devlink *devlink, u32 id,
+#ifdef HAVE_DEVLINK_PARAM_SET_FUNCTION_POINTER_HAS_EXTACK
+				   struct devlink_param_gset_ctx *ctx,
+				   struct netlink_ext_ack *extack)
+#else
 				   struct devlink_param_gset_ctx *ctx)
+#endif
 {
 	struct mlx5_core_dev *dev = devlink_priv(devlink);
 

@@ -157,6 +157,29 @@ mlx5e_rep_setup_tc_cls_flower(struct net_device *dev,
 #endif /* defined(HAVE_TC_FLOWER_OFFLOAD) */
 
 #ifdef HAVE_TC_CLSMATCHALL_STATS
+static void mlx5e_tc_stats_matchall(struct mlx5e_priv *priv,
+				    struct tc_cls_matchall_offload *ma)
+{
+	struct mlx5e_rep_priv *rpriv = priv->ppriv;
+	u64 dbytes;
+	u64 dpkts;
+
+	dpkts = priv->stats.rep_stats.vport_rx_packets - rpriv->prev_vf_vport_stats.rx_packets;
+	dbytes = priv->stats.rep_stats.vport_rx_bytes - rpriv->prev_vf_vport_stats.rx_bytes;
+	mlx5e_stats_copy_rep_stats(&rpriv->prev_vf_vport_stats, &priv->stats.rep_stats);
+#ifdef HAVE_FLOW_STATS_UPDATE_6_PARAMS
+	flow_stats_update(&ma->stats, dbytes, dpkts, 0, jiffies,
+			  FLOW_ACTION_HW_STATS_DELAYED);
+#elif defined(HAVE_FLOW_STATS_UPDATE_5_PARAMS)
+	flow_stats_update(&ma->stats, dbytes, dpkts, jiffies,
+			FLOW_ACTION_HW_STATS_DELAYED);
+#elif defined(HAVE_TC_SETUP_FLOW_ACTION)
+	flow_stats_update(&ma->stats, dbytes, dpkts, jiffies);
+#else
+	tcf_exts_stats_update(ma->exts, dbytes, dpkts, jiffies);
+#endif
+}
+
 static
 int mlx5e_rep_setup_tc_cls_matchall(struct mlx5e_priv *priv,
 				    struct tc_cls_matchall_offload *ma)
@@ -1017,7 +1040,7 @@ forward:
 	else
 		napi_gro_receive(rq->cq.napi, skb);
 
-#ifdef HAVE_BASECODE_EXTRAS
+#ifndef HAVE_NETDEV_PUT
 	if (tc_priv.fwd_dev)
 #endif
 		dev_put(tc_priv.fwd_dev);
@@ -1025,7 +1048,7 @@ forward:
 	return;
 
 free_skb:
-#ifdef HAVE_BASECODE_EXTRAS
+#ifndef HAVE_NETDEV_PUT
 	if (tc_priv.fwd_dev)
 #endif
 		dev_put(tc_priv.fwd_dev);

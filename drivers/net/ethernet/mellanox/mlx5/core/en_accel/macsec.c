@@ -599,7 +599,11 @@ static int mlx5e_macsec_upd_txsa(struct macsec_context *ctx)
 		goto out;
 	}
 
+#ifdef HAVE_STRUCT_MACSEC_CONTEXT_UPDATE_PN
+	if (ctx->sa.update_pn) {
+#else
 	if (tx_sa->next_pn != ctx_tx_sa->next_pn_halves.lower) {
+#endif
 		netdev_err(netdev, "MACsec offload: update TX sa %d PN isn't supported\n",
 			   assoc_num);
 		err = -EINVAL;
@@ -1000,7 +1004,11 @@ static int mlx5e_macsec_upd_rxsa(struct macsec_context *ctx)
 		goto out;
 	}
 
+#ifdef HAVE_STRUCT_MACSEC_CONTEXT_UPDATE_PN
+	if (ctx->sa.update_pn) {
+#else
 	if (rx_sa->next_pn != ctx_rx_sa->next_pn_halves.lower) {
+#endif
 		netdev_err(ctx->netdev,
 			   "MACsec offload update RX sa %d PN isn't supported\n",
 			   assoc_num);
@@ -1648,6 +1656,9 @@ static const struct macsec_ops macsec_offload_ops = {
 	.mdo_add_secy = mlx5e_macsec_add_secy,
 	.mdo_upd_secy = mlx5e_macsec_upd_secy,
 	.mdo_del_secy = mlx5e_macsec_del_secy,
+#ifdef HAVE_RX_USES_MD_DST_IN_MACSEC_OPS
+	.rx_uses_md_dst = true,
+#endif
 };
 
 bool mlx5e_macsec_handle_tx_skb(struct mlx5e_macsec *macsec, struct sk_buff *skb)

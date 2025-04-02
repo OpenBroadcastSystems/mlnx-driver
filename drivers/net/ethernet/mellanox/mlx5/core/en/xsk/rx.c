@@ -126,12 +126,11 @@ int mlx5e_xsk_alloc_rx_mpwqe(struct mlx5e_rq *rq, u16 ix)
 #endif
 		goto err;
 
-#ifdef HAVE_PAGE_POOL_DEFRAG_PAGE
-	xsk_buffs = (struct xdp_buff **)wi->alloc_units.xsk_buffs;
-#endif
-
 #ifdef HAVE_XDP_METADATA_OPS
 	XSK_CHECK_PRIV_TYPE(struct mlx5e_xdp_buff);
+#endif
+#ifdef HAVE_PAGE_POOL_DEFRAG_PAGE
+	xsk_buffs = (struct xdp_buff **)wi->alloc_units.xsk_buffs;
 #endif
 	batch = xsk_buff_alloc_batch(
 #ifdef HAVE_NETDEV_BPF_XSK_BUFF_POOL
@@ -488,7 +487,11 @@ struct sk_buff *mlx5e_xsk_skb_from_cqe_mpwrq_linear(struct mlx5e_rq *rq,
 	mxbuf->cqe = cqe;
 #endif
 	xsk_buff_set_size(&mxbuf->xdp, cqe_bcnt);
+#ifdef HAVE_SKIP_CALLING_NOP_SYNC_OPS //forwardport
+	xsk_buff_dma_sync_for_cpu(&mxbuf->xdp);
+#else
 	xsk_buff_dma_sync_for_cpu(&mxbuf->xdp, rq->xsk_pool);
+#endif
 	net_prefetch(mxbuf->xdp.data);
 
 	/* Possible flows:
@@ -538,7 +541,11 @@ struct sk_buff *mlx5e_xsk_skb_from_cqe_linear(struct mlx5e_rq *rq,
 	mxbuf->cqe = cqe;
 #endif
 	xsk_buff_set_size(&mxbuf->xdp, cqe_bcnt);
+#ifdef HAVE_SKIP_CALLING_NOP_SYNC_OPS //forwardpord
+	xsk_buff_dma_sync_for_cpu(&mxbuf->xdp);
+#else
 	xsk_buff_dma_sync_for_cpu(&mxbuf->xdp, rq->xsk_pool);
+#endif
 	net_prefetch(mxbuf->xdp.data);
 
 	prog = rcu_dereference(rq->xdp_prog);

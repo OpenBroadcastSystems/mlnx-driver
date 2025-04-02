@@ -152,6 +152,10 @@ static const struct devlink_port_ops mlx5_esw_pf_vf_dl_port_ops = {
 	.port_fn_ipsec_packet_set = mlx5_devlink_port_fn_ipsec_packet_set,
 #endif /* HAVE_DEVLINK_IPSEC_PACKET */
 #endif /* CONFIG_XFRM_OFFLOAD */
+#ifdef HAVE_DEVLINK_PORT_MAX_IO_EQS
+	.port_fn_max_io_eqs_get = mlx5_devlink_port_fn_max_io_eqs_get,
+	.port_fn_max_io_eqs_set = mlx5_devlink_port_fn_max_io_eqs_set,
+#endif /* HAVE_DEVLINK_PORT_MAX_IO_EQS */
 };
 #endif
 
@@ -198,8 +202,10 @@ void mlx5_esw_offloads_sf_devlink_port_cleanup(struct mlx5_eswitch *esw, struct 
 
 #ifdef HAVE_DEVLINK_PORT_OPS
 static const struct devlink_port_ops mlx5_esw_dl_sf_port_ops = {
-#if defined(CONFIG_MLX5_SF_MANAGER) && defined(HAVE_NDO_PORT_DEL_IN_DEVLINK_PORT)
+#ifdef CONFIG_MLX5_SF_MANAGER
+#ifdef HAVE_NDO_PORT_DEL_IN_DEVLINK_PORT
 	.port_del = mlx5_devlink_sf_port_del,
+#endif /* HAVE_NDO_PORT_DEL_IN_DEVLINK_PORT */
 #endif
 	.port_fn_hw_addr_get = mlx5_devlink_port_fn_hw_addr_get,
 	.port_fn_hw_addr_set = mlx5_devlink_port_fn_hw_addr_set,
@@ -209,6 +215,10 @@ static const struct devlink_port_ops mlx5_esw_dl_sf_port_ops = {
 	.port_fn_state_get = mlx5_devlink_sf_port_fn_state_get,
 	.port_fn_state_set = mlx5_devlink_sf_port_fn_state_set,
 #endif
+#ifdef HAVE_DEVLINK_PORT_MAX_IO_EQS
+	.port_fn_max_io_eqs_get = mlx5_devlink_port_fn_max_io_eqs_get,
+	.port_fn_max_io_eqs_set = mlx5_devlink_port_fn_max_io_eqs_set,
+#endif /* HAVE_DEVLINK_PORT_MAX_IO_EQS */
 };
 #endif /* HAVE_DEVLINK_PORT_OPS */
 
@@ -248,6 +258,12 @@ int mlx5_esw_offloads_devlink_port_register(struct mlx5_eswitch *esw, struct mlx
 	if (!mlx5_esw_is_sf_vport(esw, vport_num)) 
 #endif
 	err = devlink_port_register(devlink, &dl_port->dl_port, dl_port_index);
+
+#if  !defined(HAVE_DEVLINK_PORT_ATTRS_PCI_SF_SET_GET_4_PARAMS) && \
+     !defined(HAVE_DEVLINK_PORT_ATTRS_PCI_SF_SET_GET_5_PARAMS)
+	else
+		dl_port->dl_port.devlink = devlink;
+#endif
 #endif
 	if (err)
 		return err;

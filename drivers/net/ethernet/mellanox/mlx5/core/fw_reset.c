@@ -57,7 +57,12 @@ static void mlx5_set_fw_rst_ack(struct mlx5_core_dev *dev)
 
 #if defined(HAVE_DEVLINK_PARAMS_PUBLISHED) || defined(HAVE_DEVLINK_REGISTER_GET_1_PARAMS)
 static int mlx5_fw_reset_enable_remote_dev_reset_set(struct devlink *devlink, u32 id,
+#ifdef HAVE_DEVLINK_PARAM_SET_FUNCTION_POINTER_HAS_EXTACK
+						     struct devlink_param_gset_ctx *ctx,
+						     struct netlink_ext_ack *extack)
+#else
 						     struct devlink_param_gset_ctx *ctx)
+#endif
 {
 	struct mlx5_core_dev *dev = devlink_priv(devlink);
 	struct mlx5_fw_reset *fw_reset;
@@ -367,25 +372,6 @@ static void mlx5_fw_live_patch_event(struct work_struct *work)
 		mlx5_core_err(dev, "Failed to reload FW tracer\n");
 }
 
-static const struct pci_device_id rshim_device_ids[] = {
-	{ PCI_VDEVICE(MELLANOX, 0xc2d2) }, /* BlueField1 RShim device ID */
-	{ PCI_VDEVICE(MELLANOX, 0xc2d3) }, /* BlueField2 RShim device ID */
-	{ PCI_VDEVICE(MELLANOX, 0xc2d6) }, /* BlueField2 RShim device ID2 */
-	{ PCI_VDEVICE(MELLANOX, 0xc2d5) }  /* BlueField3 RShim device ID */
-};
-
-static bool mlx5_is_rshim_pci_device(struct mlx5_core_dev *dev, u16 dev_id)
-{
-	int i;
-
-	for (i = 0; i < ARRAY_SIZE(rshim_device_ids); ++i) {
-		if (rshim_device_ids[i].device == dev_id)
-			return true;
-	}
-
-	return false;
-}
-
 #if IS_ENABLED(CONFIG_HOTPLUG_PCI_PCIE)
 static int mlx5_check_hotplug_interrupt(struct mlx5_core_dev *dev)
 {
@@ -409,6 +395,25 @@ static int mlx5_check_hotplug_interrupt(struct mlx5_core_dev *dev)
 }
 #endif
 
+static const struct pci_device_id mgt_ifc_device_ids[] = {
+	{ PCI_VDEVICE(MELLANOX, 0xc2d2) }, /* BlueField1 MGT interface device ID */
+	{ PCI_VDEVICE(MELLANOX, 0xc2d3) }, /* BlueField2 MGT interface device ID */
+	{ PCI_VDEVICE(MELLANOX, 0xc2d4) }, /* BlueField3-Lx MGT interface device ID */
+	{ PCI_VDEVICE(MELLANOX, 0xc2d5) }, /* BlueField3 MGT interface device ID */
+	{ PCI_VDEVICE(MELLANOX, 0xc2d6) }, /* BlueField4 MGT interface device ID */
+};
+
+static bool mlx5_is_mgt_ifc_pci_device(struct mlx5_core_dev *dev, u16 dev_id)
+{
+	int i;
+
+	for (i = 0; i < ARRAY_SIZE(mgt_ifc_device_ids); ++i)
+		if (mgt_ifc_device_ids[i].device == dev_id)
+			return true;
+
+	return false;
+}
+
 static int mlx5_check_dev_ids(struct mlx5_core_dev *dev, u16 dev_id)
 {
 	struct pci_bus *bridge_bus = dev->pdev->bus;
@@ -423,13 +428,13 @@ static int mlx5_check_dev_ids(struct mlx5_core_dev *dev, u16 dev_id)
 		err = pci_read_config_word(sdev, PCI_DEVICE_ID, &sdev_id);
 		if (err)
 			return pcibios_err_to_errno(err);
+
 		if (sdev_id == dev_id)
 			continue;
 
-		if (mlx5_is_rshim_pci_device(dev, sdev_id))
+		if (mlx5_is_mgt_ifc_pci_device(dev, sdev_id))
 			continue;
 
-		/* Non mlx5 device present on bus, abort */
 		mlx5_core_warn(dev, "unrecognized dev_id (0x%x)\n", sdev_id);
 		return -EPERM;
 	}

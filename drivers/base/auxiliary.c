@@ -263,7 +263,11 @@ static void auxiliary_bus_shutdown(struct device *dev)
 		auxdrv->shutdown(auxdev);
 }
 
+#ifdef HAVE_CONST_BUS_TYPE_FOR_STRUCT_DEVICE
+static const struct bus_type auxiliary_bus_type = {
+#else
 static struct bus_type auxiliary_bus_type = {
+#endif
 	.name = "auxiliary",
 	.probe = auxiliary_bus_probe,
 	.remove = auxiliary_bus_remove,

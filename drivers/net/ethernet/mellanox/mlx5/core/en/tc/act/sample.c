@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0 OR Linux-OpenIB
 // Copyright (c) 2021, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 
+#ifndef CONFIG_COMPAT_PSAMPLE_H_HAS_SK_BUFF_FWD_REF
+#include <linux/skbuff.h>
+#endif
 #include <net/psample.h>
 #include "act.h"
 #include "en/tc_priv.h"

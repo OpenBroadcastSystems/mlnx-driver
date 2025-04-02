@@ -112,7 +112,11 @@ TRACE_EVENT(mlx5e_tc_update_neigh_used_value,
 			struct in6_addr *pin6;
 			__be32 *p32;
 
+#ifndef HAVE_ASSIGN_STR_1_PARAM
 			__assign_str(devname, nhe->neigh_dev->name);
+#else
+			__assign_str(devname);
+#endif
 			__entry->neigh_used = neigh_used;
 
 			p32 = (__be32 *)__entry->v4;

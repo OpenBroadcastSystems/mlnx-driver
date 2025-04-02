@@ -209,7 +209,6 @@ mlx5e_health_eq_diag_fmsg(struct mlx5_eq_comp *eq, struct devlink_fmsg *fmsg)
 #endif
 }
 #endif /* HAVE_DEVLINK_HEALTH_REPORT_SUPPORT */
-
 void mlx5e_health_create_reporters(struct mlx5e_priv *priv)
 {
 	mlx5e_reporter_tx_create(priv);
@@ -326,7 +325,6 @@ static int devlink_fmsg_binary_put(struct devlink_fmsg *fmsg, const void *value,
 #endif
 
 #ifdef HAVE_DEVLINK_HEALTH_REPORT_SUPPORT
-#ifndef HAVE_DEVLINK_FMSG_BINARY_PAIR_NEST_START
 #define MLX5_HEALTH_DEVLINK_MAX_SIZE 1024
 #ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
 static void
@@ -359,7 +357,6 @@ mlx5e_health_rsc_fmsg_binary(struct devlink_fmsg *fmsg,
 	return err;
 #endif
 }
-#endif /*HAVE_DEVLINK_FMSG_BINARY_PAIR_NEST_START*/
 
 int mlx5e_health_rsc_fmsg_dump(struct mlx5e_priv *priv, struct mlx5_rsc_key *key,
 			       struct devlink_fmsg *fmsg)
@@ -407,9 +404,6 @@ int mlx5e_health_rsc_fmsg_dump(struct mlx5e_priv *priv, struct mlx5_rsc_key *key
 			goto destroy_cmd;
 		}
 
-#ifdef HAVE_DEVLINK_FMSG_BINARY_PAIR_NEST_START
-		devlink_fmsg_binary_put(fmsg, page_address(page), size);
-#else
 #ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
 		mlx5e_health_rsc_fmsg_binary(fmsg, page_address(page), size);
 #else
@@ -417,7 +411,6 @@ int mlx5e_health_rsc_fmsg_dump(struct mlx5e_priv *priv, struct mlx5_rsc_key *key
 		if (err)
 			goto destroy_cmd;
 #endif
-#endif /*HAVE_DEVLINK_FMSG_BINARY_PAIR_NEST_START*/
 
 	} while (cmd_err > 0);
 

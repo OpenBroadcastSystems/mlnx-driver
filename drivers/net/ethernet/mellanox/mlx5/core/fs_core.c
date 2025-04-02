@@ -114,9 +114,9 @@
 #define ETHTOOL_NUM_PRIOS 11
 #define ETHTOOL_MIN_LEVEL (KERNEL_MIN_LEVEL + ETHTOOL_NUM_PRIOS)
 /* Promiscuous, Vlan, mac, ttc, inner ttc, {UDP/ANY/aRFS/accel/{esp, esp_err}}, IPsec policy,
- * IPsec RoCE policy
+ * {IPsec RoCE MPV,Alias table},IPsec RoCE policy
  */
-#define KERNEL_NIC_PRIO_NUM_LEVELS 9
+#define KERNEL_NIC_PRIO_NUM_LEVELS 11
 #define KERNEL_NIC_NUM_PRIOS 1
 /* One more level for tc */
 #define KERNEL_MIN_LEVEL (KERNEL_NIC_PRIO_NUM_LEVELS + 1)
@@ -140,7 +140,7 @@
 #define LAG_MIN_LEVEL (OFFLOADS_MIN_LEVEL + KERNEL_RX_MACSEC_MIN_LEVEL + 1)
 
 #define KERNEL_TX_IPSEC_NUM_PRIOS  1
-#define KERNEL_TX_IPSEC_NUM_LEVELS 3
+#define KERNEL_TX_IPSEC_NUM_LEVELS 4
 #define KERNEL_TX_IPSEC_MIN_LEVEL        (KERNEL_TX_IPSEC_NUM_LEVELS +  1)
 
 #define KERNEL_TX_MACSEC_NUM_PRIOS  1
@@ -242,7 +242,7 @@ enum {
 };
 
 #define RDMA_RX_IPSEC_NUM_PRIOS 1
-#define RDMA_RX_IPSEC_NUM_LEVELS 2
+#define RDMA_RX_IPSEC_NUM_LEVELS 4
 #define RDMA_RX_IPSEC_MIN_LEVEL  (RDMA_RX_IPSEC_NUM_LEVELS)
 
 #define RDMA_RX_BYPASS_MIN_LEVEL MLX5_BY_PASS_NUM_REGULAR_PRIOS
@@ -299,7 +299,7 @@ enum {
 #define RDMA_TX_BYPASS_MIN_LEVEL MLX5_BY_PASS_NUM_PRIOS
 #define RDMA_TX_COUNTERS_MIN_LEVEL (RDMA_TX_BYPASS_MIN_LEVEL + 1)
 
-#define RDMA_TX_IPSEC_NUM_PRIOS 1
+#define RDMA_TX_IPSEC_NUM_PRIOS 2
 #define RDMA_TX_IPSEC_PRIO_NUM_LEVELS 1
 #define RDMA_TX_IPSEC_MIN_LEVEL  (RDMA_TX_COUNTERS_MIN_LEVEL + RDMA_TX_IPSEC_NUM_PRIOS)
 
@@ -356,11 +356,7 @@ static const struct rhashtable_params rhash_fte = {
 	.min_size = 1,
 };
 
-#if !defined(HAVE_RHLTABLE) && defined(HAVE_NETNS_FRAGS_RHASHTABLE)
-static const struct bp_rhashtable_params rhash_fg = {
-#else
 static const struct rhashtable_params rhash_fg = {
-#endif
 #ifndef FIELD_SIZEOF
         .key_len = sizeof_field(struct mlx5_flow_group, mask),
 #else
@@ -609,11 +605,7 @@ static void del_sw_flow_table(struct fs_node *node)
 
 	fs_get_obj(ft, node);
 
-#if !defined(HAVE_RHLTABLE) && defined(HAVE_NETNS_FRAGS_RHASHTABLE)
-	bp_rhltable_destroy(&ft->fgs_hash);
-#else
 	rhltable_destroy(&ft->fgs_hash);
-#endif
 	if (ft->node.parent) {
 		fs_get_obj(prio, ft->node.parent);
 		prio->num_ft--;
@@ -776,11 +768,7 @@ static void del_sw_flow_group(struct fs_node *node)
 	    fg->max_ftes == ft->autogroup.group_size &&
 	    fg->start_index < ft->autogroup.max_fte)
 		ft->autogroup.num_groups--;
-#if !defined(HAVE_RHLTABLE) && defined(HAVE_NETNS_FRAGS_RHASHTABLE)
-	err = bp_rhltable_remove(&ft->fgs_hash,
-#else
 	err = rhltable_remove(&ft->fgs_hash,
-#endif
 			      &fg->hash,
 			      rhash_fg);
 	WARN_ON(err);
@@ -894,11 +882,7 @@ static struct mlx5_flow_group *alloc_insert_flow_group(struct mlx5_flow_table *f
 		return fg;
 
 	/* initialize refcnt, add to parent list */
-#if !defined(HAVE_RHLTABLE) && defined(HAVE_NETNS_FRAGS_RHASHTABLE)
-	ret = bp_rhltable_insert(&ft->fgs_hash,
-#else
 	ret = rhltable_insert(&ft->fgs_hash,
-#endif
 			      &fg->hash,
 			      rhash_fg);
 	if (ret) {
@@ -927,11 +911,7 @@ static struct mlx5_flow_table *alloc_flow_table(int level, u16 vport,
 	if (!ft)
 		return ERR_PTR(-ENOMEM);
 
-#if !defined(HAVE_RHLTABLE) && defined(HAVE_NETNS_FRAGS_RHASHTABLE)
-	ret = bp_rhltable_init(&ft->fgs_hash, &rhash_fg);
-#else
 	ret = rhltable_init(&ft->fgs_hash, &rhash_fg);
-#endif
 	if (ret) {
 		kfree(ft);
 		return ERR_PTR(ret);
@@ -1367,11 +1347,7 @@ static struct mlx5_flow_table *__mlx5_create_flow_table(struct mlx5_flow_namespa
 destroy_ft:
 	root->cmds->destroy_flow_table(root, ft);
 free_ft:
-#if !defined(HAVE_RHLTABLE) && defined(HAVE_NETNS_FRAGS_RHASHTABLE)
-	bp_rhltable_destroy(&ft->fgs_hash);
-#else
 	rhltable_destroy(&ft->fgs_hash);
-#endif
 	kfree(ft);
 unlock_root:
 	mutex_unlock(&root->chain_lock);
@@ -1959,25 +1935,15 @@ static int build_match_list(struct match_list *match_head,
 			    struct mlx5_flow_group *fg,
 			    bool ft_locked)
 {
-#if !defined(HAVE_RHLTABLE) && defined(HAVE_NETNS_FRAGS_RHASHTABLE)
-	struct bp_rhlist_head *tmp, *list;
-#else
 	struct rhlist_head *tmp, *list;
-#endif
 	struct mlx5_flow_group *g;
 
 	rcu_read_lock();
 	INIT_LIST_HEAD(&match_head->list);
 	/* Collect all fgs which has a matching match_criteria */
-#if !defined(HAVE_RHLTABLE) && defined(HAVE_NETNS_FRAGS_RHASHTABLE)
-	list = bp_rhltable_lookup(&ft->fgs_hash, spec, rhash_fg);
-	/* RCU is atomic, we can't execute FW commands here */
-	bp_rhl_for_each_entry_rcu(g, tmp, list, hash) {
-#else
        list = rhltable_lookup(&ft->fgs_hash, spec, rhash_fg);
        /* RCU is atomic, we can't execute FW commands here */
        rhl_for_each_entry_rcu(g, tmp, list, hash) {
-#endif
 		struct match_list *curr_match;
 
 		if (fg && fg != g)
@@ -2184,15 +2150,16 @@ search_again_locked:
 
 	/* Collect all fgs which has a matching match_criteria */
 	err = build_match_list(&match_head, ft, spec, flow_act->fg, take_write);
-	if (!take_write) {
-		up_read_ref_node(&ft->node);
-	} else {
-		up_write_ref_node(&ft->node, false);
-		take_write = false;
+	if (err) {
+		if (take_write)
+			up_write_ref_node(&ft->node, false);
+		else
+			up_read_ref_node(&ft->node);
+		return ERR_PTR(err);
 	}
 
-	if (err)
-		return ERR_PTR(err);
+	if (!take_write)
+		up_read_ref_node(&ft->node);
 
 	rule = try_add_to_existing_fg(ft, &match_head.list, spec, flow_act, dest,
 				      dest_num, version);
@@ -3440,7 +3407,12 @@ static int mlx5_fs_mode_validate(struct devlink *devlink, u32 id,
 }
 
 static int mlx5_fs_mode_set(struct devlink *devlink, u32 id,
+#ifdef HAVE_DEVLINK_PARAM_SET_FUNCTION_POINTER_HAS_EXTACK
+			    struct devlink_param_gset_ctx *ctx,
+			    struct netlink_ext_ack *extack)
+#else
 			    struct devlink_param_gset_ctx *ctx)
+#endif
 {
 	struct mlx5_core_dev *dev = devlink_priv(devlink);
 	enum mlx5_flow_steering_mode mode;
@@ -3599,12 +3571,9 @@ void mlx5_fs_core_free(struct mlx5_core_dev *dev)
 	mlx5_cleanup_fc_stats(dev);
 }
 
-#define CACHE_SIZE_NAME 30
 int mlx5_fs_core_alloc(struct mlx5_core_dev *dev)
 {
 	struct mlx5_flow_steering *steering;
-	char *ftes_cache_name = NULL;
-	char *fgs_cache_name = NULL;
 	int err = 0;
 
 	err = mlx5_init_fc_stats(dev);
@@ -3621,13 +3590,6 @@ int mlx5_fs_core_alloc(struct mlx5_core_dev *dev)
 		goto err;
 	}
 
-	ftes_cache_name = kzalloc(sizeof(char) * CACHE_SIZE_NAME, GFP_KERNEL);
-	fgs_cache_name = kzalloc(sizeof(char) * CACHE_SIZE_NAME, GFP_KERNEL);
-	if (!ftes_cache_name || !fgs_cache_name) {
-		err = -ENOMEM;
-		goto err;
-	}
-
 	steering->dev = dev;
 	dev->priv.steering = steering;
 
@@ -3636,22 +3598,15 @@ int mlx5_fs_core_alloc(struct mlx5_core_dev *dev)
 	else
 		steering->mode = MLX5_FLOW_STEERING_MODE_DMFS;
 
-	snprintf(ftes_cache_name, CACHE_SIZE_NAME, "fs_ftes_%s", dev_name(dev->device));
-	snprintf(fgs_cache_name, CACHE_SIZE_NAME, "fs_fgs_%s", dev_name(dev->device));
-	steering->fgs_cache = kmem_cache_create(fgs_cache_name,
+	steering->fgs_cache = kmem_cache_create("mlx5_fs_fgs",
 						sizeof(struct mlx5_flow_group), 0,
 						0, NULL);
-	steering->ftes_cache = kmem_cache_create(ftes_cache_name,
-						 sizeof(struct fs_fte), 0,
+	steering->ftes_cache = kmem_cache_create("mlx5_fs_ftes", sizeof(struct fs_fte), 0,
 						 0, NULL);
-
 	if (!steering->ftes_cache || !steering->fgs_cache) {
 		err = -ENOMEM;
 		goto err;
 	}
-
-	kfree(ftes_cache_name);
-	kfree(fgs_cache_name);
 
 /* Devlink param register was moved to mlx5_fs_core_init to comply
  * with upstream changes introduced in v6.3 by:
@@ -3675,8 +3630,6 @@ int mlx5_fs_core_alloc(struct mlx5_core_dev *dev)
 	return 0;
 
 err:
-	kfree(ftes_cache_name);
-	kfree(fgs_cache_name);
 	mlx5_fs_core_free(dev);
 	return err;
 }

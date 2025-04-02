@@ -67,7 +67,12 @@ int mlx5_devlink_params_register(struct devlink *devlink, struct device *pdev);
 void mlx5_devlink_params_unregister(struct devlink *devlink);
 int
 mlx5_devlink_ct_action_on_nat_conns_set(struct devlink *devlink, u32 id,
+#ifdef HAVE_DEVLINK_PARAM_SET_FUNCTION_POINTER_HAS_EXTACK
+					struct devlink_param_gset_ctx *ctx,
+					struct netlink_ext_ack *extack);
+#else
 					struct devlink_param_gset_ctx *ctx);
+#endif
 int
 mlx5_devlink_ct_action_on_nat_conns_get(struct devlink *devlink, u32 id,
 					struct devlink_param_gset_ctx *ctx);
@@ -95,7 +100,12 @@ static inline bool mlx5_core_is_eth_enabled(struct mlx5_core_dev *dev)
 
 int
 mlx5_devlink_ct_labels_mapping_set(struct devlink *devlink, u32 id,
+#ifdef HAVE_DEVLINK_PARAM_SET_FUNCTION_POINTER_HAS_EXTACK
+				   struct devlink_param_gset_ctx *ctx,
+				   struct netlink_ext_ack *extack);
+#else
 				   struct devlink_param_gset_ctx *ctx);
+#endif
 int
 mlx5_devlink_ct_labels_mapping_get(struct devlink *devlink, u32 id,
 				   struct devlink_param_gset_ctx *ctx);

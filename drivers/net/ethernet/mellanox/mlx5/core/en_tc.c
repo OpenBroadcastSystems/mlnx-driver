@@ -777,7 +777,7 @@ static int mlx5e_hairpin_create_indirect_rqt(struct mlx5e_hairpin *hp)
 		return err;
 
 	mlx5e_rss_params_indir_init_uniform(&indir, hp->num_channels);
-	err = mlx5e_rqt_init_indir(&hp->indir_rqt, mdev, hp->pair->rqn, hp->num_channels,
+	err = mlx5e_rqt_init_indir(&hp->indir_rqt, mdev, hp->pair->rqn, NULL, hp->num_channels,
 				   mlx5e_rx_res_get_current_hash(priv->rx_res).hfunc,
 				   &indir);
 
@@ -1682,7 +1682,7 @@ mlx5e_get_hairpin_entry(struct mlx5e_priv *priv, struct mlx5_core_dev *peer_mdev
 		params.log_num_packets = min_t(u8, params.log_num_packets,
 				       MLX5_CAP_GEN(priv->mdev, log_max_hairpin_num_packets));
 #endif
-	params.q_counter = priv->q_counter;
+	params.q_counter = priv->q_counter[0];
 
 	hp = mlx5e_hairpin_create(priv, &params, peer_mdev);
 	complete_all(&hpe->res_ready);
@@ -1838,7 +1838,7 @@ static void mlx5e_prio_hairpin_destroy_queues(struct mlx5e_priv *priv)
 	}
 }
 
-int mlx5e_prio_hairpin_fwd_tbl_create(struct mlx5e_priv *priv, int num_hp)
+static int mlx5e_prio_hairpin_fwd_tbl_create(struct mlx5e_priv *priv, int num_hp)
 {
 	int inlen = MLX5_ST_SZ_BYTES(create_flow_group_in);
 	struct mlx5_flow_table_attr ft_attr = {};
@@ -1907,7 +1907,7 @@ out_free:
 	return err;
 }
 
-void mlx5e_prio_hairpin_fwd_tbl_destroy(struct mlx5e_priv *priv)
+static void mlx5e_prio_hairpin_fwd_tbl_destroy(struct mlx5e_priv *priv)
 {
 	struct mlx5e_tc_table *tc = mlx5e_fs_get_tc(priv->fs);
 
@@ -4184,10 +4184,10 @@ static int offload_pedit_fields(struct mlx5e_priv *priv,
 	headers_c = mlx5e_get_match_headers_criteria(*action_flags, &parse_attr->spec);
 	headers_v = mlx5e_get_match_headers_value(*action_flags, &parse_attr->spec);
 
-	set_masks = &hdrs[0].masks;
-	add_masks = &hdrs[1].masks;
-	set_vals = &hdrs[0].vals;
-	add_vals = &hdrs[1].vals;
+	set_masks = &hdrs[TCA_PEDIT_KEY_EX_CMD_SET].masks;
+	add_masks = &hdrs[TCA_PEDIT_KEY_EX_CMD_ADD].masks;
+	set_vals = &hdrs[TCA_PEDIT_KEY_EX_CMD_SET].vals;
+	add_vals = &hdrs[TCA_PEDIT_KEY_EX_CMD_ADD].vals;
 
 	for (i = 0; i < ARRAY_SIZE(fields); i++) {
 		bool skip;
@@ -5239,16 +5239,7 @@ static const struct rhashtable_params tc_ht_params = {
 	.automatic_shrinking = true,
 };
 
-#ifdef CONFIG_COMPAT_CLS_FLOWER_MOD
-static void get_new_flags(struct mlx5e_priv *priv, unsigned long *flags)
-{
-	struct mlx5_eswitch *esw = priv->mdev->priv.eswitch;
-
-	if (mlx5e_eswitch_rep(priv->netdev) &&
-	    MLX5_VPORT_MANAGER(priv->mdev) && esw->mode == MLX5_ESWITCH_OFFLOADS)
-		*flags |= MLX5_TC_FLAG(ESW_OFFLOAD);
-}
-#elif !defined(HAVE_TC_BLOCK_OFFLOAD) && !defined(HAVE_FLOW_BLOCK_OFFLOAD)
+#if !defined(HAVE_TC_BLOCK_OFFLOAD) && !defined(HAVE_FLOW_BLOCK_OFFLOAD)
 static void get_new_flags(struct mlx5e_priv *priv, unsigned long *flags)
 {
 	struct mlx5_eswitch *esw = priv->mdev->priv.eswitch;
@@ -5264,11 +5255,7 @@ static struct rhashtable *get_tc_ht(struct mlx5e_priv *priv,
 	struct mlx5e_tc_table *tc = mlx5e_fs_get_tc(priv->fs);
 	struct mlx5e_rep_priv *rpriv;
 
-#ifdef CONFIG_COMPAT_CLS_FLOWER_MOD
-	if (mlx5e_eswitch_rep(priv->netdev) &&
-	    MLX5_VPORT_MANAGER(priv->mdev) &&
-	    priv->mdev->priv.eswitch->mode == MLX5_ESWITCH_OFFLOADS) {
-#elif !defined(HAVE_TC_BLOCK_OFFLOAD) && !defined(HAVE_FLOW_BLOCK_OFFLOAD)
+#if !defined(HAVE_TC_BLOCK_OFFLOAD) && !defined(HAVE_FLOW_BLOCK_OFFLOAD)
 	if ((flags & MLX5_TC_FLAG(ESW_OFFLOAD)) ||
 	    (priv->mdev->priv.eswitch &&
 	     priv->mdev->priv.eswitch->mode == MLX5_ESWITCH_OFFLOADS)) {
@@ -5276,8 +5263,7 @@ static struct rhashtable *get_tc_ht(struct mlx5e_priv *priv,
 	if (flags & MLX5_TC_FLAG(ESW_OFFLOAD)) {
 #endif
 		rpriv = priv->ppriv;
-#if !defined(CONFIG_COMPAT_CLS_FLOWER_MOD) && \
-    !defined(HAVE_TC_BLOCK_OFFLOAD) && !defined(HAVE_FLOW_BLOCK_OFFLOAD)
+#if !defined(HAVE_TC_BLOCK_OFFLOAD) && !defined(HAVE_FLOW_BLOCK_OFFLOAD)
 		if (!rpriv || !rpriv->tc_ht.tbl)
 			return &tc->ht;
 #endif
@@ -5800,8 +5786,7 @@ int mlx5e_configure_flower(struct net_device *dev, struct mlx5e_priv *priv,
 	struct mlx5e_tc_flow *flow;
 	int err = 0;
 
-#if defined(CONFIG_COMPAT_CLS_FLOWER_MOD) || \
-    (!defined(HAVE_TC_BLOCK_OFFLOAD) && !defined(HAVE_FLOW_BLOCK_OFFLOAD))
+#if !defined(HAVE_TC_BLOCK_OFFLOAD) && !defined(HAVE_FLOW_BLOCK_OFFLOAD)
 	get_new_flags(priv, &flags);
 #endif
 
@@ -5874,10 +5859,6 @@ esw_release:
 	return err;
 }
 
-#ifdef CONFIG_COMPAT_CLS_FLOWER_MOD
-EXPORT_SYMBOL(mlx5e_configure_flower);
-#endif
-
 static bool same_flow_direction(struct mlx5e_tc_flow *flow, int flags)
 {
 	bool dir_ingress = !!(flags & MLX5_TC_FLAG(INGRESS));
@@ -5924,9 +5905,6 @@ errout:
 	rcu_read_unlock();
 	return err;
 }
-#ifdef CONFIG_COMPAT_CLS_FLOWER_MOD
-EXPORT_SYMBOL(mlx5e_delete_flower);
-#endif
 
 int mlx5e_tc_fill_action_stats(struct mlx5e_priv *priv,
 			       struct flow_offload_action *fl_act)
@@ -5951,8 +5929,7 @@ int mlx5e_stats_flower(struct net_device *dev, struct mlx5e_priv *priv,
 	u64 bytes = 0;
 	int err = 0;
 
-#if defined(CONFIG_COMPAT_CLS_FLOWER_MOD) || \
-    (!defined(HAVE_TC_BLOCK_OFFLOAD) && !defined(HAVE_FLOW_BLOCK_OFFLOAD))
+#if !defined(HAVE_TC_BLOCK_OFFLOAD) && !defined(HAVE_FLOW_BLOCK_OFFLOAD)
 	get_new_flags(priv, &flags);
 #endif
 
@@ -6055,38 +6032,6 @@ out:
 errout:
 	mlx5e_flow_put(priv, flow);
 	return err;
-}
-#ifdef CONFIG_COMPAT_CLS_FLOWER_MOD
-EXPORT_SYMBOL(mlx5e_stats_flower);
-#endif
-
-int mlx5e_policer_validate(const struct flow_action *action,
-			   const struct flow_action_entry *act,
-			   struct netlink_ext_ack *extack)
-{
-#ifdef HAVE_FLOW_ACTION_POLICE_EXCEED
-	if (act->police.exceed.act_id != FLOW_ACTION_DROP) {
-		NL_SET_ERR_MSG_MOD(extack,
-				   "Offload not supported when exceed action is not drop");
-		return -EOPNOTSUPP;
-	}
-
-	if (act->police.notexceed.act_id == FLOW_ACTION_ACCEPT &&
-	    !flow_action_is_last_entry(action, act)) {
-		NL_SET_ERR_MSG_MOD(extack,
-				   "Offload not supported when conform action is ok, but action is not last");
-		return -EOPNOTSUPP;
-	}
-
-	if (act->police.peakrate_bytes_ps ||
-	    act->police.avrate || act->police.overhead) {
-		NL_SET_ERR_MSG_MOD(extack,
-				   "Offload not supported when peakrate/avrate/overhead is configured");
-		return -EOPNOTSUPP;
-	}
-#endif
- 
-	return 0;
 }
 
 #ifdef HAVE_TC_CLSMATCHALL_STATS
@@ -6254,31 +6199,6 @@ int mlx5e_tc_delete_matchall(struct mlx5e_priv *priv,
 	struct netlink_ext_ack *extack = ma->common.extack;
 
 	return apply_police_params(priv, 0, extack);
-}
-
-void mlx5e_tc_stats_matchall(struct mlx5e_priv *priv,
-			     struct tc_cls_matchall_offload *ma)
-{
-	struct mlx5e_rep_priv *rpriv = priv->ppriv;
-	struct rtnl_link_stats64 cur_stats;
-	u64 dbytes;
-	u64 dpkts;
-
-	mlx5e_stats_copy_rep_stats(&cur_stats, &priv->stats.rep_stats);
-	dpkts = cur_stats.rx_packets - rpriv->prev_vf_vport_stats.rx_packets;
-	dbytes = cur_stats.rx_bytes - rpriv->prev_vf_vport_stats.rx_bytes;
-	rpriv->prev_vf_vport_stats = cur_stats;
-#ifdef HAVE_FLOW_STATS_UPDATE_6_PARAMS
-	flow_stats_update(&ma->stats, dbytes, dpkts, 0, jiffies,
-			  FLOW_ACTION_HW_STATS_DELAYED);
-#elif defined(HAVE_FLOW_STATS_UPDATE_5_PARAMS)
-	flow_stats_update(&ma->stats, dbytes, dpkts, jiffies,
-			  FLOW_ACTION_HW_STATS_DELAYED);
-#elif defined(HAVE_TC_SETUP_FLOW_ACTION)
-	flow_stats_update(&ma->stats, dbytes, dpkts, jiffies);
-#else
-	tcf_exts_stats_update(ma->exts, dbytes, dpkts, jiffies);
-#endif
 }
 #endif /* HAVE_TC_CLSMATCHALL_STATS */
 
@@ -6527,8 +6447,7 @@ int mlx5e_tc_ht_init(struct rhashtable *tc_ht)
 void mlx5e_tc_ht_cleanup(struct rhashtable *tc_ht)
 {
 	rhashtable_free_and_destroy(tc_ht, _mlx5e_tc_del_flow, NULL);
-#if !defined (CONFIG_COMPAT_CLS_FLOWER_MOD) && \
-    !defined(HAVE_TC_BLOCK_OFFLOAD) && !defined(HAVE_FLOW_BLOCK_OFFLOAD)
+#if !defined(HAVE_TC_BLOCK_OFFLOAD) && !defined(HAVE_FLOW_BLOCK_OFFLOAD)
 	tc_ht->tbl = NULL;
 #endif
 }
@@ -6777,12 +6696,19 @@ static bool mlx5e_tc_restore_tunnel(struct mlx5e_priv *priv, struct sk_buff *skb
 	struct mlx5_eswitch *esw = priv->mdev->priv.eswitch;
 	struct tunnel_match_enc_opts enc_opts = {};
 	struct mlx5_rep_uplink_priv *uplink_priv;
+#ifdef HAVE_CONVERT_BE16_TUNNEL_FLAGS_TO_BITMAPS //forwardport
+	IP_TUNNEL_DECLARE_FLAGS(flags) = { };
+#endif
 	struct mlx5e_rep_priv *uplink_rpriv;
 	struct metadata_dst *tun_dst;
 	struct tunnel_match_key key;
 	u32 tun_id, enc_opts_id;
 	struct net_device *dev;
 	int err;
+
+#ifdef HAVE_CONVERT_BE16_TUNNEL_FLAGS_TO_BITMAPS //forwardport
+	__set_bit(IP_TUNNEL_KEY_BIT, flags);
+#endif
 
 	enc_opts_id = tunnel_id & ENC_OPTS_BITS_MASK;
 	tun_id = tunnel_id >> ENC_OPTS_BITS;
@@ -6816,14 +6742,22 @@ static bool mlx5e_tc_restore_tunnel(struct mlx5e_priv *priv, struct sk_buff *skb
 	case FLOW_DISSECTOR_KEY_IPV4_ADDRS:
 		tun_dst = __ip_tun_set_dst(key.enc_ipv4.src, key.enc_ipv4.dst,
 					   key.enc_ip.tos, key.enc_ip.ttl,
+#ifdef HAVE_CONVERT_BE16_TUNNEL_FLAGS_TO_BITMAPS //forwardport
+					   key.enc_tp.dst, flags,
+#else
 					   key.enc_tp.dst, TUNNEL_KEY,
+#endif
 					   key32_to_tunnel_id(key.enc_key_id.keyid),
 					   enc_opts.key.len);
 		break;
 	case FLOW_DISSECTOR_KEY_IPV6_ADDRS:
 		tun_dst = __ipv6_tun_set_dst(&key.enc_ipv6.src, &key.enc_ipv6.dst,
 					     key.enc_ip.tos, key.enc_ip.ttl,
+#ifdef HAVE_CONVERT_BE16_TUNNEL_FLAGS_TO_BITMAPS //forwardport
+					     key.enc_tp.dst, 0, flags,
+#else
 					     key.enc_tp.dst, 0, TUNNEL_KEY,
+#endif
 					     key32_to_tunnel_id(key.enc_key_id.keyid),
 					     enc_opts.key.len);
 		break;
@@ -6841,11 +6775,23 @@ static bool mlx5e_tc_restore_tunnel(struct mlx5e_priv *priv, struct sk_buff *skb
 
 	tun_dst->u.tun_info.key.tp_src = key.enc_tp.src;
 
+#ifdef HAVE_CONVERT_BE16_TUNNEL_FLAGS_TO_BITMAPS //forwardport
+	if (enc_opts.key.len) {
+		ip_tunnel_flags_zero(flags);
+		if (enc_opts.key.dst_opt_type)
+			__set_bit(enc_opts.key.dst_opt_type, flags);
+#else
 	if (enc_opts.key.len)
+#endif
 		ip_tunnel_info_opts_set(&tun_dst->u.tun_info,
 					enc_opts.key.data,
 					enc_opts.key.len,
+#ifdef HAVE_CONVERT_BE16_TUNNEL_FLAGS_TO_BITMAPS //forwardport
+					flags);
+	}
+#else
 					enc_opts.key.dst_opt_type);
+#endif
 
 	skb_dst_set(skb, (struct dst_entry *)tun_dst);
 	dev = dev_get_by_index(&init_net, key.filter_ifindex);
