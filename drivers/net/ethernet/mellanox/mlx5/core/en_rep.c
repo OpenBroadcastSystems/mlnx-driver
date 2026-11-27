@@ -893,7 +893,7 @@ struct net_device_stats * mlx5e_rep_get_stats(struct net_device *dev)
 
 	/* update HW stats in background for next time */
 	mlx5e_queue_update_stats(priv);
-	memcpy(stats, &priv->stats.vf_vport, sizeof(*stats));
+	mlx5e_stats_copy_rep_stats(stats, &priv->stats.rep_stats);
 #ifndef HAVE_NDO_GET_STATS64_RET_VOID
 	return stats;
 #endif

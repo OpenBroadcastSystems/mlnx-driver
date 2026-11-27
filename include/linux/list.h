@@ -21,6 +21,11 @@ static inline int list_is_first(const struct list_head *list, const struct list_
 
 #define COMPAT_HL_NODE
 
+#ifndef list_entry_is_head
+#define list_entry_is_head(pos, head, member) \
+	(&pos->member == (head))
+#endif
+
 #ifndef list_prev_entry
 #define list_prev_entry(pos, member) \
 	list_entry((pos)->member.prev, typeof(*(pos)), member)

@@ -675,7 +675,7 @@ Change-Id: I638714ff4c04c4667206e3bd3d9fad956c685d17
  	set_bit(MLX5_BREAK_FW_WAIT, &dev->intf_state);
  	err = mlx5_try_fast_unload(dev);
  	if (err) {
-@@ -2615,7 +2823,11 @@ MODULE_DEVICE_TABLE(pci, mlx5_core_pci_t
+@@ -2616,7 +2824,11 @@ MODULE_DEVICE_TABLE(pci, mlx5_core_pci_t
  void mlx5_disable_device(struct mlx5_core_dev *dev)
  {
  	mlx5_error_sw_reset(dev);
@@ -687,7 +687,7 @@ Change-Id: I638714ff4c04c4667206e3bd3d9fad956c685d17
  }
  
  int mlx5_recover_device(struct mlx5_core_dev *dev)
-@@ -2626,7 +2838,11 @@ int mlx5_recover_device(struct mlx5_core
+@@ -2627,7 +2839,11 @@ int mlx5_recover_device(struct mlx5_core
  			return -EIO;
  	}
  
@@ -699,7 +699,7 @@ Change-Id: I638714ff4c04c4667206e3bd3d9fad956c685d17
  }
  
  static struct pci_driver mlx5_core_driver = {
-@@ -2644,10 +2860,13 @@ static struct pci_driver mlx5_core_drive
+@@ -2647,10 +2863,13 @@ static struct pci_driver mlx5_core_drive
  	.shutdown	= shutdown,
  	.err_handler	= &mlx5_err_handler,
  	.sriov_configure   = mlx5_core_sriov_configure,
@@ -713,7 +713,7 @@ Change-Id: I638714ff4c04c4667206e3bd3d9fad956c685d17
  /**
   * mlx5_vf_get_core_dev - Get the mlx5 core device from a given VF PCI device if
   *                     mlx5_core is its driver.
-@@ -2689,6 +2908,7 @@ void mlx5_vf_put_core_dev(struct mlx5_co
+@@ -2692,6 +2911,7 @@ void mlx5_vf_put_core_dev(struct mlx5_co
  	mutex_unlock(&mdev->intf_state_mutex);
  }
  EXPORT_SYMBOL(mlx5_vf_put_core_dev);

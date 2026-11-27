@@ -998,7 +998,7 @@ Change-Id: I304040eb4dfbffd0705103187690459972ea3886
  		case FLOW_ACTION_POLICE:
  			err = tc_matchall_police_validate(flow_action, act, extack);
  			if (err)
-@@ -5923,13 +6284,33 @@ int mlx5e_tc_configure_matchall(struct m
+@@ -5924,13 +6285,33 @@ int mlx5e_tc_configure_matchall(struct m
  				struct tc_cls_matchall_offload *ma)
  {
  	struct netlink_ext_ack *extack = ma->common.extack;
@@ -1034,7 +1034,7 @@ Change-Id: I304040eb4dfbffd0705103187690459972ea3886
  }
  
  int mlx5e_tc_delete_matchall(struct mlx5e_priv *priv,
-@@ -5952,9 +6333,19 @@ void mlx5e_tc_stats_matchall(struct mlx5
+@@ -5953,9 +6334,19 @@ void mlx5e_tc_stats_matchall(struct mlx5
  	dpkts = cur_stats.rx_packets - rpriv->prev_vf_vport_stats.rx_packets;
  	dbytes = cur_stats.rx_bytes - rpriv->prev_vf_vport_stats.rx_bytes;
  	rpriv->prev_vf_vport_stats = cur_stats;
@@ -1054,7 +1054,7 @@ Change-Id: I304040eb4dfbffd0705103187690459972ea3886
  
  static void mlx5e_tc_hairpin_update_dead_peer(struct mlx5e_priv *priv,
  					      struct mlx5e_priv *peer_priv)
-@@ -6203,6 +6594,10 @@ int mlx5e_tc_ht_init(struct rhashtable *
+@@ -6204,6 +6595,10 @@ int mlx5e_tc_ht_init(struct rhashtable *
  void mlx5e_tc_ht_cleanup(struct rhashtable *tc_ht)
  {
  	rhashtable_free_and_destroy(tc_ht, _mlx5e_tc_del_flow, NULL);
@@ -1065,7 +1065,7 @@ Change-Id: I304040eb4dfbffd0705103187690459972ea3886
  }
  
  int mlx5e_tc_esw_init(struct mlx5_rep_uplink_priv *uplink_priv)
-@@ -6347,10 +6742,28 @@ void mlx5e_tc_reoffload_flows_work(struc
+@@ -6348,10 +6743,28 @@ void mlx5e_tc_reoffload_flows_work(struc
  	mutex_unlock(&rpriv->unready_flows_lock);
  }
  
@@ -1094,7 +1094,7 @@ Change-Id: I304040eb4dfbffd0705103187690459972ea3886
  	switch (cls_flower->command) {
  	case FLOW_CLS_REPLACE:
  		return mlx5e_configure_flower(priv->netdev, priv, cls_flower,
-@@ -6366,6 +6779,7 @@ static int mlx5e_setup_tc_cls_flower(str
+@@ -6367,6 +6780,7 @@ static int mlx5e_setup_tc_cls_flower(str
  	}
  }
  
@@ -1102,7 +1102,7 @@ Change-Id: I304040eb4dfbffd0705103187690459972ea3886
  int mlx5e_setup_tc_block_cb(enum tc_setup_type type, void *type_data,
  			    void *cb_priv)
  {
-@@ -6375,6 +6789,11 @@ int mlx5e_setup_tc_block_cb(enum tc_setu
+@@ -6376,6 +6790,11 @@ int mlx5e_setup_tc_block_cb(enum tc_setu
  	if (!priv->netdev || !netif_device_present(priv->netdev))
  		return -EOPNOTSUPP;
  
@@ -1114,7 +1114,7 @@ Change-Id: I304040eb4dfbffd0705103187690459972ea3886
  	if (mlx5e_is_uplink_rep(priv))
  		flags |= MLX5_TC_FLAG(ESW_OFFLOAD);
  	else
-@@ -6388,6 +6807,37 @@ int mlx5e_setup_tc_block_cb(enum tc_setu
+@@ -6389,6 +6808,37 @@ int mlx5e_setup_tc_block_cb(enum tc_setu
  	}
  }
  
@@ -1152,7 +1152,7 @@ Change-Id: I304040eb4dfbffd0705103187690459972ea3886
  static bool mlx5e_tc_restore_tunnel(struct mlx5e_priv *priv, struct sk_buff *skb,
  				    struct mlx5e_tc_update_priv *tc_priv,
  				    u32 tunnel_id)
-@@ -6395,6 +6845,9 @@ static bool mlx5e_tc_restore_tunnel(stru
+@@ -6396,6 +6846,9 @@ static bool mlx5e_tc_restore_tunnel(stru
  	struct mlx5_eswitch *esw = priv->mdev->priv.eswitch;
  	struct tunnel_match_enc_opts enc_opts = {};
  	struct mlx5_rep_uplink_priv *uplink_priv;
@@ -1162,7 +1162,7 @@ Change-Id: I304040eb4dfbffd0705103187690459972ea3886
  	struct mlx5e_rep_priv *uplink_rpriv;
  	struct metadata_dst *tun_dst;
  	struct tunnel_match_key key;
-@@ -6402,6 +6855,9 @@ static bool mlx5e_tc_restore_tunnel(stru
+@@ -6403,6 +6856,9 @@ static bool mlx5e_tc_restore_tunnel(stru
  	struct net_device *dev;
  	int err;
  
@@ -1172,7 +1172,7 @@ Change-Id: I304040eb4dfbffd0705103187690459972ea3886
  	enc_opts_id = tunnel_id & ENC_OPTS_BITS_MASK;
  	tun_id = tunnel_id >> ENC_OPTS_BITS;
  
-@@ -6434,14 +6890,30 @@ static bool mlx5e_tc_restore_tunnel(stru
+@@ -6435,14 +6891,30 @@ static bool mlx5e_tc_restore_tunnel(stru
  	case FLOW_DISSECTOR_KEY_IPV4_ADDRS:
  		tun_dst = __ip_tun_set_dst(key.enc_ipv4.src, key.enc_ipv4.dst,
  					   key.enc_ip.tos, key.enc_ip.ttl,
@@ -1203,7 +1203,7 @@ Change-Id: I304040eb4dfbffd0705103187690459972ea3886
  					     key32_to_tunnel_id(key.enc_key_id.keyid),
  					     enc_opts.key.len);
  		break;
-@@ -6459,11 +6931,23 @@ static bool mlx5e_tc_restore_tunnel(stru
+@@ -6460,11 +6932,23 @@ static bool mlx5e_tc_restore_tunnel(stru
  
  	tun_dst->u.tun_info.key.tp_src = key.enc_tp.src;
  
@@ -1227,7 +1227,7 @@ Change-Id: I304040eb4dfbffd0705103187690459972ea3886
  
  	skb_dst_set(skb, (struct dst_entry *)tun_dst);
  	dev = dev_get_by_index(&init_net, key.filter_ifindex);
-@@ -6506,8 +6990,10 @@ static bool mlx5e_tc_restore_skb_tc_meta
+@@ -6507,8 +6991,10 @@ static bool mlx5e_tc_restore_skb_tc_meta
  		}
  
  		if (act_miss_cookie) {
@@ -1238,7 +1238,7 @@ Change-Id: I304040eb4dfbffd0705103187690459972ea3886
  		} else {
  			tc_skb_ext->chain = chain;
  		}
-@@ -6617,6 +7103,7 @@ bool mlx5e_tc_update_skb_nic(struct mlx5
+@@ -6618,6 +7104,7 @@ bool mlx5e_tc_update_skb_nic(struct mlx5
  	return mlx5e_tc_update_skb(cqe, skb, mapping_ctx, mapped_obj_id, ct_priv, zone_restore_id,
  				   0, NULL);
  }

@@ -450,7 +450,11 @@ u8 mlx5e_mpwqe_get_log_num_strides(struct mlx5_core_dev *mdev,
 u8 mlx5e_mpwqe_get_min_wqe_bulk(unsigned int wq_sz)
 {
 #define UMR_WQE_BULK (2)
+#ifdef HAVE_PAGE_POOL_DEFRAG_PAGE
 	return min_t(unsigned int, UMR_WQE_BULK, wq_sz / 2 - 1);
+#else
+	return UMR_WQE_BULK;
+#endif
 }
 
 u16 mlx5e_get_rq_headroom(struct mlx5_core_dev *mdev,

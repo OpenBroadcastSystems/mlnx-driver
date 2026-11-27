@@ -743,12 +743,29 @@ static void mlx5_fw_reporter_err_work(struct work_struct *work)
 {
 	struct mlx5_fw_reporter_ctx fw_reporter_ctx;
 	struct mlx5_core_health *health;
+#ifndef HAVE_DEVLINK_REGISTER_GET_1_PARAMS
+	struct mlx5_core_dev *dev;
+	struct mlx5_priv *priv;
+#endif
 
 	health = container_of(work, struct mlx5_core_health, report_work);
+#ifndef HAVE_DEVLINK_REGISTER_GET_1_PARAMS
+	priv = container_of(health, struct mlx5_priv, health);
+	dev = container_of(priv, struct mlx5_core_dev, priv);
+#endif
 
 	if (IS_ERR_OR_NULL(health->fw_reporter))
 		return;
 
+#ifndef HAVE_DEVLINK_REGISTER_GET_1_PARAMS
+	mutex_lock(&dev->intf_state_mutex);
+	if (test_bit(MLX5_DROP_HEALTH_WORK, &health->flags)) {
+		mlx5_core_err(dev, "health reports are not permitted at this stage\n");
+		mutex_unlock(&dev->intf_state_mutex);
+		return;
+	}
+	mutex_unlock(&dev->intf_state_mutex);
+#endif
 	fw_reporter_ctx.err_synd = health->synd;
 	fw_reporter_ctx.miss_counter = health->miss_counter;
 	if (fw_reporter_ctx.err_synd) {

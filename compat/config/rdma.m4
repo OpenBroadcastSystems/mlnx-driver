@@ -13842,6 +13842,20 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(no)
 	])
 
+	AC_MSG_CHECKING([if net/page_pool/types.h has page_pool_put_unrefed_page])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <net/page_pool/types.h>
+	],[
+		page_pool_put_unrefed_page(NULL, NULL, 0, false);
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_PAGE_POOL_UNREFED_PAGE, 1,
+			  [net/page_pool/types.h has page_pool_put_unrefed_page])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
 	AC_MSG_CHECKING([if net/page_pool.h has page_pool_nid_changed])
 	MLNX_BG_LB_LINUX_TRY_COMPILE([
 		#include <net/page_pool.h>
@@ -18485,6 +18499,21 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(yes)
 		MLNX_AC_DEFINE(HAVE_SK_USE_TASK_FRAG, 1,
 			  [struct sock has sk_use_task_frag])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if rq_integrity_vec returns struct bio_vec])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/blk-integrity.h>
+	],[
+		struct bio_vec bvec = rq_integrity_vec(NULL);
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_RQ_INTEGRITY_RETURN_BIO_VEC, 1,
+			[rq_integrity_vec returns struct bio_vec])
 	],[
 		AC_MSG_RESULT(no)
 	])

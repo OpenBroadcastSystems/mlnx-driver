@@ -2778,6 +2778,7 @@ static void shutdown(struct pci_dev *pdev)
 	mlx5_pci_disable_device(dev);
 }
 
+#ifndef CONFIG_PM
 static int mlx5_suspend(struct pci_dev *pdev, pm_message_t state)
 {
 	struct mlx5_core_dev *dev = pci_get_drvdata(pdev);
@@ -2793,7 +2794,7 @@ static int mlx5_resume(struct pci_dev *pdev)
 
 	return mlx5_load_one(dev, false);
 }
-
+#endif
 static const struct pci_device_id mlx5_core_pci_table[] = {
 	{ PCI_VDEVICE(MELLANOX, PCI_DEVICE_ID_MELLANOX_CONNECTX4) },
 	{ PCI_VDEVICE(MELLANOX, 0x1014), MLX5_PCI_DEV_IS_VF},	/* ConnectX-4 VF */
@@ -2855,8 +2856,10 @@ static struct pci_driver mlx5_core_driver = {
 #endif /* CONFIG_PM */
 	.probe          = probe_one,
 	.remove         = remove_one,
+#ifndef CONFIG_PM
 	.suspend        = mlx5_suspend,
 	.resume         = mlx5_resume,
+#endif
 	.shutdown	= shutdown,
 	.err_handler	= &mlx5_err_handler,
 	.sriov_configure   = mlx5_core_sriov_configure,

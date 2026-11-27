@@ -3,8 +3,8 @@ Subject: [PATCH] BACKPORT: drivers/net/ethernet/mellanox/mlx5/core/health.c
 
 Change-Id: Iac2606c756e2a116f70e705a9c8491af8351243b
 ---
- .../net/ethernet/mellanox/mlx5/core/health.c  | 269 +++++++++++++++++-
- 1 file changed, 258 insertions(+), 11 deletions(-)
+ .../net/ethernet/mellanox/mlx5/core/health.c  | 286 +++++++++++++++++-
+ 1 file changed, 275 insertions(+), 11 deletions(-)
 
 --- a/drivers/net/ethernet/mellanox/mlx5/core/health.c
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/health.c
@@ -244,7 +244,37 @@ Change-Id: Iac2606c756e2a116f70e705a9c8491af8351243b
  	return mlx5_fw_tracer_get_saved_traces_objects(dev->tracer, fmsg);
  }
  
-@@ -649,22 +770,36 @@ static const struct devlink_health_repor
+@@ -622,12 +743,29 @@ static void mlx5_fw_reporter_err_work(st
+ {
+ 	struct mlx5_fw_reporter_ctx fw_reporter_ctx;
+ 	struct mlx5_core_health *health;
++#ifndef HAVE_DEVLINK_REGISTER_GET_1_PARAMS
++	struct mlx5_core_dev *dev;
++	struct mlx5_priv *priv;
++#endif
+ 
+ 	health = container_of(work, struct mlx5_core_health, report_work);
++#ifndef HAVE_DEVLINK_REGISTER_GET_1_PARAMS
++	priv = container_of(health, struct mlx5_priv, health);
++	dev = container_of(priv, struct mlx5_core_dev, priv);
++#endif
+ 
+ 	if (IS_ERR_OR_NULL(health->fw_reporter))
+ 		return;
+ 
++#ifndef HAVE_DEVLINK_REGISTER_GET_1_PARAMS
++	mutex_lock(&dev->intf_state_mutex);
++	if (test_bit(MLX5_DROP_HEALTH_WORK, &health->flags)) {
++		mlx5_core_err(dev, "health reports are not permitted at this stage\n");
++		mutex_unlock(&dev->intf_state_mutex);
++		return;
++	}
++	mutex_unlock(&dev->intf_state_mutex);
++#endif
+ 	fw_reporter_ctx.err_synd = health->synd;
+ 	fw_reporter_ctx.miss_counter = health->miss_counter;
+ 	if (fw_reporter_ctx.err_synd) {
+@@ -649,22 +787,36 @@ static const struct devlink_health_repor
  
  static int
  mlx5_fw_fatal_reporter_recover(struct devlink_health_reporter *reporter,
@@ -285,7 +315,7 @@ Change-Id: Iac2606c756e2a116f70e705a9c8491af8351243b
  	int err;
  
  	if (!mlx5_core_is_pf(dev))
-@@ -683,12 +818,49 @@ mlx5_fw_fatal_reporter_dump(struct devli
+@@ -683,12 +835,49 @@ mlx5_fw_fatal_reporter_dump(struct devli
  	if (priv_ctx) {
  		struct mlx5_fw_reporter_ctx *fw_reporter_ctx = priv_ctx;
  
@@ -335,7 +365,7 @@ Change-Id: Iac2606c756e2a116f70e705a9c8491af8351243b
  
  free_data:
  	kvfree(cr_data);
-@@ -701,13 +873,17 @@ static void mlx5_fw_fatal_reporter_err_w
+@@ -701,13 +890,17 @@ static void mlx5_fw_fatal_reporter_err_w
  	struct mlx5_fw_reporter_ctx fw_reporter_ctx;
  	struct mlx5_core_health *health;
  	struct mlx5_core_dev *dev;
@@ -353,7 +383,7 @@ Change-Id: Iac2606c756e2a116f70e705a9c8491af8351243b
  
  	mutex_lock(&dev->intf_state_mutex);
  	if (test_bit(MLX5_DROP_HEALTH_WORK, &health->flags)) {
-@@ -718,18 +894,24 @@ static void mlx5_fw_fatal_reporter_err_w
+@@ -718,18 +911,24 @@ static void mlx5_fw_fatal_reporter_err_w
  	mutex_unlock(&dev->intf_state_mutex);
  	enter_error_state(dev, false);
  	if (IS_ERR_OR_NULL(health->fw_fatal_reporter)) {
@@ -378,7 +408,7 @@ Change-Id: Iac2606c756e2a116f70e705a9c8491af8351243b
  	if (devlink_health_report(health->fw_fatal_reporter,
  				  "FW fatal error reported", &fw_reporter_ctx) == -ECANCELED) {
  		/* If recovery wasn't performed, due to grace period,
-@@ -769,17 +951,33 @@ void mlx5_fw_reporters_create(struct mlx
+@@ -769,17 +968,33 @@ void mlx5_fw_reporters_create(struct mlx
  	}
  
  	health->fw_reporter =
@@ -415,7 +445,7 @@ Change-Id: Iac2606c756e2a116f70e705a9c8491af8351243b
  	if (IS_ERR(health->fw_fatal_reporter))
  		mlx5_core_warn(dev, "Failed to create fw fatal reporter, err = %ld\n",
  			       PTR_ERR(health->fw_fatal_reporter));
-@@ -795,6 +993,7 @@ static void mlx5_fw_reporters_destroy(st
+@@ -795,6 +1010,7 @@ static void mlx5_fw_reporters_destroy(st
  	if (!IS_ERR_OR_NULL(health->fw_fatal_reporter))
  		devlink_health_reporter_destroy(health->fw_fatal_reporter);
  }
@@ -423,7 +453,7 @@ Change-Id: Iac2606c756e2a116f70e705a9c8491af8351243b
  
  static unsigned long get_next_poll_jiffies(struct mlx5_core_dev *dev)
  {
-@@ -811,7 +1010,9 @@ void mlx5_trigger_health_work(struct mlx
+@@ -811,7 +1027,9 @@ void mlx5_trigger_health_work(struct mlx
  {
  	struct mlx5_core_health *health = &dev->priv.health;
  
@@ -433,7 +463,7 @@ Change-Id: Iac2606c756e2a116f70e705a9c8491af8351243b
  		queue_work(health->wq, &health->fatal_report_work);
  }
  
-@@ -840,13 +1041,25 @@ static void mlx5_health_log_ts_update(st
+@@ -840,13 +1058,25 @@ static void mlx5_health_log_ts_update(st
  			   msecs_to_jiffies(MLX5_MSEC_PER_HOUR));
  }
  
@@ -459,7 +489,7 @@ Change-Id: Iac2606c756e2a116f70e705a9c8491af8351243b
  	u32 count;
  
  	if (dev->state == MLX5_DEVICE_STATE_INTERNAL_ERROR)
-@@ -873,13 +1086,17 @@ static void poll_health(struct timer_lis
+@@ -873,13 +1103,17 @@ static void poll_health(struct timer_lis
  	if (health->miss_counter == MAX_MISSES) {
  		mlx5_core_err(dev, "device's health compromised - reached miss count\n");
  		print_health_info(dev);
@@ -477,7 +507,7 @@ Change-Id: Iac2606c756e2a116f70e705a9c8491af8351243b
  
  out:
  	mod_timer(&health->timer, get_next_poll_jiffies(dev));
-@@ -890,7 +1107,13 @@ void mlx5_start_health_poll(struct mlx5_
+@@ -890,7 +1124,13 @@ void mlx5_start_health_poll(struct mlx5_
  	u64 poll_interval_ms =  mlx5_tout_ms(dev, HEALTH_POLL_INTERVAL);
  	struct mlx5_core_health *health = &dev->priv.health;
  
@@ -491,7 +521,7 @@ Change-Id: Iac2606c756e2a116f70e705a9c8491af8351243b
  	health->fatal_error = MLX5_SENSOR_NO_ERR;
  	clear_bit(MLX5_DROP_HEALTH_WORK, &health->flags);
  	health->health = &dev->iseg->health;
-@@ -924,7 +1147,9 @@ void mlx5_drain_health_wq(struct mlx5_co
+@@ -924,7 +1164,9 @@ void mlx5_drain_health_wq(struct mlx5_co
  
  	set_bit(MLX5_DROP_HEALTH_WORK, &health->flags);
  	cancel_delayed_work_sync(&health->update_fw_log_ts_work);
@@ -501,7 +531,7 @@ Change-Id: Iac2606c756e2a116f70e705a9c8491af8351243b
  	cancel_work_sync(&health->fatal_report_work);
  }
  
-@@ -934,22 +1159,38 @@ void mlx5_health_cleanup(struct mlx5_cor
+@@ -934,22 +1176,38 @@ void mlx5_health_cleanup(struct mlx5_cor
  
  	cancel_delayed_work_sync(&health->update_fw_log_ts_work);
  	destroy_workqueue(health->wq);
@@ -540,7 +570,7 @@ Change-Id: Iac2606c756e2a116f70e705a9c8491af8351243b
  
  	health = &dev->priv.health;
  	name = kmalloc(64, GFP_KERNEL);
-@@ -962,14 +1203,20 @@ int mlx5_health_init(struct mlx5_core_de
+@@ -962,14 +1220,20 @@ int mlx5_health_init(struct mlx5_core_de
  	kfree(name);
  	if (!health->wq)
  		goto out_err;

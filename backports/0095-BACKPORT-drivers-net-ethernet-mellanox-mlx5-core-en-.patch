@@ -3,8 +3,8 @@ Subject: [PATCH] BACKPORT: drivers/net/ethernet/mellanox/mlx5/core/en/params.c
 
 Change-Id: I0c59e7686c142f023d49958f3185d1c80ceadb07
 ---
- .../ethernet/mellanox/mlx5/core/en/params.c   | 81 ++++++++++++++++---
- 1 file changed, 70 insertions(+), 11 deletions(-)
+ .../ethernet/mellanox/mlx5/core/en/params.c   | 85 ++++++++++++++++---
+ 1 file changed, 74 insertions(+), 11 deletions(-)
 
 --- a/drivers/net/ethernet/mellanox/mlx5/core/en/params.c
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/en/params.c
@@ -81,7 +81,19 @@ Change-Id: I0c59e7686c142f023d49958f3185d1c80ceadb07
  
  	return roundup_pow_of_two(mlx5e_rx_get_linear_sz_skb(params, false));
  }
-@@ -575,12 +601,15 @@ int mlx5e_mpwrq_validate_regular(struct
+@@ -424,7 +450,11 @@ u8 mlx5e_mpwqe_get_log_num_strides(struc
+ u8 mlx5e_mpwqe_get_min_wqe_bulk(unsigned int wq_sz)
+ {
+ #define UMR_WQE_BULK (2)
++#ifdef HAVE_PAGE_POOL_DEFRAG_PAGE
+ 	return min_t(unsigned int, UMR_WQE_BULK, wq_sz / 2 - 1);
++#else
++	return UMR_WQE_BULK;
++#endif
+ }
+ 
+ u16 mlx5e_get_rq_headroom(struct mlx5_core_dev *mdev,
+@@ -575,12 +605,15 @@ int mlx5e_mpwrq_validate_regular(struct
  	if (!mlx5e_check_fragmented_striding_rq_cap(mdev, page_shift, umr_mode))
  		return -EOPNOTSUPP;
  
@@ -97,7 +109,7 @@ Change-Id: I0c59e7686c142f023d49958f3185d1c80ceadb07
  int mlx5e_mpwrq_validate_xsk(struct mlx5_core_dev *mdev, struct mlx5e_params *params,
  			     struct mlx5e_xsk_param *xsk)
  {
-@@ -612,6 +641,7 @@ int mlx5e_mpwrq_validate_xsk(struct mlx5
+@@ -612,6 +645,7 @@ int mlx5e_mpwrq_validate_xsk(struct mlx5
  
  	return 0;
  }
@@ -105,7 +117,7 @@ Change-Id: I0c59e7686c142f023d49958f3185d1c80ceadb07
  
  void mlx5e_init_rq_type_params(struct mlx5_core_dev *mdev,
  			       struct mlx5e_params *params)
-@@ -619,6 +649,9 @@ void mlx5e_init_rq_type_params(struct ml
+@@ -619,6 +653,9 @@ void mlx5e_init_rq_type_params(struct ml
  	params->log_rq_mtu_frames = is_kdump_kernel() ?
  		MLX5E_PARAMS_MINIMUM_LOG_RQ_SIZE :
  		MLX5E_PARAMS_DEFAULT_LOG_RQ_SIZE;
@@ -115,7 +127,7 @@ Change-Id: I0c59e7686c142f023d49958f3185d1c80ceadb07
  }
  
  void mlx5e_set_rq_type(struct mlx5_core_dev *mdev, struct mlx5e_params *params)
-@@ -656,6 +689,9 @@ void mlx5e_build_create_cq_param(struct
+@@ -656,6 +693,9 @@ void mlx5e_build_create_cq_param(struct
  		.ch_stats = c->stats,
  		.node = cpu_to_node(c->cpu),
  		.ix = c->ix,
@@ -125,7 +137,7 @@ Change-Id: I0c59e7686c142f023d49958f3185d1c80ceadb07
  	};
  }
  
-@@ -680,6 +716,11 @@ static int mlx5e_build_rq_frags_info(str
+@@ -680,6 +720,11 @@ static int mlx5e_build_rq_frags_info(str
  	u32 byte_count = MLX5E_SW2HW_MTU(params, params->sw_mtu);
  	int frag_size_max = DEFAULT_FRAG_SIZE;
  	int first_frag_size_max;
@@ -137,7 +149,7 @@ Change-Id: I0c59e7686c142f023d49958f3185d1c80ceadb07
  	u32 buf_size = 0;
  	u16 headroom;
  	int max_mtu;
-@@ -708,13 +749,13 @@ static int mlx5e_build_rq_frags_info(str
+@@ -708,13 +753,13 @@ static int mlx5e_build_rq_frags_info(str
  	first_frag_size_max = SKB_WITH_OVERHEAD(frag_size_max - headroom);
  
  	max_mtu = mlx5e_max_nonlinear_mtu(first_frag_size_max, frag_size_max,
@@ -154,7 +166,7 @@ Change-Id: I0c59e7686c142f023d49958f3185d1c80ceadb07
  		if (byte_count > max_mtu) {
  			mlx5_core_err(mdev, "MTU %u is too big for non-linear legacy RQ (max %d)\n",
  				      params->sw_mtu, max_mtu);
-@@ -734,7 +775,7 @@ static int mlx5e_build_rq_frags_info(str
+@@ -734,7 +779,7 @@ static int mlx5e_build_rq_frags_info(str
  		info->arr[i].frag_size = frag_size;
  		buf_size += frag_size;
  
@@ -163,7 +175,7 @@ Change-Id: I0c59e7686c142f023d49958f3185d1c80ceadb07
  			/* XDP multi buffer expects fragments of the same size. */
  			info->arr[i].frag_stride = frag_size_max;
  		} else {
-@@ -785,7 +826,9 @@ out:
+@@ -785,7 +830,9 @@ out:
  
  	info->log_num_frags = order_base_2(info->num_frags);
  
@@ -173,7 +185,7 @@ Change-Id: I0c59e7686c142f023d49958f3185d1c80ceadb07
  
  	return 0;
  }
-@@ -871,10 +914,13 @@ static void mlx5e_build_rx_cq_param(stru
+@@ -871,10 +918,13 @@ static void mlx5e_build_rx_cq_param(stru
  
  static u8 rq_end_pad_mode(struct mlx5_core_dev *mdev, struct mlx5e_params *params)
  {
@@ -189,7 +201,7 @@ Change-Id: I0c59e7686c142f023d49958f3185d1c80ceadb07
  		MLX5_WQ_END_PAD_MODE_NONE : MLX5_WQ_END_PAD_MODE_ALIGN;
  }
  
-@@ -978,6 +1024,10 @@ void mlx5e_build_tx_cq_param(struct mlx5
+@@ -978,6 +1028,10 @@ void mlx5e_build_tx_cq_param(struct mlx5
  	void *cqc = param->cqc;
  
  	MLX5_SET(cqc, cqc, log_cq_size, params->log_sq_size);
@@ -200,7 +212,7 @@ Change-Id: I0c59e7686c142f023d49958f3185d1c80ceadb07
  
  	mlx5e_build_common_cq_param(mdev, param);
  	param->cq_period_mode = params->tx_cq_moderation.cq_period_mode;
-@@ -1112,6 +1162,7 @@ static u8 mlx5e_build_icosq_log_wq_sz(st
+@@ -1112,6 +1166,7 @@ static u8 mlx5e_build_icosq_log_wq_sz(st
  	/* UMR WQEs for the regular RQ. */
  	wqebbs = mlx5e_mpwrq_total_umr_wqebbs(mdev, params, NULL);
  
@@ -208,7 +220,7 @@ Change-Id: I0c59e7686c142f023d49958f3185d1c80ceadb07
  	/* If XDP program is attached, XSK may be turned on at any time without
  	 * restarting the channel. ICOSQ must be big enough to fit UMR WQEs of
  	 * both regular RQ and XSK RQ.
-@@ -1156,7 +1207,7 @@ static u8 mlx5e_build_icosq_log_wq_sz(st
+@@ -1156,7 +1211,7 @@ static u8 mlx5e_build_icosq_log_wq_sz(st
  
  		wqebbs += max_xsk_wqebbs;
  	}
@@ -217,7 +229,7 @@ Change-Id: I0c59e7686c142f023d49958f3185d1c80ceadb07
  	if (params->packet_merge.type == MLX5E_PACKET_MERGE_SHAMPO)
  		wqebbs += mlx5e_shampo_icosq_sz(mdev, params, rqp);
  
-@@ -1177,8 +1228,10 @@ static u8 mlx5e_build_icosq_log_wq_sz(st
+@@ -1177,8 +1232,10 @@ static u8 mlx5e_build_icosq_log_wq_sz(st
  
  static u8 mlx5e_build_async_icosq_log_wq_sz(struct mlx5_core_dev *mdev)
  {
@@ -228,7 +240,7 @@ Change-Id: I0c59e7686c142f023d49958f3185d1c80ceadb07
  
  	return MLX5E_PARAMS_MINIMUM_LOG_SQ_SIZE;
  }
-@@ -1206,14 +1259,17 @@ static void mlx5e_build_async_icosq_para
+@@ -1206,14 +1263,17 @@ static void mlx5e_build_async_icosq_para
  
  	mlx5e_build_sq_param_common(mdev, param);
  	param->stop_room = mlx5e_stop_room_for_wqe(mdev, 1); /* for XSK NOP */
@@ -246,7 +258,7 @@ Change-Id: I0c59e7686c142f023d49958f3185d1c80ceadb07
  void mlx5e_build_xdpsq_param(struct mlx5_core_dev *mdev,
  			     struct mlx5e_params *params,
  			     struct mlx5e_xsk_param *xsk,
-@@ -1228,6 +1284,7 @@ void mlx5e_build_xdpsq_param(struct mlx5
+@@ -1228,6 +1288,7 @@ void mlx5e_build_xdpsq_param(struct mlx5
  	param->is_xdp_mb = !mlx5e_rx_is_linear_skb(mdev, params, xsk);
  	mlx5e_build_tx_cq_param(mdev, params, &param->cqp);
  }
@@ -254,7 +266,7 @@ Change-Id: I0c59e7686c142f023d49958f3185d1c80ceadb07
  
  int mlx5e_build_channel_param(struct mlx5_core_dev *mdev,
  			      struct mlx5e_params *params,
-@@ -1245,7 +1302,9 @@ int mlx5e_build_channel_param(struct mlx
+@@ -1245,7 +1306,9 @@ int mlx5e_build_channel_param(struct mlx
  	async_icosq_log_wq_sz = mlx5e_build_async_icosq_log_wq_sz(mdev);
  
  	mlx5e_build_sq_param(mdev, params, &cparam->txq_sq);

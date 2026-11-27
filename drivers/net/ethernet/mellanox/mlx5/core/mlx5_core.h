@@ -42,7 +42,7 @@
 #include <linux/mlx5/fs.h>
 #include <linux/mlx5/driver.h>
 
-#define DRIVER_VERSION	"23.10-4.0.9"
+#define DRIVER_VERSION	"23.10-5.1.4"
 
 #ifndef BITS_TO_BYTES
 #define BITS_TO_BYTES(nr) DIV_ROUND_UP(nr, BITS_PER_BYTE)

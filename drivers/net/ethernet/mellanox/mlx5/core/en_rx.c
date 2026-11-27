@@ -671,7 +671,8 @@ void mlx5e_page_dma_unmap(struct mlx5e_rq *rq,
 #endif
 }
 
-#if !defined(HAVE_PAGE_POOL_RELEASE_PAGE) && defined(HAVE_PAGE_POOL_DEFRAG_PAGE)
+#if !defined(HAVE_PAGE_POOL_RELEASE_PAGE) && (defined(HAVE_PAGE_POOL_DEFRAG_PAGE)\
+					      || defined(HAVE_PAGE_POOL_UNREFED_PAGE))
 static void page_pool_clear_pp_info(struct page *page)
 {
 	page->pp_magic = 0;
@@ -733,9 +734,9 @@ void mlx5e_page_release_dynamic(struct mlx5e_rq *rq, struct mlx5e_alloc_unit *au
 #else
 		mlx5e_page_dma_unmap(rq, au);
 #endif
-#ifdef HAVE_PAGE_POOL_RELEASE_PAGE
-		page_pool_release_page(rq->page_pool, au->page);
-#elif defined(HAVE_PAGE_POOL_DEFRAG_PAGE)
+#if defined(HAVE_PAGE_POOL_RELEASE_PAGE) || \
+	(!defined(HAVE_PAGE_POOL_RELEASE_PAGE) && (defined(HAVE_PAGE_POOL_DEFRAG_PAGE)\
+						   || defined(HAVE_PAGE_POOL_UNREFED_PAGE)))
 		page_pool_release_page(rq->page_pool, au->page);
 #endif
 

@@ -1966,7 +1966,8 @@ static int esw_create_offloads_fdb_tables(struct mlx5_eswitch *esw)
 		     2 * MLX5E_MAX_NUM_TC * MAX_PF_SQ +
 		     MLX5_ESW_MISS_FLOWS + esw->total_vports;
 	 */
-	table_size = MLX5_MAX_PORTS * (esw->total_vports * MAX_SQ_NVPORTS + MAX_PF_SQ) +
+	table_size = MLX5_MAX_PORTS *
+		     (esw->total_vports * MAX_SQ_NVPORTS + MAX_PF_SQ * MLX5E_MAX_NUM_TC) +
 		     esw->total_vports * MLX5_MAX_PORTS + MLX5_ESW_MISS_FLOWS;
 
 	/* create the slow path fdb with encap set, so further table instances
