@@ -3,8 +3,8 @@ Subject: [PATCH] BACKPORT: drivers/infiniband/core/nldev.c
 
 Change-Id: I9e3f9f5413dd1c87639260a189e3812c0506cc97
 ---
- drivers/infiniband/core/nldev.c | 250 +++++++++++++++++++++++++++-----
- 1 file changed, 217 insertions(+), 33 deletions(-)
+ drivers/infiniband/core/nldev.c | 252 +++++++++++++++++++++++++++-----
+ 1 file changed, 219 insertions(+), 33 deletions(-)
 
 --- a/drivers/infiniband/core/nldev.c
 +++ b/drivers/infiniband/core/nldev.c
@@ -452,7 +452,21 @@ Change-Id: I9e3f9f5413dd1c87639260a189e3812c0506cc97
  {
  	struct nlattr *tb[RDMA_NLDEV_ATTR_MAX];
  	struct sk_buff *msg;
-@@ -1876,8 +2011,11 @@ static int nldev_sys_get_doit(struct sk_
+@@ -1860,6 +1995,7 @@ static int nldev_sys_get_doit(struct sk_
+ 		return err;
+ 	}
+ 
++#ifdef HAVE_IS_COW_MAPPING
+ 	/*
+ 	 * Copy-on-fork is supported.
+ 	 * See commits:
+@@ -1871,13 +2007,17 @@ static int nldev_sys_get_doit(struct sk_
+ 	 * supported in case of failure.
+ 	 */
+ 	nla_put_u8(msg, RDMA_NLDEV_SYS_ATTR_COPY_ON_FORK, 1);
++#endif
+ 
+ 	nlmsg_end(msg, nlh);
  	return rdma_nl_unicast(sock_net(skb->sk), msg, NETLINK_CB(skb).portid);
  }
  
@@ -466,7 +480,7 @@ Change-Id: I9e3f9f5413dd1c87639260a189e3812c0506cc97
  {
  	struct nlattr *tb[RDMA_NLDEV_ATTR_MAX];
  	u8 enable;
-@@ -1898,7 +2036,9 @@ static int nldev_set_sys_set_doit(struct
+@@ -1898,7 +2038,9 @@ static int nldev_set_sys_set_doit(struct
  }
  
  static int nldev_stat_set_mode_doit(struct sk_buff *msg,
@@ -476,7 +490,7 @@ Change-Id: I9e3f9f5413dd1c87639260a189e3812c0506cc97
  				    struct nlattr *tb[],
  				    struct ib_device *device, u32 port)
  {
-@@ -1915,7 +2055,11 @@ static int nldev_stat_set_mode_doit(stru
+@@ -1915,7 +2057,11 @@ static int nldev_stat_set_mode_doit(stru
  		if (tb[RDMA_NLDEV_ATTR_STAT_AUTO_MODE_MASK])
  			mask = nla_get_u32(
  				tb[RDMA_NLDEV_ATTR_STAT_AUTO_MODE_MASK]);
@@ -489,7 +503,7 @@ Change-Id: I9e3f9f5413dd1c87639260a189e3812c0506cc97
  	}
  
  	if (!tb[RDMA_NLDEV_ATTR_RES_LQPN])
-@@ -1991,8 +2135,11 @@ out:
+@@ -1991,8 +2137,11 @@ out:
  	return ret;
  }
  
@@ -503,7 +517,7 @@ Change-Id: I9e3f9f5413dd1c87639260a189e3812c0506cc97
  {
  	struct nlattr *tb[RDMA_NLDEV_ATTR_MAX];
  	struct ib_device *device;
-@@ -2039,7 +2186,11 @@ static int nldev_stat_set_doit(struct sk
+@@ -2039,7 +2188,11 @@ static int nldev_stat_set_doit(struct sk
  	}
  
  	if (tb[RDMA_NLDEV_ATTR_STAT_MODE]) {
@@ -516,7 +530,7 @@ Change-Id: I9e3f9f5413dd1c87639260a189e3812c0506cc97
  		if (ret)
  			goto err_free_msg;
  	}
-@@ -2061,8 +2212,11 @@ err_put_device:
+@@ -2061,8 +2214,11 @@ err_put_device:
  	return ret;
  }
  
@@ -530,7 +544,7 @@ Change-Id: I9e3f9f5413dd1c87639260a189e3812c0506cc97
  {
  	struct nlattr *tb[RDMA_NLDEV_ATTR_MAX];
  	struct ib_device *device;
-@@ -2118,7 +2272,7 @@ static int nldev_stat_del_doit(struct sk
+@@ -2118,7 +2274,7 @@ static int nldev_stat_del_doit(struct sk
  
  	nlmsg_end(msg, nlh);
  	ib_device_put(device);
@@ -539,7 +553,7 @@ Change-Id: I9e3f9f5413dd1c87639260a189e3812c0506cc97
  
  err_fill:
  	nlmsg_free(msg);
-@@ -2129,8 +2283,12 @@ err:
+@@ -2129,8 +2285,12 @@ err:
  
  static int stat_get_doit_default_counter(struct sk_buff *skb,
  					 struct nlmsghdr *nlh,
@@ -552,7 +566,7 @@ Change-Id: I9e3f9f5413dd1c87639260a189e3812c0506cc97
  {
  	struct rdma_hw_stats *stats;
  	struct nlattr *table_attr;
-@@ -2221,7 +2379,11 @@ err:
+@@ -2221,7 +2381,11 @@ err:
  }
  
  static int stat_get_doit_qp(struct sk_buff *skb, struct nlmsghdr *nlh,
@@ -564,7 +578,7 @@ Change-Id: I9e3f9f5413dd1c87639260a189e3812c0506cc97
  
  {
  	static enum rdma_nl_counter_mode mode;
-@@ -2232,7 +2394,11 @@ static int stat_get_doit_qp(struct sk_bu
+@@ -2232,7 +2396,11 @@ static int stat_get_doit_qp(struct sk_bu
  	int ret;
  
  	if (tb[RDMA_NLDEV_ATTR_STAT_COUNTER_ID])
@@ -576,7 +590,7 @@ Change-Id: I9e3f9f5413dd1c87639260a189e3812c0506cc97
  
  	if (!tb[RDMA_NLDEV_ATTR_STAT_MODE] ||
  	    !tb[RDMA_NLDEV_ATTR_DEV_INDEX] || !tb[RDMA_NLDEV_ATTR_PORT_INDEX])
-@@ -2288,8 +2454,11 @@ err:
+@@ -2288,8 +2456,11 @@ err:
  	return ret;
  }
  
@@ -590,7 +604,7 @@ Change-Id: I9e3f9f5413dd1c87639260a189e3812c0506cc97
  {
  	struct nlattr *tb[RDMA_NLDEV_ATTR_MAX];
  	int ret;
-@@ -2300,14 +2469,26 @@ static int nldev_stat_get_doit(struct sk
+@@ -2300,14 +2471,26 @@ static int nldev_stat_get_doit(struct sk
  		return -EINVAL;
  
  	if (!tb[RDMA_NLDEV_ATTR_STAT_RES])
@@ -617,7 +631,7 @@ Change-Id: I9e3f9f5413dd1c87639260a189e3812c0506cc97
  					  fill_stat_mr_entry);
  		break;
  	default:
-@@ -2346,8 +2527,11 @@ static int nldev_stat_get_dumpit(struct
+@@ -2346,8 +2529,11 @@ static int nldev_stat_get_dumpit(struct
  }
  
  static int nldev_stat_get_counter_status_doit(struct sk_buff *skb,

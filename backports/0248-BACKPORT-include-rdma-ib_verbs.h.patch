@@ -202,7 +202,7 @@ Change-Id: I6276412d85dc392f795c2b92bbcc1a37972a9210
  	int (*map_mr_sg_pi)(struct ib_mr *mr, struct scatterlist *data_sg,
  			    int data_sg_nents, unsigned int *data_sg_offset,
  			    struct scatterlist *meta_sg, int meta_sg_nents,
-@@ -2778,9 +2874,11 @@ struct ib_device {
+@@ -2779,9 +2875,11 @@ struct ib_device {
  	struct ib_device_attr        attrs;
  	struct hw_stats_device_data *hw_stats_data;
  
@@ -214,7 +214,7 @@ Change-Id: I6276412d85dc392f795c2b92bbcc1a37972a9210
  
  	u32                          index;
  
-@@ -4088,6 +4186,10 @@ struct ib_mr *ib_get_dma_mr(struct ib_pd
+@@ -4089,6 +4187,10 @@ struct ib_mr *ib_get_dma_mr(struct ib_pd
   */
  static inline int ib_dma_mapping_error(struct ib_device *dev, u64 dma_addr)
  {
@@ -225,7 +225,7 @@ Change-Id: I6276412d85dc392f795c2b92bbcc1a37972a9210
  	if (ib_uses_virt_dma(dev))
  		return 0;
  	return dma_mapping_error(dev->dma_device, dma_addr);
-@@ -4104,6 +4206,10 @@ static inline u64 ib_dma_map_single(stru
+@@ -4105,6 +4207,10 @@ static inline u64 ib_dma_map_single(stru
  				    void *cpu_addr, size_t size,
  				    enum dma_data_direction direction)
  {
@@ -236,7 +236,7 @@ Change-Id: I6276412d85dc392f795c2b92bbcc1a37972a9210
  	if (ib_uses_virt_dma(dev))
  		return (uintptr_t)cpu_addr;
  	return dma_map_single(dev->dma_device, cpu_addr, size, direction);
-@@ -4120,6 +4226,11 @@ static inline void ib_dma_unmap_single(s
+@@ -4121,6 +4227,11 @@ static inline void ib_dma_unmap_single(s
  				       u64 addr, size_t size,
  				       enum dma_data_direction direction)
  {
@@ -248,7 +248,7 @@ Change-Id: I6276412d85dc392f795c2b92bbcc1a37972a9210
  	if (!ib_uses_virt_dma(dev))
  		dma_unmap_single(dev->dma_device, addr, size, direction);
  }
-@@ -4138,6 +4249,10 @@ static inline u64 ib_dma_map_page(struct
+@@ -4139,6 +4250,10 @@ static inline u64 ib_dma_map_page(struct
  				  size_t size,
  					 enum dma_data_direction direction)
  {
@@ -259,7 +259,7 @@ Change-Id: I6276412d85dc392f795c2b92bbcc1a37972a9210
  	if (ib_uses_virt_dma(dev))
  		return (uintptr_t)(page_address(page) + offset);
  	return dma_map_page(dev->dma_device, page, offset, size, direction);
-@@ -4154,6 +4269,11 @@ static inline void ib_dma_unmap_page(str
+@@ -4155,6 +4270,11 @@ static inline void ib_dma_unmap_page(str
  				     u64 addr, size_t size,
  				     enum dma_data_direction direction)
  {
@@ -271,7 +271,7 @@ Change-Id: I6276412d85dc392f795c2b92bbcc1a37972a9210
  	if (!ib_uses_virt_dma(dev))
  		dma_unmap_page(dev->dma_device, addr, size, direction);
  }
-@@ -4162,8 +4282,17 @@ int ib_dma_virt_map_sg(struct ib_device
+@@ -4163,8 +4283,17 @@ int ib_dma_virt_map_sg(struct ib_device
  static inline int ib_dma_map_sg_attrs(struct ib_device *dev,
  				      struct scatterlist *sg, int nents,
  				      enum dma_data_direction direction,
@@ -289,7 +289,7 @@ Change-Id: I6276412d85dc392f795c2b92bbcc1a37972a9210
  	if (ib_uses_virt_dma(dev))
  		return ib_dma_virt_map_sg(dev, sg, nents);
  	return dma_map_sg_attrs(dev->dma_device, sg, nents, direction,
-@@ -4173,8 +4302,18 @@ static inline int ib_dma_map_sg_attrs(st
+@@ -4174,8 +4303,18 @@ static inline int ib_dma_map_sg_attrs(st
  static inline void ib_dma_unmap_sg_attrs(struct ib_device *dev,
  					 struct scatterlist *sg, int nents,
  					 enum dma_data_direction direction,
@@ -308,7 +308,7 @@ Change-Id: I6276412d85dc392f795c2b92bbcc1a37972a9210
  	if (!ib_uses_virt_dma(dev))
  		dma_unmap_sg_attrs(dev->dma_device, sg, nents, direction,
  				   dma_attrs);
-@@ -4187,6 +4326,7 @@ static inline void ib_dma_unmap_sg_attrs
+@@ -4188,6 +4327,7 @@ static inline void ib_dma_unmap_sg_attrs
   * @direction: The direction of the DMA
   * @attrs: Optional DMA attributes for the map operation
   */
@@ -316,7 +316,7 @@ Change-Id: I6276412d85dc392f795c2b92bbcc1a37972a9210
  static inline int ib_dma_map_sgtable_attrs(struct ib_device *dev,
  					   struct sg_table *sgt,
  					   enum dma_data_direction direction,
-@@ -4212,6 +4352,7 @@ static inline void ib_dma_unmap_sgtable_
+@@ -4213,6 +4353,7 @@ static inline void ib_dma_unmap_sgtable_
  	if (!ib_uses_virt_dma(dev))
  		dma_unmap_sgtable(dev->dma_device, sgt, direction, dma_attrs);
  }
@@ -324,7 +324,7 @@ Change-Id: I6276412d85dc392f795c2b92bbcc1a37972a9210
  
  /**
   * ib_dma_map_sg - Map a scatter/gather list to DMA addresses
-@@ -4224,6 +4365,10 @@ static inline int ib_dma_map_sg(struct i
+@@ -4225,6 +4366,10 @@ static inline int ib_dma_map_sg(struct i
  				struct scatterlist *sg, int nents,
  				enum dma_data_direction direction)
  {
@@ -335,7 +335,7 @@ Change-Id: I6276412d85dc392f795c2b92bbcc1a37972a9210
  	return ib_dma_map_sg_attrs(dev, sg, nents, direction, 0);
  }
  
-@@ -4238,6 +4383,11 @@ static inline void ib_dma_unmap_sg(struc
+@@ -4239,6 +4384,11 @@ static inline void ib_dma_unmap_sg(struc
  				   struct scatterlist *sg, int nents,
  				   enum dma_data_direction direction)
  {
@@ -347,7 +347,7 @@ Change-Id: I6276412d85dc392f795c2b92bbcc1a37972a9210
  	ib_dma_unmap_sg_attrs(dev, sg, nents, direction, 0);
  }
  
-@@ -4266,6 +4416,11 @@ static inline void ib_dma_sync_single_fo
+@@ -4267,6 +4417,11 @@ static inline void ib_dma_sync_single_fo
  					      size_t size,
  					      enum dma_data_direction dir)
  {
@@ -359,7 +359,7 @@ Change-Id: I6276412d85dc392f795c2b92bbcc1a37972a9210
  	if (!ib_uses_virt_dma(dev))
  		dma_sync_single_for_cpu(dev->dma_device, addr, size, dir);
  }
-@@ -4282,6 +4437,11 @@ static inline void ib_dma_sync_single_fo
+@@ -4283,6 +4438,11 @@ static inline void ib_dma_sync_single_fo
  						 size_t size,
  						 enum dma_data_direction dir)
  {
@@ -371,7 +371,7 @@ Change-Id: I6276412d85dc392f795c2b92bbcc1a37972a9210
  	if (!ib_uses_virt_dma(dev))
  		dma_sync_single_for_device(dev->dma_device, addr, size, dir);
  }
-@@ -4375,6 +4535,45 @@ struct ib_xrcd *ib_alloc_xrcd_user(struc
+@@ -4376,6 +4536,45 @@ struct ib_xrcd *ib_alloc_xrcd_user(struc
  				   struct inode *inode, struct ib_udata *udata);
  int ib_dealloc_xrcd_user(struct ib_xrcd *xrcd, struct ib_udata *udata);
  
@@ -417,7 +417,7 @@ Change-Id: I6276412d85dc392f795c2b92bbcc1a37972a9210
  static inline int ib_check_mr_access(struct ib_device *ib_dev,
  				     unsigned int flags)
  {
-@@ -4741,6 +4940,11 @@ int rdma_init_netdev(struct ib_device *d
+@@ -4742,6 +4941,11 @@ int rdma_init_netdev(struct ib_device *d
  		     struct net_device *netdev,
  		     int force_fail);
  

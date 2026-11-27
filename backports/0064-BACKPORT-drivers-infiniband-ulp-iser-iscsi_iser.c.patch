@@ -3,8 +3,8 @@ Subject: [PATCH] BACKPORT: drivers/infiniband/ulp/iser/iscsi_iser.c
 
 Change-Id: I14c334184582c18ab629558c244fe4e27b605458
 ---
- drivers/infiniband/ulp/iser/iscsi_iser.c | 128 ++++++++++++++++++++++-
- 1 file changed, 126 insertions(+), 2 deletions(-)
+ drivers/infiniband/ulp/iser/iscsi_iser.c | 131 ++++++++++++++++++++++-
+ 1 file changed, 129 insertions(+), 2 deletions(-)
 
 --- a/drivers/infiniband/ulp/iser/iscsi_iser.c
 +++ b/drivers/infiniband/ulp/iser/iscsi_iser.c
@@ -177,7 +177,7 @@ Change-Id: I14c334184582c18ab629558c244fe4e27b605458
  }
  
  static int iscsi_iser_get_ep_param(struct iscsi_endpoint *ep,
-@@ -956,21 +1032,60 @@ static umode_t iser_attr_is_visible(int
+@@ -956,21 +1032,63 @@ static umode_t iser_attr_is_visible(int
  	return 0;
  }
  
@@ -235,10 +235,13 @@ Change-Id: I14c334184582c18ab629558c244fe4e27b605458
 +#ifdef HAVE_SCSI_HOST_TEMPLATE_TRACK_QUEUE_DEPTH
  	.track_queue_depth	= 1,
 +#endif
++#ifdef HAVE_ISCSI_CMD
++	.cmd_size		= sizeof(struct iscsi_cmd),
++#endif
  };
  
  static struct iscsi_transport iscsi_iser_transport = {
-@@ -983,7 +1098,9 @@ static struct iscsi_transport iscsi_iser
+@@ -983,7 +1101,9 @@ static struct iscsi_transport iscsi_iser
  	/* connection management */
  	.create_conn            = iscsi_iser_conn_create,
  	.bind_conn              = iscsi_iser_conn_bind,
@@ -248,7 +251,7 @@ Change-Id: I14c334184582c18ab629558c244fe4e27b605458
  	.destroy_conn           = iscsi_conn_teardown,
  	.attr_is_visible	= iser_attr_is_visible,
  	.set_param              = iscsi_iser_set_param,
-@@ -1017,6 +1134,13 @@ static int __init iser_init(void)
+@@ -1017,6 +1137,13 @@ static int __init iser_init(void)
  
  	iser_dbg("Starting iSER datamover...\n");
  
