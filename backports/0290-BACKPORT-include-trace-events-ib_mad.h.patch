@@ -6,6 +6,8 @@ Change-Id: I102b53c2951fe3a9ccb44367939e22e3ef93b7cf
  include/trace/events/ib_mad.h | 16 ++++++++++++++++
  1 file changed, 16 insertions(+)
 
+diff --git a/include/trace/events/ib_mad.h b/include/trace/events/ib_mad.h
+index xxxxxxx..xxxxxxx 100644
 --- a/include/trace/events/ib_mad.h
 +++ b/include/trace/events/ib_mad.h
 @@ -4,20 +4,34 @@
@@ -43,7 +45,7 @@ Change-Id: I102b53c2951fe3a9ccb44367939e22e3ef93b7cf
  #endif
  
  DECLARE_EVENT_CLASS(ib_mad_send_template,
-@@ -380,6 +394,8 @@ DEFINE_EVENT(ib_mad_opa_ib_template, ib_
+@@ -380,6 +394,8 @@ DEFINE_EVENT(ib_mad_opa_ib_template, ib_mad_handle_out_ib_smi,
  	TP_PROTO(struct ib_smp *smp),
  	TP_ARGS(smp));
  

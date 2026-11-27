@@ -6,6 +6,8 @@ Change-Id: I755483c23f03dd1af8852e233997f313454be6a7
  .../ethernet/mellanox/mlx5/core/en_sysfs.c    | 37 ++++++++++++++++++-
  1 file changed, 36 insertions(+), 1 deletion(-)
 
+diff --git a/drivers/net/ethernet/mellanox/mlx5/core/en_sysfs.c b/drivers/net/ethernet/mellanox/mlx5/core/en_sysfs.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/net/ethernet/mellanox/mlx5/core/en_sysfs.c
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/en_sysfs.c
 @@ -32,6 +32,9 @@
@@ -18,7 +20,7 @@ Change-Id: I755483c23f03dd1af8852e233997f313454be6a7
  #include "en.h"
  #include "en_tc.h"
  #include "eswitch.h"
-@@ -64,7 +67,13 @@ static ssize_t mlx5e_store_tc_num(struct
+@@ -64,7 +67,13 @@ static ssize_t mlx5e_store_tc_num(struct device *device,
  {
  	struct mlx5e_priv *priv = netdev_priv(to_net_dev(device));
  	struct net_device *netdev = priv->netdev;
@@ -33,7 +35,7 @@ Change-Id: I755483c23f03dd1af8852e233997f313454be6a7
  	int tc_num;
  	int err = 0;
  
-@@ -77,9 +86,17 @@ static ssize_t mlx5e_store_tc_num(struct
+@@ -77,9 +86,17 @@ static ssize_t mlx5e_store_tc_num(struct device *device,
  		return -EINVAL;
  
  	rtnl_lock();
@@ -51,7 +53,7 @@ Change-Id: I755483c23f03dd1af8852e233997f313454be6a7
  	rtnl_unlock();
  	return count;
  }
-@@ -935,10 +952,22 @@ static ssize_t mlx5e_store_force_local_l
+@@ -933,10 +950,22 @@ static ssize_t mlx5e_store_force_local_lb(struct device *device,
  	struct mlx5_core_dev *mdev = priv->mdev;
  	bool disable;
  	int err;
@@ -74,7 +76,7 @@ Change-Id: I755483c23f03dd1af8852e233997f313454be6a7
  
  	if (mdev->local_lb.user_force_disable != disable) {
  		mdev->local_lb.user_force_disable = disable;
-@@ -1223,11 +1252,17 @@ static struct attribute *prio_hp_attrs[]
+@@ -1161,11 +1190,17 @@ static struct attribute *prio_hp_attrs[] = {
  	NULL
  };
  

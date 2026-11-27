@@ -6,9 +6,11 @@ Change-Id: Ide0fede7c87a6585ef7a53b21d9078bfe8aeec84
  drivers/nvme/host/fabrics.h | 2 ++
  1 file changed, 2 insertions(+)
 
+diff --git a/drivers/nvme/host/fabrics.h b/drivers/nvme/host/fabrics.h
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/nvme/host/fabrics.h
 +++ b/drivers/nvme/host/fabrics.h
-@@ -195,6 +195,7 @@ static inline char *nvmf_ctrl_subsysnqn(
+@@ -195,6 +195,7 @@ static inline char *nvmf_ctrl_subsysnqn(struct nvme_ctrl *ctrl)
  	return ctrl->subsys->subnqn;
  }
  
@@ -16,7 +18,7 @@ Change-Id: Ide0fede7c87a6585ef7a53b21d9078bfe8aeec84
  static inline void nvmf_complete_timed_out_request(struct request *rq)
  {
  	if (blk_mq_request_started(rq) && !blk_mq_request_completed(rq)) {
-@@ -202,6 +203,7 @@ static inline void nvmf_complete_timed_o
+@@ -202,6 +203,7 @@ static inline void nvmf_complete_timed_out_request(struct request *rq)
  		blk_mq_complete_request(rq);
  	}
  }

@@ -7,9 +7,11 @@ Change-Id: I528c9c8627f9d10953e363c1e5a1a8a3cf053fd8
  .../ethernet/mellanox/mlx5/core/en/devlink.c  | 133 +++++++++++++++++-
  1 file changed, 131 insertions(+), 2 deletions(-)
 
+diff --git a/drivers/net/ethernet/mellanox/mlx5/core/en/devlink.c b/drivers/net/ethernet/mellanox/mlx5/core/en/devlink.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/net/ethernet/mellanox/mlx5/core/en/devlink.c
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/en/devlink.c
-@@ -13,11 +13,24 @@ struct mlx5e_dev *mlx5e_create_devlink(s
+@@ -13,11 +13,24 @@ struct mlx5e_dev *mlx5e_create_devlink(struct device *dev,
  	struct mlx5e_dev *mlx5e_dev;
  	struct devlink *devlink;
  
@@ -34,7 +36,7 @@ Change-Id: I528c9c8627f9d10953e363c1e5a1a8a3cf053fd8
  	return devlink_priv(devlink);
  }
  
-@@ -29,7 +42,7 @@ void mlx5e_destroy_devlink(struct mlx5e_
+@@ -29,7 +42,7 @@ void mlx5e_destroy_devlink(struct mlx5e_dev *mlx5e_dev)
  	devlink_free(devlink);
  }
  
@@ -43,7 +45,7 @@ Change-Id: I528c9c8627f9d10953e363c1e5a1a8a3cf053fd8
  mlx5e_devlink_get_port_parent_id(struct mlx5_core_dev *dev, struct netdev_phys_item_id *ppid)
  {
  	u64 parent_id;
-@@ -39,14 +52,33 @@ mlx5e_devlink_get_port_parent_id(struct
+@@ -39,14 +52,33 @@ mlx5e_devlink_get_port_parent_id(struct mlx5_core_dev *dev, struct netdev_phys_i
  	memcpy(ppid->id, &parent_id, sizeof(parent_id));
  }
  
@@ -78,7 +80,7 @@ Change-Id: I528c9c8627f9d10953e363c1e5a1a8a3cf053fd8
  	if (mlx5_core_is_pf(mdev)) {
  		attrs.flavour = DEVLINK_PORT_FLAVOUR_PHYSICAL;
  		attrs.phys.port_number = mlx5_get_dev_index(mdev);
-@@ -62,13 +94,110 @@ int mlx5e_devlink_port_register(struct m
+@@ -62,13 +94,110 @@ int mlx5e_devlink_port_register(struct mlx5e_dev *mlx5e_dev,
  		dl_port_index = mlx5_esw_vport_to_devlink_port_index(mdev, 0);
  	}
  
@@ -95,7 +97,7 @@ Change-Id: I528c9c8627f9d10953e363c1e5a1a8a3cf053fd8
 +	if (mlx5_core_is_pf(priv->mdev)) {
 +#ifdef HAVE_DEVLINK_PORT_ATRRS_SET_GET_7_PARAMS
 +		struct netdev_phys_item_id ppid = {};
-+
+ 
 +		if (MLX5_ESWITCH_MANAGER(priv->mdev))
 +			mlx5e_devlink_get_port_parent_id(priv->mdev, &ppid);
 +#endif
@@ -120,7 +122,7 @@ Change-Id: I528c9c8627f9d10953e363c1e5a1a8a3cf053fd8
 +		);
 +	}
 +#endif /* HAVE_DEVLINK_PORT_ATRRS_SET_GET_2_PARAMS */ 
- 
++
 +#ifdef HAVE_DEVLINK_PER_AUXDEV
  	return devlink_port_register(devlink, &mlx5e_dev->dl_port,
  				     dl_port_index);
@@ -137,8 +139,8 @@ Change-Id: I528c9c8627f9d10953e363c1e5a1a8a3cf053fd8
 +	return devlink_port_register(devlink, dl_port, dl_port_index);
 +#endif /* HAVE_DEVL_PORT_REGISTER */
 +#endif /* HAVE_DEVLINK_PER_AUXDEV */
-+}
-+
+ }
+ 
 +#ifndef HAVE_DEVLINK_PER_AUXDEV
 +void mlx5e_devlink_port_type_eth_set(struct mlx5e_priv *priv)
 +{
@@ -148,9 +150,9 @@ Change-Id: I528c9c8627f9d10953e363c1e5a1a8a3cf053fd8
 +#else
 +	devlink_port_type_eth_set(dl_port, priv->netdev);
 +#endif
- }
++}
 +#endif /* HAVE_DEVL_PORT_REGISTER */
- 
++
 +#ifdef HAVE_DEVLINK_PER_AUXDEV
  void mlx5e_devlink_port_unregister(struct mlx5e_dev *mlx5e_dev)
 +#else

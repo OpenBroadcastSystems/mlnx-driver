@@ -7,6 +7,8 @@ Change-Id: If4c6e4dc9733c9e61a6edb6bd59a5f4dc0b4f3c8
  .../ethernet/mellanox/mlx5/core/en/tc_tun_gre.c | 17 +++++++++++++++++
  1 file changed, 17 insertions(+)
 
+diff --git a/drivers/net/ethernet/mellanox/mlx5/core/en/tc_tun_gre.c b/drivers/net/ethernet/mellanox/mlx5/core/en/tc_tun_gre.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/net/ethernet/mellanox/mlx5/core/en/tc_tun_gre.c
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/en/tc_tun_gre.c
 @@ -1,6 +1,8 @@
@@ -18,7 +20,7 @@ Change-Id: If4c6e4dc9733c9e61a6edb6bd59a5f4dc0b4f3c8
  #include <net/gre.h>
  #include "en/tc_tun.h"
  
-@@ -31,12 +33,22 @@ static int mlx5e_gen_ip_tunnel_header_gr
+@@ -31,12 +33,22 @@ static int mlx5e_gen_ip_tunnel_header_gretap(char buf[],
  	const struct ip_tunnel_key *tun_key  = &e->tun_info->key;
  	struct gre_base_hdr *greh = (struct gre_base_hdr *)(buf);
  	__be32 tun_id = tunnel_id_to_key32(tun_key->tun_id);
@@ -41,7 +43,7 @@ Change-Id: If4c6e4dc9733c9e61a6edb6bd59a5f4dc0b4f3c8
  		return -EOPNOTSUPP;
  
  	greh->protocol = htons(ETH_P_TEB);
-@@ -44,7 +56,11 @@ static int mlx5e_gen_ip_tunnel_header_gr
+@@ -44,7 +56,11 @@ static int mlx5e_gen_ip_tunnel_header_gretap(char buf[],
  	/* GRE key */
  	hdr_len	= mlx5e_tc_tun_calc_hlen_gretap(e);
  	greh->flags = gre_tnl_flags_to_gre_flags(tun_key->tun_flags);

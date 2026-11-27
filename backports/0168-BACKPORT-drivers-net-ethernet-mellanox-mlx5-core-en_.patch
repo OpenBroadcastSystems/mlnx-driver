@@ -3,9 +3,11 @@ Subject: [PATCH] BACKPORT: drivers/net/ethernet/mellanox/mlx5/core/en_fs.c
 
 Change-Id: I2b3a8c10a46a68c830f5a387ba82134dc10b7470
 ---
- drivers/net/ethernet/mellanox/mlx5/core/en_fs.c | 17 +++++++++++++++--
- 1 file changed, 15 insertions(+), 2 deletions(-)
+ .../net/ethernet/mellanox/mlx5/core/en_fs.c   | 19 ++++++++++++++++---
+ 1 file changed, 16 insertions(+), 3 deletions(-)
 
+diff --git a/drivers/net/ethernet/mellanox/mlx5/core/en_fs.c b/drivers/net/ethernet/mellanox/mlx5/core/en_fs.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/net/ethernet/mellanox/mlx5/core/en_fs.c
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/en_fs.c
 @@ -60,8 +60,10 @@ struct mlx5e_flow_steering {
@@ -19,7 +21,7 @@ Change-Id: I2b3a8c10a46a68c830f5a387ba82134dc10b7470
  #ifdef CONFIG_MLX5_EN_TLS
  	struct mlx5e_accel_fs_tcp      *accel_tcp;
  #endif
-@@ -116,8 +118,9 @@ static void mlx5e_add_l2_to_hash(struct
+@@ -116,8 +118,9 @@ static void mlx5e_add_l2_to_hash(struct hlist_head *hash, const u8 *addr)
  	struct mlx5e_l2_hash_node *hn;
  	int ix = mlx5e_hash_l2(addr);
  	int found = 0;
@@ -30,7 +32,7 @@ Change-Id: I2b3a8c10a46a68c830f5a387ba82134dc10b7470
  		if (ether_addr_equal_64bits(hn->ai.addr, addr)) {
  			found = 1;
  			break;
-@@ -364,6 +367,7 @@ static int mlx5e_fs_add_any_vid_rules(st
+@@ -364,6 +367,7 @@ static int mlx5e_fs_add_any_vid_rules(struct mlx5e_flow_steering *fs)
  	return mlx5e_add_vlan_rule(fs, MLX5E_VLAN_RULE_TYPE_ANY_STAG_VID, 0);
  }
  
@@ -38,7 +40,7 @@ Change-Id: I2b3a8c10a46a68c830f5a387ba82134dc10b7470
  static struct mlx5_flow_handle *
  mlx5e_add_trap_rule(struct mlx5_flow_table *ft, int trap_id, int tir_num)
  {
-@@ -434,6 +438,7 @@ void mlx5e_remove_mac_trap(struct mlx5e_
+@@ -434,6 +438,7 @@ void mlx5e_remove_mac_trap(struct mlx5e_flow_steering *fs)
  		fs->l2.trap_rule = NULL;
  	}
  }
@@ -46,7 +48,7 @@ Change-Id: I2b3a8c10a46a68c830f5a387ba82134dc10b7470
  
  void mlx5e_enable_cvlan_filter(struct mlx5e_flow_steering *fs, bool promisc)
  {
-@@ -559,7 +564,9 @@ static void mlx5e_del_vlan_rules(struct
+@@ -559,7 +564,9 @@ static void mlx5e_del_vlan_rules(struct mlx5e_flow_steering *fs)
  
  	WARN_ON_ONCE(fs->state_destroy);
  
@@ -56,7 +58,7 @@ Change-Id: I2b3a8c10a46a68c830f5a387ba82134dc10b7470
  
  	/* must be called after DESTROY bit is set and
  	 * set_rx_mode is called and flushed
-@@ -570,7 +577,7 @@ static void mlx5e_del_vlan_rules(struct
+@@ -570,7 +577,7 @@ static void mlx5e_del_vlan_rules(struct mlx5e_flow_steering *fs)
  
  #define mlx5e_for_each_hash_node(hn, tmp, hash, i) \
  	for (i = 0; i < MLX5E_L2_ADDR_HASH_SIZE; i++) \
@@ -65,7 +67,7 @@ Change-Id: I2b3a8c10a46a68c830f5a387ba82134dc10b7470
  
  static void mlx5e_execute_l2_action(struct mlx5e_flow_steering *fs,
  				    struct mlx5e_l2_hash_node *hn)
-@@ -632,6 +639,7 @@ static void mlx5e_fill_addr_array(struct
+@@ -632,6 +639,7 @@ static void mlx5e_fill_addr_array(struct mlx5e_flow_steering *fs, int list_type,
  	struct hlist_node *tmp;
  	int i = 0;
  	int hi;
@@ -73,7 +75,7 @@ Change-Id: I2b3a8c10a46a68c830f5a387ba82134dc10b7470
  
  	addr_list = is_uc ? fs->l2.netdev_uc : fs->l2.netdev_mc;
  
-@@ -662,6 +670,7 @@ static void mlx5e_vport_context_update_a
+@@ -662,6 +670,7 @@ static void mlx5e_vport_context_update_addr_list(struct mlx5e_flow_steering *fs,
  	int size;
  	int err;
  	int hi;
@@ -81,7 +83,7 @@ Change-Id: I2b3a8c10a46a68c830f5a387ba82134dc10b7470
  
  	size = is_uc ? 0 : (fs->l2.broadcast_enabled ? 1 : 0);
  	max_size = is_uc ?
-@@ -712,6 +721,7 @@ static void mlx5e_apply_netdev_addr(stru
+@@ -712,6 +721,7 @@ static void mlx5e_apply_netdev_addr(struct mlx5e_flow_steering *fs)
  	struct mlx5e_l2_hash_node *hn;
  	struct hlist_node *tmp;
  	int i;
@@ -89,7 +91,7 @@ Change-Id: I2b3a8c10a46a68c830f5a387ba82134dc10b7470
  
  	mlx5e_for_each_hash_node(hn, tmp, fs->l2.netdev_uc, i)
  		mlx5e_execute_l2_action(fs, hn);
-@@ -726,6 +736,7 @@ static void mlx5e_handle_netdev_addr(str
+@@ -726,6 +736,7 @@ static void mlx5e_handle_netdev_addr(struct mlx5e_flow_steering *fs,
  	struct mlx5e_l2_hash_node *hn;
  	struct hlist_node *tmp;
  	int i;
@@ -97,7 +99,16 @@ Change-Id: I2b3a8c10a46a68c830f5a387ba82134dc10b7470
  
  	mlx5e_for_each_hash_node(hn, tmp, fs->l2.netdev_uc, i)
  		hn->action = MLX5E_ACTION_DEL;
-@@ -1530,6 +1541,7 @@ void mlx5e_fs_set_ttc(struct mlx5e_flow_
+@@ -1411,7 +1422,7 @@ static void mlx5e_fs_tc_free(struct mlx5e_flow_steering *fs)
+ 
+ struct mlx5e_tc_table *mlx5e_fs_get_tc(struct mlx5e_flow_steering *fs)
+ {
+-	return fs->tc;
++	return fs ? fs->tc : NULL;
+ }
+ 
+ #ifdef CONFIG_MLX5_EN_RXNFC
+@@ -1530,6 +1541,7 @@ void mlx5e_fs_set_ttc(struct mlx5e_flow_steering *fs, struct mlx5_ttc_table *ttc
  }
  
  #ifdef CONFIG_MLX5_EN_ARFS
@@ -105,7 +116,7 @@ Change-Id: I2b3a8c10a46a68c830f5a387ba82134dc10b7470
  struct mlx5e_arfs_tables *mlx5e_fs_get_arfs(struct mlx5e_flow_steering *fs)
  {
  	return fs->arfs;
-@@ -1540,6 +1552,7 @@ void mlx5e_fs_set_arfs(struct mlx5e_flow
+@@ -1540,6 +1552,7 @@ void mlx5e_fs_set_arfs(struct mlx5e_flow_steering *fs, struct mlx5e_arfs_tables
  	fs->arfs = arfs;
  }
  #endif

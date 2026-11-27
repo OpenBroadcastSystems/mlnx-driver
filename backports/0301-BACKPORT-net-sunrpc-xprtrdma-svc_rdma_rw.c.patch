@@ -6,6 +6,8 @@ Change-Id: If0cc5a77bf839c9eeda1d38d90218ea75ed67bc9
  net/sunrpc/xprtrdma/svc_rdma_rw.c | 446 +++++++++++++++++++++++++++++-
  1 file changed, 440 insertions(+), 6 deletions(-)
 
+diff --git a/net/sunrpc/xprtrdma/svc_rdma_rw.c b/net/sunrpc/xprtrdma/svc_rdma_rw.c
+index xxxxxxx..xxxxxxx 100644
 --- a/net/sunrpc/xprtrdma/svc_rdma_rw.c
 +++ b/net/sunrpc/xprtrdma/svc_rdma_rw.c
 @@ -12,7 +12,9 @@
@@ -18,7 +20,7 @@ Change-Id: If0cc5a77bf839c9eeda1d38d90218ea75ed67bc9
  
  static void svc_rdma_write_done(struct ib_cq *cq, struct ib_wc *wc);
  static void svc_rdma_wc_read_done(struct ib_cq *cq, struct ib_wc *wc);
-@@ -71,16 +73,26 @@ svc_rdma_get_rw_ctxt(struct svcxprt_rdma
+@@ -71,16 +73,26 @@ svc_rdma_get_rw_ctxt(struct svcxprt_rdma *rdma, unsigned int sges)
  	}
  
  	ctxt->rw_sg_table.sgl = ctxt->rw_first_sgl;
@@ -45,7 +47,7 @@ Change-Id: If0cc5a77bf839c9eeda1d38d90218ea75ed67bc9
  	return NULL;
  }
  
-@@ -88,7 +100,11 @@ static void __svc_rdma_put_rw_ctxt(struc
+@@ -88,7 +100,11 @@ static void __svc_rdma_put_rw_ctxt(struct svcxprt_rdma *rdma,
  				   struct svc_rdma_rw_ctxt *ctxt,
  				   struct llist_head *list)
  {
@@ -57,7 +59,7 @@ Change-Id: If0cc5a77bf839c9eeda1d38d90218ea75ed67bc9
  	llist_add(&ctxt->rw_node, list);
  }
  
-@@ -137,7 +153,9 @@ static int svc_rdma_rw_ctx_init(struct s
+@@ -137,7 +153,9 @@ static int svc_rdma_rw_ctx_init(struct svcxprt_rdma *rdma,
  			       0, offset, handle, direction);
  	if (unlikely(ret < 0)) {
  		svc_rdma_put_rw_ctxt(rdma, ctxt);
@@ -78,7 +80,7 @@ Change-Id: If0cc5a77bf839c9eeda1d38d90218ea75ed67bc9
  };
  
  static void svc_rdma_cc_cid_init(struct svcxprt_rdma *rdma,
-@@ -214,7 +234,12 @@ static void svc_rdma_cc_release(struct s
+@@ -214,7 +234,12 @@ static void svc_rdma_cc_release(struct svc_rdma_chunk_ctxt *cc,
   *  - Stores arguments for the SGL constructor functions
   */
  struct svc_rdma_write_info {
@@ -104,7 +106,7 @@ Change-Id: If0cc5a77bf839c9eeda1d38d90218ea75ed67bc9
  {
  	struct svc_rdma_write_info *info;
  
-@@ -238,7 +267,12 @@ svc_rdma_write_info_alloc(struct svcxprt
+@@ -238,7 +267,12 @@ svc_rdma_write_info_alloc(struct svcxprt_rdma *rdma,
  	if (!info)
  		return info;
  
@@ -117,7 +119,7 @@ Change-Id: If0cc5a77bf839c9eeda1d38d90218ea75ed67bc9
  	info->wi_seg_off = 0;
  	info->wi_seg_no = 0;
  	svc_rdma_cc_init(rdma, &info->wi_cc);
-@@ -268,6 +302,7 @@ static void svc_rdma_write_done(struct i
+@@ -268,6 +302,7 @@ static void svc_rdma_write_done(struct ib_cq *cq, struct ib_wc *wc)
  	struct svc_rdma_write_info *info =
  			container_of(cc, struct svc_rdma_write_info, wi_cc);
  
@@ -125,7 +127,7 @@ Change-Id: If0cc5a77bf839c9eeda1d38d90218ea75ed67bc9
  	switch (wc->status) {
  	case IB_WC_SUCCESS:
  		trace_svcrdma_wc_write(wc, &cc->cc_cid);
-@@ -278,11 +313,16 @@ static void svc_rdma_write_done(struct i
+@@ -278,11 +313,16 @@ static void svc_rdma_write_done(struct ib_cq *cq, struct ib_wc *wc)
  	default:
  		trace_svcrdma_wc_write_err(wc, &cc->cc_cid);
  	}
@@ -142,7 +144,7 @@ Change-Id: If0cc5a77bf839c9eeda1d38d90218ea75ed67bc9
  
  	svc_rdma_write_info_free(info);
  }
-@@ -290,11 +330,16 @@ static void svc_rdma_write_done(struct i
+@@ -290,11 +330,16 @@ static void svc_rdma_write_done(struct ib_cq *cq, struct ib_wc *wc)
  /* State for pulling a Read chunk.
   */
  struct svc_rdma_read_info {
@@ -160,7 +162,7 @@ Change-Id: If0cc5a77bf839c9eeda1d38d90218ea75ed67bc9
  
  	struct svc_rdma_chunk_ctxt	ri_cc;
  };
-@@ -330,13 +375,25 @@ static void svc_rdma_wc_read_done(struct
+@@ -330,13 +375,25 @@ static void svc_rdma_wc_read_done(struct ib_cq *cq, struct ib_wc *wc)
  	struct ib_cqe *cqe = wc->wr_cqe;
  	struct svc_rdma_chunk_ctxt *cc =
  			container_of(cqe, struct svc_rdma_chunk_ctxt, cc_cqe);
@@ -188,7 +190,7 @@ Change-Id: If0cc5a77bf839c9eeda1d38d90218ea75ed67bc9
  		break;
  	case IB_WC_WR_FLUSH_ERR:
  		trace_svcrdma_wc_read_flush(wc, &cc->cc_cid);
-@@ -344,11 +401,30 @@ static void svc_rdma_wc_read_done(struct
+@@ -344,11 +401,30 @@ static void svc_rdma_wc_read_done(struct ib_cq *cq, struct ib_wc *wc)
  	default:
  		trace_svcrdma_wc_read_err(wc, &cc->cc_cid);
  	}
@@ -219,7 +221,7 @@ Change-Id: If0cc5a77bf839c9eeda1d38d90218ea75ed67bc9
  }
  
  /* This function sleeps when the transport's Send Queue is congested.
-@@ -361,6 +437,9 @@ static void svc_rdma_wc_read_done(struct
+@@ -361,6 +437,9 @@ static void svc_rdma_wc_read_done(struct ib_cq *cq, struct ib_wc *wc)
  static int svc_rdma_post_chunk_ctxt(struct svc_rdma_chunk_ctxt *cc)
  {
  	struct svcxprt_rdma *rdma = cc->cc_rdma;
@@ -229,7 +231,7 @@ Change-Id: If0cc5a77bf839c9eeda1d38d90218ea75ed67bc9
  	struct ib_send_wr *first_wr;
  	const struct ib_send_wr *bad_wr;
  	struct list_head *tmp;
-@@ -392,15 +471,25 @@ static int svc_rdma_post_chunk_ctxt(stru
+@@ -392,15 +471,25 @@ static int svc_rdma_post_chunk_ctxt(struct svc_rdma_chunk_ctxt *cc)
  		}
  
  		percpu_counter_inc(&svcrdma_stat_sq_starve);
@@ -255,7 +257,7 @@ Change-Id: If0cc5a77bf839c9eeda1d38d90218ea75ed67bc9
  
  	/* If even one was posted, there will be a completion. */
  	if (bad_wr != first_wr)
-@@ -470,10 +559,15 @@ svc_rdma_build_writes(struct svc_rdma_wr
+@@ -470,10 +559,15 @@ svc_rdma_build_writes(struct svc_rdma_write_info *info,
  {
  	struct svc_rdma_chunk_ctxt *cc = &info->wi_cc;
  	struct svcxprt_rdma *rdma = cc->cc_rdma;
@@ -271,7 +273,7 @@ Change-Id: If0cc5a77bf839c9eeda1d38d90218ea75ed67bc9
  	do {
  		unsigned int write_len;
  		u64 offset;
-@@ -483,6 +577,21 @@ svc_rdma_build_writes(struct svc_rdma_wr
+@@ -483,6 +577,21 @@ svc_rdma_build_writes(struct svc_rdma_write_info *info,
  
  		seg = &info->wi_chunk->ch_segments[info->wi_seg_no];
  		write_len = min(remaining, seg->rs_length - info->wi_seg_off);
@@ -293,7 +295,7 @@ Change-Id: If0cc5a77bf839c9eeda1d38d90218ea75ed67bc9
  		if (!write_len)
  			goto out_overflow;
  		ctxt = svc_rdma_get_rw_ctxt(rdma,
-@@ -491,8 +600,12 @@ svc_rdma_build_writes(struct svc_rdma_wr
+@@ -491,8 +600,12 @@ svc_rdma_build_writes(struct svc_rdma_write_info *info,
  			return -ENOMEM;
  
  		constructor(info, write_len, ctxt);
@@ -306,7 +308,7 @@ Change-Id: If0cc5a77bf839c9eeda1d38d90218ea75ed67bc9
  					   DMA_TO_DEVICE);
  		if (ret < 0)
  			return -EIO;
-@@ -500,7 +613,12 @@ svc_rdma_build_writes(struct svc_rdma_wr
+@@ -500,7 +613,12 @@ svc_rdma_build_writes(struct svc_rdma_write_info *info,
  
  		list_add(&ctxt->rw_list, &cc->cc_rwctxts);
  		cc->cc_sqecount += ret;
@@ -319,7 +321,7 @@ Change-Id: If0cc5a77bf839c9eeda1d38d90218ea75ed67bc9
  			info->wi_seg_no++;
  			info->wi_seg_off = 0;
  		} else {
-@@ -512,8 +630,14 @@ svc_rdma_build_writes(struct svc_rdma_wr
+@@ -512,8 +630,14 @@ svc_rdma_build_writes(struct svc_rdma_write_info *info,
  	return 0;
  
  out_overflow:
@@ -334,7 +336,7 @@ Change-Id: If0cc5a77bf839c9eeda1d38d90218ea75ed67bc9
  	return -E2BIG;
  }
  
-@@ -560,6 +684,7 @@ static int svc_rdma_pages_write(struct s
+@@ -560,6 +684,7 @@ static int svc_rdma_pages_write(struct svc_rdma_write_info *info,
  				     length);
  }
  
@@ -342,7 +344,7 @@ Change-Id: If0cc5a77bf839c9eeda1d38d90218ea75ed67bc9
  /**
   * svc_rdma_xb_write - Construct RDMA Writes to write an xdr_buf
   * @xdr: xdr_buf to write
-@@ -597,6 +722,7 @@ static int svc_rdma_xb_write(const struc
+@@ -597,6 +722,7 @@ static int svc_rdma_xb_write(const struct xdr_buf *xdr, void *data)
  
  	return xdr->len;
  }
@@ -350,7 +352,7 @@ Change-Id: If0cc5a77bf839c9eeda1d38d90218ea75ed67bc9
  
  /**
   * svc_rdma_send_write_chunk - Write all segments in a Write chunk
-@@ -611,28 +737,54 @@ static int svc_rdma_xb_write(const struc
+@@ -611,28 +737,54 @@ static int svc_rdma_xb_write(const struct xdr_buf *xdr, void *data)
   *	%-ENOTCONN if posting failed (connection is lost),
   *	%-EIO if rdma_rw initialization failed (DMA mapping, etc).
   */
@@ -512,7 +514,7 @@ Change-Id: If0cc5a77bf839c9eeda1d38d90218ea75ed67bc9
  	sge_no = PAGE_ALIGN(info->ri_pageoff + len) >> PAGE_SHIFT;
  	ctxt = svc_rdma_get_rw_ctxt(cc->cc_rdma, sge_no);
  	if (!ctxt)
-@@ -721,6 +928,10 @@ static int svc_rdma_build_read_segment(s
+@@ -721,6 +928,10 @@ static int svc_rdma_build_read_segment(struct svc_rdma_read_info *info,
  		seg_len = min_t(unsigned int, len,
  				PAGE_SIZE - info->ri_pageoff);
  
@@ -523,7 +525,7 @@ Change-Id: If0cc5a77bf839c9eeda1d38d90218ea75ed67bc9
  		if (!info->ri_pageoff)
  			head->rc_page_count++;
  
-@@ -741,8 +952,13 @@ static int svc_rdma_build_read_segment(s
+@@ -741,8 +952,13 @@ static int svc_rdma_build_read_segment(struct svc_rdma_read_info *info,
  			goto out_overrun;
  	}
  
@@ -537,7 +539,7 @@ Change-Id: If0cc5a77bf839c9eeda1d38d90218ea75ed67bc9
  	if (ret < 0)
  		return -EIO;
  	percpu_counter_inc(&svcrdma_stat_read);
-@@ -752,10 +968,13 @@ static int svc_rdma_build_read_segment(s
+@@ -752,10 +968,13 @@ static int svc_rdma_build_read_segment(struct svc_rdma_read_info *info,
  	return 0;
  
  out_overrun:
@@ -551,7 +553,7 @@ Change-Id: If0cc5a77bf839c9eeda1d38d90218ea75ed67bc9
  /**
   * svc_rdma_build_read_chunk - Build RDMA Read WQEs to pull one RDMA chunk
   * @info: context for ongoing I/O
-@@ -782,7 +1001,36 @@ static int svc_rdma_build_read_chunk(str
+@@ -782,7 +1001,36 @@ static int svc_rdma_build_read_chunk(struct svc_rdma_read_info *info,
  	}
  	return ret;
  }
@@ -564,7 +566,7 @@ Change-Id: If0cc5a77bf839c9eeda1d38d90218ea75ed67bc9
 +				     __be32 *p)
 +{
 +	int ret;
- 
++
 +	ret = -EINVAL;
 +	info->ri_chunklen = 0;
 +	while (*p++ != xdr_zero && be32_to_cpup(p++) == info->ri_position) {
@@ -583,12 +585,12 @@ Change-Id: If0cc5a77bf839c9eeda1d38d90218ea75ed67bc9
 +}
 +#endif
 +
-+
+ 
 +#ifdef HAVE_SVC_RDMA_PCL
  /**
   * svc_rdma_copy_inline_range - Copy part of the inline content into pages
   * @info: context for RDMA Reads
-@@ -803,7 +1051,11 @@ static int svc_rdma_copy_inline_range(st
+@@ -803,7 +1051,11 @@ static int svc_rdma_copy_inline_range(struct svc_rdma_read_info *info,
  				      unsigned int remaining)
  {
  	struct svc_rdma_recv_ctxt *head = info->ri_readctxt;
@@ -600,7 +602,7 @@ Change-Id: If0cc5a77bf839c9eeda1d38d90218ea75ed67bc9
  	struct svc_rqst *rqstp = info->ri_rqst;
  	unsigned int page_no, numpages;
  
-@@ -814,10 +1066,18 @@ static int svc_rdma_copy_inline_range(st
+@@ -814,10 +1066,18 @@ static int svc_rdma_copy_inline_range(struct svc_rdma_read_info *info,
  		page_len = min_t(unsigned int, remaining,
  				 PAGE_SIZE - info->ri_pageoff);
  
@@ -619,7 +621,7 @@ Change-Id: If0cc5a77bf839c9eeda1d38d90218ea75ed67bc9
  		memcpy(dst + info->ri_pageno, src + offset, page_len);
  
  		info->ri_totalbytes += page_len;
-@@ -851,7 +1111,11 @@ static noinline int svc_rdma_read_multip
+@@ -851,7 +1111,11 @@ static noinline int svc_rdma_read_multiple_chunks(struct svc_rdma_read_info *inf
  {
  	struct svc_rdma_recv_ctxt *head = info->ri_readctxt;
  	const struct svc_rdma_pcl *pcl = &head->rc_read_pcl;
@@ -631,7 +633,7 @@ Change-Id: If0cc5a77bf839c9eeda1d38d90218ea75ed67bc9
  	struct svc_rdma_chunk *chunk, *next;
  	unsigned int start, length;
  	int ret;
-@@ -888,12 +1152,18 @@ static noinline int svc_rdma_read_multip
+@@ -888,12 +1152,18 @@ static noinline int svc_rdma_read_multiple_chunks(struct svc_rdma_read_info *inf
  	buf->len += info->ri_totalbytes;
  	buf->buflen += info->ri_totalbytes;
  
@@ -651,7 +653,7 @@ Change-Id: If0cc5a77bf839c9eeda1d38d90218ea75ed67bc9
  
  /**
   * svc_rdma_read_data_item - Construct RDMA Reads to pull data item Read chunks
-@@ -912,24 +1182,46 @@ static noinline int svc_rdma_read_multip
+@@ -912,24 +1182,46 @@ static noinline int svc_rdma_read_multiple_chunks(struct svc_rdma_read_info *inf
   *   %-ENOTCONN: posting failed (connection is lost),
   *   %-EIO: rdma_rw initialization failed (DMA mapping, etc).
   */
@@ -698,7 +700,7 @@ Change-Id: If0cc5a77bf839c9eeda1d38d90218ea75ed67bc9
  	buf->tail[0].iov_base = buf->head[0].iov_base + chunk->ch_position;
  	buf->tail[0].iov_len = buf->head[0].iov_len - chunk->ch_position;
  	buf->head[0].iov_len = chunk->ch_position;
-@@ -948,11 +1240,34 @@ static int svc_rdma_read_data_item(struc
+@@ -948,11 +1240,34 @@ static int svc_rdma_read_data_item(struct svc_rdma_read_info *info)
  	buf->page_len = length;
  	buf->len += length;
  	buf->buflen += length;
@@ -733,7 +735,7 @@ Change-Id: If0cc5a77bf839c9eeda1d38d90218ea75ed67bc9
  /**
   * svc_rdma_read_chunk_range - Build RDMA Read WQEs for portion of a chunk
   * @info: context for RDMA Reads
-@@ -1050,6 +1365,7 @@ static int svc_rdma_read_call_chunk(stru
+@@ -1050,6 +1365,7 @@ static int svc_rdma_read_call_chunk(struct svc_rdma_read_info *info)
  	length = call_chunk->ch_length - start;
  	return svc_rdma_read_chunk_range(info, call_chunk, start, length);
  }
@@ -741,7 +743,7 @@ Change-Id: If0cc5a77bf839c9eeda1d38d90218ea75ed67bc9
  
  /**
   * svc_rdma_read_special - Build RDMA Read WQEs to pull a Long Message
-@@ -1069,27 +1385,101 @@ static int svc_rdma_read_call_chunk(stru
+@@ -1069,27 +1385,101 @@ static int svc_rdma_read_call_chunk(struct svc_rdma_read_info *info)
   *   %-ENOTCONN: posting failed (connection is lost),
   *   %-EIO: rdma_rw initialization failed (DMA mapping, etc).
   */
@@ -898,7 +900,7 @@ Change-Id: If0cc5a77bf839c9eeda1d38d90218ea75ed67bc9
  	if (pcl_is_empty(&head->rc_call_pcl)) {
  		if (head->rc_read_pcl.cl_count == 1)
  			ret = svc_rdma_read_data_item(info);
-@@ -1138,15 +1556,27 @@ int svc_rdma_process_read_list(struct sv
+@@ -1138,15 +1556,27 @@ int svc_rdma_process_read_list(struct svcxprt_rdma *rdma,
  			ret = svc_rdma_read_multiple_chunks(info);
  	} else
  		ret = svc_rdma_read_special(info);
@@ -926,7 +928,7 @@ Change-Id: If0cc5a77bf839c9eeda1d38d90218ea75ed67bc9
  	ret = 1;
  	wait_for_completion(&cc->cc_done);
  	if (cc->cc_status != IB_WC_SUCCESS)
-@@ -1158,6 +1588,10 @@ int svc_rdma_process_read_list(struct sv
+@@ -1158,6 +1588,10 @@ int svc_rdma_process_read_list(struct svcxprt_rdma *rdma,
  
  	/* Ensure svc_rdma_recv_ctxt_put() does not try to release pages */
  	head->rc_page_count = 0;

@@ -6,6 +6,8 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  drivers/nvme/host/core.c | 1302 +++++++++++++++++++++++++++++++++++++-
  1 file changed, 1285 insertions(+), 17 deletions(-)
 
+diff --git a/drivers/nvme/host/core.c b/drivers/nvme/host/core.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/nvme/host/core.c
 +++ b/drivers/nvme/host/core.c
 @@ -6,7 +6,9 @@
@@ -38,7 +40,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  
  #define CREATE_TRACE_POINTS
  #include "trace.h"
-@@ -61,8 +66,13 @@ MODULE_PARM_DESC(max_retries, "max numbe
+@@ -61,8 +66,13 @@ MODULE_PARM_DESC(max_retries, "max number of retries a command may have");
  
  static unsigned long default_ps_max_latency_us = 100000;
  module_param(default_ps_max_latency_us, ulong, 0644);
@@ -52,7 +54,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  
  static bool force_apst;
  module_param(force_apst, bool, 0644);
-@@ -151,6 +161,18 @@ int nvme_try_sched_reset(struct nvme_ctr
+@@ -151,6 +161,18 @@ int nvme_try_sched_reset(struct nvme_ctrl *ctrl)
  }
  EXPORT_SYMBOL_GPL(nvme_try_sched_reset);
  
@@ -71,7 +73,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  static void nvme_failfast_work(struct work_struct *work)
  {
  	struct nvme_ctrl *ctrl = container_of(to_delayed_work(work),
-@@ -161,6 +183,9 @@ static void nvme_failfast_work(struct wo
+@@ -161,6 +183,9 @@ static void nvme_failfast_work(struct work_struct *work)
  
  	set_bit(NVME_CTRL_FAILFAST_EXPIRED, &ctrl->flags);
  	dev_info(ctrl->device, "failfast expired\n");
@@ -81,7 +83,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  	nvme_kick_requeue_lists(ctrl);
  }
  
-@@ -237,6 +262,7 @@ int nvme_delete_ctrl(struct nvme_ctrl *c
+@@ -237,6 +262,7 @@ int nvme_delete_ctrl(struct nvme_ctrl *ctrl)
  }
  EXPORT_SYMBOL_GPL(nvme_delete_ctrl);
  
@@ -89,7 +91,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  static void nvme_delete_ctrl_sync(struct nvme_ctrl *ctrl)
  {
  	/*
-@@ -248,6 +274,7 @@ static void nvme_delete_ctrl_sync(struct
+@@ -248,6 +274,7 @@ static void nvme_delete_ctrl_sync(struct nvme_ctrl *ctrl)
  		nvme_do_delete_ctrl(ctrl);
  	nvme_put_ctrl(ctrl);
  }
@@ -97,7 +99,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  
  static blk_status_t nvme_error_status(u16 status)
  {
-@@ -279,15 +306,25 @@ static blk_status_t nvme_error_status(u1
+@@ -279,15 +306,25 @@ static blk_status_t nvme_error_status(u16 status)
  	case NVME_SC_INVALID_PI:
  		return BLK_STS_PROTECTION;
  	case NVME_SC_RESERVATION_CONFLICT:
@@ -123,7 +125,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  	}
  }
  
-@@ -302,8 +339,16 @@ static void nvme_retry_req(struct reques
+@@ -302,8 +339,16 @@ static void nvme_retry_req(struct request *req)
  		delay = nvme_req(req)->ctrl->crdt[crd - 1] * 100;
  
  	nvme_req(req)->retries++;
@@ -140,7 +142,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  }
  
  static void nvme_log_error(struct request *req)
-@@ -357,6 +402,7 @@ static inline enum nvme_disposition nvme
+@@ -357,6 +402,7 @@ static inline enum nvme_disposition nvme_decide_disposition(struct request *req)
  	    nvme_req(req)->retries >= nvme_max_retries)
  		return COMPLETE;
  
@@ -148,7 +150,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  	if (req->cmd_flags & REQ_NVME_MPATH) {
  		if (nvme_is_path_error(nvme_req(req)->status) ||
  		    blk_queue_dying(req->q))
-@@ -365,28 +411,50 @@ static inline enum nvme_disposition nvme
+@@ -365,28 +411,50 @@ static inline enum nvme_disposition nvme_decide_disposition(struct request *req)
  		if (blk_queue_dying(req->q))
  			return COMPLETE;
  	}
@@ -201,7 +203,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  	blk_mq_end_request(req, status);
  }
  
-@@ -397,6 +465,7 @@ void nvme_complete_rq(struct request *re
+@@ -397,6 +465,7 @@ void nvme_complete_rq(struct request *req)
  	trace_nvme_complete_rq(req);
  	nvme_cleanup_cmd(req);
  
@@ -209,7 +211,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  	/*
  	 * Completions of long-running commands should not be able to
  	 * defer sending of periodic keep alives, since the controller
-@@ -407,6 +476,9 @@ void nvme_complete_rq(struct request *re
+@@ -407,6 +476,9 @@ void nvme_complete_rq(struct request *req)
  	 */
  	if (ctrl->kas &&
  	    req->deadline - req->timeout >= ctrl->ka_last_check_time)
@@ -219,7 +221,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  		ctrl->comp_seen = true;
  
  	switch (nvme_decide_disposition(req)) {
-@@ -448,25 +520,54 @@ EXPORT_SYMBOL_GPL(nvme_complete_batch_re
+@@ -448,25 +520,54 @@ EXPORT_SYMBOL_GPL(nvme_complete_batch_req);
  blk_status_t nvme_host_path_error(struct request *req)
  {
  	nvme_req(req)->status = NVME_SC_HOST_PATH_ERROR;
@@ -274,7 +276,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  }
  EXPORT_SYMBOL_GPL(nvme_cancel_request);
  
-@@ -578,6 +679,9 @@ bool nvme_change_ctrl_state(struct nvme_
+@@ -578,6 +679,9 @@ bool nvme_change_ctrl_state(struct nvme_ctrl *ctrl,
  	if (ctrl->state == NVME_CTRL_LIVE) {
  		if (old_state == NVME_CTRL_CONNECTING)
  			nvme_stop_failfast_work(ctrl);
@@ -284,7 +286,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  		nvme_kick_requeue_lists(ctrl);
  	} else if (ctrl->state == NVME_CTRL_CONNECTING &&
  		old_state == NVME_CTRL_RESETTING) {
-@@ -627,7 +731,11 @@ static void nvme_free_ns_head(struct kre
+@@ -627,7 +731,11 @@ static void nvme_free_ns_head(struct kref *ref)
  		container_of(ref, struct nvme_ns_head, ref);
  
  	nvme_mpath_remove_disk(head);
@@ -296,7 +298,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  	cleanup_srcu_struct(&head->srcu);
  	nvme_put_subsystem(head->subsys);
  	kfree(head);
-@@ -669,11 +777,19 @@ static inline void nvme_clear_nvme_reque
+@@ -669,11 +777,19 @@ static inline void nvme_clear_nvme_request(struct request *req)
  	nvme_req(req)->status = 0;
  	nvme_req(req)->retries = 0;
  	nvme_req(req)->flags = 0;
@@ -316,7 +318,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  {
  	if (req->q->queuedata)
  		req->timeout = NVME_IO_TIMEOUT;
-@@ -684,13 +800,83 @@ void nvme_init_request(struct request *r
+@@ -684,13 +800,83 @@ void nvme_init_request(struct request *req, struct nvme_command *cmd)
  	cmd->common.flags &= ~NVME_CMD_SGL_ALL;
  
  	req->cmd_flags |= REQ_FAILFAST_DRIVER;
@@ -426,7 +428,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  	return nvme_host_path_error(rq);
  }
  EXPORT_SYMBOL_GPL(nvme_fail_nonready_command);
-@@ -766,16 +965,32 @@ static inline void nvme_setup_flush(stru
+@@ -766,16 +965,32 @@ static inline void nvme_setup_flush(struct nvme_ns *ns,
  static blk_status_t nvme_setup_discard(struct nvme_ns *ns, struct request *req,
  		struct nvme_command *cmnd)
  {
@@ -459,7 +461,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  
  	range = kzalloc(alloc_size, GFP_ATOMIC | __GFP_NOWARN);
  	if (!range) {
-@@ -790,6 +1005,7 @@ static blk_status_t nvme_setup_discard(s
+@@ -790,6 +1005,7 @@ static blk_status_t nvme_setup_discard(struct nvme_ns *ns, struct request *req,
  		range = page_address(ns->ctrl->discard_page);
  	}
  
@@ -467,7 +469,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  	if (queue_max_discard_segments(req->q) == 1) {
  		u64 slba = nvme_sect_to_lba(ns, blk_rq_pos(req));
  		u32 nlb = blk_rq_sectors(req) >> (ns->lba_shift - 9);
-@@ -799,6 +1015,7 @@ static blk_status_t nvme_setup_discard(s
+@@ -799,6 +1015,7 @@ static blk_status_t nvme_setup_discard(struct nvme_ns *ns, struct request *req,
  		range[0].slba = cpu_to_le64(slba);
  		n = 1;
  	} else {
@@ -475,7 +477,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  		__rq_for_each_bio(bio, req) {
  			u64 slba = nvme_sect_to_lba(ns, bio->bi_iter.bi_sector);
  			u32 nlb = bio->bi_iter.bi_size >> ns->lba_shift;
-@@ -819,6 +1036,11 @@ static blk_status_t nvme_setup_discard(s
+@@ -819,6 +1036,11 @@ static blk_status_t nvme_setup_discard(struct nvme_ns *ns, struct request *req,
  			kfree(range);
  		return BLK_STS_IOERR;
  	}
@@ -487,7 +489,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  
  	memset(cmnd, 0, sizeof(*cmnd));
  	cmnd->dsm.opcode = nvme_cmd_dsm;
-@@ -826,12 +1048,38 @@ static blk_status_t nvme_setup_discard(s
+@@ -826,12 +1048,38 @@ static blk_status_t nvme_setup_discard(struct nvme_ns *ns, struct request *req,
  	cmnd->dsm.nr = cpu_to_le32(segments - 1);
  	cmnd->dsm.attributes = cpu_to_le32(NVME_DSMGMT_AD);
  
@@ -526,7 +528,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  static void nvme_set_ref_tag(struct nvme_ns *ns, struct nvme_command *cmnd,
  			      struct request *req)
  {
-@@ -855,14 +1103,17 @@ static void nvme_set_ref_tag(struct nvme
+@@ -855,14 +1103,17 @@ static void nvme_set_ref_tag(struct nvme_ns *ns, struct nvme_command *cmnd,
  		break;
  	}
  }
@@ -544,7 +546,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  
  	cmnd->write_zeroes.opcode = nvme_cmd_write_zeroes;
  	cmnd->write_zeroes.nsid = cpu_to_le32(ns->head->ns_id);
-@@ -871,8 +1122,10 @@ static inline blk_status_t nvme_setup_wr
+@@ -871,8 +1122,10 @@ static inline blk_status_t nvme_setup_write_zeroes(struct nvme_ns *ns,
  	cmnd->write_zeroes.length =
  		cpu_to_le16((blk_rq_bytes(req) >> ns->lba_shift) - 1);
  
@@ -555,7 +557,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  
  	if (nvme_ns_has_pi(ns)) {
  		cmnd->write_zeroes.control |= cpu_to_le16(NVME_RW_PRINFO_PRACT);
-@@ -880,7 +1133,12 @@ static inline blk_status_t nvme_setup_wr
+@@ -880,7 +1133,12 @@ static inline blk_status_t nvme_setup_write_zeroes(struct nvme_ns *ns,
  		switch (ns->pi_type) {
  		case NVME_NS_DPS_PI_TYPE1:
  		case NVME_NS_DPS_PI_TYPE2:
@@ -568,7 +570,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  			break;
  		}
  	}
-@@ -926,6 +1184,14 @@ static inline blk_status_t nvme_setup_rw
+@@ -926,6 +1184,14 @@ static inline blk_status_t nvme_setup_rw(struct nvme_ns *ns,
  			if (WARN_ON_ONCE(!nvme_ns_has_pi(ns)))
  				return BLK_STS_NOTSUPP;
  			control |= NVME_RW_PRINFO_PRACT;
@@ -583,7 +585,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  		}
  
  		switch (ns->pi_type) {
-@@ -938,7 +1204,11 @@ static inline blk_status_t nvme_setup_rw
+@@ -938,7 +1204,11 @@ static inline blk_status_t nvme_setup_rw(struct nvme_ns *ns,
  					NVME_RW_PRINFO_PRCHK_REF;
  			if (op == nvme_cmd_zone_append)
  				control |= NVME_RW_APPEND_PIREMAP;
@@ -595,7 +597,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  			break;
  		}
  	}
-@@ -950,14 +1220,46 @@ static inline blk_status_t nvme_setup_rw
+@@ -950,14 +1220,46 @@ static inline blk_status_t nvme_setup_rw(struct nvme_ns *ns,
  
  void nvme_cleanup_cmd(struct request *req)
  {
@@ -642,7 +644,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  }
  EXPORT_SYMBOL_GPL(nvme_cleanup_cmd);
  
-@@ -966,9 +1268,14 @@ blk_status_t nvme_setup_cmd(struct nvme_
+@@ -966,9 +1268,14 @@ blk_status_t nvme_setup_cmd(struct nvme_ns *ns, struct request *req)
  	struct nvme_command *cmd = nvme_req(req)->cmd;
  	blk_status_t ret = BLK_STS_OK;
  
@@ -657,7 +659,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  	switch (req_op(req)) {
  	case REQ_OP_DRV_IN:
  	case REQ_OP_DRV_OUT:
-@@ -977,6 +1284,7 @@ blk_status_t nvme_setup_cmd(struct nvme_
+@@ -977,6 +1284,7 @@ blk_status_t nvme_setup_cmd(struct nvme_ns *ns, struct request *req)
  	case REQ_OP_FLUSH:
  		nvme_setup_flush(ns, cmd);
  		break;
@@ -665,7 +667,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  	case REQ_OP_ZONE_RESET_ALL:
  	case REQ_OP_ZONE_RESET:
  		ret = nvme_setup_zone_mgmt_send(ns, req, cmd, NVME_ZONE_RESET);
-@@ -990,9 +1298,12 @@ blk_status_t nvme_setup_cmd(struct nvme_
+@@ -990,9 +1298,12 @@ blk_status_t nvme_setup_cmd(struct nvme_ns *ns, struct request *req)
  	case REQ_OP_ZONE_FINISH:
  		ret = nvme_setup_zone_mgmt_send(ns, req, cmd, NVME_ZONE_FINISH);
  		break;
@@ -678,7 +680,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  	case REQ_OP_DISCARD:
  		ret = nvme_setup_discard(ns, req, cmd);
  		break;
-@@ -1002,13 +1313,43 @@ blk_status_t nvme_setup_cmd(struct nvme_
+@@ -1002,13 +1313,43 @@ blk_status_t nvme_setup_cmd(struct nvme_ns *ns, struct request *req)
  	case REQ_OP_WRITE:
  		ret = nvme_setup_rw(ns, req, cmd, nvme_cmd_write);
  		break;
@@ -785,7 +787,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  	if (qid == NVME_QID_ANY)
  		req = blk_mq_alloc_request(q, nvme_req_op(cmd), flags);
  	else
-@@ -1055,6 +1427,24 @@ int __nvme_submit_sync_cmd(struct reques
+@@ -1055,6 +1427,24 @@ int __nvme_submit_sync_cmd(struct request_queue *q, struct nvme_command *cmd,
  	if (IS_ERR(req))
  		return PTR_ERR(req);
  	nvme_init_request(req, cmd);
@@ -810,7 +812,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  
  	if (buffer && bufflen) {
  		ret = blk_rq_map_kern(q, req, buffer, bufflen, GFP_KERNEL);
-@@ -1062,9 +1452,27 @@ int __nvme_submit_sync_cmd(struct reques
+@@ -1062,9 +1452,27 @@ int __nvme_submit_sync_cmd(struct request_queue *q, struct nvme_command *cmd,
  			goto out;
  	}
  
@@ -838,7 +840,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
   out:
  	blk_mq_free_request(req);
  	return ret;
-@@ -1074,8 +1482,13 @@ EXPORT_SYMBOL_GPL(__nvme_submit_sync_cmd
+@@ -1074,8 +1482,13 @@ EXPORT_SYMBOL_GPL(__nvme_submit_sync_cmd);
  int nvme_submit_sync_cmd(struct request_queue *q, struct nvme_command *cmd,
  		void *buffer, unsigned bufflen)
  {
@@ -852,7 +854,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  }
  EXPORT_SYMBOL_GPL(nvme_submit_sync_cmd);
  
-@@ -1168,7 +1581,7 @@ EXPORT_SYMBOL_NS_GPL(nvme_passthru_end,
+@@ -1168,7 +1581,7 @@ EXPORT_SYMBOL_NS_GPL(nvme_passthru_end, NVME_TARGET_PASSTHRU);
  
  /*
   * Recommended frequency for KATO commands per NVMe 1.4 section 7.12.1:
@@ -861,7 +863,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
   *   The host should send Keep Alive commands at half of the Keep Alive Timeout
   *   accounting for transport roundtrip times [..].
   */
-@@ -1193,12 +1606,17 @@ static void nvme_queue_keep_alive_work(s
+@@ -1193,12 +1606,17 @@ static void nvme_queue_keep_alive_work(struct nvme_ctrl *ctrl)
  			   nvme_keep_alive_work_period(ctrl));
  }
  
@@ -879,7 +881,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  	unsigned long rtt = jiffies - (rq->deadline - rq->timeout);
  	unsigned long delay = nvme_keep_alive_work_period(ctrl);
  
-@@ -1213,6 +1631,7 @@ static enum rq_end_io_ret nvme_keep_aliv
+@@ -1213,6 +1631,7 @@ static enum rq_end_io_ret nvme_keep_alive_end_io(struct request *rq,
  			 jiffies_to_msecs(rtt));
  		delay = 0;
  	}
@@ -887,7 +889,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  
  	blk_mq_free_request(rq);
  
-@@ -1220,7 +1639,11 @@ static enum rq_end_io_ret nvme_keep_aliv
+@@ -1220,7 +1639,11 @@ static enum rq_end_io_ret nvme_keep_alive_end_io(struct request *rq,
  		dev_err(ctrl->device,
  			"failed nvme_keep_alive_end_io error=%d\n",
  				status);
@@ -899,7 +901,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  	}
  
  	ctrl->ka_last_check_time = jiffies;
-@@ -1231,8 +1654,14 @@ static enum rq_end_io_ret nvme_keep_aliv
+@@ -1231,8 +1654,14 @@ static enum rq_end_io_ret nvme_keep_alive_end_io(struct request *rq,
  		startka = true;
  	spin_unlock_irqrestore(&ctrl->lock, flags);
  	if (startka)
@@ -914,7 +916,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  }
  
  static void nvme_keep_alive_work(struct work_struct *work)
-@@ -1252,6 +1681,7 @@ static void nvme_keep_alive_work(struct
+@@ -1252,6 +1681,7 @@ static void nvme_keep_alive_work(struct work_struct *work)
  		return;
  	}
  
@@ -922,7 +924,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  	rq = blk_mq_alloc_request(ctrl->admin_q, nvme_req_op(&ctrl->ka_cmd),
  				  BLK_MQ_REQ_RESERVED | BLK_MQ_REQ_NOWAIT);
  	if (IS_ERR(rq)) {
-@@ -1261,11 +1691,37 @@ static void nvme_keep_alive_work(struct
+@@ -1261,11 +1691,37 @@ static void nvme_keep_alive_work(struct work_struct *work)
  		return;
  	}
  	nvme_init_request(rq, &ctrl->ka_cmd);
@@ -961,7 +963,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  }
  
  static void nvme_start_keep_alive(struct nvme_ctrl *ctrl)
-@@ -1535,8 +1991,13 @@ static int nvme_features(struct nvme_ctr
+@@ -1535,8 +1991,13 @@ static int nvme_features(struct nvme_ctrl *dev, u8 op, unsigned int fid,
  	c.features.fid = cpu_to_le32(fid);
  	c.features.dword11 = cpu_to_le32(dword11);
  
@@ -975,7 +977,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  	if (ret >= 0 && result)
  		*result = le32_to_cpu(res.u32);
  	return ret;
-@@ -1635,12 +2096,24 @@ static void nvme_ns_release(struct nvme_
+@@ -1635,12 +2096,24 @@ static void nvme_ns_release(struct nvme_ns *ns)
  	nvme_put_ns(ns);
  }
  
@@ -1000,7 +1002,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  {
  	nvme_ns_release(disk->private_data);
  }
-@@ -1655,6 +2128,7 @@ int nvme_getgeo(struct block_device *bde
+@@ -1655,6 +2128,7 @@ int nvme_getgeo(struct block_device *bdev, struct hd_geometry *geo)
  }
  
  #ifdef CONFIG_BLK_DEV_INTEGRITY
@@ -1008,7 +1010,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  static void nvme_init_integrity(struct gendisk *disk, struct nvme_ns *ns,
  				u32 max_integrity_segments)
  {
-@@ -1662,6 +2136,7 @@ static void nvme_init_integrity(struct g
+@@ -1662,6 +2136,7 @@ static void nvme_init_integrity(struct gendisk *disk, struct nvme_ns *ns,
  
  	switch (ns->pi_type) {
  	case NVME_NS_DPS_PI_TYPE3:
@@ -1016,7 +1018,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  		switch (ns->guard_type) {
  		case NVME_NVM_NS_16B_GUARD:
  			integrity.profile = &t10_pi_type3_crc;
-@@ -1677,9 +2152,15 @@ static void nvme_init_integrity(struct g
+@@ -1677,9 +2152,15 @@ static void nvme_init_integrity(struct gendisk *disk, struct nvme_ns *ns,
  			integrity.profile = NULL;
  			break;
  		}
@@ -1032,7 +1034,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  		switch (ns->guard_type) {
  		case NVME_NVM_NS_16B_GUARD:
  			integrity.profile = &t10_pi_type1_crc;
-@@ -1695,6 +2176,11 @@ static void nvme_init_integrity(struct g
+@@ -1695,6 +2176,11 @@ static void nvme_init_integrity(struct gendisk *disk, struct nvme_ns *ns,
  			integrity.profile = NULL;
  			break;
  		}
@@ -1044,7 +1046,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  		break;
  	default:
  		integrity.profile = NULL;
-@@ -1706,6 +2192,47 @@ static void nvme_init_integrity(struct g
+@@ -1706,6 +2192,47 @@ static void nvme_init_integrity(struct gendisk *disk, struct nvme_ns *ns,
  	blk_queue_max_integrity_segments(disk->queue, max_integrity_segments);
  }
  #else
@@ -1092,7 +1094,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  static void nvme_init_integrity(struct gendisk *disk, struct nvme_ns *ns,
  				u32 max_integrity_segments)
  {
-@@ -1722,24 +2249,44 @@ static void nvme_config_discard(struct g
+@@ -1722,24 +2249,44 @@ static void nvme_config_discard(struct gendisk *disk, struct nvme_ns *ns)
  		ctrl->max_discard_sectors = nvme_lba_to_sect(ns, ctrl->dmrsl);
  
  	if (ctrl->max_discard_sectors == 0) {
@@ -1137,7 +1139,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  }
  
  static bool nvme_ns_ids_equal(struct nvme_ns_ids *a, struct nvme_ns_ids *b)
-@@ -1750,6 +2297,7 @@ static bool nvme_ns_ids_equal(struct nvm
+@@ -1750,6 +2297,7 @@ static bool nvme_ns_ids_equal(struct nvme_ns_ids *a, struct nvme_ns_ids *b)
  		a->csi == b->csi;
  }
  
@@ -1145,7 +1147,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  static int nvme_init_ms(struct nvme_ns *ns, struct nvme_id_ns *id)
  {
  	bool first = id->dps & NVME_NS_DPS_PI_FIRST;
-@@ -1788,6 +2336,7 @@ static int nvme_init_ms(struct nvme_ns *
+@@ -1788,6 +2336,7 @@ static int nvme_init_ms(struct nvme_ns *ns, struct nvme_id_ns *id)
  		goto free_data;
  
  	ns->guard_type = nvme_elbaf_guard_type(elbaf);
@@ -1153,7 +1155,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  	switch (ns->guard_type) {
  	case NVME_NVM_NS_64B_GUARD:
  		ns->pi_size = sizeof(struct crc64_pi_tuple);
-@@ -1798,6 +2347,9 @@ static int nvme_init_ms(struct nvme_ns *
+@@ -1798,6 +2347,9 @@ static int nvme_init_ms(struct nvme_ns *ns, struct nvme_id_ns *id)
  	default:
  		break;
  	}
@@ -1173,7 +1175,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  static void nvme_configure_metadata(struct nvme_ns *ns, struct nvme_id_ns *id)
  {
  	struct nvme_ctrl *ctrl = ns->ctrl;
-@@ -1856,6 +2410,7 @@ static void nvme_configure_metadata(stru
+@@ -1856,6 +2410,7 @@ static void nvme_configure_metadata(struct nvme_ns *ns, struct nvme_id_ns *id)
  			ns->features |= NVME_NS_METADATA_SUPPORTED;
  	}
  }
@@ -1181,7 +1183,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  
  static void nvme_set_queue_limits(struct nvme_ctrl *ctrl,
  		struct request_queue *q)
-@@ -1870,7 +2425,12 @@ static void nvme_set_queue_limits(struct
+@@ -1870,7 +2425,12 @@ static void nvme_set_queue_limits(struct nvme_ctrl *ctrl,
  		blk_queue_max_hw_sectors(q, ctrl->max_hw_sectors);
  		blk_queue_max_segments(q, min_t(u32, max_segments, USHRT_MAX));
  	}
@@ -1194,7 +1196,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  	blk_queue_dma_alignment(q, 3);
  	blk_queue_write_cache(q, vwc, vwc);
  }
-@@ -1938,22 +2498,38 @@ static void nvme_update_disk_info(struct
+@@ -1938,22 +2498,38 @@ static void nvme_update_disk_info(struct gendisk *disk,
  			capacity = 0;
  	}
  
@@ -1233,7 +1235,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  }
  
  static void nvme_set_chunk_sectors(struct nvme_ns *ns, struct nvme_id_ns *id)
-@@ -1977,16 +2553,193 @@ static void nvme_set_chunk_sectors(struc
+@@ -1977,16 +2553,193 @@ static void nvme_set_chunk_sectors(struct nvme_ns *ns, struct nvme_id_ns *id)
  		return;
  	}
  
@@ -1427,7 +1429,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  static int nvme_update_ns_info_generic(struct nvme_ns *ns,
  		struct nvme_ns_info *info)
  {
-@@ -2053,11 +2806,13 @@ static int nvme_update_ns_info_block(str
+@@ -2053,11 +2806,13 @@ static int nvme_update_ns_info_block(struct nvme_ns *ns,
  	set_bit(NVME_NS_READY, &ns->flags);
  	blk_mq_unfreeze_queue(ns->disk->queue);
  
@@ -1441,7 +1443,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  
  	if (nvme_ns_head_multipath(ns->head)) {
  		blk_mq_freeze_queue(ns->head->disk->queue);
-@@ -2066,7 +2821,11 @@ static int nvme_update_ns_info_block(str
+@@ -2066,7 +2821,11 @@ static int nvme_update_ns_info_block(struct nvme_ns *ns,
  		nvme_mpath_revalidate_paths(ns);
  		blk_stack_limits(&ns->head->disk->queue->limits,
  				 &ns->queue->limits, 0);
@@ -1453,7 +1455,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  		blk_mq_unfreeze_queue(ns->head->disk->queue);
  	}
  
-@@ -2105,7 +2864,9 @@ static int nvme_update_ns_info(struct nv
+@@ -2105,7 +2864,9 @@ static int nvme_update_ns_info(struct nvme_ns *ns, struct nvme_ns_info *info)
  		return nvme_update_ns_info_generic(ns, info);
  	}
  }
@@ -1463,7 +1465,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  static char nvme_pr_type(enum pr_type type)
  {
  	switch (type) {
-@@ -2141,7 +2902,7 @@ static int nvme_send_ns_head_pr_command(
+@@ -2141,7 +2902,7 @@ static int nvme_send_ns_head_pr_command(struct block_device *bdev,
  	srcu_read_unlock(&head->srcu, srcu_idx);
  	return ret;
  }
@@ -1472,7 +1474,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  static int nvme_send_ns_pr_command(struct nvme_ns *ns, struct nvme_command *c,
  		u8 data[16])
  {
-@@ -2149,6 +2910,7 @@ static int nvme_send_ns_pr_command(struc
+@@ -2149,6 +2910,7 @@ static int nvme_send_ns_pr_command(struct nvme_ns *ns, struct nvme_command *c,
  	return nvme_submit_sync_cmd(ns->queue, c, data, 16);
  }
  
@@ -1480,7 +1482,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  static int nvme_sc_to_pr_err(int nvme_sc)
  {
  	if (nvme_is_path_error(nvme_sc))
-@@ -2170,6 +2932,7 @@ static int nvme_sc_to_pr_err(int nvme_sc
+@@ -2170,6 +2932,7 @@ static int nvme_sc_to_pr_err(int nvme_sc)
  		return PR_STS_IOERR;
  	}
  }
@@ -1488,7 +1490,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  
  static int nvme_pr_command(struct block_device *bdev, u32 cdw10,
  				u64 key, u64 sa_key, u8 op)
-@@ -2189,11 +2952,15 @@ static int nvme_pr_command(struct block_
+@@ -2189,11 +2952,15 @@ static int nvme_pr_command(struct block_device *bdev, u32 cdw10,
  		ret = nvme_send_ns_head_pr_command(bdev, &c, data);
  	else
  		ret = nvme_send_ns_pr_command(bdev->bd_disk->private_data, &c,
@@ -1516,7 +1518,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  static int nvme_sec_submit(void *data, u16 spsp, u8 secp, void *buffer, size_t len,
  		bool send)
  {
-@@ -2268,8 +3036,14 @@ static int nvme_sec_submit(void *data, u
+@@ -2268,8 +3036,14 @@ static int nvme_sec_submit(void *data, u16 spsp, u8 secp, void *buffer, size_t l
  	cmd.common.cdw10 = cpu_to_le32(((u32)secp) << 24 | ((u32)spsp) << 8);
  	cmd.common.cdw11 = cpu_to_le32(len);
  
@@ -1531,7 +1533,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  }
  
  static void nvme_configure_opal(struct nvme_ctrl *ctrl, bool was_suspended)
-@@ -2288,7 +3062,7 @@ static void nvme_configure_opal(struct n
+@@ -2288,7 +3062,7 @@ static void nvme_configure_opal(struct nvme_ctrl *ctrl, bool was_suspended)
  static void nvme_configure_opal(struct nvme_ctrl *ctrl, bool was_suspended)
  {
  }
@@ -1540,7 +1542,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  
  #ifdef CONFIG_BLK_DEV_ZONED
  static int nvme_report_zones(struct gendisk *disk, sector_t sector,
-@@ -2304,12 +3078,21 @@ static int nvme_report_zones(struct gend
+@@ -2304,12 +3078,21 @@ static int nvme_report_zones(struct gendisk *disk, sector_t sector,
  static const struct block_device_operations nvme_bdev_ops = {
  	.owner		= THIS_MODULE,
  	.ioctl		= nvme_ioctl,
@@ -1562,7 +1564,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  };
  
  static int nvme_wait_ready(struct nvme_ctrl *ctrl, u32 mask, u32 val,
-@@ -2495,6 +3278,7 @@ static int nvme_configure_host_options(s
+@@ -2495,6 +3278,7 @@ static int nvme_configure_host_options(struct nvme_ctrl *ctrl)
   * timeout value is returned and the matching tolerance index (1 or 2) is
   * reported.
   */
@@ -1570,7 +1572,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  static bool nvme_apst_get_transition_time(u64 total_latency,
  		u64 *transition_time, unsigned *last_index)
  {
-@@ -2515,6 +3299,7 @@ static bool nvme_apst_get_transition_tim
+@@ -2515,6 +3299,7 @@ static bool nvme_apst_get_transition_time(u64 total_latency,
  	}
  	return false;
  }
@@ -1578,7 +1580,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  
  /*
   * APST (Autonomous Power State Transition) lets us program a table of power
-@@ -2541,6 +3326,7 @@ static bool nvme_apst_get_transition_tim
+@@ -2541,6 +3326,7 @@ static bool nvme_apst_get_transition_time(u64 total_latency,
   *
   * Users can set ps_max_latency_us to zero to turn off APST.
   */
@@ -1586,7 +1588,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  static int nvme_configure_apst(struct nvme_ctrl *ctrl)
  {
  	struct nvme_feat_auto_pst *table;
-@@ -2667,6 +3453,7 @@ static void nvme_set_latency_tolerance(s
+@@ -2667,6 +3453,7 @@ static void nvme_set_latency_tolerance(struct device *dev, s32 val)
  			nvme_configure_apst(ctrl);
  	}
  }
@@ -1594,7 +1596,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  
  struct nvme_core_quirk_entry {
  	/*
-@@ -2764,11 +3551,18 @@ static void nvme_init_subnqn(struct nvme
+@@ -2764,11 +3551,18 @@ static void nvme_init_subnqn(struct nvme_subsystem *subsys, struct nvme_ctrl *ct
  {
  	size_t nqnlen;
  	int off;
@@ -1614,7 +1616,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  			return;
  		}
  
-@@ -2797,7 +3591,11 @@ static void nvme_release_subsystem(struc
+@@ -2797,7 +3591,11 @@ static void nvme_release_subsystem(struct device *dev)
  		container_of(dev, struct nvme_subsystem, dev);
  
  	if (subsys->instance >= 0)
@@ -1626,7 +1628,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  	kfree(subsys);
  }
  
-@@ -3207,7 +4005,9 @@ static int nvme_init_identify(struct nvm
+@@ -3207,7 +4005,9 @@ static int nvme_init_identify(struct nvme_ctrl *ctrl)
  {
  	struct nvme_id_ctrl *id;
  	u32 max_hw_sectors;
@@ -1636,7 +1638,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  	int ret;
  
  	ret = nvme_identify_ctrl(ctrl, &id);
-@@ -3294,6 +4094,7 @@ static int nvme_init_identify(struct nvm
+@@ -3294,6 +4094,7 @@ static int nvme_init_identify(struct nvme_ctrl *ctrl)
  	} else
  		ctrl->shutdown_timeout = shutdown_timeout;
  
@@ -1644,7 +1646,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  	ctrl->npss = id->npss;
  	ctrl->apsta = id->apsta;
  	prev_apst_enabled = ctrl->apst_enabled;
-@@ -3308,6 +4109,7 @@ static int nvme_init_identify(struct nvm
+@@ -3308,6 +4109,7 @@ static int nvme_init_identify(struct nvme_ctrl *ctrl)
  		ctrl->apst_enabled = id->apsta;
  	}
  	memcpy(ctrl->psd, id->psd, sizeof(ctrl->psd));
@@ -1652,7 +1654,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  
  	if (ctrl->ops->flags & NVME_F_FABRICS) {
  		ctrl->icdoff = le16_to_cpu(id->icdoff);
-@@ -3345,10 +4147,12 @@ static int nvme_init_identify(struct nvm
+@@ -3345,10 +4147,12 @@ static int nvme_init_identify(struct nvme_ctrl *ctrl)
  	if (ret < 0)
  		goto out_free;
  
@@ -1665,7 +1667,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  
  out_free:
  	kfree(id);
-@@ -3379,9 +4183,11 @@ int nvme_init_ctrl_finish(struct nvme_ct
+@@ -3379,9 +4183,11 @@ int nvme_init_ctrl_finish(struct nvme_ctrl *ctrl, bool was_suspended)
  	if (ret)
  		return ret;
  
@@ -1677,7 +1679,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  
  	ret = nvme_configure_timestamp(ctrl);
  	if (ret < 0)
-@@ -3447,7 +4253,9 @@ static const struct file_operations nvme
+@@ -3447,7 +4253,9 @@ static const struct file_operations nvme_dev_fops = {
  	.release	= nvme_dev_release,
  	.unlocked_ioctl	= nvme_dev_ioctl,
  	.compat_ioctl	= compat_ptr_ioctl,
@@ -1687,7 +1689,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  };
  
  static ssize_t nvme_sysfs_reset(struct device *dev,
-@@ -3494,8 +4302,10 @@ static ssize_t wwid_show(struct device *
+@@ -3494,8 +4302,10 @@ static ssize_t wwid_show(struct device *dev, struct device_attribute *attr,
  	int serial_len = sizeof(subsys->serial);
  	int model_len = sizeof(subsys->model);
  
@@ -1698,7 +1700,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  
  	if (memchr_inv(ids->nguid, 0, sizeof(ids->nguid)))
  		return sysfs_emit(buf, "eui.%16phN\n", ids->nguid);
-@@ -3516,12 +4326,14 @@ static ssize_t wwid_show(struct device *
+@@ -3516,12 +4326,14 @@ static ssize_t wwid_show(struct device *dev, struct device_attribute *attr,
  }
  static DEVICE_ATTR_RO(wwid);
  
@@ -1713,7 +1715,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  
  static ssize_t uuid_show(struct device *dev, struct device_attribute *attr,
  		char *buf)
-@@ -3531,11 +4343,13 @@ static ssize_t uuid_show(struct device *
+@@ -3531,11 +4343,13 @@ static ssize_t uuid_show(struct device *dev, struct device_attribute *attr,
  	/* For backward compatibility expose the NGUID to userspace if
  	 * we have no UUID set
  	 */
@@ -1737,7 +1739,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  	&dev_attr_eui.attr,
  	&dev_attr_nsid.attr,
  #ifdef CONFIG_NVME_MULTIPATH
-@@ -3574,11 +4390,13 @@ static umode_t nvme_ns_id_attrs_are_visi
+@@ -3574,11 +4390,13 @@ static umode_t nvme_ns_id_attrs_are_visible(struct kobject *kobj,
  	struct nvme_ns_ids *ids = &dev_to_ns_head(dev)->ids;
  
  	if (a == &dev_attr_uuid.attr) {
@@ -1751,7 +1753,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  		if (!memchr_inv(ids->nguid, 0, sizeof(ids->nguid)))
  			return 0;
  	}
-@@ -3597,7 +4415,11 @@ static umode_t nvme_ns_id_attrs_are_visi
+@@ -3597,7 +4415,11 @@ static umode_t nvme_ns_id_attrs_are_visible(struct kobject *kobj,
  	return a->mode;
  }
  
@@ -1771,7 +1773,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  static ssize_t nvme_sysfs_delete(struct device *dev,
  				struct device_attribute *attr, const char *buf,
  				size_t count)
-@@ -3649,6 +4472,53 @@ static ssize_t nvme_sysfs_delete(struct
+@@ -3649,6 +4472,53 @@ static ssize_t nvme_sysfs_delete(struct device *dev,
  		nvme_delete_ctrl_sync(ctrl);
  	return count;
  }
@@ -1825,7 +1827,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  static DEVICE_ATTR(delete_controller, S_IWUSR, NULL, nvme_sysfs_delete);
  
  static ssize_t nvme_sysfs_show_transport(struct device *dev,
-@@ -4056,7 +4926,11 @@ static struct nvme_ns_head *nvme_find_ns
+@@ -4056,7 +4926,11 @@ static struct nvme_ns_head *nvme_find_ns_head(struct nvme_subsystem *subsys,
  static int nvme_subsys_check_duplicate_ids(struct nvme_subsystem *subsys,
  		struct nvme_ns_ids *ids)
  {
@@ -1837,7 +1839,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  	bool has_nguid = memchr_inv(ids->nguid, 0, sizeof(ids->nguid));
  	bool has_eui64 = memchr_inv(ids->eui64, 0, sizeof(ids->eui64));
  	struct nvme_ns_head *h;
-@@ -4079,7 +4953,11 @@ static int nvme_subsys_check_duplicate_i
+@@ -4079,7 +4953,11 @@ static int nvme_subsys_check_duplicate_ids(struct nvme_subsystem *subsys,
  
  static void nvme_cdev_rel(struct device *dev)
  {
@@ -1849,7 +1851,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  }
  
  void nvme_cdev_del(struct cdev *cdev, struct device *cdev_device)
-@@ -4093,7 +4971,11 @@ int nvme_cdev_add(struct cdev *cdev, str
+@@ -4093,7 +4971,11 @@ int nvme_cdev_add(struct cdev *cdev, struct device *cdev_device,
  {
  	int minor, ret;
  
@@ -1861,7 +1863,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  	if (minor < 0)
  		return minor;
  	cdev_device->devt = MKDEV(MAJOR(nvme_ns_chr_devt), minor);
-@@ -4126,8 +5008,12 @@ static const struct file_operations nvme
+@@ -4126,8 +5008,12 @@ static const struct file_operations nvme_ns_chr_fops = {
  	.release	= nvme_ns_chr_release,
  	.unlocked_ioctl	= nvme_ns_chr_ioctl,
  	.compat_ioctl	= compat_ptr_ioctl,
@@ -1874,7 +1876,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  };
  
  static int nvme_add_ns_cdev(struct nvme_ns *ns)
-@@ -4158,7 +5044,11 @@ static struct nvme_ns_head *nvme_alloc_n
+@@ -4158,7 +5044,11 @@ static struct nvme_ns_head *nvme_alloc_ns_head(struct nvme_ctrl *ctrl,
  	head = kzalloc(size, GFP_KERNEL);
  	if (!head)
  		goto out;
@@ -1886,7 +1888,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  	if (ret < 0)
  		goto out_free_head;
  	head->instance = ret;
-@@ -4191,7 +5081,11 @@ static struct nvme_ns_head *nvme_alloc_n
+@@ -4191,7 +5081,11 @@ static struct nvme_ns_head *nvme_alloc_ns_head(struct nvme_ctrl *ctrl,
  out_cleanup_srcu:
  	cleanup_srcu_struct(&head->srcu);
  out_ida_remove:
@@ -1898,7 +1900,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  out_free_head:
  	kfree(head);
  out:
-@@ -4331,12 +5225,17 @@ static void nvme_alloc_ns(struct nvme_ct
+@@ -4331,12 +5225,17 @@ static void nvme_alloc_ns(struct nvme_ctrl *ctrl, struct nvme_ns_info *info)
  {
  	struct nvme_ns *ns;
  	struct gendisk *disk;
@@ -1916,7 +1918,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  	disk = blk_mq_alloc_disk(ctrl->tagset, ns);
  	if (IS_ERR(disk))
  		goto out_free_ns;
-@@ -4345,20 +5244,67 @@ static void nvme_alloc_ns(struct nvme_ct
+@@ -4345,20 +5244,67 @@ static void nvme_alloc_ns(struct nvme_ctrl *ctrl, struct nvme_ns_info *info)
  
  	ns->disk = disk;
  	ns->queue = disk->queue;
@@ -1984,7 +1986,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  
  	/*
  	 * If multipathing is enabled, the device name for all disks and not
-@@ -4371,6 +5317,7 @@ static void nvme_alloc_ns(struct nvme_ct
+@@ -4371,6 +5317,7 @@ static void nvme_alloc_ns(struct nvme_ctrl *ctrl, struct nvme_ns_info *info)
  	 * instance as shared namespaces will show up as multiple block
  	 * devices.
  	 */
@@ -1992,7 +1994,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  	if (ns->head->disk) {
  		sprintf(disk->disk_name, "nvme%dc%dn%d", ctrl->subsys->instance,
  			ctrl->instance, ns->head->instance);
-@@ -4382,17 +5329,55 @@ static void nvme_alloc_ns(struct nvme_ct
+@@ -4382,17 +5329,55 @@ static void nvme_alloc_ns(struct nvme_ctrl *ctrl, struct nvme_ns_info *info)
  		sprintf(disk->disk_name, "nvme%dn%d", ctrl->instance,
  			ns->head->instance);
  	}
@@ -2050,7 +2052,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  
  	if (!nvme_ns_head_multipath(ns->head))
  		nvme_add_ns_cdev(ns);
-@@ -4402,11 +5387,19 @@ static void nvme_alloc_ns(struct nvme_ct
+@@ -4402,11 +5387,19 @@ static void nvme_alloc_ns(struct nvme_ctrl *ctrl, struct nvme_ns_info *info)
  
  	return;
  
@@ -2070,7 +2072,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
   out_unlink_ns:
  	mutex_lock(&ctrl->subsys->lock);
  	list_del_rcu(&ns->siblings);
-@@ -4414,8 +5407,17 @@ static void nvme_alloc_ns(struct nvme_ct
+@@ -4414,8 +5407,17 @@ static void nvme_alloc_ns(struct nvme_ctrl *ctrl, struct nvme_ns_info *info)
  		list_del_init(&ns->head->entry);
  	mutex_unlock(&ctrl->subsys->lock);
  	nvme_put_ns_head(ns->head);
@@ -2088,7 +2090,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
   out_free_ns:
  	kfree(ns);
  }
-@@ -4455,7 +5457,9 @@ static void nvme_ns_remove(struct nvme_n
+@@ -4455,7 +5457,9 @@ static void nvme_ns_remove(struct nvme_ns *ns)
  	if (!nvme_ns_head_multipath(ns->head))
  		nvme_cdev_del(&ns->cdev, &ns->cdev_device);
  	del_gendisk(ns->disk);
@@ -2099,7 +2101,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  	down_write(&ns->ctrl->namespaces_rwsem);
  	list_del_init(&ns->list);
  	up_write(&ns->ctrl->namespaces_rwsem);
-@@ -4485,7 +5489,18 @@ static void nvme_validate_ns(struct nvme
+@@ -4485,7 +5489,18 @@ static void nvme_validate_ns(struct nvme_ns *ns, struct nvme_ns_info *info)
  		goto out;
  	}
  
@@ -2118,7 +2120,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  out:
  	/*
  	 * Only remove the namespace if we got a fatal error back from the
-@@ -4731,14 +5746,34 @@ void nvme_remove_namespaces(struct nvme_
+@@ -4731,14 +5746,34 @@ void nvme_remove_namespaces(struct nvme_ctrl *ctrl)
  	list_splice_init(&ctrl->namespaces, &ns_list);
  	up_write(&ctrl->namespaces_rwsem);
  
@@ -2153,7 +2155,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  		container_of(dev, struct nvme_ctrl, ctrl_device);
  	struct nvmf_ctrl_options *opts = ctrl->opts;
  	int ret;
-@@ -4964,7 +5999,11 @@ void nvme_complete_async_event(struct nv
+@@ -4964,7 +5999,11 @@ void nvme_complete_async_event(struct nvme_ctrl *ctrl, __le16 status,
  EXPORT_SYMBOL_GPL(nvme_complete_async_event);
  
  int nvme_alloc_admin_tag_set(struct nvme_ctrl *ctrl, struct blk_mq_tag_set *set,
@@ -2165,7 +2167,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  {
  	int ret;
  
-@@ -4974,9 +6013,11 @@ int nvme_alloc_admin_tag_set(struct nvme
+@@ -4974,9 +6013,11 @@ int nvme_alloc_admin_tag_set(struct nvme_ctrl *ctrl, struct blk_mq_tag_set *set,
  	if (ctrl->ops->flags & NVME_F_FABRICS)
  		set->reserved_tags = NVMF_RESERVED_TAGS;
  	set->numa_node = ctrl->numa_node;
@@ -2177,7 +2179,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  	set->cmd_size = cmd_size;
  	set->driver_data = ctrl;
  	set->nr_hw_queues = 1;
-@@ -4991,6 +6032,16 @@ int nvme_alloc_admin_tag_set(struct nvme
+@@ -4991,6 +6032,16 @@ int nvme_alloc_admin_tag_set(struct nvme_ctrl *ctrl, struct blk_mq_tag_set *set,
  		goto out_free_tagset;
  	}
  
@@ -2194,7 +2196,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  	if (ctrl->ops->flags & NVME_F_FABRICS) {
  		ctrl->fabrics_q = blk_mq_init_queue(set);
  		if (IS_ERR(ctrl->fabrics_q)) {
-@@ -5003,8 +6054,14 @@ int nvme_alloc_admin_tag_set(struct nvme
+@@ -5003,8 +6054,14 @@ int nvme_alloc_admin_tag_set(struct nvme_ctrl *ctrl, struct blk_mq_tag_set *set,
  	return 0;
  
  out_cleanup_admin_q:
@@ -2209,7 +2211,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  out_free_tagset:
  	blk_mq_free_tag_set(set);
  	ctrl->admin_q = NULL;
-@@ -5015,18 +6072,34 @@ EXPORT_SYMBOL_GPL(nvme_alloc_admin_tag_s
+@@ -5015,18 +6072,34 @@ EXPORT_SYMBOL_GPL(nvme_alloc_admin_tag_set);
  
  void nvme_remove_admin_tag_set(struct nvme_ctrl *ctrl)
  {
@@ -2244,7 +2246,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  		unsigned int cmd_size)
  {
  	int ret;
-@@ -5043,14 +6116,18 @@ int nvme_alloc_io_tag_set(struct nvme_ct
+@@ -5043,14 +6116,18 @@ int nvme_alloc_io_tag_set(struct nvme_ctrl *ctrl, struct blk_mq_tag_set *set,
  	else if (ctrl->ops->flags & NVME_F_FABRICS)
  		set->reserved_tags = NVMF_RESERVED_TAGS;
  	set->numa_node = ctrl->numa_node;
@@ -2263,7 +2265,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  	ret = blk_mq_alloc_tag_set(set);
  	if (ret)
  		return ret;
-@@ -5061,8 +6138,10 @@ int nvme_alloc_io_tag_set(struct nvme_ct
+@@ -5061,8 +6138,10 @@ int nvme_alloc_io_tag_set(struct nvme_ctrl *ctrl, struct blk_mq_tag_set *set,
  			ret = PTR_ERR(ctrl->connect_q);
  			goto out_free_tag_set;
  		}
@@ -2274,7 +2276,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  	}
  
  	ctrl->tagset = set;
-@@ -5078,8 +6157,14 @@ EXPORT_SYMBOL_GPL(nvme_alloc_io_tag_set)
+@@ -5078,8 +6157,14 @@ EXPORT_SYMBOL_GPL(nvme_alloc_io_tag_set);
  void nvme_remove_io_tag_set(struct nvme_ctrl *ctrl)
  {
  	if (ctrl->ops->flags & NVME_F_FABRICS) {
@@ -2289,7 +2291,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  	}
  	blk_mq_free_tag_set(ctrl->tagset);
  }
-@@ -5126,7 +6211,9 @@ void nvme_uninit_ctrl(struct nvme_ctrl *
+@@ -5126,7 +6211,9 @@ void nvme_uninit_ctrl(struct nvme_ctrl *ctrl)
  {
  	nvme_hwmon_exit(ctrl);
  	nvme_fault_inject_fini(&ctrl->fault_inject);
@@ -2299,7 +2301,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  	cdev_device_del(&ctrl->cdev, ctrl->device);
  	nvme_put_ctrl(ctrl);
  }
-@@ -5152,14 +6239,19 @@ static void nvme_free_ctrl(struct device
+@@ -5152,14 +6239,19 @@ static void nvme_free_ctrl(struct device *dev)
  	struct nvme_subsystem *subsys = ctrl->subsys;
  
  	if (!subsys || ctrl->instance != subsys->instance)
@@ -2320,7 +2322,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  
  	if (subsys) {
  		mutex_lock(&nvme_subsystems_lock);
-@@ -5213,8 +6305,11 @@ int nvme_init_ctrl(struct nvme_ctrl *ctr
+@@ -5213,8 +6305,11 @@ int nvme_init_ctrl(struct nvme_ctrl *ctrl, struct device *dev,
  		ret = -ENOMEM;
  		goto out;
  	}
@@ -2333,7 +2335,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  	if (ret < 0)
  		goto out;
  	ctrl->instance = ret;
-@@ -5246,9 +6341,11 @@ int nvme_init_ctrl(struct nvme_ctrl *ctr
+@@ -5246,9 +6341,11 @@ int nvme_init_ctrl(struct nvme_ctrl *ctrl, struct device *dev,
  	 * Initialize latency tolerance controls.  The sysfs files won't
  	 * be visible to userspace unless the device actually supports APST.
  	 */
@@ -2403,7 +2405,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  /* let I/O to all namespaces fail in preparation for surprise removal */
  void nvme_mark_namespaces_dead(struct nvme_ctrl *ctrl)
  {
-@@ -5278,7 +6418,11 @@ void nvme_mark_namespaces_dead(struct nv
+@@ -5278,7 +6418,11 @@ void nvme_mark_namespaces_dead(struct nvme_ctrl *ctrl)
  
  	down_read(&ctrl->namespaces_rwsem);
  	list_for_each_entry(ns, &ctrl->namespaces, list)
@@ -2415,7 +2417,7 @@ Change-Id: Ibfcc74945c146fd22236672047f42ed7d3154fce
  	up_read(&ctrl->namespaces_rwsem);
  }
  EXPORT_SYMBOL_GPL(nvme_mark_namespaces_dead);
-@@ -5326,44 +6470,153 @@ void nvme_start_freeze(struct nvme_ctrl
+@@ -5326,44 +6470,153 @@ void nvme_start_freeze(struct nvme_ctrl *ctrl)
  
  	down_read(&ctrl->namespaces_rwsem);
  	list_for_each_entry(ns, &ctrl->namespaces, list)

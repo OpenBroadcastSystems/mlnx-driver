@@ -6,6 +6,8 @@ Change-Id: I4de7c025a455f9e5b93b18c7fdd57d9f72a05430
  drivers/infiniband/core/mad.c | 132 ++++++++++++++++++++++++++++------
  1 file changed, 110 insertions(+), 22 deletions(-)
 
+diff --git a/drivers/infiniband/core/mad.c b/drivers/infiniband/core/mad.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/infiniband/core/mad.c
 +++ b/drivers/infiniband/core/mad.c
 @@ -55,13 +55,18 @@
@@ -27,7 +29,7 @@ Change-Id: I4de7c025a455f9e5b93b18c7fdd57d9f72a05430
  {
  	struct ib_ud_wr *wr = &mad_send_wr->send_wr;
  	struct rdma_ah_attr attr = {};
-@@ -75,6 +80,7 @@ static void create_mad_addr_info(struct
+@@ -75,6 +80,7 @@ static void create_mad_addr_info(struct ib_mad_send_wr_private *mad_send_wr,
  	entry->dlid = rdma_ah_get_dlid(&attr);
  }
  #endif
@@ -35,7 +37,7 @@ Change-Id: I4de7c025a455f9e5b93b18c7fdd57d9f72a05430
  
  static int mad_sendq_size = IB_MAD_QP_SEND_SIZE;
  static int mad_recvq_size = IB_MAD_QP_RECV_SIZE;
-@@ -146,12 +152,19 @@ static int send_sa_cc_mad(struct ib_mad_
+@@ -146,12 +152,19 @@ static int send_sa_cc_mad(struct ib_mad_send_wr_private *mad_send_wr,
  /*
   * Timeout FIFO functions - implements FIFO with timeout mechanism
   */
@@ -73,7 +75,7 @@ Change-Id: I4de7c025a455f9e5b93b18c7fdd57d9f72a05430
  		tf->timer.expires = jiffies;
  		tf->stop_enqueue = 0;
  		tf->num_items = 0;
-@@ -807,30 +828,46 @@ struct ib_mad_agent *ib_register_mad_age
+@@ -807,30 +828,46 @@ struct ib_mad_agent *ib_register_mad_agent(struct ib_device *device,
  	/* Validate parameters */
  	qpn = get_spl_qp_index(qp_type);
  	if (qpn == -1) {
@@ -120,7 +122,7 @@ Change-Id: I4de7c025a455f9e5b93b18c7fdd57d9f72a05430
  			goto error1;
  		}
  		if (mad_reg_req->mgmt_class >= MAX_MGMT_CLASS) {
-@@ -840,9 +877,13 @@ struct ib_mad_agent *ib_register_mad_age
+@@ -840,9 +877,13 @@ struct ib_mad_agent *ib_register_mad_agent(struct ib_device *device,
  			 */
  			if (mad_reg_req->mgmt_class !=
  			    IB_MGMT_CLASS_SUBN_DIRECTED_ROUTE) {
@@ -134,7 +136,7 @@ Change-Id: I4de7c025a455f9e5b93b18c7fdd57d9f72a05430
  				goto error1;
  			}
  		} else if (mad_reg_req->mgmt_class == 0) {
-@@ -850,9 +891,13 @@ struct ib_mad_agent *ib_register_mad_age
+@@ -850,9 +891,13 @@ struct ib_mad_agent *ib_register_mad_agent(struct ib_device *device,
  			 * Class 0 is reserved in IBA and is used for
  			 * aliasing of IB_MGMT_CLASS_SUBN_DIRECTED_ROUTE
  			 */
@@ -148,7 +150,7 @@ Change-Id: I4de7c025a455f9e5b93b18c7fdd57d9f72a05430
  			goto error1;
  		} else if (is_vendor_class(mad_reg_req->mgmt_class)) {
  			/*
-@@ -860,19 +905,27 @@ struct ib_mad_agent *ib_register_mad_age
+@@ -860,19 +905,27 @@ struct ib_mad_agent *ib_register_mad_agent(struct ib_device *device,
  			 * ensure supplied OUI is not zero
  			 */
  			if (!is_vendor_oui(mad_reg_req->oui)) {
@@ -176,7 +178,7 @@ Change-Id: I4de7c025a455f9e5b93b18c7fdd57d9f72a05430
  				goto error1;
  			}
  		}
-@@ -883,9 +936,13 @@ struct ib_mad_agent *ib_register_mad_age
+@@ -883,9 +936,13 @@ struct ib_mad_agent *ib_register_mad_agent(struct ib_device *device,
  					IB_MGMT_CLASS_SUBN_LID_ROUTED) &&
  			    (mad_reg_req->mgmt_class !=
  					IB_MGMT_CLASS_SUBN_DIRECTED_ROUTE)) {
@@ -190,7 +192,7 @@ Change-Id: I4de7c025a455f9e5b93b18c7fdd57d9f72a05430
  				goto error1;
  			}
  		} else {
-@@ -893,9 +950,13 @@ struct ib_mad_agent *ib_register_mad_age
+@@ -893,9 +950,13 @@ struct ib_mad_agent *ib_register_mad_agent(struct ib_device *device,
  					IB_MGMT_CLASS_SUBN_LID_ROUTED) ||
  			    (mad_reg_req->mgmt_class ==
  					IB_MGMT_CLASS_SUBN_DIRECTED_ROUTE)) {
@@ -204,7 +206,7 @@ Change-Id: I4de7c025a455f9e5b93b18c7fdd57d9f72a05430
  				goto error1;
  			}
  		}
-@@ -910,8 +971,12 @@ struct ib_mad_agent *ib_register_mad_age
+@@ -910,8 +971,12 @@ struct ib_mad_agent *ib_register_mad_agent(struct ib_device *device,
  	/* Validate device and port */
  	port_priv = ib_get_mad_port(device, port_num);
  	if (!port_priv) {
@@ -217,7 +219,7 @@ Change-Id: I4de7c025a455f9e5b93b18c7fdd57d9f72a05430
  		ret = ERR_PTR(-ENODEV);
  		goto error1;
  	}
-@@ -920,8 +985,12 @@ struct ib_mad_agent *ib_register_mad_age
+@@ -920,8 +985,12 @@ struct ib_mad_agent *ib_register_mad_agent(struct ib_device *device,
  	 * will not have QP0.
  	 */
  	if (!port_priv->qp_info[qpn].qp) {
@@ -230,7 +232,7 @@ Change-Id: I4de7c025a455f9e5b93b18c7fdd57d9f72a05430
  		ret = ERR_PTR(-EPROTONOSUPPORT);
  		goto error1;
  	}
-@@ -968,7 +1037,6 @@ struct ib_mad_agent *ib_register_mad_age
+@@ -968,7 +1037,6 @@ struct ib_mad_agent *ib_register_mad_agent(struct ib_device *device,
  		ret = ERR_PTR(ret2);
  		goto error4;
  	}
@@ -238,7 +240,7 @@ Change-Id: I4de7c025a455f9e5b93b18c7fdd57d9f72a05430
  	/*
  	 * The mlx4 driver uses the top byte to distinguish which virtual
  	 * function generated the MAD, so we must avoid using it.
-@@ -985,6 +1053,7 @@ struct ib_mad_agent *ib_register_mad_age
+@@ -985,6 +1053,7 @@ struct ib_mad_agent *ib_register_mad_agent(struct ib_device *device,
  	 * Make sure MAD registration (if supplied)
  	 * is non overlapping with any existing ones
  	 */
@@ -246,7 +248,7 @@ Change-Id: I4de7c025a455f9e5b93b18c7fdd57d9f72a05430
  	spin_lock_irq(&port_priv->reg_lock);
  	if (mad_reg_req) {
  		mgmt_class = convert_mgmt_class(mad_reg_req->mgmt_class);
-@@ -1012,19 +1081,20 @@ struct ib_mad_agent *ib_register_mad_age
+@@ -1012,19 +1081,20 @@ struct ib_mad_agent *ib_register_mad_agent(struct ib_device *device,
  					if (is_vendor_method_in_use(
  							vendor_class,
  							mad_reg_req))
@@ -270,7 +272,7 @@ Change-Id: I4de7c025a455f9e5b93b18c7fdd57d9f72a05430
  	return &mad_agent_priv->agent;
  error6:
  	spin_unlock_irq(&port_priv->reg_lock);
-@@ -1049,10 +1119,10 @@ static inline void deref_mad_agent(struc
+@@ -1049,10 +1119,10 @@ static inline void deref_mad_agent(struct ib_mad_agent_private *mad_agent_priv)
  static void unregister_mad_agent(struct ib_mad_agent_private *mad_agent_priv)
  {
  	struct ib_mad_port_private *port_priv;
@@ -283,7 +285,7 @@ Change-Id: I4de7c025a455f9e5b93b18c7fdd57d9f72a05430
  	/*
  	 * Canceling all sends results in dropping received response
  	 * MADs, preventing us from queuing additional work
-@@ -1296,9 +1366,9 @@ static int handle_outgoing_dr_smp(struct
+@@ -1297,9 +1367,9 @@ static int handle_outgoing_dr_smp(struct ib_mad_agent_private *mad_agent_priv,
  	 */
  	if (opa && smp->class_version == OPA_SM_CLASS_VERSION) {
  		u32 opa_drslid;
@@ -295,7 +297,7 @@ Change-Id: I4de7c025a455f9e5b93b18c7fdd57d9f72a05430
  		if ((opa_get_smp_direction(opa_smp)
  		     ? opa_smp->route.dr.dr_dlid : opa_smp->route.dr.dr_slid) ==
  		     OPA_LID_PERMISSIVE &&
-@@ -1324,8 +1394,9 @@ static int handle_outgoing_dr_smp(struct
+@@ -1325,8 +1395,9 @@ static int handle_outgoing_dr_smp(struct ib_mad_agent_private *mad_agent_priv,
  		    opa_smi_check_local_returning_smp(opa_smp, device) == IB_SMI_DISCARD)
  			goto out;
  	} else {
@@ -306,7 +308,7 @@ Change-Id: I4de7c025a455f9e5b93b18c7fdd57d9f72a05430
  		if ((ib_get_smp_direction(smp) ? smp->dr_dlid : smp->dr_slid) ==
  		     IB_LID_PERMISSIVE &&
  		     smi_handle_dr_smp_send(smp, rdma_cap_ib_switch(device), port_num) ==
-@@ -1719,7 +1790,9 @@ int ib_send_mad(struct ib_mad_send_wr_pr
+@@ -1720,7 +1791,9 @@ int ib_send_mad(struct ib_mad_send_wr_private *mad_send_wr)
  
  	spin_lock_irqsave(&qp_info->send_queue.lock, flags);
  	if (qp_info->send_queue.count < qp_info->send_queue.max_active) {
@@ -316,7 +318,7 @@ Change-Id: I4de7c025a455f9e5b93b18c7fdd57d9f72a05430
  		ret = ib_post_send(mad_agent->qp, &mad_send_wr->send_wr.wr,
  				   NULL);
  		list = &qp_info->send_queue.list;
-@@ -2345,7 +2418,6 @@ out:
+@@ -2346,7 +2419,6 @@ out:
  		deref_mad_agent(mad_agent);
  		mad_agent = NULL;
  	}
@@ -324,7 +326,7 @@ Change-Id: I4de7c025a455f9e5b93b18c7fdd57d9f72a05430
  	return mad_agent;
  }
  
-@@ -2600,9 +2672,9 @@ static enum smi_action handle_ib_smi(con
+@@ -2601,9 +2673,9 @@ static enum smi_action handle_ib_smi(const struct ib_mad_port_private *port_priv
  {
  	enum smi_forward_action retsmi;
  	struct ib_smp *smp = (struct ib_smp *)recv->mad;
@@ -336,7 +338,7 @@ Change-Id: I4de7c025a455f9e5b93b18c7fdd57d9f72a05430
  	if (smi_handle_dr_smp_recv(smp,
  				   rdma_cap_ib_switch(port_priv->device),
  				   port_num,
-@@ -2687,9 +2759,9 @@ handle_opa_smi(struct ib_mad_port_privat
+@@ -2688,9 +2760,9 @@ handle_opa_smi(struct ib_mad_port_private *port_priv,
  {
  	enum smi_forward_action retsmi;
  	struct opa_smp *smp = (struct opa_smp *)recv->mad;
@@ -348,7 +350,7 @@ Change-Id: I4de7c025a455f9e5b93b18c7fdd57d9f72a05430
  	if (opa_smi_handle_dr_smp_recv(smp,
  				   rdma_cap_ib_switch(port_priv->device),
  				   port_num,
-@@ -2810,10 +2882,10 @@ static void ib_mad_recv_done(struct ib_c
+@@ -2811,10 +2883,10 @@ static void ib_mad_recv_done(struct ib_cq *cq, struct ib_wc *wc)
  	/* Validate MAD */
  	if (!validate_mad((const struct ib_mad_hdr *)recv->mad, qp_info, opa))
  		goto out;
@@ -361,7 +363,7 @@ Change-Id: I4de7c025a455f9e5b93b18c7fdd57d9f72a05430
  	mad_size = recv->mad_size;
  	response = alloc_mad_private(mad_size, GFP_KERNEL);
  	if (!response)
-@@ -2860,7 +2932,9 @@ static void ib_mad_recv_done(struct ib_c
+@@ -2861,7 +2933,9 @@ static void ib_mad_recv_done(struct ib_cq *cq, struct ib_wc *wc)
  
  	mad_agent = find_mad_agent(port_priv, (const struct ib_mad_hdr *)recv->mad);
  	if (mad_agent) {
@@ -371,7 +373,7 @@ Change-Id: I4de7c025a455f9e5b93b18c7fdd57d9f72a05430
  		ib_mad_complete_recv(mad_agent, &recv->header.recv_wc);
  		/*
  		 * recv is freed up in error cases in ib_mad_complete_recv
-@@ -3030,10 +3104,10 @@ static void ib_mad_send_done(struct ib_c
+@@ -3031,10 +3105,10 @@ static void ib_mad_send_done(struct ib_cq *cq, struct ib_wc *wc)
  				   mad_list);
  	send_queue = mad_list->mad_queue;
  	qp_info = send_queue->qp_info;
@@ -384,7 +386,7 @@ Change-Id: I4de7c025a455f9e5b93b18c7fdd57d9f72a05430
  retry:
  	ib_dma_unmap_single(mad_send_wr->send_buf.mad_agent->device,
  			    mad_send_wr->header_mapping,
-@@ -3062,7 +3136,9 @@ retry:
+@@ -3063,7 +3137,9 @@ retry:
  	ib_mad_complete_send_wr(mad_send_wr, &mad_send_wc);
  
  	if (queued_send_wr) {
@@ -394,7 +396,7 @@ Change-Id: I4de7c025a455f9e5b93b18c7fdd57d9f72a05430
  		ret = ib_post_send(qp_info->qp, &queued_send_wr->send_wr.wr,
  				   NULL);
  		if (ret) {
-@@ -3110,7 +3186,9 @@ static bool ib_mad_send_error(struct ib_
+@@ -3111,7 +3187,9 @@ static bool ib_mad_send_error(struct ib_mad_port_private *port_priv,
  		if (mad_send_wr->retry) {
  			/* Repost send */
  			mad_send_wr->retry = 0;
@@ -404,7 +406,7 @@ Change-Id: I4de7c025a455f9e5b93b18c7fdd57d9f72a05430
  			ret = ib_post_send(qp_info->qp, &mad_send_wr->send_wr.wr,
  					   NULL);
  			if (!ret)
-@@ -4059,10 +4137,14 @@ static ssize_t sa_cc_attr_show(struct ko
+@@ -4060,10 +4138,14 @@ static ssize_t sa_cc_attr_show(struct kobject *kobj,
  	return sa->show(cc_obj, buf);
  }
  
@@ -422,7 +424,7 @@ Change-Id: I4de7c025a455f9e5b93b18c7fdd57d9f72a05430
  
  #define SA_CC_ATTR(_name) struct sa_cc_attribute sa_cc_attr_##_name = \
  	__ATTR(_name, 0644, _name##_show, _name##_store)
-@@ -4080,11 +4162,17 @@ static struct attribute *sa_cc_default_a
+@@ -4081,11 +4163,17 @@ static struct attribute *sa_cc_default_attrs[] = {
  	NULL
  };
  

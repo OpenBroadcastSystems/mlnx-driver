@@ -7,9 +7,11 @@ Change-Id: Ie928ccb18fb2d7055d035e0028aa056b0b066eef
  .../mellanox/mlx5/core/en_accel/en_accel.h    | 20 ++++++++++++++++++-
  1 file changed, 19 insertions(+), 1 deletion(-)
 
+diff --git a/drivers/net/ethernet/mellanox/mlx5/core/en_accel/en_accel.h b/drivers/net/ethernet/mellanox/mlx5/core/en_accel/en_accel.h
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/net/ethernet/mellanox/mlx5/core/en_accel/en_accel.h
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/en_accel/en_accel.h
-@@ -126,12 +126,18 @@ static inline bool mlx5e_accel_tx_begin(
+@@ -120,12 +120,18 @@ static inline bool mlx5e_accel_tx_begin(struct net_device *dev,
  					struct sk_buff *skb,
  					struct mlx5e_accel_tx_state *state)
  {
@@ -28,7 +30,7 @@ Change-Id: Ie928ccb18fb2d7055d035e0028aa056b0b066eef
  		if (unlikely(!mlx5e_ktls_handle_tx_skb(dev, sq, skb,
  						       &state->tls)))
  			return false;
-@@ -172,11 +178,19 @@ static inline unsigned int mlx5e_accel_t
+@@ -166,11 +172,19 @@ static inline unsigned int mlx5e_accel_tx_ids_len(struct mlx5e_txqsq *sq,
  
  static inline void mlx5e_accel_tx_eseg(struct mlx5e_priv *priv,
  				       struct sk_buff *skb,
@@ -49,7 +51,7 @@ Change-Id: Ie928ccb18fb2d7055d035e0028aa056b0b066eef
  #endif
  
  #ifdef CONFIG_MLX5_EN_MACSEC
-@@ -218,7 +232,11 @@ static inline void mlx5e_accel_cleanup_r
+@@ -212,7 +226,11 @@ static inline void mlx5e_accel_cleanup_rx(struct mlx5e_priv *priv)
  
  static inline int mlx5e_accel_init_tx(struct mlx5e_priv *priv)
  {

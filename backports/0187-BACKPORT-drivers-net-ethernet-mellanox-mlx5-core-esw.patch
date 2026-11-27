@@ -7,9 +7,11 @@ Change-Id: I678dd271aae5151eb29d05100206ee405952d3e9
  .../net/ethernet/mellanox/mlx5/core/esw/vf_meter.c | 14 +++++++++++++-
  1 file changed, 13 insertions(+), 1 deletion(-)
 
+diff --git a/drivers/net/ethernet/mellanox/mlx5/core/esw/vf_meter.c b/drivers/net/ethernet/mellanox/mlx5/core/esw/vf_meter.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/net/ethernet/mellanox/mlx5/core/esw/vf_meter.c
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/esw/vf_meter.c
-@@ -53,10 +53,12 @@ esw_acl_destrory_meter(struct mlx5_vport
+@@ -53,10 +53,12 @@ esw_acl_destrory_meter(struct mlx5_vport *vport, struct vport_meter *meter)
  		meter->meter_grp = NULL;
  	}
  
@@ -33,7 +35,7 @@ Change-Id: I678dd271aae5151eb29d05100206ee405952d3e9
  	struct mlx5e_flow_meter_params params;
  	int ns, prio;
  	int err;
-@@ -238,19 +242,25 @@ esw_vf_meter_set_rate_limit(struct mlx5_
+@@ -238,19 +242,25 @@ esw_vf_meter_set_rate_limit(struct mlx5_vport *vport, struct vport_meter *meter,
  		goto update;
  	}
  

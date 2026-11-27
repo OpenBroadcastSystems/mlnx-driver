@@ -6,9 +6,11 @@ Change-Id: Ie608ad98340d28d745e47f7e84793bbac1d70789
  drivers/infiniband/core/cache.c | 23 +++++++++++++++++++++--
  1 file changed, 21 insertions(+), 2 deletions(-)
 
+diff --git a/drivers/infiniband/core/cache.c b/drivers/infiniband/core/cache.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/infiniband/core/cache.c
 +++ b/drivers/infiniband/core/cache.c
-@@ -1400,10 +1400,19 @@ struct net_device *rdma_read_gid_attr_nd
+@@ -1400,10 +1400,19 @@ struct net_device *rdma_read_gid_attr_ndev_rcu(const struct ib_gid_attr *attr)
  }
  EXPORT_SYMBOL(rdma_read_gid_attr_ndev_rcu);
  
@@ -29,7 +31,7 @@ Change-Id: Ie608ad98340d28d745e47f7e84793bbac1d70789
  
  	if (is_vlan_dev(lower_dev))
  		*vlan_id = vlan_dev_vlan_id(lower_dev);
-@@ -1413,6 +1422,7 @@ static int get_lower_dev_vlan(struct net
+@@ -1413,6 +1422,7 @@ static int get_lower_dev_vlan(struct net_device *lower_dev,
  	 */
  	return 1;
  }
@@ -37,7 +39,7 @@ Change-Id: Ie608ad98340d28d745e47f7e84793bbac1d70789
  
  /**
   * rdma_read_gid_l2_fields - Read the vlan ID and source MAC address
-@@ -1429,9 +1439,11 @@ static int get_lower_dev_vlan(struct net
+@@ -1429,9 +1439,11 @@ static int get_lower_dev_vlan(struct net_device *lower_dev,
  int rdma_read_gid_l2_fields(const struct ib_gid_attr *attr,
  			    u16 *vlan_id, u8 *smac)
  {
@@ -49,7 +51,7 @@ Change-Id: Ie608ad98340d28d745e47f7e84793bbac1d70789
  	struct net_device *ndev;
  
  	rcu_read_lock();
-@@ -1447,12 +1459,19 @@ int rdma_read_gid_l2_fields(const struct
+@@ -1447,12 +1459,19 @@ int rdma_read_gid_l2_fields(const struct ib_gid_attr *attr,
  		if (is_vlan_dev(ndev)) {
  			*vlan_id = vlan_dev_vlan_id(ndev);
  		} else {

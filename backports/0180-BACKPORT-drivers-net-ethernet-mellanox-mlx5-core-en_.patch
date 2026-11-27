@@ -6,6 +6,8 @@ Change-Id: I831c9c4a68a671e7fc9566c20a40bd90aae4eb14
  .../net/ethernet/mellanox/mlx5/core/en_tx.c   | 236 +++++++++++++++++-
  1 file changed, 232 insertions(+), 4 deletions(-)
 
+diff --git a/drivers/net/ethernet/mellanox/mlx5/core/en_tx.c b/drivers/net/ethernet/mellanox/mlx5/core/en_tx.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/net/ethernet/mellanox/mlx5/core/en_tx.c
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/en_tx.c
 @@ -42,6 +42,71 @@
@@ -80,7 +82,7 @@ Change-Id: I831c9c4a68a671e7fc9566c20a40bd90aae4eb14
  
  static void mlx5e_dma_unmap_wqe_err(struct mlx5e_txqsq *sq, u8 num_dma)
  {
-@@ -59,7 +124,17 @@ static inline int mlx5e_skb_l2_header_of
+@@ -59,7 +124,17 @@ static inline int mlx5e_skb_l2_header_offset(struct sk_buff *skb)
  {
  #define MLX5E_MIN_INLINE (ETH_HLEN + VLAN_HLEN)
  
@@ -98,7 +100,7 @@ Change-Id: I831c9c4a68a671e7fc9566c20a40bd90aae4eb14
  }
  
  static inline int mlx5e_skb_l3_header_offset(struct sk_buff *skb)
-@@ -79,12 +154,25 @@ static inline u16 mlx5e_calc_min_inline(
+@@ -79,12 +154,25 @@ static inline u16 mlx5e_calc_min_inline(enum mlx5_inline_modes mode,
  	case MLX5_INLINE_MODE_NONE:
  		return 0;
  	case MLX5_INLINE_MODE_TCP_UDP:
@@ -124,7 +126,7 @@ Change-Id: I831c9c4a68a671e7fc9566c20a40bd90aae4eb14
  		break;
  	case MLX5_INLINE_MODE_L2:
  	default:
-@@ -106,13 +194,21 @@ static inline void mlx5e_insert_vlan(voi
+@@ -106,13 +194,21 @@ static inline void mlx5e_insert_vlan(void *start, struct sk_buff *skb, u16 ihs)
  	int cpy1_sz = 2 * ETH_ALEN;
  	int cpy2_sz = ihs - cpy1_sz;
  
@@ -146,7 +148,7 @@ Change-Id: I831c9c4a68a671e7fc9566c20a40bd90aae4eb14
  }
  
  static inline void
-@@ -120,8 +216,14 @@ mlx5e_txwqe_build_eseg_csum(struct mlx5e
+@@ -120,8 +216,14 @@ mlx5e_txwqe_build_eseg_csum(struct mlx5e_txqsq *sq, struct sk_buff *skb,
  			    struct mlx5e_accel_tx_state *accel,
  			    struct mlx5_wqe_eth_seg *eseg)
  {
@@ -161,7 +163,7 @@ Change-Id: I831c9c4a68a671e7fc9566c20a40bd90aae4eb14
  
  	if (likely(skb->ip_summed == CHECKSUM_PARTIAL)) {
  		eseg->cs_flags = MLX5_ETH_WQE_L3_CSUM;
-@@ -146,32 +248,62 @@ mlx5e_txwqe_build_eseg_csum(struct mlx5e
+@@ -146,32 +248,62 @@ mlx5e_txwqe_build_eseg_csum(struct mlx5e_txqsq *sq, struct sk_buff *skb,
   * to inline later in the transmit descriptor
   */
  static inline u16
@@ -234,7 +236,7 @@ Change-Id: I831c9c4a68a671e7fc9566c20a40bd90aae4eb14
  };
  
  struct mlx5e_tx_wqe_attr {
-@@ -270,16 +404,24 @@ static void mlx5e_sq_xmit_prepare(struct
+@@ -270,16 +404,24 @@ static void mlx5e_sq_xmit_prepare(struct mlx5e_txqsq *sq, struct sk_buff *skb,
  	struct mlx5e_sq_stats *stats = sq->stats;
  
  	if (skb_is_gso(skb)) {
@@ -259,7 +261,7 @@ Change-Id: I831c9c4a68a671e7fc9566c20a40bd90aae4eb14
  		};
  
  		stats->packets += skb_shinfo(skb)->gso_segs;
-@@ -371,6 +513,16 @@ static void mlx5e_tx_flush(struct mlx5e_
+@@ -371,6 +513,16 @@ static void mlx5e_tx_flush(struct mlx5e_txqsq *sq)
  	mlx5e_notify_hw(&sq->wq, sq->pc, sq->uar_map, &wqe->ctrl);
  }
  
@@ -276,7 +278,7 @@ Change-Id: I831c9c4a68a671e7fc9566c20a40bd90aae4eb14
  static inline void
  mlx5e_txwqe_complete(struct mlx5e_txqsq *sq, struct sk_buff *skb,
  		     const struct mlx5e_tx_attr *attr,
-@@ -389,6 +541,10 @@ mlx5e_txwqe_complete(struct mlx5e_txqsq
+@@ -389,6 +541,10 @@ mlx5e_txwqe_complete(struct mlx5e_txqsq *sq, struct sk_buff *skb,
  		.num_fifo_pkts = 0,
  	};
  
@@ -287,7 +289,7 @@ Change-Id: I831c9c4a68a671e7fc9566c20a40bd90aae4eb14
  	cseg->opmod_idx_opcode = cpu_to_be32((sq->pc << 8) | attr->opcode);
  	cseg->qpn_ds           = cpu_to_be32((sq->sqn << 8) | wqe_attr->ds_cnt);
  
-@@ -410,6 +566,7 @@ mlx5e_txwqe_complete(struct mlx5e_txqsq
+@@ -410,6 +566,7 @@ mlx5e_txwqe_complete(struct mlx5e_txqsq *sq, struct sk_buff *skb,
  	}
  
  	send_doorbell = __netdev_tx_sent_queue(sq->txq, attr->num_bytes, xmit_more);
@@ -295,7 +297,7 @@ Change-Id: I831c9c4a68a671e7fc9566c20a40bd90aae4eb14
  	if (send_doorbell)
  		mlx5e_notify_hw(wq, sq->pc, sq->uar_map, cseg);
  }
-@@ -423,12 +580,16 @@ mlx5e_sq_xmit_wqe(struct mlx5e_txqsq *sq
+@@ -423,12 +580,16 @@ mlx5e_sq_xmit_wqe(struct mlx5e_txqsq *sq, struct sk_buff *skb,
  	struct mlx5_wqe_eth_seg  *eseg;
  	struct mlx5_wqe_data_seg *dseg;
  	struct mlx5e_tx_wqe_info *wi;
@@ -312,7 +314,7 @@ Change-Id: I831c9c4a68a671e7fc9566c20a40bd90aae4eb14
  
  	/* fill wqe */
  	wi   = &sq->db.wqe_info[pi];
-@@ -438,6 +599,7 @@ mlx5e_sq_xmit_wqe(struct mlx5e_txqsq *sq
+@@ -438,6 +599,7 @@ mlx5e_sq_xmit_wqe(struct mlx5e_txqsq *sq, struct sk_buff *skb,
  
  	eseg->mss = attr->mss;
  
@@ -320,7 +322,7 @@ Change-Id: I831c9c4a68a671e7fc9566c20a40bd90aae4eb14
  	if (ihs) {
  		u8 *start = eseg->inline_hdr.start;
  
-@@ -465,13 +627,26 @@ mlx5e_sq_xmit_wqe(struct mlx5e_txqsq *sq
+@@ -465,13 +627,26 @@ mlx5e_sq_xmit_wqe(struct mlx5e_txqsq *sq, struct sk_buff *skb,
  		} else if (skb_vlan_tag_present(skb)) {
  			mlx5e_insert_vlan(start, skb, ihs);
  			ihs += VLAN_HLEN;
@@ -349,7 +351,7 @@ Change-Id: I831c9c4a68a671e7fc9566c20a40bd90aae4eb14
  		dseg += wqe_attr->ds_cnt_inl;
  	} else if (skb_vlan_tag_present(skb)) {
  		eseg->insert.type = cpu_to_be16(MLX5_ETH_WQE_INSERT_VLAN);
-@@ -482,7 +657,11 @@ mlx5e_sq_xmit_wqe(struct mlx5e_txqsq *sq
+@@ -482,7 +657,11 @@ mlx5e_sq_xmit_wqe(struct mlx5e_txqsq *sq, struct sk_buff *skb,
  	}
  
  	dseg += wqe_attr->ds_cnt_ids;
@@ -361,7 +363,7 @@ Change-Id: I831c9c4a68a671e7fc9566c20a40bd90aae4eb14
  					  attr->headlen, dseg);
  	if (unlikely(num_dma < 0))
  		goto err_drop;
-@@ -613,13 +792,19 @@ mlx5e_sq_xmit_mpwqe(struct mlx5e_txqsq *
+@@ -613,13 +792,19 @@ mlx5e_sq_xmit_mpwqe(struct mlx5e_txqsq *sq, struct sk_buff *skb,
  		mlx5e_tx_mpwqe_session_start(sq, eseg);
  	}
  
@@ -381,7 +383,7 @@ Change-Id: I831c9c4a68a671e7fc9566c20a40bd90aae4eb14
  	if (unlikely(mlx5e_tx_mpwqe_is_full(&sq->mpwqe, sq->max_sq_mpw_wqebbs))) {
  		/* Might stop the queue and affect the retval of __netdev_tx_sent_queue. */
  		cseg = mlx5e_tx_mpwqe_session_complete(sq);
-@@ -661,7 +846,12 @@ static void mlx5e_txwqe_build_eseg(struc
+@@ -661,7 +846,12 @@ static void mlx5e_txwqe_build_eseg(struct mlx5e_priv *priv, struct mlx5e_txqsq *
  				   struct sk_buff *skb, struct mlx5e_accel_tx_state *accel,
  				   struct mlx5_wqe_eth_seg *eseg, u16 ihs)
  {
@@ -395,7 +397,7 @@ Change-Id: I831c9c4a68a671e7fc9566c20a40bd90aae4eb14
  	mlx5e_txwqe_build_eseg_csum(sq, skb, accel, eseg);
  	if (unlikely(sq->ptpsq))
  		mlx5e_cqe_ts_id_eseg(sq->ptpsq, skb, eseg);
-@@ -707,7 +897,13 @@ netdev_tx_t mlx5e_xmit(struct sk_buff *s
+@@ -707,7 +897,13 @@ netdev_tx_t mlx5e_xmit(struct sk_buff *skb, struct net_device *dev)
  			struct mlx5_wqe_eth_seg eseg = {};
  
  			mlx5e_txwqe_build_eseg(priv, sq, skb, &accel, &eseg, attr.ihs);
@@ -409,7 +411,7 @@ Change-Id: I831c9c4a68a671e7fc9566c20a40bd90aae4eb14
  			return NETDEV_TX_OK;
  		}
  
-@@ -722,7 +918,13 @@ netdev_tx_t mlx5e_xmit(struct sk_buff *s
+@@ -722,7 +918,13 @@ netdev_tx_t mlx5e_xmit(struct sk_buff *skb, struct net_device *dev)
  	mlx5e_accel_tx_finish(sq, wqe, &accel,
  			      (struct mlx5_wqe_inline_seg *)(wqe->data + wqe_attr.ds_cnt_inl));
  	mlx5e_txwqe_build_eseg(priv, sq, skb, &accel, &wqe->eth, attr.ihs);
@@ -423,7 +425,7 @@ Change-Id: I831c9c4a68a671e7fc9566c20a40bd90aae4eb14
  
  	return NETDEV_TX_OK;
  }
-@@ -754,7 +956,11 @@ static void mlx5e_consume_skb(struct mlx
+@@ -754,7 +956,11 @@ static void mlx5e_consume_skb(struct mlx5e_txqsq *sq, struct sk_buff *skb,
  			skb_tstamp_tx(skb, &hwts);
  	}
  
@@ -435,7 +437,7 @@ Change-Id: I831c9c4a68a671e7fc9566c20a40bd90aae4eb14
  }
  
  static void mlx5e_tx_wi_consume_fifo_skbs(struct mlx5e_txqsq *sq, struct mlx5e_tx_wqe_info *wi,
-@@ -820,6 +1026,11 @@ bool mlx5e_poll_tx_cq(struct mlx5e_cq *c
+@@ -820,6 +1026,11 @@ bool mlx5e_poll_tx_cq(struct mlx5e_cq *cq, int napi_budget)
  		bool last_wqe;
  		u16 ci;
  
@@ -447,7 +449,7 @@ Change-Id: I831c9c4a68a671e7fc9566c20a40bd90aae4eb14
  		mlx5_cqwq_pop(&cq->wq);
  
  		wqe_counter = be16_to_cpu(cqe->wqe_counter);
-@@ -840,7 +1051,6 @@ bool mlx5e_poll_tx_cq(struct mlx5e_cq *c
+@@ -840,7 +1051,6 @@ bool mlx5e_poll_tx_cq(struct mlx5e_cq *cq, int napi_budget)
  				nbytes += wi->num_bytes;
  				continue;
  			}
@@ -455,7 +457,7 @@ Change-Id: I831c9c4a68a671e7fc9566c20a40bd90aae4eb14
  			if (unlikely(mlx5e_ktls_tx_try_handle_resync_dump_comp(sq, wi,
  									       &dma_fifo_cc)))
  				continue;
-@@ -968,7 +1178,11 @@ static void mlx5i_sq_calc_wqe_attr(struc
+@@ -968,7 +1178,11 @@ static void mlx5i_sq_calc_wqe_attr(struct sk_buff *skb,
  }
  
  void mlx5i_sq_xmit(struct mlx5e_txqsq *sq, struct sk_buff *skb,
@@ -467,7 +469,7 @@ Change-Id: I831c9c4a68a671e7fc9566c20a40bd90aae4eb14
  {
  	struct mlx5e_tx_wqe_attr wqe_attr;
  	struct mlx5e_tx_attr attr;
-@@ -990,7 +1204,9 @@ void mlx5i_sq_xmit(struct mlx5e_txqsq *s
+@@ -990,7 +1204,9 @@ void mlx5i_sq_xmit(struct mlx5e_txqsq *sq, struct sk_buff *skb,
  	pi = mlx5e_txqsq_get_next_pi(sq, wqe_attr.num_wqebbs);
  	wqe = MLX5I_SQ_FETCH_WQE(sq, pi);
  
@@ -477,7 +479,7 @@ Change-Id: I831c9c4a68a671e7fc9566c20a40bd90aae4eb14
  
  	/* fill wqe */
  	wi       = &sq->db.wqe_info[pi];
-@@ -1006,6 +1222,7 @@ void mlx5i_sq_xmit(struct mlx5e_txqsq *s
+@@ -1006,6 +1222,7 @@ void mlx5i_sq_xmit(struct mlx5e_txqsq *sq, struct sk_buff *skb,
  	eseg->mss = attr.mss;
  
  	if (attr.ihs) {
@@ -485,7 +487,7 @@ Change-Id: I831c9c4a68a671e7fc9566c20a40bd90aae4eb14
  		if (unlikely(attr.hopbyhop)) {
  			struct ipv6hdr *h6;
  
-@@ -1029,16 +1246,27 @@ void mlx5i_sq_xmit(struct mlx5e_txqsq *s
+@@ -1029,16 +1246,27 @@ void mlx5i_sq_xmit(struct mlx5e_txqsq *sq, struct sk_buff *skb,
  				      attr.ihs,
  				      MLX5_UNSAFE_MEMCPY_DISCLAIMER);
  		}

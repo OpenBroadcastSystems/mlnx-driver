@@ -6,9 +6,11 @@ Change-Id: I2a4beff2bc79be40b424a82871302c3b28c4cb70
  drivers/infiniband/core/uverbs_cmd.c | 14 +++++++++++++-
  1 file changed, 13 insertions(+), 1 deletion(-)
 
+diff --git a/drivers/infiniband/core/uverbs_cmd.c b/drivers/infiniband/core/uverbs_cmd.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/infiniband/core/uverbs_cmd.c
 +++ b/drivers/infiniband/core/uverbs_cmd.c
-@@ -217,6 +217,10 @@ int ib_alloc_ucontext(struct uverbs_attr
+@@ -217,6 +217,10 @@ int ib_alloc_ucontext(struct uverbs_attr_bundle *attrs)
  	ucontext = rdma_zalloc_drv_obj(ib_dev, ib_ucontext);
  	if (!ucontext)
  		return -ENOMEM;
@@ -19,7 +21,7 @@ Change-Id: I2a4beff2bc79be40b424a82871302c3b28c4cb70
  
  	ucontext->device = ib_dev;
  	ucontext->ufile = ufile;
-@@ -242,10 +246,12 @@ int ib_init_ucontext(struct uverbs_attr_
+@@ -242,10 +246,12 @@ int ib_init_ucontext(struct uverbs_attr_bundle *attrs)
  		goto err;
  	}
  
@@ -32,7 +34,7 @@ Change-Id: I2a4beff2bc79be40b424a82871302c3b28c4cb70
  
  	ret = ucontext->device->ops.alloc_ucontext(ucontext,
  						   &attrs->driver_udata);
-@@ -265,8 +271,10 @@ int ib_init_ucontext(struct uverbs_attr_
+@@ -265,8 +271,10 @@ int ib_init_ucontext(struct uverbs_attr_bundle *attrs)
  	return 0;
  
  err_uncharge:
@@ -43,7 +45,7 @@ Change-Id: I2a4beff2bc79be40b424a82871302c3b28c4cb70
  err:
  	mutex_unlock(&file->ucontext_lock);
  	up_read(&file->hw_destroy_rwsem);
-@@ -3366,7 +3374,11 @@ static int __uverbs_create_xsrq(struct u
+@@ -3360,7 +3368,11 @@ static int __uverbs_create_xsrq(struct uverbs_attr_bundle *attrs,
  	struct ib_srq                   *srq;
  	struct ib_srq_init_attr          attr;
  	int ret;

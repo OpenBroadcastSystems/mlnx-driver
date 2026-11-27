@@ -6,9 +6,11 @@ Change-Id: I78fa20e27906b199064f1f8dae5e034baec576fb
  drivers/infiniband/ulp/iser/iser_verbs.c | 4 ++++
  1 file changed, 4 insertions(+)
 
+diff --git a/drivers/infiniband/ulp/iser/iser_verbs.c b/drivers/infiniband/ulp/iser/iser_verbs.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/infiniband/ulp/iser/iser_verbs.c
 +++ b/drivers/infiniband/ulp/iser/iser_verbs.c
-@@ -920,7 +920,11 @@ u8 iser_check_task_pi_status(struct iscs
+@@ -920,7 +920,11 @@ u8 iser_check_task_pi_status(struct iscsi_iser_task *iser_task,
  			sector_t sector_off = mr_status.sig_err.sig_err_offset;
  
  			sector_div(sector_off, sector_size + 8);

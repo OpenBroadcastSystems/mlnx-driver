@@ -6,6 +6,8 @@ Change-Id: I728d195bb9edb8a2472de59b38a9f61ef8c439c2
  drivers/infiniband/core/uverbs.h | 1 -
  1 file changed, 1 deletion(-)
 
+diff --git a/drivers/infiniband/core/uverbs.h b/drivers/infiniband/core/uverbs.h
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/infiniband/core/uverbs.h
 +++ b/drivers/infiniband/core/uverbs.h
 @@ -158,7 +158,6 @@ struct ib_uverbs_file {

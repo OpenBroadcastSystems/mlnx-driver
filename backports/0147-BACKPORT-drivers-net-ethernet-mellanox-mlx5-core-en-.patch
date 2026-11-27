@@ -6,6 +6,8 @@ Change-Id: I45aa7e1f7c34162d7543c7dfe53550c8787281f1
  .../ethernet/mellanox/mlx5/core/en/xsk/rx.c   | 418 ++++++++++++++----
  1 file changed, 333 insertions(+), 85 deletions(-)
 
+diff --git a/drivers/net/ethernet/mellanox/mlx5/core/en/xsk/rx.c b/drivers/net/ethernet/mellanox/mlx5/core/en/xsk/rx.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/net/ethernet/mellanox/mlx5/core/en/xsk/rx.c
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/en/xsk/rx.c
 @@ -1,13 +1,26 @@
@@ -35,7 +37,7 @@ Change-Id: I45aa7e1f7c34162d7543c7dfe53550c8787281f1
  static struct mlx5e_xdp_buff *xsk_buff_to_mxbuf(struct xdp_buff *xdp)
  {
  	/* mlx5e_xdp_buff shares its layout with xdp_buff_xsk
-@@ -15,7 +28,87 @@ static struct mlx5e_xdp_buff *xsk_buff_t
+@@ -15,7 +28,87 @@ static struct mlx5e_xdp_buff *xsk_buff_to_mxbuf(struct xdp_buff *xdp)
  	 */
  	return (struct mlx5e_xdp_buff *)xdp;
  }
@@ -123,7 +125,7 @@ Change-Id: I45aa7e1f7c34162d7543c7dfe53550c8787281f1
  int mlx5e_xsk_alloc_rx_mpwqe(struct mlx5e_rq *rq, u16 ix)
  {
  	struct mlx5e_mpw_info *wi = mlx5e_get_mpw_info(rq, ix);
-@@ -26,11 +119,23 @@ int mlx5e_xsk_alloc_rx_mpwqe(struct mlx5
+@@ -26,11 +119,23 @@ int mlx5e_xsk_alloc_rx_mpwqe(struct mlx5e_rq *rq, u16 ix)
  	u32 offset; /* 17-bit value with MTT. */
  	u16 pi;
  
@@ -148,7 +150,7 @@ Change-Id: I45aa7e1f7c34162d7543c7dfe53550c8787281f1
  				     rq->mpwqe.pages_per_wqe);
  
  	/* If batch < pages_per_wqe, either:
-@@ -39,8 +144,16 @@ int mlx5e_xsk_alloc_rx_mpwqe(struct mlx5
+@@ -39,8 +144,16 @@ int mlx5e_xsk_alloc_rx_mpwqe(struct mlx5e_rq *rq, u16 ix)
  	 * In either case, try to continue allocating frames one by one, until
  	 * the first error, which will mean there are no more valid descriptors.
  	 */
@@ -166,7 +168,7 @@ Change-Id: I45aa7e1f7c34162d7543c7dfe53550c8787281f1
  		if (unlikely(!wi->alloc_units[batch].xsk))
  			goto err_reuse_batch;
  	}
-@@ -51,30 +164,45 @@ int mlx5e_xsk_alloc_rx_mpwqe(struct mlx5
+@@ -51,30 +164,45 @@ int mlx5e_xsk_alloc_rx_mpwqe(struct mlx5e_rq *rq, u16 ix)
  
  	if (likely(rq->mpwqe.umr_mode == MLX5E_MPWRQ_UMR_MODE_ALIGNED)) {
  		for (i = 0; i < batch; i++) {
@@ -213,7 +215,7 @@ Change-Id: I45aa7e1f7c34162d7543c7dfe53550c8787281f1
  			dma_addr_t addr = xsk_buff_xdp_get_frame_dma(wi->alloc_units[i].xsk);
  
  			umr_wqe->inline_ksms[i << 2] = (struct mlx5_ksm) {
-@@ -93,7 +221,9 @@ int mlx5e_xsk_alloc_rx_mpwqe(struct mlx5
+@@ -93,7 +221,9 @@ int mlx5e_xsk_alloc_rx_mpwqe(struct mlx5e_rq *rq, u16 ix)
  				.key = rq->mkey_be,
  				.va = cpu_to_be64(rq->wqe_overflow.addr),
  			};
@@ -223,7 +225,7 @@ Change-Id: I45aa7e1f7c34162d7543c7dfe53550c8787281f1
  		}
  	} else {
  		__be32 pad_size = cpu_to_be32((1 << rq->mpwqe.page_shift) -
-@@ -101,7 +231,9 @@ int mlx5e_xsk_alloc_rx_mpwqe(struct mlx5
+@@ -101,7 +231,9 @@ int mlx5e_xsk_alloc_rx_mpwqe(struct mlx5e_rq *rq, u16 ix)
  		__be32 frame_size = cpu_to_be32(rq->xsk_pool->chunk_size);
  
  		for (i = 0; i < batch; i++) {
@@ -233,7 +235,7 @@ Change-Id: I45aa7e1f7c34162d7543c7dfe53550c8787281f1
  			dma_addr_t addr = xsk_buff_xdp_get_frame_dma(wi->alloc_units[i].xsk);
  
  			umr_wqe->inline_klms[i << 1] = (struct mlx5_klm) {
-@@ -114,11 +246,15 @@ int mlx5e_xsk_alloc_rx_mpwqe(struct mlx5
+@@ -114,11 +246,15 @@ int mlx5e_xsk_alloc_rx_mpwqe(struct mlx5e_rq *rq, u16 ix)
  				.va = cpu_to_be64(rq->wqe_overflow.addr),
  				.bcount = pad_size,
  			};
@@ -259,7 +261,7 @@ Change-Id: I45aa7e1f7c34162d7543c7dfe53550c8787281f1
  int mlx5e_xsk_alloc_rx_wqes_batched(struct mlx5e_rq *rq, u16 ix, int wqe_bulk)
  {
  	struct mlx5_wq_cyc *wq = &rq->wqe.wq;
-@@ -166,6 +303,9 @@ int mlx5e_xsk_alloc_rx_wqes_batched(stru
+@@ -166,6 +303,9 @@ int mlx5e_xsk_alloc_rx_wqes_batched(struct mlx5e_rq *rq, u16 ix, int wqe_bulk)
  	 * rq->wqe.frags and rq->wqe.alloc_units, which allows us to
  	 * allocate XDP buffers straight into alloc_units.
  	 */
@@ -269,7 +271,7 @@ Change-Id: I45aa7e1f7c34162d7543c7dfe53550c8787281f1
  	buffs = (struct xdp_buff **)rq->wqe.alloc_units;
  	contig = mlx5_wq_cyc_get_size(wq) - ix;
  	if (wqe_bulk <= contig) {
-@@ -192,6 +332,7 @@ int mlx5e_xsk_alloc_rx_wqes_batched(stru
+@@ -192,6 +332,7 @@ int mlx5e_xsk_alloc_rx_wqes_batched(struct mlx5e_rq *rq, u16 ix, int wqe_bulk)
  
  	return alloc;
  }
@@ -277,7 +279,7 @@ Change-Id: I45aa7e1f7c34162d7543c7dfe53550c8787281f1
  
  int mlx5e_xsk_alloc_rx_wqes(struct mlx5e_rq *rq, u16 ix, int wqe_bulk)
  {
-@@ -208,11 +349,24 @@ int mlx5e_xsk_alloc_rx_wqes(struct mlx5e
+@@ -208,11 +349,24 @@ int mlx5e_xsk_alloc_rx_wqes(struct mlx5e_rq *rq, u16 ix, int wqe_bulk)
  		/* Assumes log_num_frags == 0. */
  		frag = &rq->wqe.frags[j];
  
@@ -305,7 +307,7 @@ Change-Id: I45aa7e1f7c34162d7543c7dfe53550c8787281f1
  		wqe->data[0].addr = cpu_to_be64(addr + rq->buff.headroom);
  	}
  
-@@ -242,90 +396,184 @@ static struct sk_buff *mlx5e_xsk_constru
+@@ -242,90 +396,184 @@ static struct sk_buff *mlx5e_xsk_construct_skb(struct mlx5e_rq *rq, struct xdp_b
  }
  
  struct sk_buff *mlx5e_xsk_skb_from_cqe_mpwrq_linear(struct mlx5e_rq *rq,

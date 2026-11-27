@@ -6,6 +6,8 @@ Change-Id: I1124f6b5ed4760a3c896745665f7ef485191ad16
  drivers/vdpa/mlx5/net/mlx5_vnet.h | 2 ++
  1 file changed, 2 insertions(+)
 
+diff --git a/drivers/vdpa/mlx5/net/mlx5_vnet.h b/drivers/vdpa/mlx5/net/mlx5_vnet.h
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/vdpa/mlx5/net/mlx5_vnet.h
 +++ b/drivers/vdpa/mlx5/net/mlx5_vnet.h
 @@ -1,5 +1,6 @@
@@ -15,7 +17,7 @@ Change-Id: I1124f6b5ed4760a3c896745665f7ef485191ad16
  
  #ifndef __MLX5_VNET_H__
  #define __MLX5_VNET_H__
-@@ -92,3 +93,4 @@ static inline void mlx5_vdpa_remove_rx_c
+@@ -92,3 +93,4 @@ static inline void mlx5_vdpa_remove_rx_counters(struct mlx5_vdpa_net *ndev,
  
  
  #endif /* __MLX5_VNET_H__ */

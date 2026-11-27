@@ -6,6 +6,8 @@ Change-Id: I045753cc87379e36e63aeac6f2519a720d09c6a7
  drivers/infiniband/core/roce_gid_mgmt.c | 188 ++++++++++++++++++++----
  1 file changed, 156 insertions(+), 32 deletions(-)
 
+diff --git a/drivers/infiniband/core/roce_gid_mgmt.c b/drivers/infiniband/core/roce_gid_mgmt.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/infiniband/core/roce_gid_mgmt.c
 +++ b/drivers/infiniband/core/roce_gid_mgmt.c
 @@ -37,11 +37,20 @@
@@ -29,7 +31,7 @@ Change-Id: I045753cc87379e36e63aeac6f2519a720d09c6a7
  static struct workqueue_struct *gid_cache_wq;
  
  enum gid_op_type {
-@@ -334,7 +343,9 @@ static void bond_delete_netdev_default_g
+@@ -334,7 +343,9 @@ static void bond_delete_netdev_default_gids(struct ib_device *ib_dev,
  static void enum_netdev_ipv4_ips(struct ib_device *ib_dev,
  				 u32 port, struct net_device *ndev)
  {
@@ -39,7 +41,7 @@ Change-Id: I045753cc87379e36e63aeac6f2519a720d09c6a7
  	struct in_device *in_dev;
  	struct sin_list {
  		struct list_head	list;
-@@ -354,7 +365,11 @@ static void enum_netdev_ipv4_ips(struct
+@@ -354,7 +365,11 @@ static void enum_netdev_ipv4_ips(struct ib_device *ib_dev,
  		return;
  	}
  
@@ -51,7 +53,7 @@ Change-Id: I045753cc87379e36e63aeac6f2519a720d09c6a7
  		struct sin_list *entry = kzalloc(sizeof(*entry), GFP_ATOMIC);
  
  		if (!entry)
-@@ -364,6 +379,9 @@ static void enum_netdev_ipv4_ips(struct
+@@ -364,6 +379,9 @@ static void enum_netdev_ipv4_ips(struct ib_device *ib_dev,
  		entry->ip.sin_addr.s_addr = ifa->ifa_address;
  		list_add_tail(&entry->list, &sin_list);
  	}
@@ -61,7 +63,7 @@ Change-Id: I045753cc87379e36e63aeac6f2519a720d09c6a7
  
  	rcu_read_unlock();
  
-@@ -375,6 +393,7 @@ static void enum_netdev_ipv4_ips(struct
+@@ -375,6 +393,7 @@ static void enum_netdev_ipv4_ips(struct ib_device *ib_dev,
  	}
  }
  
@@ -69,7 +71,7 @@ Change-Id: I045753cc87379e36e63aeac6f2519a720d09c6a7
  static void enum_netdev_ipv6_ips(struct ib_device *ib_dev,
  				 u32 port, struct net_device *ndev)
  {
-@@ -420,13 +439,15 @@ static void enum_netdev_ipv6_ips(struct
+@@ -420,13 +439,15 @@ static void enum_netdev_ipv6_ips(struct ib_device *ib_dev,
  		kfree(sin6_iter);
  	}
  }
@@ -87,7 +89,7 @@ Change-Id: I045753cc87379e36e63aeac6f2519a720d09c6a7
  }
  
  static void add_netdev_ips(struct ib_device *ib_dev, u32 port,
-@@ -441,27 +462,6 @@ static void del_netdev_ips(struct ib_dev
+@@ -441,27 +462,6 @@ static void del_netdev_ips(struct ib_device *ib_dev, u32 port,
  	ib_cache_gid_del_all_netdev_gids(ib_dev, port, cookie);
  }
  
@@ -115,7 +117,7 @@ Change-Id: I045753cc87379e36e63aeac6f2519a720d09c6a7
  static void add_default_gids(struct ib_device *ib_dev, u32 port,
  			     struct net_device *rdma_ndev, void *cookie)
  {
-@@ -485,7 +485,9 @@ static void enum_all_gids_of_dev_cb(stru
+@@ -485,7 +485,9 @@ static void enum_all_gids_of_dev_cb(struct ib_device *ib_dev,
  	 * our feet
  	 */
  	rtnl_lock();
@@ -125,7 +127,7 @@ Change-Id: I045753cc87379e36e63aeac6f2519a720d09c6a7
  	for_each_net(net)
  		for_each_netdev(net, ndev) {
  			/*
-@@ -501,7 +503,9 @@ static void enum_all_gids_of_dev_cb(stru
+@@ -501,7 +503,9 @@ static void enum_all_gids_of_dev_cb(struct ib_device *ib_dev,
  							 rdma_ndev, ndev))
  				_add_netdev_ips(ib_dev, port, ndev);
  		}
@@ -135,7 +137,7 @@ Change-Id: I045753cc87379e36e63aeac6f2519a720d09c6a7
  	rtnl_unlock();
  }
  
-@@ -533,16 +537,27 @@ static void callback_for_addr_gid_device
+@@ -533,16 +537,27 @@ static void callback_for_addr_gid_device_scan(struct ib_device *device,
  			  &parsed->gid_attr);
  }
  
@@ -164,7 +166,7 @@ Change-Id: I045753cc87379e36e63aeac6f2519a720d09c6a7
  
  	if (!entry)
  		return 0;
-@@ -553,6 +568,7 @@ static int netdev_upper_walk(struct net_
+@@ -553,6 +568,7 @@ static int netdev_upper_walk(struct net_device *upper,
  
  	return 0;
  }
@@ -172,7 +174,7 @@ Change-Id: I045753cc87379e36e63aeac6f2519a720d09c6a7
  
  static void handle_netdev_upper(struct ib_device *ib_dev, u32 port,
  				void *cookie,
-@@ -561,15 +577,64 @@ static void handle_netdev_upper(struct i
+@@ -561,15 +577,64 @@ static void handle_netdev_upper(struct ib_device *ib_dev, u32 port,
  						      struct net_device *ndev))
  {
  	struct net_device *ndev = cookie;
@@ -238,7 +240,7 @@ Change-Id: I045753cc87379e36e63aeac6f2519a720d09c6a7
  
  	handle_netdev(ib_dev, port, ndev);
  	list_for_each_entry_safe(upper_iter, upper_temp, &upper_list,
-@@ -598,6 +663,7 @@ static void add_netdev_upper_ips(struct
+@@ -598,6 +663,7 @@ static void add_netdev_upper_ips(struct ib_device *ib_dev, u32 port,
  {
  	handle_netdev_upper(ib_dev, port, cookie, _add_netdev_ips);
  }
@@ -246,7 +248,7 @@ Change-Id: I045753cc87379e36e63aeac6f2519a720d09c6a7
  
  static void del_netdev_default_ips_join(struct ib_device *ib_dev, u32 port,
  					struct net_device *rdma_ndev,
-@@ -673,11 +739,33 @@ static const struct netdev_event_work_cm
+@@ -673,11 +739,33 @@ static const struct netdev_event_work_cmd add_cmd = {
  	.filter	= is_eth_port_of_netdev_filter
  };
  
@@ -283,7 +285,7 @@ Change-Id: I045753cc87379e36e63aeac6f2519a720d09c6a7
  static void
  ndev_event_unlink(struct netdev_notifier_changeupper_info *changeupper_info,
  		  struct netdev_event_work_cmd *cmds)
-@@ -693,9 +781,9 @@ ndev_event_unlink(struct netdev_notifier
+@@ -693,9 +781,9 @@ ndev_event_unlink(struct netdev_notifier_changeupper_info *changeupper_info,
  	cmds[1] = add_cmd;
  }
  
@@ -296,7 +298,7 @@ Change-Id: I045753cc87379e36e63aeac6f2519a720d09c6a7
  };
  
  static void
-@@ -736,6 +824,7 @@ static void netdevice_event_changeupper(
+@@ -736,6 +824,7 @@ static void netdevice_event_changeupper(struct net_device *event_ndev,
  	else
  		ndev_event_unlink(changeupper_info, cmds);
  }
@@ -304,7 +306,7 @@ Change-Id: I045753cc87379e36e63aeac6f2519a720d09c6a7
  
  static const struct netdev_event_work_cmd add_default_gid_cmd = {
  	.cb	= add_default_gids,
-@@ -758,9 +847,22 @@ static int netdevice_event(struct notifi
+@@ -758,9 +847,22 @@ static int netdevice_event(struct notifier_block *this, unsigned long event,
  				.filter = is_eth_port_of_netdev_filter
  			};
  	static const struct netdev_event_work_cmd bonding_event_ips_del_cmd = {
@@ -328,7 +330,7 @@ Change-Id: I045753cc87379e36e63aeac6f2519a720d09c6a7
  
  	if (ndev->type != ARPHRD_ETHER)
  		return NOTIFY_DONE;
-@@ -768,6 +870,9 @@ static int netdevice_event(struct notifi
+@@ -768,6 +870,9 @@ static int netdevice_event(struct notifier_block *this, unsigned long event,
  	switch (event) {
  	case NETDEV_REGISTER:
  	case NETDEV_UP:
@@ -338,7 +340,7 @@ Change-Id: I045753cc87379e36e63aeac6f2519a720d09c6a7
  		cmds[0] = bonding_default_del_cmd_join;
  		cmds[1] = add_default_gid_cmd;
  		cmds[2] = add_cmd;
-@@ -788,18 +893,24 @@ static int netdevice_event(struct notifi
+@@ -788,18 +893,24 @@ static int netdevice_event(struct notifier_block *this, unsigned long event,
  		}
  		break;
  
@@ -363,7 +365,7 @@ Change-Id: I045753cc87379e36e63aeac6f2519a720d09c6a7
  		break;
  
  	default:
-@@ -904,6 +1015,13 @@ static struct notifier_block nb_inet6add
+@@ -904,6 +1015,13 @@ static struct notifier_block nb_inet6addr = {
  	.notifier_call = inet6addr_event
  };
  

@@ -6,6 +6,8 @@ Change-Id: I7b4c27748ef731cf4b037e906cdaabadf4c23e13
  drivers/infiniband/ulp/srp/ib_srp.h | 50 +++++++++++++++++++++++++++++
  1 file changed, 50 insertions(+)
 
+diff --git a/drivers/infiniband/ulp/srp/ib_srp.h b/drivers/infiniband/ulp/srp/ib_srp.h
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/infiniband/ulp/srp/ib_srp.h
 +++ b/drivers/infiniband/ulp/srp/ib_srp.h
 @@ -93,6 +93,38 @@ enum srp_iu_type {

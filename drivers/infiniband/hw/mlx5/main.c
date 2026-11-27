@@ -35,8 +35,8 @@
 #include <linux/errno.h>
 
 #define DRV_NAME	"mlx5_ib"
-#define DRV_VERSION	"23.10-6.1.6"
-#define DRV_RELDATE	"01 Jan 2026"
+#define DRV_VERSION	"23.10-7.1.8"
+#define DRV_RELDATE	"19 May 2026"
 
 MODULE_AUTHOR("Alaa Hleihel");
 MODULE_DESCRIPTION("mlx5_ib dummy kernel module");

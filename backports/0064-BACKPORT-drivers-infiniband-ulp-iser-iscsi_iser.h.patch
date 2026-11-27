@@ -6,6 +6,8 @@ Change-Id: I43da27deae1bc9a0e58171cf59b7677439278dc2
  drivers/infiniband/ulp/iser/iscsi_iser.h | 42 ++++++++++++++++++++++++
  1 file changed, 42 insertions(+)
 
+diff --git a/drivers/infiniband/ulp/iser/iscsi_iser.h b/drivers/infiniband/ulp/iser/iscsi_iser.h
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/infiniband/ulp/iser/iscsi_iser.h
 +++ b/drivers/infiniband/ulp/iser/iscsi_iser.h
 @@ -59,6 +59,9 @@

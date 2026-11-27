@@ -7,6 +7,8 @@ Change-Id: Ia6265d97938ad7bedf00ecb8ecd48ff263393e07
  drivers/net/ethernet/mellanox/mlx5/core/esw/bridge.c | 8 ++++++++
  1 file changed, 8 insertions(+)
 
+diff --git a/drivers/net/ethernet/mellanox/mlx5/core/esw/bridge.c b/drivers/net/ethernet/mellanox/mlx5/core/esw/bridge.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/net/ethernet/mellanox/mlx5/core/esw/bridge.c
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/esw/bridge.c
 @@ -40,7 +40,9 @@
@@ -19,7 +21,7 @@ Change-Id: Ia6265d97938ad7bedf00ecb8ecd48ff263393e07
  
  #define MLX5_ESW_BRIDGE_EGRESS_TABLE_VLAN_GRP_SIZE 16000
  #define MLX5_ESW_BRIDGE_EGRESS_TABLE_MAC_GRP_SIZE (32000 - 1)
-@@ -63,7 +65,9 @@ static_assert(MLX5_ESW_BRIDGE_INGRESS_TA
+@@ -63,7 +65,9 @@ static_assert(MLX5_ESW_BRIDGE_INGRESS_TABLE_SIZE == 64000);
  	MLX5_ESW_BRIDGE_EGRESS_TABLE_MISS_GRP_IDX_FROM
  #define MLX5_ESW_BRIDGE_EGRESS_TABLE_SIZE			\
  	(MLX5_ESW_BRIDGE_EGRESS_TABLE_MISS_GRP_IDX_TO + 1)
@@ -29,7 +31,7 @@ Change-Id: Ia6265d97938ad7bedf00ecb8ecd48ff263393e07
  
  #define MLX5_ESW_BRIDGE_SKIP_TABLE_SIZE 0
  
-@@ -114,7 +118,11 @@ mlx5_esw_bridge_fdb_offload_notify(struc
+@@ -114,7 +118,11 @@ mlx5_esw_bridge_fdb_offload_notify(struct net_device *dev, const unsigned char *
  	send_info.addr = addr;
  	send_info.vid = vid;
  	send_info.offloaded = true;

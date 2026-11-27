@@ -6,6 +6,8 @@ Change-Id: I7b3cdd888c9d6fac535841b30c5b172c783d6dd9
  drivers/nvme/target/admin-cmd.c | 53 +++++++++++++++++++++++++++++++--
  1 file changed, 51 insertions(+), 2 deletions(-)
 
+diff --git a/drivers/nvme/target/admin-cmd.c b/drivers/nvme/target/admin-cmd.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/nvme/target/admin-cmd.c
 +++ b/drivers/nvme/target/admin-cmd.c
 @@ -9,7 +9,9 @@
@@ -18,7 +20,7 @@ Change-Id: I7b3cdd888c9d6fac535841b30c5b172c783d6dd9
  
  #include <generated/utsrelease.h>
  #include <asm/unaligned.h>
-@@ -88,12 +90,21 @@ static u16 nvmet_get_smart_log_nsid(stru
+@@ -88,12 +90,21 @@ static u16 nvmet_get_smart_log_nsid(struct nvmet_req *req,
  	if (!req->ns->bdev)
  		return NVME_SC_SUCCESS;
  
@@ -40,7 +42,7 @@ Change-Id: I7b3cdd888c9d6fac535841b30c5b172c783d6dd9
  
  	put_unaligned_le64(host_reads, &slog->host_reads[0]);
  	put_unaligned_le64(data_units_read, &slog->data_units_read[0]);
-@@ -117,12 +128,21 @@ static u16 nvmet_get_smart_log_all(struc
+@@ -117,12 +128,21 @@ static u16 nvmet_get_smart_log_all(struct nvmet_req *req,
  		/* we don't have the right data for file backed ns */
  		if (!ns->bdev)
  			continue;
@@ -62,7 +64,7 @@ Change-Id: I7b3cdd888c9d6fac535841b30c5b172c783d6dd9
  	}
  
  	put_unaligned_le64(host_reads, &slog->host_reads[0]);
-@@ -272,7 +292,11 @@ static u32 nvmet_format_ana_group(struct
+@@ -272,7 +292,11 @@ static u32 nvmet_format_ana_group(struct nvmet_req *req, u32 grpid,
  	desc->chgcnt = cpu_to_le64(nvmet_ana_chgcnt);
  	desc->state = req->port->ana_state[grpid];
  	memset(desc->rsvd17, 0, sizeof(desc->rsvd17));
@@ -74,7 +76,7 @@ Change-Id: I7b3cdd888c9d6fac535841b30c5b172c783d6dd9
  }
  
  static void nvmet_execute_get_log_page_ana(struct nvmet_req *req)
-@@ -350,8 +374,10 @@ static void nvmet_execute_get_log_page(s
+@@ -350,8 +374,10 @@ static void nvmet_execute_get_log_page(struct nvmet_req *req)
  	nvmet_req_complete(req, NVME_SC_INVALID_FIELD | NVME_SC_DNR);
  }
  
@@ -85,7 +87,7 @@ Change-Id: I7b3cdd888c9d6fac535841b30c5b172c783d6dd9
  	struct nvmet_ns *ns;
  	unsigned long idx;
  
-@@ -359,7 +385,11 @@ static bool nvmet_is_write_zeroes(struct
+@@ -359,7 +385,11 @@ static bool nvmet_is_write_zeroes(struct nvmet_ctrl *ctrl)
  		if (!bdev_write_zeroes_sectors(ns->bdev))
  			return false;
  	return true;
@@ -97,7 +99,7 @@ Change-Id: I7b3cdd888c9d6fac535841b30c5b172c783d6dd9
  
  static void nvmet_execute_identify_ctrl(struct nvmet_req *req)
  {
-@@ -368,6 +398,9 @@ static void nvmet_execute_identify_ctrl(
+@@ -368,6 +398,9 @@ static void nvmet_execute_identify_ctrl(struct nvmet_req *req)
  	struct nvme_id_ctrl *id;
  	u32 cmd_capsule_size;
  	u16 status = 0;
@@ -107,7 +109,7 @@ Change-Id: I7b3cdd888c9d6fac535841b30c5b172c783d6dd9
  
  	if (!subsys->subsys_discovered) {
  		mutex_lock(&subsys->lock);
-@@ -391,7 +424,9 @@ static void nvmet_execute_identify_ctrl(
+@@ -391,7 +424,9 @@ static void nvmet_execute_identify_ctrl(struct nvmet_req *req)
  	memcpy_and_pad(id->fr, sizeof(id->fr),
  		       subsys->firmware_rev, strlen(subsys->firmware_rev), ' ');
  
@@ -117,7 +119,7 @@ Change-Id: I7b3cdd888c9d6fac535841b30c5b172c783d6dd9
  
  	id->rab = 6;
  
-@@ -404,7 +439,7 @@ static void nvmet_execute_identify_ctrl(
+@@ -404,7 +439,7 @@ static void nvmet_execute_identify_ctrl(struct nvmet_req *req)
  	id->cmic = NVME_CTRL_CMIC_MULTI_PORT | NVME_CTRL_CMIC_MULTI_CTRL |
  		NVME_CTRL_CMIC_ANA;
  
@@ -126,7 +128,7 @@ Change-Id: I7b3cdd888c9d6fac535841b30c5b172c783d6dd9
  	 *
  	 *  limit the data transfer size in offload case according to device
  	 *  capability.
-@@ -455,11 +490,15 @@ static void nvmet_execute_identify_ctrl(
+@@ -455,11 +490,15 @@ static void nvmet_execute_identify_ctrl(struct nvmet_req *req)
  
  	id->nn = cpu_to_le32(NVMET_MAX_NAMESPACES);
  	id->mnan = cpu_to_le32(NVMET_MAX_NAMESPACES);
@@ -142,7 +144,7 @@ Change-Id: I7b3cdd888c9d6fac535841b30c5b172c783d6dd9
  
  	/* XXX: don't report vwc if the underlying device is write through */
  	id->vwc = NVME_CTRL_VWC_PRESENT;
-@@ -477,7 +516,11 @@ static void nvmet_execute_identify_ctrl(
+@@ -477,7 +516,11 @@ static void nvmet_execute_identify_ctrl(struct nvmet_req *req)
  	if (ctrl->sqe_inline_size)
  		id->sgls |= cpu_to_le32(1 << 20);
  
@@ -155,7 +157,7 @@ Change-Id: I7b3cdd888c9d6fac535841b30c5b172c783d6dd9
  
  	/*
  	 * Max command capsule size is sqe + in-capsule data size.
-@@ -731,6 +774,7 @@ static void nvmet_execute_identify(struc
+@@ -731,6 +774,7 @@ static void nvmet_execute_identify(struct nvmet_req *req)
  		nvmet_execute_identify_ns(req);
  		return;
  	case NVME_ID_CNS_CS_NS:
@@ -163,7 +165,7 @@ Change-Id: I7b3cdd888c9d6fac535841b30c5b172c783d6dd9
  		if (IS_ENABLED(CONFIG_BLK_DEV_ZONED)) {
  			switch (req->cmd->identify.csi) {
  			case NVME_CSI_ZNS:
-@@ -739,6 +783,7 @@ static void nvmet_execute_identify(struc
+@@ -739,6 +783,7 @@ static void nvmet_execute_identify(struct nvmet_req *req)
  				break;
  			}
  		}
@@ -171,7 +173,7 @@ Change-Id: I7b3cdd888c9d6fac535841b30c5b172c783d6dd9
  		break;
  	case NVME_ID_CNS_CTRL:
  		nvmet_execute_identify_ctrl(req);
-@@ -748,12 +793,14 @@ static void nvmet_execute_identify(struc
+@@ -748,12 +793,14 @@ static void nvmet_execute_identify(struct nvmet_req *req)
  		case NVME_CSI_NVM:
  			nvmet_execute_identify_ctrl_nvm(req);
  			return;
@@ -186,7 +188,7 @@ Change-Id: I7b3cdd888c9d6fac535841b30c5b172c783d6dd9
  		}
  		break;
  	case NVME_ID_CNS_NS_ACTIVE_LIST:
-@@ -787,9 +834,11 @@ static u16 nvmet_write_protect_flush_syn
+@@ -787,9 +834,11 @@ static u16 nvmet_write_protect_flush_sync(struct nvmet_req *req)
  {
  	u16 status;
  

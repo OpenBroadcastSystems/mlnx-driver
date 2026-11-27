@@ -6,6 +6,8 @@ Change-Id: Id3f190b5b14477ca33c87945859693ee827cddd5
  drivers/vdpa/mlx5/core/resources.c | 3 +++
  1 file changed, 3 insertions(+)
 
+diff --git a/drivers/vdpa/mlx5/core/resources.c b/drivers/vdpa/mlx5/core/resources.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/vdpa/mlx5/core/resources.c
 +++ b/drivers/vdpa/mlx5/core/resources.c
 @@ -1,6 +1,8 @@
@@ -17,7 +19,7 @@ Change-Id: Id3f190b5b14477ca33c87945859693ee827cddd5
  #include <linux/iova.h>
  #include <linux/mlx5/driver.h>
  #include "mlx5_vdpa.h"
-@@ -321,3 +323,4 @@ void mlx5_vdpa_free_resources(struct mlx
+@@ -321,3 +323,4 @@ void mlx5_vdpa_free_resources(struct mlx5_vdpa_dev *mvdev)
  	mutex_destroy(&mvdev->mr.mkey_mtx);
  	res->valid = false;
  }

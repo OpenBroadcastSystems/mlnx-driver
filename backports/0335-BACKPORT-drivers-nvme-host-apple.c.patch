@@ -7,9 +7,11 @@ Signed-off-by: Israel Rukshin <israelr@nvidia.com>
  drivers/nvme/host/apple.c | 5 +++++
  1 file changed, 5 insertions(+)
 
+diff --git a/drivers/nvme/host/apple.c b/drivers/nvme/host/apple.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/nvme/host/apple.c
 +++ b/drivers/nvme/host/apple.c
-@@ -873,7 +873,12 @@ static void apple_nvme_disable(struct ap
+@@ -873,7 +873,12 @@ static void apple_nvme_disable(struct apple_nvme *anv, bool shutdown)
  	}
  }
  

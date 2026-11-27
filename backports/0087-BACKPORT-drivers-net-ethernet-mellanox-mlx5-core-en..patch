@@ -6,6 +6,8 @@ Change-Id: I04420771274caaeed39577fab4c3476dc26d42e8
  drivers/net/ethernet/mellanox/mlx5/core/en.h | 299 ++++++++++++++++++-
  1 file changed, 283 insertions(+), 16 deletions(-)
 
+diff --git a/drivers/net/ethernet/mellanox/mlx5/core/en.h b/drivers/net/ethernet/mellanox/mlx5/core/en.h
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/net/ethernet/mellanox/mlx5/core/en.h
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/en.h
 @@ -32,9 +32,15 @@
@@ -300,7 +302,7 @@ Change-Id: I04420771274caaeed39577fab4c3476dc26d42e8
  #define MLX5E_MAX_RX_FRAGS 4
  
  /* a single cache unit is capable to serve one napi call (for non-striding rq)
-@@ -670,7 +784,11 @@ static inline void mlx5e_put_page(struct
+@@ -670,7 +784,11 @@ static inline void mlx5e_put_page(struct page *page)
  }
  
  struct mlx5e_rq;
@@ -512,7 +514,7 @@ Change-Id: I04420771274caaeed39577fab4c3476dc26d42e8
  
  bool mlx5e_check_fragmented_striding_rq_cap(struct mlx5_core_dev *mdev, u8 page_shift,
  					    enum mlx5e_mpwrq_umr_mode umr_mode);
-@@ -1092,10 +1269,26 @@ void mlx5e_shampo_dealloc_hd(struct mlx5
+@@ -1092,10 +1269,26 @@ void mlx5e_shampo_dealloc_hd(struct mlx5e_rq *rq, u16 len, u16 start, bool close
  int mlx5e_sysfs_create(struct net_device *dev);
  void mlx5e_sysfs_remove(struct net_device *dev);
  
@@ -540,7 +542,7 @@ Change-Id: I04420771274caaeed39577fab4c3476dc26d42e8
  void mlx5e_fold_sw_stats64(struct mlx5e_priv *priv, struct rtnl_link_stats64 *s);
  
  int mlx5e_self_test_num(struct mlx5e_priv *priv);
-@@ -1107,6 +1300,9 @@ void mlx5e_set_rx_mode_work(struct work_
+@@ -1107,6 +1300,9 @@ void mlx5e_set_rx_mode_work(struct work_struct *work);
  int mlx5e_hwstamp_set(struct mlx5e_priv *priv, struct ifreq *ifr);
  int mlx5e_hwstamp_get(struct mlx5e_priv *priv, struct ifreq *ifr);
  int mlx5e_modify_rx_cqe_compression_locked(struct mlx5e_priv *priv, bool val, bool rx_filter);
@@ -560,7 +562,7 @@ Change-Id: I04420771274caaeed39577fab4c3476dc26d42e8
  };
  
  int mlx5e_open_rq(struct mlx5e_params *params, struct mlx5e_rq_param *param,
-@@ -1134,10 +1333,20 @@ int mlx5e_create_rq(struct mlx5e_rq *rq,
+@@ -1134,10 +1333,20 @@ int mlx5e_create_rq(struct mlx5e_rq *rq, struct mlx5e_rq_param *param);
  void mlx5e_destroy_rq(struct mlx5e_rq *rq);
  
  struct mlx5e_sq_param;
@@ -584,7 +586,7 @@ Change-Id: I04420771274caaeed39577fab4c3476dc26d42e8
  
  struct mlx5e_cq_param;
  int mlx5e_open_cq(struct mlx5e_priv *priv, struct dim_cq_moder moder,
-@@ -1216,6 +1425,10 @@ void mlx5e_destroy_mdev_resources(struct
+@@ -1216,6 +1425,10 @@ void mlx5e_destroy_mdev_resources(struct mlx5_core_dev *mdev);
  int mlx5e_refresh_tirs(struct mlx5e_priv *priv, bool enable_uc_lb,
  		       bool enable_mc_lb);
  int mlx5e_modify_tirs_packet_merge(struct mlx5e_priv *priv);
@@ -595,7 +597,7 @@ Change-Id: I04420771274caaeed39577fab4c3476dc26d42e8
  void mlx5e_mkey_set_relaxed_ordering(struct mlx5_core_dev *mdev, void *mkc);
  
  /* common netdev helpers */
-@@ -1242,7 +1455,9 @@ int mlx5e_set_dev_port_mtu(struct mlx5e_
+@@ -1242,7 +1455,9 @@ int mlx5e_set_dev_port_mtu(struct mlx5e_priv *priv);
  int mlx5e_set_dev_port_mtu_ctx(struct mlx5e_priv *priv, void *context);
  int mlx5e_change_mtu(struct net_device *netdev, int new_mtu,
  		     mlx5e_fp_preactivate preactivate);
@@ -605,7 +607,7 @@ Change-Id: I04420771274caaeed39577fab4c3476dc26d42e8
  
  /* ethtool helpers */
  void mlx5e_ethtool_get_drvinfo(struct mlx5e_priv *priv,
-@@ -1253,8 +1468,12 @@ int mlx5e_ethtool_get_sset_count(struct
+@@ -1253,8 +1468,12 @@ int mlx5e_ethtool_get_sset_count(struct mlx5e_priv *priv, int sset);
  void mlx5e_ethtool_get_ethtool_stats(struct mlx5e_priv *priv,
  				     struct ethtool_stats *stats, u64 *data);
  void mlx5e_ethtool_get_ringparam(struct mlx5e_priv *priv,
@@ -618,7 +620,7 @@ Change-Id: I04420771274caaeed39577fab4c3476dc26d42e8
  int mlx5e_ethtool_set_ringparam(struct mlx5e_priv *priv,
  				struct ethtool_ringparam *param);
  void mlx5e_ethtool_get_channels(struct mlx5e_priv *priv,
-@@ -1262,19 +1481,42 @@ void mlx5e_ethtool_get_channels(struct m
+@@ -1262,19 +1481,42 @@ void mlx5e_ethtool_get_channels(struct mlx5e_priv *priv,
  int mlx5e_ethtool_set_channels(struct mlx5e_priv *priv,
  			       struct ethtool_channels *ch);
  int mlx5e_ethtool_get_coalesce(struct mlx5e_priv *priv,
@@ -664,7 +666,7 @@ Change-Id: I04420771274caaeed39577fab4c3476dc26d42e8
  int mlx5e_get_rxnfc(struct net_device *dev, struct ethtool_rxnfc *info,
  		    u32 *rule_locs);
  int mlx5e_set_rxnfc(struct net_device *dev, struct ethtool_rxnfc *cmd);
-@@ -1284,6 +1526,12 @@ int mlx5e_ethtool_get_ts_info(struct mlx
+@@ -1284,6 +1526,12 @@ int mlx5e_ethtool_get_ts_info(struct mlx5e_priv *priv,
  			      struct ethtool_ts_info *info);
  int mlx5e_ethtool_flash_device(struct mlx5e_priv *priv,
  			       struct ethtool_flash *flash);
@@ -677,7 +679,7 @@ Change-Id: I04420771274caaeed39577fab4c3476dc26d42e8
  void mlx5e_ethtool_get_pauseparam(struct mlx5e_priv *priv,
  				  struct ethtool_pauseparam *pauseparam);
  int mlx5e_ethtool_set_pauseparam(struct mlx5e_priv *priv,
-@@ -1312,7 +1560,11 @@ int mlx5e_netdev_change_profile(struct m
+@@ -1312,7 +1560,11 @@ int mlx5e_netdev_change_profile(struct mlx5e_priv *priv,
  				const struct mlx5e_profile *new_profile, void *new_ppriv);
  void mlx5e_netdev_attach_nic_profile(struct mlx5e_priv *priv);
  void mlx5e_set_netdev_mtu_boundaries(struct mlx5e_priv *priv);
@@ -690,7 +692,7 @@ Change-Id: I04420771274caaeed39577fab4c3476dc26d42e8
  
  int mlx5e_get_dump_flag(struct net_device *netdev, struct ethtool_dump *dump);
  int mlx5e_get_dump_data(struct net_device *netdev, struct ethtool_dump *dump,
-@@ -1328,11 +1580,24 @@ static inline bool mlx5e_dropless_rq_sup
+@@ -1328,11 +1580,24 @@ static inline bool mlx5e_dropless_rq_supported(struct mlx5_core_dev *mdev)
  void mlx5e_rx_dim_work(struct work_struct *work);
  void mlx5e_tx_dim_work(struct work_struct *work);
  
@@ -715,7 +717,7 @@ Change-Id: I04420771274caaeed39577fab4c3476dc26d42e8
  netdev_features_t mlx5e_features_check(struct sk_buff *skb,
  				       struct net_device *netdev,
  				       netdev_features_t features);
-@@ -1341,7 +1606,9 @@ int mlx5e_set_features(struct net_device
+@@ -1341,7 +1606,9 @@ int mlx5e_set_features(struct net_device *netdev, netdev_features_t features);
  int mlx5e_set_vf_mac(struct net_device *dev, int vf, u8 *mac);
  int mlx5e_set_vf_rate(struct net_device *dev, int vf, int min_tx_rate, int max_tx_rate);
  int mlx5e_get_vf_config(struct net_device *dev, int vf, struct ifla_vf_info *ivi);

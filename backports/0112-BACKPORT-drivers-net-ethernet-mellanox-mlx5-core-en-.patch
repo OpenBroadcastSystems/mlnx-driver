@@ -6,9 +6,11 @@ Change-Id: I4b7040bf2042b35c05c5860ec0269d7e238661ce
  drivers/net/ethernet/mellanox/mlx5/core/en/rx_res.c | 4 ++++
  1 file changed, 4 insertions(+)
 
+diff --git a/drivers/net/ethernet/mellanox/mlx5/core/en/rx_res.c b/drivers/net/ethernet/mellanox/mlx5/core/en/rx_res.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/net/ethernet/mellanox/mlx5/core/en/rx_res.c
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/en/rx_res.c
-@@ -502,9 +502,11 @@ void mlx5e_rx_res_channels_activate(stru
+@@ -502,9 +502,11 @@ void mlx5e_rx_res_channels_activate(struct mlx5e_rx_res *res, struct mlx5e_chann
  	nch = mlx5e_channels_get_num(chs);
  
  	for (ix = 0; ix < chs->num; ix++) {
@@ -20,7 +22,7 @@ Change-Id: I4b7040bf2042b35c05c5860ec0269d7e238661ce
  			mlx5e_channels_get_regular_rqn(chs, ix, &res->rss_rqns[ix]);
  	}
  	res->rss_nch = chs->num;
-@@ -552,9 +554,11 @@ void mlx5e_rx_res_channels_deactivate(st
+@@ -552,9 +554,11 @@ void mlx5e_rx_res_channels_deactivate(struct mlx5e_rx_res *res)
  void mlx5e_rx_res_xsk_update(struct mlx5e_rx_res *res, struct mlx5e_channels *chs,
  			     unsigned int ix, bool xsk)
  {

@@ -6,6 +6,8 @@ Change-Id: If942915ca27548e0671bc9f7465c23fb1ed07871
  drivers/infiniband/core/user_mad.c | 66 +++++++++++++++++++++++++++---
  1 file changed, 60 insertions(+), 6 deletions(-)
 
+diff --git a/drivers/infiniband/core/user_mad.c b/drivers/infiniband/core/user_mad.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/infiniband/core/user_mad.c
 +++ b/drivers/infiniband/core/user_mad.c
 @@ -65,6 +65,9 @@
@@ -18,7 +20,7 @@ Change-Id: If942915ca27548e0671bc9f7465c23fb1ed07871
  
  enum {
  	IB_UMAD_MAX_PORTS  = RDMA_MAX_PORTS,
-@@ -143,7 +146,11 @@ static const dev_t base_issm_dev = MKDEV
+@@ -143,7 +146,11 @@ static const dev_t base_issm_dev = MKDEV(IB_UMAD_MAJOR, IB_UMAD_MINOR_BASE) +
  static dev_t dynamic_umad_dev;
  static dev_t dynamic_issm_dev;
  
@@ -30,7 +32,7 @@ Change-Id: If942915ca27548e0671bc9f7465c23fb1ed07871
  
  static int ib_umad_add_one(struct ib_device *device);
  static void ib_umad_remove_one(struct ib_device *device, void *client_data);
-@@ -342,9 +349,9 @@ static ssize_t copy_recv_mad(struct ib_u
+@@ -342,9 +349,9 @@ static ssize_t copy_recv_mad(struct ib_umad_file *file, char __user *buf,
  				return -EFAULT;
  		}
  	}
@@ -42,7 +44,7 @@ Change-Id: If942915ca27548e0671bc9f7465c23fb1ed07871
  	return hdr_size(file) + packet->length;
  }
  
-@@ -363,10 +370,10 @@ static ssize_t copy_send_mad(struct ib_u
+@@ -363,10 +370,10 @@ static ssize_t copy_send_mad(struct ib_umad_file *file, char __user *buf,
  
  	if (copy_to_user(buf, packet->mad.data, packet->length))
  		return -EFAULT;
@@ -55,7 +57,7 @@ Change-Id: If942915ca27548e0671bc9f7465c23fb1ed07871
  	return size;
  }
  
-@@ -532,8 +539,10 @@ static ssize_t ib_umad_write(struct file
+@@ -532,8 +539,10 @@ static ssize_t ib_umad_write(struct file *filp, const char __user *buf,
  
  	mutex_lock(&file->mutex);
  
@@ -66,7 +68,7 @@ Change-Id: If942915ca27548e0671bc9f7465c23fb1ed07871
  
  	agent = __get_agent(file, packet->mad.hdr.id);
  	if (!agent) {
-@@ -1019,8 +1028,11 @@ static int ib_umad_open(struct inode *in
+@@ -1019,8 +1028,11 @@ static int ib_umad_open(struct inode *inode, struct file *filp)
  	filp->private_data = file;
  
  	list_add_tail(&file->port_list, &port->file_list);
@@ -79,7 +81,7 @@ Change-Id: If942915ca27548e0671bc9f7465c23fb1ed07871
  out:
  	mutex_unlock(&port->file_mutex);
  	return ret;
-@@ -1227,13 +1239,23 @@ static struct attribute *umad_class_dev_
+@@ -1227,13 +1239,23 @@ static struct attribute *umad_class_dev_attrs[] = {
  };
  ATTRIBUTE_GROUPS(umad_class_dev);
  
@@ -103,7 +105,7 @@ Change-Id: If942915ca27548e0671bc9f7465c23fb1ed07871
  {
  	return sysfs_emit(buf, "%d\n", IB_USER_MAD_ABI_VERSION);
  }
-@@ -1244,14 +1266,21 @@ static struct attribute *umad_class_attr
+@@ -1244,14 +1266,21 @@ static struct attribute *umad_class_attrs[] = {
  	NULL,
  };
  ATTRIBUTE_GROUPS(umad_class);
@@ -125,7 +127,7 @@ Change-Id: If942915ca27548e0671bc9f7465c23fb1ed07871
  static void ib_umad_release_port(struct device *device)
  {
  	struct ib_umad_port *port = dev_get_drvdata(device);
-@@ -1281,10 +1310,19 @@ static int ib_umad_init_port(struct ib_d
+@@ -1281,10 +1310,19 @@ static int ib_umad_init_port(struct ib_device *device, int port_num,
  	dev_t base_issm;
  	int ret;
  
@@ -157,7 +159,7 @@ Change-Id: If942915ca27548e0671bc9f7465c23fb1ed07871
  	return ret;
  }
  
-@@ -1359,8 +1401,11 @@ static void ib_umad_kill_port(struct ib_
+@@ -1359,8 +1401,11 @@ static void ib_umad_kill_port(struct ib_umad_port *port)
  
  	mutex_unlock(&port->file_mutex);
  

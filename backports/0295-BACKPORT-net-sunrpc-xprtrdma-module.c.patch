@@ -6,6 +6,8 @@ Change-Id: I8afcef6f0f621441c4c1e38cdd0832ab904dc2b8
  net/sunrpc/xprtrdma/module.c | 4 ++++
  1 file changed, 4 insertions(+)
 
+diff --git a/net/sunrpc/xprtrdma/module.c b/net/sunrpc/xprtrdma/module.c
+index xxxxxxx..xxxxxxx 100644
 --- a/net/sunrpc/xprtrdma/module.c
 +++ b/net/sunrpc/xprtrdma/module.c
 @@ -17,14 +17,18 @@

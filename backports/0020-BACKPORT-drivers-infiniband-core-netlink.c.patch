@@ -6,6 +6,8 @@ Change-Id: I72e0eb7dad0bebfe6e49dd6e0615aa399a2af087
  drivers/infiniband/core/netlink.c | 42 +++++++++++++++++++++++++------
  1 file changed, 35 insertions(+), 7 deletions(-)
 
+diff --git a/drivers/infiniband/core/netlink.c b/drivers/infiniband/core/netlink.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/infiniband/core/netlink.c
 +++ b/drivers/infiniband/core/netlink.c
 @@ -45,6 +45,8 @@
@@ -17,7 +19,7 @@ Change-Id: I72e0eb7dad0bebfe6e49dd6e0615aa399a2af087
  static struct {
  	const struct rdma_nl_cbs *cb_table;
  	/* Synchronizes between ongoing netlink commands and netlink client
-@@ -152,8 +154,12 @@ int ibnl_put_attr(struct sk_buff *skb, s
+@@ -152,8 +154,12 @@ int ibnl_put_attr(struct sk_buff *skb, struct nlmsghdr *nlh,
  }
  EXPORT_SYMBOL(ibnl_put_attr);
  
@@ -30,7 +32,7 @@ Change-Id: I72e0eb7dad0bebfe6e49dd6e0615aa399a2af087
  {
  	int type = nlh->nlmsg_type;
  	unsigned int index = RDMA_NL_GET_CLIENT(type);
-@@ -170,7 +176,7 @@ static int rdma_nl_rcv_msg(struct sk_buf
+@@ -170,7 +176,7 @@ static int rdma_nl_rcv_msg(struct sk_buff *skb, struct nlmsghdr *nlh,
  		goto done;
  
  	if ((cb_table[op].flags & RDMA_NL_ADMIN_PERM) &&
@@ -39,7 +41,7 @@ Change-Id: I72e0eb7dad0bebfe6e49dd6e0615aa399a2af087
  		err = -EPERM;
  		goto done;
  	}
-@@ -181,7 +187,11 @@ static int rdma_nl_rcv_msg(struct sk_buf
+@@ -181,7 +187,11 @@ static int rdma_nl_rcv_msg(struct sk_buff *skb, struct nlmsghdr *nlh,
  	 */
  	if (index == RDMA_NL_LS) {
  		if (cb_table[op].doit)
@@ -51,7 +53,7 @@ Change-Id: I72e0eb7dad0bebfe6e49dd6e0615aa399a2af087
  		goto done;
  	}
  	/* FIXME: Convert IWCM to properly handle doit callbacks */
-@@ -195,7 +205,11 @@ static int rdma_nl_rcv_msg(struct sk_buf
+@@ -195,7 +205,11 @@ static int rdma_nl_rcv_msg(struct sk_buff *skb, struct nlmsghdr *nlh,
  	}
  
  	if (cb_table[op].doit)
@@ -81,7 +83,7 @@ Change-Id: I72e0eb7dad0bebfe6e49dd6e0615aa399a2af087
  	struct nlmsghdr *nlh;
  	int err;
  
-@@ -239,13 +259,21 @@ static int rdma_nl_rcv_skb(struct sk_buf
+@@ -239,13 +259,21 @@ static int rdma_nl_rcv_skb(struct sk_buff *skb, int (*cb)(struct sk_buff *,
  		if (nlh->nlmsg_type < NLMSG_MIN_TYPE)
  			goto ack;
  

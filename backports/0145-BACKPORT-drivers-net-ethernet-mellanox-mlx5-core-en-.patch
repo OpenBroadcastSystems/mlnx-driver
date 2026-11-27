@@ -7,6 +7,8 @@ Change-Id: Ic5472a70451a326d2581ed358330963e2c97d6c7
  .../ethernet/mellanox/mlx5/core/en/xsk/pool.c | 161 +++++++++++++++++-
  1 file changed, 155 insertions(+), 6 deletions(-)
 
+diff --git a/drivers/net/ethernet/mellanox/mlx5/core/en/xsk/pool.c b/drivers/net/ethernet/mellanox/mlx5/core/en/xsk/pool.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/net/ethernet/mellanox/mlx5/core/en/xsk/pool.c
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/en/xsk/pool.c
 @@ -1,31 +1,90 @@
@@ -101,7 +103,7 @@ Change-Id: Ic5472a70451a326d2581ed358330963e2c97d6c7
  			return -ENOMEM;
  	}
  
-@@ -38,12 +97,23 @@ static int mlx5e_xsk_get_pools(struct ml
+@@ -38,12 +97,23 @@ static int mlx5e_xsk_get_pools(struct mlx5e_xsk *xsk)
  static void mlx5e_xsk_put_pools(struct mlx5e_xsk *xsk)
  {
  	if (!--xsk->refcnt) {
@@ -126,7 +128,7 @@ Change-Id: Ic5472a70451a326d2581ed358330963e2c97d6c7
  {
  	int err;
  
-@@ -51,32 +121,79 @@ static int mlx5e_xsk_add_pool(struct mlx
+@@ -51,32 +121,79 @@ static int mlx5e_xsk_add_pool(struct mlx5e_xsk *xsk, struct xsk_buff_pool *pool,
  	if (unlikely(err))
  		return err;
  
@@ -207,7 +209,7 @@ Change-Id: Ic5472a70451a326d2581ed358330963e2c97d6c7
  {
  	struct mlx5e_params *params = &priv->channels.params;
  	struct mlx5e_xsk_param xsk;
-@@ -90,10 +207,12 @@ static int mlx5e_xsk_enable_locked(struc
+@@ -90,10 +207,12 @@ static int mlx5e_xsk_enable_locked(struct mlx5e_priv *priv,
  		return -EINVAL;
  
  	err = mlx5e_xsk_map_pool(priv, pool);
@@ -248,7 +250,7 @@ Change-Id: Ic5472a70451a326d2581ed358330963e2c97d6c7
  {
  	int err;
  
-@@ -217,7 +345,13 @@ static int mlx5e_xsk_disable_pool(struct
+@@ -217,7 +345,13 @@ static int mlx5e_xsk_disable_pool(struct mlx5e_priv *priv, u16 ix)
  	return err;
  }
  
@@ -263,7 +265,7 @@ Change-Id: Ic5472a70451a326d2581ed358330963e2c97d6c7
  {
  	struct mlx5e_priv *priv = netdev_priv(dev);
  	struct mlx5e_params *params = &priv->channels.params;
-@@ -228,3 +362,18 @@ int mlx5e_xsk_setup_pool(struct net_devi
+@@ -228,3 +362,18 @@ int mlx5e_xsk_setup_pool(struct net_device *dev, struct xsk_buff_pool *pool, u16
  	return pool ? mlx5e_xsk_enable_pool(priv, pool, qid) :
  		      mlx5e_xsk_disable_pool(priv, qid);
  }

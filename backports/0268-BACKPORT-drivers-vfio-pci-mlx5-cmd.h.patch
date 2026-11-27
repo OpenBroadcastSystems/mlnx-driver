@@ -6,6 +6,8 @@ Change-Id: I289924db3e384bb8a860f3498da18ae7b15104ea
  drivers/vfio/pci/mlx5/cmd.h | 2 ++
  1 file changed, 2 insertions(+)
 
+diff --git a/drivers/vfio/pci/mlx5/cmd.h b/drivers/vfio/pci/mlx5/cmd.h
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/vfio/pci/mlx5/cmd.h
 +++ b/drivers/vfio/pci/mlx5/cmd.h
 @@ -6,6 +6,7 @@
@@ -16,7 +18,7 @@ Change-Id: I289924db3e384bb8a860f3498da18ae7b15104ea
  #include <linux/kernel.h>
  #include <linux/vfio_pci_core.h>
  #include <linux/mlx5/driver.h>
-@@ -222,4 +223,5 @@ int mlx5vf_start_page_tracker(struct vfi
+@@ -222,4 +223,5 @@ int mlx5vf_start_page_tracker(struct vfio_device *vdev,
  int mlx5vf_stop_page_tracker(struct vfio_device *vdev);
  int mlx5vf_tracker_read_and_clear(struct vfio_device *vdev, unsigned long iova,
  			unsigned long length, struct iova_bitmap *dirty);

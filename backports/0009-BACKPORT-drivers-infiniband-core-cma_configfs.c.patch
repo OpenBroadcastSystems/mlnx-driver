@@ -6,6 +6,8 @@ Change-Id: I454b458b4bb0c0b612c395bb9be4c22718610b69
  drivers/infiniband/core/cma_configfs.c | 138 +++++++++++++++++++++++--
  1 file changed, 128 insertions(+), 10 deletions(-)
 
+diff --git a/drivers/infiniband/core/cma_configfs.c b/drivers/infiniband/core/cma_configfs.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/infiniband/core/cma_configfs.c
 +++ b/drivers/infiniband/core/cma_configfs.c
 @@ -37,6 +37,10 @@
@@ -43,7 +45,7 @@ Change-Id: I454b458b4bb0c0b612c395bb9be4c22718610b69
  static struct cma_dev_port_group *to_dev_port_group(struct config_item *item)
  {
  	struct config_group *group;
-@@ -70,6 +91,34 @@ static bool filter_by_name(struct ib_dev
+@@ -70,6 +91,34 @@ static bool filter_by_name(struct ib_device *ib_dev, void *cookie)
  	return !strcmp(dev_name(&ib_dev->dev), cookie);
  }
  
@@ -78,7 +80,7 @@ Change-Id: I454b458b4bb0c0b612c395bb9be4c22718610b69
  static int cma_configfs_params_get(struct config_item *item,
  				   struct cma_device **pcma_dev,
  				   struct cma_dev_port_group **pgroup)
-@@ -186,12 +235,23 @@ static ssize_t default_roce_tos_store(st
+@@ -186,12 +235,23 @@ static ssize_t default_roce_tos_store(struct config_item *item,
  CONFIGFS_ATTR(, default_roce_tos);
  
  static struct configfs_attribute *cma_configfs_attributes[] = {
@@ -105,7 +107,7 @@ Change-Id: I454b458b4bb0c0b612c395bb9be4c22718610b69
  	.ct_attrs	= cma_configfs_attributes,
  	.ct_owner	= THIS_MODULE
  };
-@@ -216,6 +276,14 @@ static int make_cma_ports(struct cma_dev
+@@ -216,6 +276,14 @@ static int make_cma_ports(struct cma_dev_group *cma_dev_group,
  	if (!ports)
  		return -ENOMEM;
  
@@ -120,7 +122,7 @@ Change-Id: I454b458b4bb0c0b612c395bb9be4c22718610b69
  	for (i = 0; i < ports_num; i++) {
  		char port_str[10];
  
-@@ -225,10 +293,16 @@ static int make_cma_ports(struct cma_dev
+@@ -225,10 +293,16 @@ static int make_cma_ports(struct cma_dev_group *cma_dev_group,
  		config_group_init_type_name(&ports[i].group,
  					    port_str,
  					    &cma_port_group_type);
@@ -138,7 +140,7 @@ Change-Id: I454b458b4bb0c0b612c395bb9be4c22718610b69
  	cma_dev_group->ports = ports;
  	return 0;
  }
-@@ -260,7 +334,7 @@ static struct configfs_item_operations c
+@@ -260,7 +334,7 @@ static struct configfs_item_operations cma_ports_item_ops = {
  	.release = release_cma_ports_group
  };
  
@@ -147,7 +149,7 @@ Change-Id: I454b458b4bb0c0b612c395bb9be4c22718610b69
  	.ct_item_ops	= &cma_ports_item_ops,
  	.ct_owner	= THIS_MODULE
  };
-@@ -269,7 +343,7 @@ static struct configfs_item_operations c
+@@ -269,7 +343,7 @@ static struct configfs_item_operations cma_device_item_ops = {
  	.release = release_cma_dev
  };
  
@@ -156,7 +158,7 @@ Change-Id: I454b458b4bb0c0b612c395bb9be4c22718610b69
  	.ct_item_ops	= &cma_device_item_ops,
  	.ct_owner	= THIS_MODULE
  };
-@@ -292,23 +366,46 @@ static struct config_group *make_cma_dev
+@@ -292,23 +366,46 @@ static struct config_group *make_cma_dev(struct config_group *group,
  		goto fail;
  	}
  
@@ -206,7 +208,7 @@ Change-Id: I454b458b4bb0c0b612c395bb9be4c22718610b69
  fail:
  	if (cma_dev)
  		cma_dev_put(cma_dev);
-@@ -323,8 +420,29 @@ static void drop_cma_dev(struct config_g
+@@ -323,8 +420,29 @@ static void drop_cma_dev(struct config_group *cgroup, struct config_item *item)
  	struct cma_dev_group *cma_dev_group =
  		container_of(group, struct cma_dev_group, device_group);
  
@@ -236,7 +238,7 @@ Change-Id: I454b458b4bb0c0b612c395bb9be4c22718610b69
  	config_item_put(item);
  }
  
-@@ -333,7 +451,7 @@ static struct configfs_group_operations
+@@ -333,7 +451,7 @@ static struct configfs_group_operations cma_subsys_group_ops = {
  	.drop_item	= drop_cma_dev,
  };
  

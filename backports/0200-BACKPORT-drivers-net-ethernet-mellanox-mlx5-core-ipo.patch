@@ -7,6 +7,8 @@ Change-Id: I88b05d9bda56bee85a1020985c6ba834b8d8b596
  .../net/ethernet/mellanox/mlx5/core/ipoib/ipoib.h  | 14 +++++++++++++-
  1 file changed, 13 insertions(+), 1 deletion(-)
 
+diff --git a/drivers/net/ethernet/mellanox/mlx5/core/ipoib/ipoib.h b/drivers/net/ethernet/mellanox/mlx5/core/ipoib/ipoib.h
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/net/ethernet/mellanox/mlx5/core/ipoib/ipoib.h
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/ipoib/ipoib.h
 @@ -116,8 +116,20 @@ struct mlx5i_tx_wqe {

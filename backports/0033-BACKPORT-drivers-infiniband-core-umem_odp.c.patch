@@ -6,6 +6,8 @@ Change-Id: I5bbffc8669234e7a054e9cdd1c6b456688e1a256
  drivers/infiniband/core/umem_odp.c | 1080 ++++++++++++++++++++++++++++
  1 file changed, 1080 insertions(+)
 
+diff --git a/drivers/infiniband/core/umem_odp.c b/drivers/infiniband/core/umem_odp.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/infiniband/core/umem_odp.c
 +++ b/drivers/infiniband/core/umem_odp.c
 @@ -40,36 +40,512 @@
@@ -182,7 +184,7 @@ Change-Id: I5bbffc8669234e7a054e9cdd1c6b456688e1a256
 +                                                   unsigned long end)
 +#endif
 +#endif /*HAVE_MMU_NOTIFIER_RANGE_STRUCT*/
- {
++{
 +	struct ib_ucontext_per_mm *per_mm =
 +		container_of(mn, struct ib_ucontext_per_mm, mn);
 +
@@ -325,7 +327,7 @@ Change-Id: I5bbffc8669234e7a054e9cdd1c6b456688e1a256
 +static struct ib_ucontext_per_mm *alloc_per_mm(struct ib_ucontext *ctx,
 +					       struct mm_struct *mm)
 +#endif
-+{
+ {
 +	struct ib_ucontext_per_mm *per_mm;
 +#ifndef HAVE_MMU_NOTIFIER_OPS_HAS_FREE_NOTIFIER
 +	int ret;
@@ -640,7 +642,7 @@ Change-Id: I5bbffc8669234e7a054e9cdd1c6b456688e1a256
  	struct ib_umem *umem;
  	struct ib_umem_odp *umem_odp;
  	int ret;
-@@ -123,20 +701,44 @@ struct ib_umem_odp *ib_umem_odp_alloc_im
+@@ -123,20 +701,44 @@ struct ib_umem_odp *ib_umem_odp_alloc_implicit(struct ib_device *device,
  	if (access & IB_ACCESS_HUGETLB)
  		return ERR_PTR(-EINVAL);
  
@@ -685,7 +687,7 @@ Change-Id: I5bbffc8669234e7a054e9cdd1c6b456688e1a256
  		kfree(umem_odp);
  		return ERR_PTR(ret);
  	}
-@@ -154,10 +756,15 @@ EXPORT_SYMBOL(ib_umem_odp_alloc_implicit
+@@ -154,10 +756,15 @@ EXPORT_SYMBOL(ib_umem_odp_alloc_implicit);
   * @size: The length of the userspace VA
   * @ops: MMU interval ops, currently only @invalidate
   */
@@ -701,7 +703,7 @@ Change-Id: I5bbffc8669234e7a054e9cdd1c6b456688e1a256
  {
  	/*
  	 * Caller must ensure that root cannot be freed during the call to
-@@ -174,12 +781,17 @@ ib_umem_odp_alloc_child(struct ib_umem_o
+@@ -174,12 +781,17 @@ ib_umem_odp_alloc_child(struct ib_umem_odp *root, unsigned long addr,
  	if (!odp_data)
  		return ERR_PTR(-ENOMEM);
  	umem = &odp_data->umem;
@@ -719,7 +721,7 @@ Change-Id: I5bbffc8669234e7a054e9cdd1c6b456688e1a256
  	odp_data->notifier.ops = ops;
  
  	/*
-@@ -189,14 +801,27 @@ ib_umem_odp_alloc_child(struct ib_umem_o
+@@ -189,14 +801,27 @@ ib_umem_odp_alloc_child(struct ib_umem_odp *root, unsigned long addr,
  	if (!mmget_not_zero(umem->owning_mm)) {
  		ret = -EFAULT;
  		goto out_free;
@@ -862,7 +864,7 @@ Change-Id: I5bbffc8669234e7a054e9cdd1c6b456688e1a256
  	/*
  	 * Ensure that no more pages are mapped in the umem.
  	 *
-@@ -273,11 +957,47 @@ void ib_umem_odp_release(struct ib_umem_
+@@ -273,11 +957,47 @@ void ib_umem_odp_release(struct ib_umem_odp *umem_odp)
  		ib_umem_odp_unmap_dma_pages(umem_odp, ib_umem_start(umem_odp),
  					    ib_umem_end(umem_odp));
  		mutex_unlock(&umem_odp->umem_mutex);
@@ -918,7 +920,7 @@ Change-Id: I5bbffc8669234e7a054e9cdd1c6b456688e1a256
  static int ib_umem_odp_map_dma_single_page(
  		struct ib_umem_odp *umem_odp,
  		unsigned int dma_index,
-@@ -370,7 +1091,11 @@ int ib_umem_odp_map_dma_and_lock(struct
+@@ -370,7 +1091,11 @@ int ib_umem_odp_map_dma_and_lock(struct ib_umem_odp *umem_odp, u64 user_virt,
  	 * mmget_not_zero will fail in this case.
  	 */
  	owning_process = get_pid_task(umem_odp->tgid, PIDTYPE_PID);
@@ -1267,7 +1269,7 @@ Change-Id: I5bbffc8669234e7a054e9cdd1c6b456688e1a256
  
  	lockdep_assert_held(&umem_odp->umem_mutex);
  
-@@ -483,6 +1510,7 @@ void ib_umem_odp_unmap_dma_pages(struct
+@@ -483,6 +1510,7 @@ void ib_umem_odp_unmap_dma_pages(struct ib_umem_odp *umem_odp, u64 virt,
  	bound = min_t(u64, bound, ib_umem_end(umem_odp));
  	for (addr = virt; addr < bound; addr += BIT(umem_odp->page_shift)) {
  		idx = (addr - ib_umem_start(umem_odp)) >> umem_odp->page_shift;
@@ -1275,7 +1277,7 @@ Change-Id: I5bbffc8669234e7a054e9cdd1c6b456688e1a256
  		dma = umem_odp->dma_list[idx];
  
  		/* The access flags guaranteed a valid DMA address in case was NULL */
-@@ -491,6 +1519,13 @@ void ib_umem_odp_unmap_dma_pages(struct
+@@ -491,6 +1519,13 @@ void ib_umem_odp_unmap_dma_pages(struct ib_umem_odp *umem_odp, u64 virt,
  			struct page *page = hmm_pfn_to_page(umem_odp->pfn_list[pfn_idx]);
  
  			dma_addr = dma & ODP_DMA_ADDR_MASK;
@@ -1289,7 +1291,7 @@ Change-Id: I5bbffc8669234e7a054e9cdd1c6b456688e1a256
  			ib_dma_unmap_page(dev, dma_addr,
  					  BIT(umem_odp->page_shift),
  					  DMA_BIDIRECTIONAL);
-@@ -507,9 +1542,54 @@ void ib_umem_odp_unmap_dma_pages(struct
+@@ -507,9 +1542,54 @@ void ib_umem_odp_unmap_dma_pages(struct ib_umem_odp *umem_odp, u64 virt,
  				 */
  				set_page_dirty(head_page);
  			}

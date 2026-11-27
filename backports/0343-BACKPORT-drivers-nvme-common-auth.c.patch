@@ -6,6 +6,8 @@ Change-Id: I9d0bee29097a15e09cf7784bd6b72b1bd89dfb20
  drivers/nvme/common/auth.c | 2 ++
  1 file changed, 2 insertions(+)
 
+diff --git a/drivers/nvme/common/auth.c b/drivers/nvme/common/auth.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/nvme/common/auth.c
 +++ b/drivers/nvme/common/auth.c
 @@ -3,6 +3,7 @@
@@ -16,7 +18,7 @@ Change-Id: I9d0bee29097a15e09cf7784bd6b72b1bd89dfb20
  #include <linux/module.h>
  #include <linux/crc32.h>
  #include <linux/base64.h>
-@@ -480,4 +481,5 @@ int nvme_auth_generate_key(u8 *secret, s
+@@ -480,4 +481,5 @@ int nvme_auth_generate_key(u8 *secret, struct nvme_dhchap_key **ret_key)
  }
  EXPORT_SYMBOL_GPL(nvme_auth_generate_key);
  

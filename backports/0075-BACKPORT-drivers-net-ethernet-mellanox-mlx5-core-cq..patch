@@ -6,6 +6,8 @@ Change-Id: Ic8775c6fa7fa4ad90f01440b5b52d3fcb8f8fef5
  drivers/net/ethernet/mellanox/mlx5/core/cq.c | 8 ++++++++
  1 file changed, 8 insertions(+)
 
+diff --git a/drivers/net/ethernet/mellanox/mlx5/core/cq.c b/drivers/net/ethernet/mellanox/mlx5/core/cq.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/net/ethernet/mellanox/mlx5/core/cq.c
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/cq.c
 @@ -41,11 +41,19 @@

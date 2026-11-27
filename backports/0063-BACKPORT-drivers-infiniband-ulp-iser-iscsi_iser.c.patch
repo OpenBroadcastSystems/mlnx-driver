@@ -6,6 +6,8 @@ Change-Id: I417b4cd07e333669faf4733708e5dac45c910197
  drivers/infiniband/ulp/iser/iscsi_iser.c | 130 ++++++++++++++++++++++-
  1 file changed, 128 insertions(+), 2 deletions(-)
 
+diff --git a/drivers/infiniband/ulp/iser/iscsi_iser.c b/drivers/infiniband/ulp/iser/iscsi_iser.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/infiniband/ulp/iser/iscsi_iser.c
 +++ b/drivers/infiniband/ulp/iser/iscsi_iser.c
 @@ -76,6 +76,9 @@
@@ -31,7 +33,7 @@ Change-Id: I417b4cd07e333669faf4733708e5dac45c910197
  static int iscsi_iser_set(const char *val, const struct kernel_param *kp)
  {
  	int ret;
-@@ -221,6 +230,27 @@ int iser_initialize_task_headers(struct
+@@ -221,6 +230,27 @@ int iser_initialize_task_headers(struct iscsi_task *task,
  	return 0;
  }
  
@@ -59,7 +61,7 @@ Change-Id: I417b4cd07e333669faf4733708e5dac45c910197
  /**
   * iscsi_iser_task_init() - Initialize iscsi-iser task
   * @task: iscsi task
-@@ -237,8 +267,18 @@ static int iscsi_iser_task_init(struct i
+@@ -237,8 +267,18 @@ static int iscsi_iser_task_init(struct iscsi_task *task)
  
  	ret = iser_initialize_task_headers(task, &iser_task->desc);
  	if (ret) {
@@ -78,7 +80,7 @@ Change-Id: I417b4cd07e333669faf4733708e5dac45c910197
  		return ret;
  	}
  
-@@ -272,6 +312,17 @@ static int iscsi_iser_mtask_xmit(struct
+@@ -272,6 +312,17 @@ static int iscsi_iser_mtask_xmit(struct iscsi_conn *conn,
  	iser_dbg("mtask xmit [cid %d itt 0x%x]\n", conn->id, task->itt);
  
  	error = iser_send_control(conn, task);
@@ -96,7 +98,7 @@ Change-Id: I417b4cd07e333669faf4733708e5dac45c910197
  
  	/* since iser xmits control with zero copy, tasks can not be recycled
  	 * right after sending them.
-@@ -493,7 +544,9 @@ static int iscsi_iser_conn_bind(struct i
+@@ -493,7 +544,9 @@ static int iscsi_iser_conn_bind(struct iscsi_cls_session *cls_session,
  	iser_conn->iscsi_conn = conn;
  
  out:
@@ -106,7 +108,7 @@ Change-Id: I417b4cd07e333669faf4733708e5dac45c910197
  	mutex_unlock(&iser_conn->state_mutex);
  	return error;
  }
-@@ -568,7 +621,11 @@ static void iscsi_iser_session_destroy(s
+@@ -568,7 +621,11 @@ static void iscsi_iser_session_destroy(struct iscsi_cls_session *cls_session)
  	struct Scsi_Host *shost = iscsi_session_to_shost(cls_session);
  
  	iscsi_session_teardown(cls_session);
@@ -118,7 +120,7 @@ Change-Id: I417b4cd07e333669faf4733708e5dac45c910197
  	iscsi_host_free(shost);
  }
  
-@@ -578,7 +635,9 @@ static inline unsigned int iser_dif_prot
+@@ -578,7 +635,9 @@ static inline unsigned int iser_dif_prot_caps(int prot_caps)
  
  	if (prot_caps & IB_PROT_T10DIF_TYPE_1)
  		ret |= SHOST_DIF_TYPE1_PROTECTION |
@@ -128,7 +130,7 @@ Change-Id: I417b4cd07e333669faf4733708e5dac45c910197
  		       SHOST_DIX_TYPE1_PROTECTION;
  	if (prot_caps & IB_PROT_T10DIF_TYPE_2)
  		ret |= SHOST_DIF_TYPE2_PROTECTION |
-@@ -646,13 +705,20 @@ iscsi_iser_session_create(struct iscsi_e
+@@ -646,13 +705,20 @@ iscsi_iser_session_create(struct iscsi_endpoint *ep,
  
  			shost->sg_prot_tablesize = shost->sg_tablesize;
  			scsi_host_set_prot(shost, iser_dif_prot_caps(sig_caps));
@@ -151,7 +153,7 @@ Change-Id: I417b4cd07e333669faf4733708e5dac45c910197
  		if (iscsi_host_add(shost, ib_dev->dev.parent)) {
  			mutex_unlock(&iser_conn->state_mutex);
  			goto free_host;
-@@ -685,7 +751,11 @@ iscsi_iser_session_create(struct iscsi_e
+@@ -685,7 +751,11 @@ iscsi_iser_session_create(struct iscsi_endpoint *ep,
  	return cls_session;
  
  remove_host:
@@ -163,7 +165,7 @@ Change-Id: I417b4cd07e333669faf4733708e5dac45c910197
  free_host:
  	iscsi_host_free(shost);
  	return NULL;
-@@ -756,7 +826,13 @@ static void iscsi_iser_conn_get_stats(st
+@@ -756,7 +826,13 @@ static void iscsi_iser_conn_get_stats(struct iscsi_cls_conn *cls_conn,
  	stats->r2t_pdus = conn->r2t_pdus_cnt; /* always 0 */
  	stats->tmfcmd_pdus = conn->tmfcmd_pdus_cnt;
  	stats->tmfrsp_pdus = conn->tmfrsp_pdus_cnt;
@@ -177,7 +179,7 @@ Change-Id: I417b4cd07e333669faf4733708e5dac45c910197
  }
  
  static int iscsi_iser_get_ep_param(struct iscsi_endpoint *ep,
-@@ -956,22 +1032,63 @@ static umode_t iser_attr_is_visible(int
+@@ -956,22 +1032,63 @@ static umode_t iser_attr_is_visible(int param_type, int param)
  	return 0;
  }
  
@@ -241,7 +243,7 @@ Change-Id: I417b4cd07e333669faf4733708e5dac45c910197
  };
  
  static struct iscsi_transport iscsi_iser_transport = {
-@@ -984,7 +1101,9 @@ static struct iscsi_transport iscsi_iser
+@@ -984,7 +1101,9 @@ static struct iscsi_transport iscsi_iser_transport = {
  	/* connection management */
  	.create_conn            = iscsi_iser_conn_create,
  	.bind_conn              = iscsi_iser_conn_bind,

@@ -6,6 +6,8 @@ Change-Id: I213eb465ab21ae56c89ec56dece125222808f5d1
  .../net/ethernet/mellanox/mlx5/core/pci_irq.c | 68 +++++++++++++++++--
  1 file changed, 64 insertions(+), 4 deletions(-)
 
+diff --git a/drivers/net/ethernet/mellanox/mlx5/core/pci_irq.c b/drivers/net/ethernet/mellanox/mlx5/core/pci_irq.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/net/ethernet/mellanox/mlx5/core/pci_irq.c
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/pci_irq.c
 @@ -14,6 +14,10 @@
@@ -19,7 +21,7 @@ Change-Id: I213eb465ab21ae56c89ec56dece125222808f5d1
  #define MLX5_SFS_PER_CTRL_IRQ 64
  #define MLX5_IRQ_CTRL_SF_MAX 8
  /* min num of vectors for SFs to be enabled */
-@@ -154,7 +158,11 @@ static void mlx5_system_free_irq(struct
+@@ -156,7 +160,11 @@ static void mlx5_system_free_irq(struct mlx5_irq *irq)
  	 * before calling it. This is why there is asymmetry with set_rmap
  	 * which should be called after alloc_irq but before request_irq.
  	 */
@@ -31,7 +33,7 @@ Change-Id: I213eb465ab21ae56c89ec56dece125222808f5d1
  	free_irq(irq->irqn, &irq->nh);
  }
  
-@@ -238,6 +246,10 @@ static void irq_set_name(struct mlx5_irq
+@@ -240,6 +248,10 @@ static void irq_set_name(struct mlx5_irq_pool *pool, char *name, int vecidx)
  struct mlx5_irq *mlx5_irq_alloc(struct mlx5_irq_pool *pool, int i,
  				const struct cpumask *affinity)
  {
@@ -42,7 +44,7 @@ Change-Id: I213eb465ab21ae56c89ec56dece125222808f5d1
  	struct mlx5_core_dev *dev = pool->dev;
  	char name[MLX5_MAX_IRQ_NAME];
  	struct mlx5_irq *irq;
-@@ -246,7 +258,12 @@ struct mlx5_irq *mlx5_irq_alloc(struct m
+@@ -248,7 +260,12 @@ struct mlx5_irq *mlx5_irq_alloc(struct mlx5_irq_pool *pool, int i,
  	irq = kzalloc(sizeof(*irq), GFP_KERNEL);
  	if (!irq)
  		return ERR_PTR(-ENOMEM);
@@ -55,7 +57,7 @@ Change-Id: I213eb465ab21ae56c89ec56dece125222808f5d1
  	if (!mlx5_irq_pool_is_sf_pool(pool))
  		irq_set_name(pool, name, i);
  	else
-@@ -267,7 +284,11 @@ struct mlx5_irq *mlx5_irq_alloc(struct m
+@@ -269,7 +286,11 @@ struct mlx5_irq *mlx5_irq_alloc(struct mlx5_irq_pool *pool, int i,
  	}
  	if (affinity) {
  		cpumask_copy(irq->mask, affinity);
@@ -67,7 +69,7 @@ Change-Id: I213eb465ab21ae56c89ec56dece125222808f5d1
  	}
  	irq->pool = pool;
  	irq->refcount = 1;
-@@ -280,7 +301,11 @@ struct mlx5_irq *mlx5_irq_alloc(struct m
+@@ -282,7 +303,11 @@ struct mlx5_irq *mlx5_irq_alloc(struct mlx5_irq_pool *pool, int i,
  	}
  	return irq;
  err_xa:
@@ -79,7 +81,7 @@ Change-Id: I213eb465ab21ae56c89ec56dece125222808f5d1
  	free_cpumask_var(irq->mask);
  err_cpumask:
  	free_irq(irq->irqn, &irq->nh);
-@@ -492,7 +517,7 @@ int mlx5_irqs_request_vectors(struct mlx
+@@ -494,7 +519,7 @@ int mlx5_irqs_request_vectors(struct mlx5_core_dev *dev, u16 *cpus, int nirqs,
  			      struct mlx5_irq **irqs)
  {
  	cpumask_var_t req_mask;
@@ -88,7 +90,7 @@ Change-Id: I213eb465ab21ae56c89ec56dece125222808f5d1
  	int i;
  
  	if (!zalloc_cpumask_var(&req_mask, GFP_KERNEL))
-@@ -578,10 +603,12 @@ int mlx5_irqs_request_mask(struct mlx5_c
+@@ -580,10 +605,12 @@ int mlx5_irqs_request_mask(struct mlx5_core_dev *dev, struct mlx5_irq **irqs,
  			return i;
  		}
  		irqs[i] = irq;
@@ -101,7 +103,7 @@ Change-Id: I213eb465ab21ae56c89ec56dece125222808f5d1
  	}
  	return i;
  }
-@@ -760,6 +787,10 @@ int mlx5_irq_table_create(struct mlx5_co
+@@ -762,6 +789,10 @@ int mlx5_irq_table_create(struct mlx5_core_dev *dev)
  	int total_vec;
  	int pf_vec;
  	int err;
@@ -112,7 +114,7 @@ Change-Id: I213eb465ab21ae56c89ec56dece125222808f5d1
  
  	if (mlx5_core_is_sf(dev))
  		return 0;
-@@ -780,16 +811,34 @@ int mlx5_irq_table_create(struct mlx5_co
+@@ -782,16 +813,34 @@ int mlx5_irq_table_create(struct mlx5_core_dev *dev)
  	if (mlx5_sf_max_functions(dev))
  		total_vec += MLX5_IRQ_CTRL_SF_MAX +
  			MLX5_COMP_EQS_PER_SF * mlx5_sf_max_functions(dev);
@@ -149,7 +151,7 @@ Change-Id: I213eb465ab21ae56c89ec56dece125222808f5d1
  	return err;
  }
  
-@@ -804,7 +853,13 @@ void mlx5_irq_table_destroy(struct mlx5_
+@@ -806,7 +855,13 @@ void mlx5_irq_table_destroy(struct mlx5_core_dev *dev)
  	 * to here. Hence, making sure all the irqs are released.
  	 */
  	irq_pools_destroy(table);
@@ -164,7 +166,7 @@ Change-Id: I213eb465ab21ae56c89ec56dece125222808f5d1
  }
  
  void mlx5_irq_table_free_irqs(struct mlx5_core_dev *dev)
-@@ -815,7 +870,12 @@ void mlx5_irq_table_free_irqs(struct mlx
+@@ -817,7 +872,12 @@ void mlx5_irq_table_free_irqs(struct mlx5_core_dev *dev)
  		return;
  
  	mlx5_irq_pools_free_irqs(table);

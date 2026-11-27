@@ -6,6 +6,8 @@ Change-Id: I51afa15b29b85a292a5ea5b99ca65fad136d55db
  drivers/nvme/host/trace.h | 14 ++++++++++++++
  1 file changed, 14 insertions(+)
 
+diff --git a/drivers/nvme/host/trace.h b/drivers/nvme/host/trace.h
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/nvme/host/trace.h
 +++ b/drivers/nvme/host/trace.h
 @@ -68,9 +68,15 @@ TRACE_EVENT(nvme_setup_cmd,
@@ -36,7 +38,7 @@ Change-Id: I51afa15b29b85a292a5ea5b99ca65fad136d55db
  	    ),
  	    TP_printk("nvme%d: %sqid=%d, cmdid=%u, res=%#llx, retries=%u, flags=0x%x, status=%#x",
  		      __entry->ctrl_id, __print_disk_name(__entry->disk),
-@@ -150,7 +160,11 @@ TRACE_EVENT(nvme_sq,
+@@ -153,7 +163,11 @@ TRACE_EVENT(nvme_sq,
  	),
  	TP_fast_assign(
  		__entry->ctrl_id = nvme_req(req)->ctrl->instance;

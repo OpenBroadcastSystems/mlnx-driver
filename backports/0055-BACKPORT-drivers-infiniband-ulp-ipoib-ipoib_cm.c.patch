@@ -6,6 +6,8 @@ Change-Id: Id66446694edda50a8f6a686dc5b313f965cd0384
  drivers/infiniband/ulp/ipoib/ipoib_cm.c | 47 +++++++++++++++++++++----
  1 file changed, 40 insertions(+), 7 deletions(-)
 
+diff --git a/drivers/infiniband/ulp/ipoib/ipoib_cm.c b/drivers/infiniband/ulp/ipoib/ipoib_cm.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/infiniband/ulp/ipoib/ipoib_cm.c
 +++ b/drivers/infiniband/ulp/ipoib/ipoib_cm.c
 @@ -39,7 +39,9 @@
@@ -18,7 +20,7 @@ Change-Id: Id66446694edda50a8f6a686dc5b313f965cd0384
  
  #include "ipoib.h"
  
-@@ -466,7 +468,11 @@ static int ipoib_cm_req_handler(struct i
+@@ -466,7 +468,11 @@ static int ipoib_cm_req_handler(struct ib_cm_id *cm_id,
  		goto err_qp;
  	}
  
@@ -30,7 +32,7 @@ Change-Id: Id66446694edda50a8f6a686dc5b313f965cd0384
  	ret = ipoib_cm_modify_rx_qp(dev, cm_id, p->qp, psn);
  	if (ret)
  		goto err_modify;
-@@ -1079,7 +1085,11 @@ static struct ib_qp *ipoib_cm_create_tx_
+@@ -1079,7 +1085,11 @@ static struct ib_qp *ipoib_cm_create_tx_qp(struct net_device *dev, struct ipoib_
  		.sq_sig_type		= IB_SIGNAL_ALL_WR,
  		.qp_type		= IB_QPT_RC,
  		.qp_context		= tx,
@@ -42,7 +44,7 @@ Change-Id: Id66446694edda50a8f6a686dc5b313f965cd0384
  	};
  	struct ib_qp *tx_qp;
  
-@@ -1088,6 +1098,12 @@ static struct ib_qp *ipoib_cm_create_tx_
+@@ -1088,6 +1098,12 @@ static struct ib_qp *ipoib_cm_create_tx_qp(struct net_device *dev, struct ipoib_
  					      MAX_SKB_FRAGS + 1);
  
  	tx_qp = ib_create_qp(priv->pd, &attr);
@@ -55,19 +57,20 @@ Change-Id: Id66446694edda50a8f6a686dc5b313f965cd0384
  	tx->max_send_sge = attr.cap.max_send_sge;
  	return tx_qp;
  }
-@@ -1154,19 +1170,30 @@ static int ipoib_cm_tx_init(struct ipoib
+@@ -1154,19 +1170,30 @@ static int ipoib_cm_tx_init(struct ipoib_cm_tx *p, u32 qpn,
  			    struct sa_path_rec *pathrec)
  {
  	struct ipoib_dev_priv *priv = ipoib_priv(p->dev);
 -	unsigned int noio_flag;
 -	int ret;
+-
+-	noio_flag = memalloc_noio_save();
+-	p->tx_ring = vzalloc(array_size(ipoib_sendq_size, sizeof(*p->tx_ring)));
 +#ifdef HAVE_MEMALLOC_NOIO_SAVE
 +       unsigned int noio_flag;
 +#endif
 +       int ret;
- 
--	noio_flag = memalloc_noio_save();
--	p->tx_ring = vzalloc(array_size(ipoib_sendq_size, sizeof(*p->tx_ring)));
++
 +#ifdef HAVE_MEMALLOC_NOIO_SAVE
 +       noio_flag = memalloc_noio_save();
 +       p->tx_ring = vzalloc(array_size(ipoib_sendq_size, sizeof(*p->tx_ring)));
@@ -92,7 +95,7 @@ Change-Id: Id66446694edda50a8f6a686dc5b313f965cd0384
  	if (IS_ERR(p->qp)) {
  		ret = PTR_ERR(p->qp);
  		ipoib_warn(priv, "failed to create tx qp: %d\n", ret);
-@@ -1597,7 +1624,9 @@ int ipoib_cm_dev_init(struct net_device
+@@ -1597,7 +1624,9 @@ int ipoib_cm_dev_init(struct net_device *dev)
  {
  	struct ipoib_dev_priv *priv = ipoib_priv(dev);
  	int max_srq_sge, i;
@@ -102,7 +105,7 @@ Change-Id: Id66446694edda50a8f6a686dc5b313f965cd0384
  
  	INIT_LIST_HEAD(&priv->cm.passive_ids);
  	INIT_LIST_HEAD(&priv->cm.reap_list);
-@@ -1651,8 +1680,12 @@ int ipoib_cm_dev_init(struct net_device
+@@ -1651,8 +1680,12 @@ int ipoib_cm_dev_init(struct net_device *dev)
  		}
  	}
  

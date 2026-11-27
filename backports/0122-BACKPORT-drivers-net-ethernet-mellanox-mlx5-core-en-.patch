@@ -7,6 +7,8 @@ Change-Id: Ibd2b5eef70320ac5be64f4fbfa1e0e4f06fd3ea4
  .../mellanox/mlx5/core/en/tc/act_stats.c      | 40 +++++++++++++++++++
  1 file changed, 40 insertions(+)
 
+diff --git a/drivers/net/ethernet/mellanox/mlx5/core/en/tc/act_stats.c b/drivers/net/ethernet/mellanox/mlx5/core/en/tc/act_stats.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/net/ethernet/mellanox/mlx5/core/en/tc/act_stats.c
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/en/tc/act_stats.c
 @@ -3,6 +3,7 @@
@@ -17,7 +19,7 @@ Change-Id: Ibd2b5eef70320ac5be64f4fbfa1e0e4f06fd3ea4
  #include "en/tc_priv.h"
  #include "act_stats.h"
  #include "en/fs.h"
-@@ -173,7 +174,13 @@ mlx5e_tc_act_stats_fill_stats(struct mlx
+@@ -173,7 +174,13 @@ mlx5e_tc_act_stats_fill_stats(struct mlx5e_tc_act_stats_handle *handle,
  	u64 pkts, bytes, lastused;
  	int err = 0;
  
@@ -31,7 +33,7 @@ Change-Id: Ibd2b5eef70320ac5be64f4fbfa1e0e4f06fd3ea4
  
  	rcu_read_lock();
  	item = rhashtable_lookup(ht, &key, act_counters_ht_params);
-@@ -186,10 +193,30 @@ mlx5e_tc_act_stats_fill_stats(struct mlx
+@@ -186,10 +193,30 @@ mlx5e_tc_act_stats_fill_stats(struct mlx5e_tc_act_stats_handle *handle,
  	mlx5_fc_query_cached_raw(item->counter,
  				 &bytes, &pkts, &lastused);
  
@@ -62,7 +64,7 @@ Change-Id: Ibd2b5eef70320ac5be64f4fbfa1e0e4f06fd3ea4
  
  	item->lastpackets = pkts;
  	item->lastbytes = bytes;
-@@ -200,3 +227,16 @@ mlx5e_tc_act_stats_fill_stats(struct mlx
+@@ -200,3 +227,16 @@ mlx5e_tc_act_stats_fill_stats(struct mlx5e_tc_act_stats_handle *handle,
  err_out:
  	return err;
  }

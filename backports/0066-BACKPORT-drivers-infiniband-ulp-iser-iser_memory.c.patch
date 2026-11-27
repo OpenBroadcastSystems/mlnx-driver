@@ -6,6 +6,8 @@ Change-Id: I646872bf5989228c2f123aacbaf5bb0c2ed5fb8b
  drivers/infiniband/ulp/iser/iser_memory.c | 357 +++++++++++++++++++++-
  1 file changed, 354 insertions(+), 3 deletions(-)
 
+diff --git a/drivers/infiniband/ulp/iser/iser_memory.c b/drivers/infiniband/ulp/iser/iser_memory.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/infiniband/ulp/iser/iser_memory.c
 +++ b/drivers/infiniband/ulp/iser/iser_memory.c
 @@ -38,6 +38,216 @@
@@ -225,7 +227,7 @@ Change-Id: I646872bf5989228c2f123aacbaf5bb0c2ed5fb8b
  void iser_reg_comp(struct ib_cq *cq, struct ib_wc *wc)
  {
  	iser_err_comp(wc, "memreg");
-@@ -69,6 +279,65 @@ static void iser_reg_desc_put_fr(struct
+@@ -69,6 +279,65 @@ static void iser_reg_desc_put_fr(struct ib_conn *ib_conn,
  	spin_unlock_irqrestore(&fr_pool->lock, flags);
  }
  
@@ -291,7 +293,7 @@ Change-Id: I646872bf5989228c2f123aacbaf5bb0c2ed5fb8b
  int iser_dma_map_task_data(struct iscsi_iser_task *iser_task,
  			   enum iser_data_dir iser_dir,
  			   enum dma_data_direction dma_dir)
-@@ -177,8 +446,21 @@ static void iser_set_dif_domain(struct s
+@@ -177,8 +446,21 @@ static void iser_set_dif_domain(struct scsi_cmnd *sc,
  				struct ib_sig_domain *domain)
  {
  	domain->sig_type = IB_SIG_TYPE_T10_DIF;
@@ -313,7 +315,7 @@ Change-Id: I646872bf5989228c2f123aacbaf5bb0c2ed5fb8b
  	/*
  	 * At the moment we hard code those, but in the future
  	 * we will take them from sc.
-@@ -186,8 +468,14 @@ static void iser_set_dif_domain(struct s
+@@ -186,8 +468,14 @@ static void iser_set_dif_domain(struct scsi_cmnd *sc,
  	domain->sig.dif.apptag_check_mask = 0xffff;
  	domain->sig.dif.app_escape = true;
  	domain->sig.dif.ref_escape = true;
@@ -328,7 +330,7 @@ Change-Id: I646872bf5989228c2f123aacbaf5bb0c2ed5fb8b
  }
  
  static int iser_set_sig_attrs(struct scsi_cmnd *sc,
-@@ -204,16 +492,30 @@ static int iser_set_sig_attrs(struct scs
+@@ -204,16 +492,30 @@ static int iser_set_sig_attrs(struct scsi_cmnd *sc,
  	case SCSI_PROT_WRITE_STRIP:
  		sig_attrs->wire.sig_type = IB_SIG_TYPE_NONE;
  		iser_set_dif_domain(sc, &sig_attrs->mem);
@@ -359,7 +361,7 @@ Change-Id: I646872bf5989228c2f123aacbaf5bb0c2ed5fb8b
  		break;
  	default:
  		iser_err("Unsupported PI operation %d\n",
-@@ -224,6 +526,7 @@ static int iser_set_sig_attrs(struct scs
+@@ -224,6 +526,7 @@ static int iser_set_sig_attrs(struct scsi_cmnd *sc,
  	return 0;
  }
  
@@ -367,7 +369,7 @@ Change-Id: I646872bf5989228c2f123aacbaf5bb0c2ed5fb8b
  static inline void iser_set_prot_checks(struct scsi_cmnd *sc, u8 *mask)
  {
  	*mask = 0;
-@@ -232,6 +535,30 @@ static inline void iser_set_prot_checks(
+@@ -232,6 +535,30 @@ static inline void iser_set_prot_checks(struct scsi_cmnd *sc, u8 *mask)
  	if (sc->prot_flags & SCSI_PROT_GUARD_CHECK)
  		*mask |= IB_SIG_CHECK_GUARD;
  }
@@ -398,7 +400,7 @@ Change-Id: I646872bf5989228c2f123aacbaf5bb0c2ed5fb8b
  
  static inline void iser_inv_rkey(struct ib_send_wr *inv_wr, struct ib_mr *mr,
  				 struct ib_cqe *cqe, struct ib_send_wr *next_wr)
-@@ -261,8 +588,13 @@ static int iser_reg_sig_mr(struct iscsi_
+@@ -261,8 +588,13 @@ static int iser_reg_sig_mr(struct iscsi_iser_task *iser_task,
  	ret = iser_set_sig_attrs(iser_task->sc, sig_attrs);
  	if (ret)
  		goto err;
@@ -413,7 +415,7 @@ Change-Id: I646872bf5989228c2f123aacbaf5bb0c2ed5fb8b
  
  	if (rsc->mr_valid)
  		iser_inv_rkey(&tx_desc->inv_wr, mr, cqe, &wr->wr);
-@@ -361,10 +693,25 @@ int iser_reg_mem_fastreg(struct iscsi_is
+@@ -361,10 +693,25 @@ int iser_reg_mem_fastreg(struct iscsi_iser_task *task,
  	bool use_dma_key;
  	int err;
  
@@ -441,7 +443,7 @@ Change-Id: I646872bf5989228c2f123aacbaf5bb0c2ed5fb8b
  
  	desc = iser_reg_desc_get_fr(ib_conn);
  	if (scsi_get_prot_op(task->sc) == SCSI_PROT_NORMAL) {
-@@ -386,6 +733,10 @@ int iser_reg_mem_fastreg(struct iscsi_is
+@@ -386,6 +733,10 @@ int iser_reg_mem_fastreg(struct iscsi_iser_task *task,
  
  err_reg:
  	iser_reg_desc_put_fr(ib_conn, desc);

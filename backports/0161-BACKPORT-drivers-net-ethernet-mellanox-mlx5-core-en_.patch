@@ -7,6 +7,8 @@ Change-Id: Ib7b2c2c3d0008d553b49b06b095596d783eec3cd
  .../mellanox/mlx5/core/en_accel/ktls_txrx.h   | 53 +++++++++++++++++--
  1 file changed, 50 insertions(+), 3 deletions(-)
 
+diff --git a/drivers/net/ethernet/mellanox/mlx5/core/en_accel/ktls_txrx.h b/drivers/net/ethernet/mellanox/mlx5/core/en_accel/ktls_txrx.h
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/net/ethernet/mellanox/mlx5/core/en_accel/ktls_txrx.h
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/en_accel/ktls_txrx.h
 @@ -14,18 +14,34 @@ struct mlx5e_accel_tx_tls_state {
@@ -46,7 +48,7 @@ Change-Id: Ib7b2c2c3d0008d553b49b06b095596d783eec3cd
  void mlx5e_ktls_tx_handle_resync_dump_comp(struct mlx5e_txqsq *sq,
  					   struct mlx5e_tx_wqe_info *wi,
  					   u32 *dma_fifo_cc);
-@@ -40,7 +56,16 @@ mlx5e_ktls_tx_try_handle_resync_dump_com
+@@ -40,7 +56,16 @@ mlx5e_ktls_tx_try_handle_resync_dump_comp(struct mlx5e_txqsq *sq,
  	}
  	return false;
  }
@@ -64,7 +66,7 @@ Change-Id: Ib7b2c2c3d0008d553b49b06b095596d783eec3cd
  bool mlx5e_ktls_rx_handle_resync_list(struct mlx5e_channel *c, int budget);
  
  static inline bool
-@@ -48,11 +73,33 @@ mlx5e_ktls_rx_pending_resync_list(struct
+@@ -48,11 +73,33 @@ mlx5e_ktls_rx_pending_resync_list(struct mlx5e_channel *c, int budget)
  {
  	return budget && test_bit(MLX5E_SQ_STATE_PENDING_TLS_RX_RESYNC, &c->async_icosq.state);
  }

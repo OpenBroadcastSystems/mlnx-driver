@@ -6,9 +6,11 @@ Change-Id: I0e792f9a76dec4854edd9f61f8b3c7db36593f8d
  drivers/infiniband/hw/mlx5/main.c | 82 ++++++++++++++++++++++++++++++-
  1 file changed, 81 insertions(+), 1 deletion(-)
 
+diff --git a/drivers/infiniband/hw/mlx5/main.c b/drivers/infiniband/hw/mlx5/main.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/infiniband/hw/mlx5/main.c
 +++ b/drivers/infiniband/hw/mlx5/main.c
-@@ -59,6 +59,9 @@ MODULE_ALIAS("auxiliary:mlx5_core.rdma")
+@@ -59,6 +59,9 @@ MODULE_ALIAS("auxiliary:mlx5_core.rdma");
  MODULE_ALIAS("auxiliary:mlx5_core.multiport");
  MODULE_ALIAS("auxiliary:mlx5_core.rdma-rep");
  
@@ -18,7 +20,7 @@ Change-Id: I0e792f9a76dec4854edd9f61f8b3c7db36593f8d
  struct mlx5_ib_event_work {
  	struct work_struct	work;
  	union {
-@@ -2039,6 +2042,12 @@ static void mlx5_ib_dealloc_ucontext(str
+@@ -2039,6 +2042,12 @@ static void mlx5_ib_dealloc_ucontext(struct ib_ucontext *ibcontext)
  	struct mlx5_ib_dev *dev = to_mdev(ibcontext->device);
  	struct mlx5_bfreg_info *bfregi;
  
@@ -31,7 +33,7 @@ Change-Id: I0e792f9a76dec4854edd9f61f8b3c7db36593f8d
  	bfregi = &context->bfregi;
  	mlx5_ib_dealloc_transport_domain(dev, context->tdn, context->devx_uid);
  
-@@ -2093,9 +2102,11 @@ static int get_extended_index(unsigned l
+@@ -2093,9 +2102,11 @@ static int get_extended_index(unsigned long offset)
  }
  
  
@@ -43,7 +45,7 @@ Change-Id: I0e792f9a76dec4854edd9f61f8b3c7db36593f8d
  
  static inline char *mmap_cmd2str(enum mlx5_ib_mmap_cmd cmd)
  {
-@@ -2126,7 +2137,11 @@ static int mlx5_ib_mmap_clock_info_page(
+@@ -2126,7 +2137,11 @@ static int mlx5_ib_mmap_clock_info_page(struct mlx5_ib_dev *dev,
  
  	if (vma->vm_flags & (VM_WRITE | VM_EXEC))
  		return -EPERM;
@@ -55,7 +57,7 @@ Change-Id: I0e792f9a76dec4854edd9f61f8b3c7db36593f8d
  
  	if (!dev->mdev->clock_info)
  		return -EOPNOTSUPP;
-@@ -2339,6 +2354,7 @@ static int mlx5_ib_mmap(struct ib_uconte
+@@ -2339,6 +2354,7 @@ static int mlx5_ib_mmap(struct ib_ucontext *ibcontext, struct vm_area_struct *vm
  		if (!dev->wc_support)
  			return -EPERM;
  		fallthrough;
@@ -63,7 +65,7 @@ Change-Id: I0e792f9a76dec4854edd9f61f8b3c7db36593f8d
  	case MLX5_IB_MMAP_NC_PAGE:
  	case MLX5_IB_MMAP_REGULAR_PAGE:
  		return uar_mmap(dev, command, vma, context);
-@@ -2352,7 +2368,11 @@ static int mlx5_ib_mmap(struct ib_uconte
+@@ -2352,7 +2368,11 @@ static int mlx5_ib_mmap(struct ib_ucontext *ibcontext, struct vm_area_struct *vm
  
  		if (vma->vm_flags & VM_WRITE)
  			return -EPERM;
@@ -75,7 +77,7 @@ Change-Id: I0e792f9a76dec4854edd9f61f8b3c7db36593f8d
  
  		/* Don't expose to user-space information it shouldn't have */
  		if (PAGE_SIZE > 4096)
-@@ -3104,6 +3124,7 @@ static void mlx5_eth_lag_cleanup(struct
+@@ -3053,6 +3073,7 @@ static void mlx5_eth_lag_cleanup(struct mlx5_ib_dev *dev)
  	}
  }
  
@@ -83,7 +85,7 @@ Change-Id: I0e792f9a76dec4854edd9f61f8b3c7db36593f8d
  static void mlx5_netdev_notifier_register(struct mlx5_roce *roce,
  					  struct net_device *netdev)
  {
-@@ -3163,6 +3184,30 @@ static void mlx5_mdev_netdev_untrack(str
+@@ -3112,6 +3133,30 @@ static void mlx5_mdev_netdev_untrack(struct mlx5_ib_dev *dev, u32 port_num)
  	mlx5_netdev_notifier_unregister(roce);
  }
  
@@ -114,7 +116,7 @@ Change-Id: I0e792f9a76dec4854edd9f61f8b3c7db36593f8d
  static int mlx5_enable_eth(struct mlx5_ib_dev *dev)
  {
  	int err;
-@@ -3267,7 +3312,11 @@ static void mlx5_ib_unbind_slave_port(st
+@@ -3216,7 +3261,11 @@ static void mlx5_ib_unbind_slave_port(struct mlx5_ib_dev *ibdev,
  	if (mpi->mdev_events.notifier_call)
  		mlx5_notifier_unregister(mpi->mdev, &mpi->mdev_events);
  	mpi->mdev_events.notifier_call = NULL;
@@ -126,7 +128,7 @@ Change-Id: I0e792f9a76dec4854edd9f61f8b3c7db36593f8d
  	spin_lock(&port->mp.mpi_lock);
  
  	comps = mpi->mdev_refcnt;
-@@ -3325,7 +3374,16 @@ static bool mlx5_ib_bind_slave_port(stru
+@@ -3274,7 +3323,16 @@ static bool mlx5_ib_bind_slave_port(struct mlx5_ib_dev *ibdev,
  	if (err)
  		goto unbind;
  
@@ -143,7 +145,7 @@ Change-Id: I0e792f9a76dec4854edd9f61f8b3c7db36593f8d
  
  	mpi->mdev_events.notifier_call = mlx5_ib_event_slave_port;
  	mlx5_notifier_register(mpi->mdev, &mpi->mdev_events);
-@@ -3732,7 +3790,9 @@ static const struct uapi_definition mlx5
+@@ -3681,7 +3739,9 @@ static const struct uapi_definition mlx5_ib_defs[] = {
  static void mlx5_ib_stage_init_cleanup(struct mlx5_ib_dev *dev)
  {
  	mlx5_ib_cleanup_multiport_master(dev);
@@ -153,7 +155,7 @@ Change-Id: I0e792f9a76dec4854edd9f61f8b3c7db36593f8d
  	mutex_destroy(&dev->cap_mask_mutex);
  	WARN_ON(!xa_empty(&dev->sig_mrs));
  	WARN_ON(!bitmap_empty(dev->dm.memic_alloc_pages, MLX5_MAX_MEMIC_PAGES));
-@@ -3839,7 +3899,9 @@ static const struct ib_device_ops mlx5_i
+@@ -3789,7 +3849,9 @@ static const struct ib_device_ops mlx5_ib_dev_ops = {
  	.destroy_qp = mlx5_ib_destroy_qp,
  	.destroy_srq = mlx5_ib_destroy_srq,
  	.detach_mcast = mlx5_ib_mcg_detach,
@@ -163,7 +165,7 @@ Change-Id: I0e792f9a76dec4854edd9f61f8b3c7db36593f8d
  	.drain_rq = mlx5_ib_drain_rq,
  	.drain_sq = mlx5_ib_drain_sq,
  	.device_group = &mlx5_attr_group,
-@@ -3871,7 +3933,9 @@ static const struct ib_device_ops mlx5_i
+@@ -3819,7 +3881,9 @@ static const struct ib_device_ops mlx5_ib_dev_ops = {
  	.query_srq = mlx5_ib_query_srq,
  	.query_ucontext = mlx5_ib_query_ucontext,
  	.reg_user_mr = mlx5_ib_reg_user_mr,
@@ -173,7 +175,7 @@ Change-Id: I0e792f9a76dec4854edd9f61f8b3c7db36593f8d
  	.req_notify_cq = mlx5_ib_arm_cq,
  	.rereg_user_mr = mlx5_ib_rereg_user_mr,
  	.resize_cq = mlx5_ib_resize_cq,
-@@ -3902,9 +3966,11 @@ static const struct ib_device_ops mlx5_i
+@@ -3850,9 +3914,11 @@ static const struct ib_device_ops mlx5_ib_dev_frontend_ns_context_ops = {
  
  static const struct ib_device_ops mlx5_ib_dev_sriov_ops = {
  	.get_vf_config = mlx5_ib_get_vf_config,
@@ -186,7 +188,7 @@ Change-Id: I0e792f9a76dec4854edd9f61f8b3c7db36593f8d
  	.set_vf_link_state = mlx5_ib_set_vf_link_state,
  };
  
-@@ -4064,7 +4130,13 @@ static int mlx5_ib_roce_init(struct mlx5
+@@ -4012,7 +4078,13 @@ static int mlx5_ib_roce_init(struct mlx5_ib_dev *dev)
  		port_num = mlx5_core_native_port_num(dev->mdev) - 1;
  
  		/* Register only for native ports */
@@ -200,7 +202,7 @@ Change-Id: I0e792f9a76dec4854edd9f61f8b3c7db36593f8d
  
  		err = mlx5_enable_eth(dev);
  		if (err)
-@@ -4073,7 +4145,11 @@ static int mlx5_ib_roce_init(struct mlx5
+@@ -4021,7 +4093,11 @@ static int mlx5_ib_roce_init(struct mlx5_ib_dev *dev)
  
  	return 0;
  cleanup:
@@ -212,7 +214,7 @@ Change-Id: I0e792f9a76dec4854edd9f61f8b3c7db36593f8d
  	return err;
  }
  
-@@ -4091,7 +4167,11 @@ static void mlx5_ib_roce_cleanup(struct
+@@ -4039,7 +4115,11 @@ static void mlx5_ib_roce_cleanup(struct mlx5_ib_dev *dev)
  		mlx5_disable_eth(dev);
  
  		port_num = mlx5_core_native_port_num(dev->mdev) - 1;

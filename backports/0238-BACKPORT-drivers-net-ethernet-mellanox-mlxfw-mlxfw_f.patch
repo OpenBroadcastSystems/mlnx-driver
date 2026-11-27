@@ -6,9 +6,11 @@ Change-Id: Ife9bbc0a822e41f477f786bb8da21e9298176393
  .../net/ethernet/mellanox/mlxfw/mlxfw_fsm.c   | 288 ++++++++++++++++--
  1 file changed, 267 insertions(+), 21 deletions(-)
 
+diff --git a/drivers/net/ethernet/mellanox/mlxfw/mlxfw_fsm.c b/drivers/net/ethernet/mellanox/mlxfw/mlxfw_fsm.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/net/ethernet/mellanox/mlxfw/mlxfw_fsm.c
 +++ b/drivers/net/ethernet/mellanox/mlxfw/mlxfw_fsm.c
-@@ -38,7 +38,9 @@ static const int mlxfw_fsm_state_errno[]
+@@ -38,7 +38,9 @@ static const int mlxfw_fsm_state_errno[] = {
  } while (0)
  
  static int mlxfw_fsm_state_err(struct mlxfw_dev *mlxfw_dev,
@@ -18,7 +20,7 @@ Change-Id: Ife9bbc0a822e41f477f786bb8da21e9298176393
  			       enum mlxfw_fsm_state_err err)
  {
  	enum mlxfw_fsm_state_err fsm_state_err;
-@@ -48,35 +50,75 @@ static int mlxfw_fsm_state_err(struct ml
+@@ -48,35 +50,75 @@ static int mlxfw_fsm_state_err(struct mlxfw_dev *mlxfw_dev,
  
  	switch (fsm_state_err) {
  	case MLXFW_FSM_STATE_ERR_ERROR:
@@ -94,7 +96,7 @@ Change-Id: Ife9bbc0a822e41f477f786bb8da21e9298176393
  		break;
  	}
  
-@@ -84,8 +126,11 @@ static int mlxfw_fsm_state_err(struct ml
+@@ -84,8 +126,11 @@ static int mlxfw_fsm_state_err(struct mlxfw_dev *mlxfw_dev,
  };
  
  static int mlxfw_fsm_state_wait(struct mlxfw_dev *mlxfw_dev, u32 fwhandle,
@@ -151,7 +153,7 @@ Change-Id: Ife9bbc0a822e41f477f786bb8da21e9298176393
  {
  	enum mlxfw_fsm_reactivate_status status;
  
-@@ -131,42 +191,84 @@ mlxfw_fsm_reactivate_err(struct mlxfw_de
+@@ -131,42 +191,84 @@ mlxfw_fsm_reactivate_err(struct mlxfw_dev *mlxfw_dev,
  
  	switch (status) {
  	case MLXFW_FSM_REACTIVATE_STATUS_BUSY:
@@ -236,7 +238,7 @@ Change-Id: Ife9bbc0a822e41f477f786bb8da21e9298176393
  				bool *supported)
  {
  	u8 status;
-@@ -182,8 +284,12 @@ static int mlxfw_fsm_reactivate(struct m
+@@ -182,8 +284,12 @@ static int mlxfw_fsm_reactivate(struct mlxfw_dev *mlxfw_dev,
  	}
  
  	if (err) {
@@ -249,7 +251,7 @@ Change-Id: Ife9bbc0a822e41f477f786bb8da21e9298176393
  		return err;
  	}
  
-@@ -191,15 +297,26 @@ static int mlxfw_fsm_reactivate(struct m
+@@ -191,15 +297,26 @@ static int mlxfw_fsm_reactivate(struct mlxfw_dev *mlxfw_dev,
  	    status == MLXFW_FSM_REACTIVATE_STATUS_FW_ALREADY_ACTIVATED)
  		return 0;
  
@@ -277,7 +279,7 @@ Change-Id: Ife9bbc0a822e41f477f786bb8da21e9298176393
  }
  
  #define MLXFW_ALIGN_DOWN(x, align_bits) ((x) & ~((1 << (align_bits)) - 1))
-@@ -209,8 +326,11 @@ static void mlxfw_status_notify(struct m
+@@ -209,8 +326,11 @@ static void mlxfw_status_notify(struct mlxfw_dev *mlxfw_dev,
  static int mlxfw_flash_component(struct mlxfw_dev *mlxfw_dev,
  				 u32 fwhandle,
  				 struct mlxfw_mfa2_component *comp,
@@ -291,7 +293,7 @@ Change-Id: Ife9bbc0a822e41f477f786bb8da21e9298176393
  {
  	u16 comp_max_write_size;
  	u8 comp_align_bits;
-@@ -227,41 +347,69 @@ static int mlxfw_flash_component(struct
+@@ -227,41 +347,69 @@ static int mlxfw_flash_component(struct mlxfw_dev *mlxfw_dev,
  					      &comp_max_size, &comp_align_bits,
  					      &comp_max_write_size);
  	if (err) {
@@ -364,7 +366,7 @@ Change-Id: Ife9bbc0a822e41f477f786bb8da21e9298176393
  	mlxfw_status_notify(mlxfw_dev, "Downloading component",
  			    comp_name, 0, comp->data_size);
  	for (offset = 0;
-@@ -274,8 +422,12 @@ static int mlxfw_flash_component(struct
+@@ -274,8 +422,12 @@ static int mlxfw_flash_component(struct mlxfw_dev *mlxfw_dev,
  							 block_ptr, block_size,
  							 offset);
  		if (err) {
@@ -377,7 +379,7 @@ Change-Id: Ife9bbc0a822e41f477f786bb8da21e9298176393
  			goto err_out;
  		}
  		mlxfw_status_notify(mlxfw_dev, "Downloading component",
-@@ -283,18 +435,30 @@ static int mlxfw_flash_component(struct
+@@ -283,18 +435,30 @@ static int mlxfw_flash_component(struct mlxfw_dev *mlxfw_dev,
  				    comp->data_size);
  	}
  
@@ -423,7 +425,7 @@ Change-Id: Ife9bbc0a822e41f477f786bb8da21e9298176393
  {
  	u32 component_count;
  	int err;
-@@ -317,8 +484,12 @@ static int mlxfw_flash_components(struct
+@@ -317,8 +484,12 @@ static int mlxfw_flash_components(struct mlxfw_dev *mlxfw_dev, u32 fwhandle,
  					      mlxfw_dev->psid_size,
  					      &component_count);
  	if (err) {
@@ -436,7 +438,7 @@ Change-Id: Ife9bbc0a822e41f477f786bb8da21e9298176393
  		return err;
  	}
  
-@@ -329,15 +500,28 @@ static int mlxfw_flash_components(struct
+@@ -329,15 +500,28 @@ static int mlxfw_flash_components(struct mlxfw_dev *mlxfw_dev, u32 fwhandle,
  						     mlxfw_dev->psid_size, i);
  		if (IS_ERR(comp)) {
  			err = PTR_ERR(comp);
@@ -466,7 +468,7 @@ Change-Id: Ife9bbc0a822e41f477f786bb8da21e9298176393
  		mlxfw_mfa2_file_component_put(comp);
  		if (err)
  			return err;
-@@ -346,8 +530,11 @@ static int mlxfw_flash_components(struct
+@@ -346,8 +530,11 @@ static int mlxfw_flash_components(struct mlxfw_dev *mlxfw_dev, u32 fwhandle,
  }
  
  int mlxfw_firmware_flash(struct mlxfw_dev *mlxfw_dev,
@@ -480,7 +482,7 @@ Change-Id: Ife9bbc0a822e41f477f786bb8da21e9298176393
  {
  	struct mlxfw_mfa2_file *mfa2_file;
  	bool reactivate_supp = true;
-@@ -355,68 +542,124 @@ int mlxfw_firmware_flash(struct mlxfw_de
+@@ -355,68 +542,124 @@ int mlxfw_firmware_flash(struct mlxfw_dev *mlxfw_dev,
  	int err;
  
  	if (!mlxfw_mfa2_check(firmware)) {

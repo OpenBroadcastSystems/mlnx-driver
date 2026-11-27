@@ -6,9 +6,11 @@ Change-Id: Id7a7f22e32d260971be6baf820bb336db6925b41
  drivers/nvme/host/fabrics.c | 48 +++++++++++++++++++++++++++++++++++--
  1 file changed, 46 insertions(+), 2 deletions(-)
 
+diff --git a/drivers/nvme/host/fabrics.c b/drivers/nvme/host/fabrics.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/nvme/host/fabrics.c
 +++ b/drivers/nvme/host/fabrics.c
-@@ -39,6 +39,9 @@ static struct nvmf_host *__nvmf_host_fin
+@@ -39,6 +39,9 @@ static struct nvmf_host *__nvmf_host_find(const char *hostnqn)
  static struct nvmf_host *nvmf_host_add(const char *hostnqn)
  {
  	struct nvmf_host *host;
@@ -18,7 +20,7 @@ Change-Id: Id7a7f22e32d260971be6baf820bb336db6925b41
  
  	mutex_lock(&nvmf_hosts_mutex);
  	host = __nvmf_host_find(hostnqn);
-@@ -52,7 +55,11 @@ static struct nvmf_host *nvmf_host_add(c
+@@ -52,7 +55,11 @@ static struct nvmf_host *nvmf_host_add(const char *hostnqn)
  		goto out_unlock;
  
  	kref_init(&host->ref);
@@ -31,7 +33,7 @@ Change-Id: Id7a7f22e32d260971be6baf820bb336db6925b41
  
  	list_add_tail(&host->list, &nvmf_hosts);
  out_unlock:
-@@ -155,9 +162,13 @@ int nvmf_reg_read32(struct nvme_ctrl *ct
+@@ -155,9 +162,13 @@ int nvmf_reg_read32(struct nvme_ctrl *ctrl, u32 off, u32 *val)
  	cmd.prop_get.fctype = nvme_fabrics_type_property_get;
  	cmd.prop_get.offset = cpu_to_le32(off);
  
@@ -46,7 +48,7 @@ Change-Id: Id7a7f22e32d260971be6baf820bb336db6925b41
  	if (ret >= 0)
  		*val = le64_to_cpu(res.u64);
  	if (unlikely(ret != 0))
-@@ -201,8 +212,13 @@ int nvmf_reg_read64(struct nvme_ctrl *ct
+@@ -201,8 +212,13 @@ int nvmf_reg_read64(struct nvme_ctrl *ctrl, u32 off, u64 *val)
  	cmd.prop_get.attrib = 1;
  	cmd.prop_get.offset = cpu_to_le32(off);
  
@@ -60,7 +62,7 @@ Change-Id: Id7a7f22e32d260971be6baf820bb336db6925b41
  
  	if (ret >= 0)
  		*val = le64_to_cpu(res.u64);
-@@ -246,8 +262,13 @@ int nvmf_reg_write32(struct nvme_ctrl *c
+@@ -246,8 +262,13 @@ int nvmf_reg_write32(struct nvme_ctrl *ctrl, u32 off, u32 val)
  	cmd.prop_set.offset = cpu_to_le32(off);
  	cmd.prop_set.value = cpu_to_le64(val);
  
@@ -74,7 +76,7 @@ Change-Id: Id7a7f22e32d260971be6baf820bb336db6925b41
  	if (unlikely(ret))
  		dev_err(ctrl->device,
  			"Property Set error: %d, offset %#x\n",
-@@ -402,9 +423,15 @@ int nvmf_connect_admin_queue(struct nvme
+@@ -402,9 +423,15 @@ int nvmf_connect_admin_queue(struct nvme_ctrl *ctrl)
  	strncpy(data->subsysnqn, ctrl->opts->subsysnqn, NVMF_NQN_SIZE);
  	strncpy(data->hostnqn, ctrl->opts->host->nqn, NVMF_NQN_SIZE);
  
@@ -90,7 +92,7 @@ Change-Id: Id7a7f22e32d260971be6baf820bb336db6925b41
  	if (ret) {
  		nvmf_log_connect_error(ctrl, ret, le32_to_cpu(res.u32),
  				       &cmd, data);
-@@ -488,9 +515,15 @@ int nvmf_connect_io_queue(struct nvme_ct
+@@ -488,9 +515,15 @@ int nvmf_connect_io_queue(struct nvme_ctrl *ctrl, u16 qid)
  	strncpy(data->subsysnqn, ctrl->opts->subsysnqn, NVMF_NQN_SIZE);
  	strncpy(data->hostnqn, ctrl->opts->host->nqn, NVMF_NQN_SIZE);
  
@@ -106,7 +108,7 @@ Change-Id: Id7a7f22e32d260971be6baf820bb336db6925b41
  	if (ret) {
  		nvmf_log_connect_error(ctrl, ret, le32_to_cpu(res.u32),
  				       &cmd, data);
-@@ -627,7 +660,11 @@ static int nvmf_parse_options(struct nvm
+@@ -627,7 +660,11 @@ static int nvmf_parse_options(struct nvmf_ctrl_options *opts,
  
  	/* Set defaults */
  	opts->queue_size = NVMF_DEF_QUEUE_SIZE;

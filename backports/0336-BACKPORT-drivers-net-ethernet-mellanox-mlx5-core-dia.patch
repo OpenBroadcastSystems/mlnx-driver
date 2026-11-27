@@ -7,6 +7,8 @@ Change-Id: I7f9d3f59b38d525a26701472b20de7f2df32c133
  .../mellanox/mlx5/core/diag/reporter_vnic.c   | 81 +++++++++++++++++--
  1 file changed, 76 insertions(+), 5 deletions(-)
 
+diff --git a/drivers/net/ethernet/mellanox/mlx5/core/diag/reporter_vnic.c b/drivers/net/ethernet/mellanox/mlx5/core/diag/reporter_vnic.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/net/ethernet/mellanox/mlx5/core/diag/reporter_vnic.c
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/diag/reporter_vnic.c
 @@ -1,10 +1,12 @@
@@ -55,7 +57,7 @@ Change-Id: I7f9d3f59b38d525a26701472b20de7f2df32c133
  	err = mlx5_cmd_exec_inout(dev, query_vnic_env, in, &vnic.query_vnic_env_out);
  	if (err)
  		return err;
-@@ -36,8 +51,15 @@ int mlx5_reporter_vnic_diagnose_counters
+@@ -36,8 +51,15 @@ int mlx5_reporter_vnic_diagnose_counters(struct mlx5_core_dev *dev,
  	err = devlink_fmsg_obj_nest_start(fmsg);
  	if (err)
  		return err;
@@ -71,7 +73,7 @@ Change-Id: I7f9d3f59b38d525a26701472b20de7f2df32c133
  		err = devlink_fmsg_u32_pair_put(fmsg, "total_error_queues",
  						VNIC_ENV_GET(&vnic, total_error_queues));
  		if (err)
-@@ -48,9 +70,16 @@ int mlx5_reporter_vnic_diagnose_counters
+@@ -48,9 +70,16 @@ int mlx5_reporter_vnic_diagnose_counters(struct mlx5_core_dev *dev,
  							     send_queue_priority_update_flow));
  		if (err)
  			return err;
@@ -88,7 +90,7 @@ Change-Id: I7f9d3f59b38d525a26701472b20de7f2df32c133
  		err = devlink_fmsg_u32_pair_put(fmsg, "comp_eq_overrun",
  						VNIC_ENV_GET(&vnic, comp_eq_overrun));
  		if (err)
-@@ -60,8 +89,29 @@ int mlx5_reporter_vnic_diagnose_counters
+@@ -60,8 +89,29 @@ int mlx5_reporter_vnic_diagnose_counters(struct mlx5_core_dev *dev,
  						VNIC_ENV_GET(&vnic, async_eq_overrun));
  		if (err)
  			return err;
@@ -118,7 +120,7 @@ Change-Id: I7f9d3f59b38d525a26701472b20de7f2df32c133
  	if (MLX5_CAP_GEN(dev, vnic_env_cq_overrun)) {
  		err = devlink_fmsg_u32_pair_put(fmsg, "cq_overrun",
  						VNIC_ENV_GET(&vnic, cq_overrun));
-@@ -103,7 +153,12 @@ int mlx5_reporter_vnic_diagnose_counters
+@@ -103,7 +153,12 @@ int mlx5_reporter_vnic_diagnose_counters(struct mlx5_core_dev *dev,
  		if (err)
  			return err;
  	}
@@ -131,7 +133,7 @@ Change-Id: I7f9d3f59b38d525a26701472b20de7f2df32c133
  	err = devlink_fmsg_obj_nest_end(fmsg);
  	if (err)
  		return err;
-@@ -113,20 +168,31 @@ int mlx5_reporter_vnic_diagnose_counters
+@@ -113,20 +168,31 @@ int mlx5_reporter_vnic_diagnose_counters(struct mlx5_core_dev *dev,
  		return err;
  
  	return 0;
@@ -166,7 +168,7 @@ Change-Id: I7f9d3f59b38d525a26701472b20de7f2df32c133
  };
  
  void mlx5_reporter_vnic_create(struct mlx5_core_dev *dev)
-@@ -137,7 +203,11 @@ void mlx5_reporter_vnic_create(struct ml
+@@ -137,7 +203,11 @@ void mlx5_reporter_vnic_create(struct mlx5_core_dev *dev)
  	health->vnic_reporter =
  		devlink_health_reporter_create(devlink,
  					       &mlx5_reporter_vnic_ops,
@@ -179,7 +181,7 @@ Change-Id: I7f9d3f59b38d525a26701472b20de7f2df32c133
  	if (IS_ERR(health->vnic_reporter))
  		mlx5_core_warn(dev,
  			       "Failed to create vnic reporter, err = %ld\n",
-@@ -151,3 +221,4 @@ void mlx5_reporter_vnic_destroy(struct m
+@@ -151,3 +221,4 @@ void mlx5_reporter_vnic_destroy(struct mlx5_core_dev *dev)
  	if (!IS_ERR_OR_NULL(health->vnic_reporter))
  		devlink_health_reporter_destroy(health->vnic_reporter);
  }

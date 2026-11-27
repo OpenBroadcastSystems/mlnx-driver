@@ -6,6 +6,8 @@ Change-Id: I5f340db8bbe2935d62f7254cc8336d7b5fd9b046
  include/linux/mlx5/qp.h | 6 ++++++
  1 file changed, 6 insertions(+)
 
+diff --git a/include/linux/mlx5/qp.h b/include/linux/mlx5/qp.h
+index xxxxxxx..xxxxxxx 100644
 --- a/include/linux/mlx5/qp.h
 +++ b/include/linux/mlx5/qp.h
 @@ -33,6 +33,8 @@

@@ -3,9 +3,11 @@ Subject: [PATCH] BACKPORT: drivers/infiniband/core/umem.c
 
 Change-Id: I5404c8cab4e7bbc69bc5ffaa8de03cef946e0309
 ---
- drivers/infiniband/core/umem.c | 488 ++++++++++++++++++++++++++++++++-
- 1 file changed, 483 insertions(+), 5 deletions(-)
+ drivers/infiniband/core/umem.c | 486 ++++++++++++++++++++++++++++++++-
+ 1 file changed, 482 insertions(+), 4 deletions(-)
 
+diff --git a/drivers/infiniband/core/umem.c b/drivers/infiniband/core/umem.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/infiniband/core/umem.c
 +++ b/drivers/infiniband/core/umem.c
 @@ -39,9 +39,19 @@
@@ -28,7 +30,7 @@ Change-Id: I5404c8cab4e7bbc69bc5ffaa8de03cef946e0309
  
  #include "uverbs.h"
  
-@@ -49,21 +59,79 @@
+@@ -51,25 +61,83 @@
  
  static void __ib_umem_release(struct ib_device *dev, struct ib_umem *umem, int dirty)
  {
@@ -45,21 +47,25 @@ Change-Id: I5404c8cab4e7bbc69bc5ffaa8de03cef946e0309
  	if (dirty)
  		ib_dma_unmap_sgtable_attrs(dev, &umem->sgt_append.sgt,
  					   DMA_BIDIRECTIONAL, 0);
+-
 +#else
 +	if (umem->nmap > 0)
 +		ib_dma_unmap_sg(dev, umem->sg_head.sgl, umem->sg_nents,
 +				DMA_BIDIRECTIONAL);
 +#endif
- 
++
 +#ifdef HAVE_UNPIN_USER_PAGE_RANGE_DIRTY_LOCK_EXPORTED
 +#ifdef HAVE_SG_APPEND_TABLE
- 	for_each_sgtable_sg(&umem->sgt_append.sgt, sg, i)
+ 	for_each_sgtable_sg(&umem->sgt_append.sgt, sg, i) {
 +#else
-+	for_each_sg(umem->sg_head.sgl, sg, umem->sg_nents, i)
++	for_each_sg(umem->sg_head.sgl, sg, umem->sg_nents, i) {
 +#endif
  		unpin_user_page_range_dirty_lock(sg_page(sg),
--			DIV_ROUND_UP(sg->length, PAGE_SIZE), make_dirty);
-+				DIV_ROUND_UP(sg->length, PAGE_SIZE), make_dirty);
+ 			DIV_ROUND_UP(sg->length, PAGE_SIZE), make_dirty);
+ 
+ 		if (i && !(i % RESCHED_LOOP_CNT_THRESHOLD))
+ 			cond_resched();
+ 	}
 +#else
 +	for_each_sg_page(umem->sg_head.sgl, &sg_iter, umem->sg_nents, 0) {
 +		page = sg_page_iter_page(&sg_iter);
@@ -109,7 +115,7 @@ Change-Id: I5404c8cab4e7bbc69bc5ffaa8de03cef946e0309
  /**
   * ib_umem_find_best_pgsz - Find best HW page size to use for this MR
   *
-@@ -83,12 +151,16 @@ unsigned long ib_umem_find_best_pgsz(str
+@@ -89,12 +157,16 @@ unsigned long ib_umem_find_best_pgsz(struct ib_umem *umem,
  				     unsigned long virt)
  {
  	struct scatterlist *sg;
@@ -126,7 +132,7 @@ Change-Id: I5404c8cab4e7bbc69bc5ffaa8de03cef946e0309
  	if (umem->is_odp) {
  		unsigned int page_size = BIT(to_ib_umem_odp(umem)->page_shift);
  
-@@ -97,13 +169,17 @@ unsigned long ib_umem_find_best_pgsz(str
+@@ -103,13 +175,17 @@ unsigned long ib_umem_find_best_pgsz(struct ib_umem *umem,
  			return 0;
  		return page_size;
  	}
@@ -145,7 +151,7 @@ Change-Id: I5404c8cab4e7bbc69bc5ffaa8de03cef946e0309
  	/* The best result is the smallest page size that results in the minimum
  	 * number of required pages. Compute the largest page size that could
  	 * work based on VA address bits that don't change.
-@@ -114,7 +190,12 @@ unsigned long ib_umem_find_best_pgsz(str
+@@ -120,7 +196,12 @@ unsigned long ib_umem_find_best_pgsz(struct ib_umem *umem,
  	/* offset into first SGL */
  	pgoff = umem->address & ~PAGE_MASK;
  
@@ -158,7 +164,7 @@ Change-Id: I5404c8cab4e7bbc69bc5ffaa8de03cef946e0309
  		/* Walk SGL and reduce max page size if VA/PA bits differ
  		 * for any address.
  		 */
-@@ -124,7 +205,11 @@ unsigned long ib_umem_find_best_pgsz(str
+@@ -130,7 +211,11 @@ unsigned long ib_umem_find_best_pgsz(struct ib_umem *umem,
  		 * the maximum possible page size as the low bits of the iova
  		 * must be zero when starting the next chunk.
  		 */
@@ -170,7 +176,7 @@ Change-Id: I5404c8cab4e7bbc69bc5ffaa8de03cef946e0309
  			mask |= va;
  		pgoff = 0;
  	}
-@@ -133,12 +218,76 @@ unsigned long ib_umem_find_best_pgsz(str
+@@ -139,12 +224,76 @@ unsigned long ib_umem_find_best_pgsz(struct ib_umem *umem,
  	 * address differ, thus the length of trailing 0 is the largest page
  	 * size that can pass the VA through to the physical.
  	 */
@@ -247,7 +253,7 @@ Change-Id: I5404c8cab4e7bbc69bc5ffaa8de03cef946e0309
  /**
   * __ib_umem_get - Pin and DMA map userspace memory.
   *
-@@ -148,20 +297,72 @@ EXPORT_SYMBOL(ib_umem_find_best_pgsz);
+@@ -154,20 +303,72 @@ EXPORT_SYMBOL(ib_umem_find_best_pgsz);
   * @access: IB_ACCESS_xxx flags for memory being pinned
   * @peer_mem_flags: IB_PEER_MEM_xxx flags for memory being used
   */
@@ -320,7 +326,7 @@ Change-Id: I5404c8cab4e7bbc69bc5ffaa8de03cef946e0309
  
  	/*
  	 * If the combination of the addr and size requested for this memory
-@@ -184,7 +385,15 @@ static struct ib_umem *__ib_umem_get(str
+@@ -190,7 +391,15 @@ static struct ib_umem *__ib_umem_get(struct ib_device *device,
  	umem = kzalloc(sizeof(*umem), GFP_KERNEL);
  	if (!umem)
  		return ERR_PTR(-ENOMEM);
@@ -336,7 +342,7 @@ Change-Id: I5404c8cab4e7bbc69bc5ffaa8de03cef946e0309
  	umem->length     = size;
  	umem->address    = addr;
  	/*
-@@ -196,12 +405,24 @@ static struct ib_umem *__ib_umem_get(str
+@@ -202,12 +411,24 @@ static struct ib_umem *__ib_umem_get(struct ib_device *device,
  	umem->owning_mm = mm = current->mm;
  	mmgrab(mm);
  
@@ -362,7 +368,7 @@ Change-Id: I5404c8cab4e7bbc69bc5ffaa8de03cef946e0309
  	npages = ib_umem_num_pages(umem);
  	if (npages == 0 || npages > UINT_MAX) {
  		ret = -EINVAL;
-@@ -210,31 +431,80 @@ static struct ib_umem *__ib_umem_get(str
+@@ -216,31 +437,80 @@ static struct ib_umem *__ib_umem_get(struct ib_device *device,
  
  	lock_limit = rlimit(RLIMIT_MEMLOCK) >> PAGE_SHIFT;
  
@@ -409,6 +415,7 @@ Change-Id: I5404c8cab4e7bbc69bc5ffaa8de03cef946e0309
 +#ifdef HAVE_GUP_MUST_UNSHARE_GET_3_PARAMS
  	if (umem->writable)
  		gup_flags |= FOLL_WRITE;
+-
 +#else
 +	if (!umem->writable)
 +		gup_flags |= FOLL_FORCE;
@@ -417,7 +424,7 @@ Change-Id: I5404c8cab4e7bbc69bc5ffaa8de03cef946e0309
 +#if !defined(HAVE_SG_ALLOC_TABLE_FROM_PAGES_GET_9_PARAMS) && !defined(HAVE_SG_APPEND_TABLE)
 +	sg = umem->sg_head.sgl;
 +#endif
- 
++
 +#ifdef HAVE_SG_APPEND_TABLE
  	while (npages) {
  		cond_resched();
@@ -443,7 +450,7 @@ Change-Id: I5404c8cab4e7bbc69bc5ffaa8de03cef946e0309
  			goto umem_release;
  		}
  
-@@ -262,8 +532,163 @@ static struct ib_umem *__ib_umem_get(str
+@@ -268,8 +538,163 @@ static struct ib_umem *__ib_umem_get(struct ib_device *device,
  	}
  	goto out;
  
@@ -607,7 +614,7 @@ Change-Id: I5404c8cab4e7bbc69bc5ffaa8de03cef946e0309
  
  	/*
  	 * If the address belongs to peer memory client, then the first
-@@ -284,8 +709,22 @@ umem_release:
+@@ -290,8 +715,22 @@ umem_release:
  		goto out;
  	}
  vma:
@@ -630,7 +637,7 @@ Change-Id: I5404c8cab4e7bbc69bc5ffaa8de03cef946e0309
  	free_page((unsigned long) page_list);
  umem_kfree:
  	if (ret) {
-@@ -295,19 +734,36 @@ umem_kfree:
+@@ -301,19 +740,36 @@ umem_kfree:
  	return ret ? ERR_PTR(ret) : umem;
  }
  
@@ -667,7 +674,7 @@ Change-Id: I5404c8cab4e7bbc69bc5ffaa8de03cef946e0309
  }
  EXPORT_SYMBOL(ib_umem_get_peer);
  
-@@ -319,16 +775,34 @@ void ib_umem_release(struct ib_umem *ume
+@@ -325,16 +781,34 @@ void ib_umem_release(struct ib_umem *umem)
  {
  	if (!umem)
  		return;
@@ -702,7 +709,7 @@ Change-Id: I5404c8cab4e7bbc69bc5ffaa8de03cef946e0309
  	mmdrop(umem->owning_mm);
  	kfree(umem);
  }
-@@ -356,8 +830,12 @@ int ib_umem_copy_from(void *dst, struct
+@@ -362,8 +836,12 @@ int ib_umem_copy_from(void *dst, struct ib_umem *umem, size_t offset,
  		return -EINVAL;
  	}
  

@@ -6,9 +6,11 @@ Change-Id: I83f2982b7de5afa7db42ef9942e1742ddc3ebd2f
  drivers/infiniband/core/mad_rmpp.c | 5 +++++
  1 file changed, 5 insertions(+)
 
+diff --git a/drivers/infiniband/core/mad_rmpp.c b/drivers/infiniband/core/mad_rmpp.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/infiniband/core/mad_rmpp.c
 +++ b/drivers/infiniband/core/mad_rmpp.c
-@@ -91,8 +91,13 @@ void ib_cancel_rmpp_recvs(struct ib_mad_
+@@ -91,8 +91,13 @@ void ib_cancel_rmpp_recvs(struct ib_mad_agent_private *agent)
  
  	spin_lock_irqsave(&agent->lock, flags);
  	list_for_each_entry(rmpp_recv, &agent->rmpp_list, list) {

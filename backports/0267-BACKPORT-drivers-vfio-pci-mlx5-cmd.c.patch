@@ -6,6 +6,8 @@ Change-Id: I7b9ba3963a0dbc02672f2d435744c530f7b00ec5
  drivers/vfio/pci/mlx5/cmd.c | 2 ++
  1 file changed, 2 insertions(+)
 
+diff --git a/drivers/vfio/pci/mlx5/cmd.c b/drivers/vfio/pci/mlx5/cmd.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/vfio/pci/mlx5/cmd.c
 +++ b/drivers/vfio/pci/mlx5/cmd.c
 @@ -3,6 +3,7 @@

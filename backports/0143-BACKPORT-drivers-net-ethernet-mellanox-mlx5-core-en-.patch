@@ -6,6 +6,8 @@ Change-Id: I4d909bb550c8a94cd257d2fd2bfb2930048e5ada
  .../net/ethernet/mellanox/mlx5/core/en/xdp.c  | 379 +++++++++++++++++-
  1 file changed, 357 insertions(+), 22 deletions(-)
 
+diff --git a/drivers/net/ethernet/mellanox/mlx5/core/en/xdp.c b/drivers/net/ethernet/mellanox/mlx5/core/en/xdp.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/net/ethernet/mellanox/mlx5/core/en/xdp.c
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/en/xdp.c
 @@ -30,8 +30,22 @@
@@ -31,7 +33,7 @@ Change-Id: I4d909bb550c8a94cd257d2fd2bfb2930048e5ada
  #include "en/xdp.h"
  #include "en/params.h"
  #include <linux/bitfield.h>
-@@ -66,16 +80,23 @@ mlx5e_xmit_xdp_buff(struct mlx5e_xdpsq *
+@@ -66,16 +80,23 @@ mlx5e_xmit_xdp_buff(struct mlx5e_xdpsq *sq, struct mlx5e_rq *rq,
  	struct mlx5e_xdp_info xdpi;
  	struct xdp_frame *xdpf;
  	dma_addr_t dma_addr;
@@ -55,7 +57,7 @@ Change-Id: I4d909bb550c8a94cd257d2fd2bfb2930048e5ada
  	if (xdp->rxq->mem.type == MEM_TYPE_XSK_BUFF_POOL) {
  		/* The xdp_buff was in the UMEM and was copied into a newly
  		 * allocated page. The UMEM page was returned via the ZCA, and
-@@ -109,6 +130,7 @@ mlx5e_xmit_xdp_buff(struct mlx5e_xdpsq *
+@@ -109,6 +130,7 @@ mlx5e_xmit_xdp_buff(struct mlx5e_xdpsq *sq, struct mlx5e_rq *rq,
  		mlx5e_xdpi_fifo_push(&sq->db.xdpi_fifo, &xdpi);
  		return true;
  	}
@@ -63,7 +65,7 @@ Change-Id: I4d909bb550c8a94cd257d2fd2bfb2930048e5ada
  
  	/* Driver assumes that xdp_convert_buff_to_frame returns an xdp_frame
  	 * that points to the same memory region as the original xdp_buff. It
-@@ -119,9 +141,18 @@ mlx5e_xmit_xdp_buff(struct mlx5e_xdpsq *
+@@ -119,9 +141,18 @@ mlx5e_xmit_xdp_buff(struct mlx5e_xdpsq *sq, struct mlx5e_rq *rq,
  	xdpi.mode = MLX5E_XDP_XMIT_MODE_PAGE;
  	xdpi.page.rq = rq;
  
@@ -82,7 +84,7 @@ Change-Id: I4d909bb550c8a94cd257d2fd2bfb2930048e5ada
  	if (unlikely(xdp_frame_has_frags(xdpf))) {
  		sinfo = xdp_get_shared_info_from_frame(xdpf);
  
-@@ -137,6 +168,7 @@ mlx5e_xmit_xdp_buff(struct mlx5e_xdpsq *
+@@ -137,6 +168,7 @@ mlx5e_xmit_xdp_buff(struct mlx5e_xdpsq *sq, struct mlx5e_rq *rq,
  						   DMA_BIDIRECTIONAL);
  		}
  	}
@@ -90,7 +92,7 @@ Change-Id: I4d909bb550c8a94cd257d2fd2bfb2930048e5ada
  
  	xdptxd.dma_addr = dma_addr;
  
-@@ -147,6 +179,7 @@ mlx5e_xmit_xdp_buff(struct mlx5e_xdpsq *
+@@ -147,6 +179,7 @@ mlx5e_xmit_xdp_buff(struct mlx5e_xdpsq *sq, struct mlx5e_rq *rq,
  	xdpi.page.au = *au;
  	mlx5e_xdpi_fifo_push(&sq->db.xdpi_fifo, &xdpi);
  
@@ -98,7 +100,7 @@ Change-Id: I4d909bb550c8a94cd257d2fd2bfb2930048e5ada
  	if (unlikely(xdp_frame_has_frags(xdpf))) {
  		for (i = 0; i < sinfo->nr_frags; i++) {
  			skb_frag_t *frag = &sinfo->frags[i];
-@@ -155,10 +188,12 @@ mlx5e_xmit_xdp_buff(struct mlx5e_xdpsq *
+@@ -155,10 +188,12 @@ mlx5e_xmit_xdp_buff(struct mlx5e_xdpsq *sq, struct mlx5e_rq *rq,
  			mlx5e_xdpi_fifo_push(&sq->db.xdpi_fifo, &xdpi);
  		}
  	}
@@ -111,7 +113,7 @@ Change-Id: I4d909bb550c8a94cd257d2fd2bfb2930048e5ada
  static int mlx5e_xdp_rx_timestamp(const struct xdp_md *ctx, u64 *timestamp)
  {
  	const struct mlx5e_xdp_buff *_ctx = (void *)ctx;
-@@ -244,6 +279,7 @@ const struct xdp_metadata_ops mlx5e_xdp_
+@@ -244,6 +279,7 @@ const struct xdp_metadata_ops mlx5e_xdp_metadata_ops = {
  	.xmo_rx_timestamp		= mlx5e_xdp_rx_timestamp,
  	.xmo_rx_hash			= mlx5e_xdp_rx_hash,
  };
@@ -119,7 +121,7 @@ Change-Id: I4d909bb550c8a94cd257d2fd2bfb2930048e5ada
  
  /* returns true if packet was consumed by xdp */
  bool mlx5e_xdp_handle(struct mlx5e_rq *rq, struct mlx5e_alloc_unit *au,
-@@ -252,10 +288,103 @@ bool mlx5e_xdp_handle(struct mlx5e_rq *r
+@@ -252,10 +288,25 @@ bool mlx5e_xdp_handle(struct mlx5e_rq *rq, struct mlx5e_alloc_unit *au,
  	struct xdp_buff *xdp = &mxbuf->xdp;
  	struct page *page;
  	u32 act;
@@ -129,6 +131,82 @@ Change-Id: I4d909bb550c8a94cd257d2fd2bfb2930048e5ada
  
  	page = !au ? NULL : au->page;
  	act = bpf_prog_run_xdp(prog, xdp);
++#ifdef HAVE_XSK_ZERO_COPY_SUPPORT
++#ifndef HAVE_XSK_BUFF_ALLOC
++	if (xdp->rxq->mem.type == MEM_TYPE_XSK_BUFF_POOL) {
++		u64 off = xdp->data - xdp->data_hard_start;
++
++#ifdef HAVE_XSK_UMEM_ADJUST_OFFSET
++		xdp->handle = xsk_umem_adjust_offset(rq->umem, xdp->handle, off);
++#else
++		xdp->handle = xdp->handle + off;
++#endif
++	}
++#endif
++#endif
+ 	switch (act) {
+ 	case XDP_PASS:
+ 		return false;
+@@ -264,8 +315,12 @@ bool mlx5e_xdp_handle(struct mlx5e_rq *rq, struct mlx5e_alloc_unit *au,
+ 			goto xdp_abort;
+ 		__set_bit(MLX5E_RQ_FLAG_XDP_XMIT, rq->flags); /* non-atomic */
+ 		return true;
++#ifdef HAVE_XDP_SUPPORT
+ 	case XDP_REDIRECT:
+-		if (au && xdp->rxq->mem.type != MEM_TYPE_XSK_BUFF_POOL) {
++#ifdef HAVE_XSK_ZERO_COPY_SUPPORT
++		if (xdp->rxq->mem.type != MEM_TYPE_XSK_BUFF_POOL)
++#endif
++		{
+ 			page_ref_sub(page, au->refcnt_bias);
+ 			au->refcnt_bias = 0;
+ 		}
+@@ -275,23 +330,115 @@ bool mlx5e_xdp_handle(struct mlx5e_rq *rq, struct mlx5e_alloc_unit *au,
+ 			goto xdp_abort;
+ 		__set_bit(MLX5E_RQ_FLAG_XDP_XMIT, rq->flags);
+ 		__set_bit(MLX5E_RQ_FLAG_XDP_REDIRECT, rq->flags);
++#ifdef HAVE_XSK_ZERO_COPY_SUPPORT
+ 		if (xdp->rxq->mem.type != MEM_TYPE_XSK_BUFF_POOL)
++#endif
++#ifdef HAVE_PAGE_DMA_ADDR
+ 			mlx5e_page_dma_unmap(rq, virt_to_page(xdp->data));
++#else
++			mlx5e_page_dma_unmap(rq, au);
++#endif
+ 		rq->stats->xdp_redirect++;
+ 		return true;
++#endif
+ 	default:
++#ifdef HAVE_BPF_WARN_IVALID_XDP_ACTION_GET_3_PARAMS
+ 		bpf_warn_invalid_xdp_action(rq->netdev, prog, act);
++#else
++		bpf_warn_invalid_xdp_action(act);
++#endif
+ 		fallthrough;
+ 	case XDP_ABORTED:
+ xdp_abort:
++#if defined(HAVE_TRACE_XDP_EXCEPTION) && !defined(MLX_DISABLE_TRACEPOINTS)
+ 		trace_xdp_exception(rq->netdev, prog, act);
+ 		fallthrough;
++#endif
+ 	case XDP_DROP:
+ 		rq->stats->xdp_drop++;
+ 		return true;
+ 	}
+ }
+ 
++#ifndef HAVE_XSK_BUFF_ALLOC
++bool mlx5e_xdp_handle_old(struct mlx5e_rq *rq, struct mlx5e_alloc_unit *au,
++		      struct bpf_prog *prog, struct xdp_buff *xdp)
++{
++	struct page *page;
++	u32 act;
++#ifdef HAVE_XDP_SUPPORT
++	int err;
++#endif
++
++	page = !au ? NULL : au->page;
++	act = bpf_prog_run_xdp(prog, xdp);
 +#ifdef HAVE_XSK_ZERO_COPY_SUPPORT
 +#ifndef HAVE_XSK_BUFF_ALLOC
 +	if (xdp->rxq->mem.type == MEM_TYPE_XSK_BUFF_POOL) {
@@ -153,7 +231,7 @@ Change-Id: I4d909bb550c8a94cd257d2fd2bfb2930048e5ada
 +#ifdef HAVE_XDP_SUPPORT
 +	case XDP_REDIRECT:
 +#ifdef HAVE_XSK_ZERO_COPY_SUPPORT
-+		if (xdp->rxq->mem.type != MEM_TYPE_XSK_BUFF_POOL)
++       		if (au && xdp->rxq->mem.type != MEM_TYPE_XSK_BUFF_POOL)
 +#endif
 +		{
 +			page_ref_sub(page, au->refcnt_bias);
@@ -194,87 +272,12 @@ Change-Id: I4d909bb550c8a94cd257d2fd2bfb2930048e5ada
 +		return true;
 +	}
 +}
-+
-+#ifndef HAVE_XSK_BUFF_ALLOC
-+bool mlx5e_xdp_handle_old(struct mlx5e_rq *rq, struct mlx5e_alloc_unit *au,
-+		      struct bpf_prog *prog, struct xdp_buff *xdp)
-+{
-+	struct page *page;
-+	u32 act;
-+#ifdef HAVE_XDP_SUPPORT
-+	int err;
 +#endif
 +
-+	page = !au ? NULL : au->page;
-+	act = bpf_prog_run_xdp(prog, xdp);
-+#ifdef HAVE_XSK_ZERO_COPY_SUPPORT
-+#ifndef HAVE_XSK_BUFF_ALLOC
-+	if (xdp->rxq->mem.type == MEM_TYPE_XSK_BUFF_POOL) {
-+		u64 off = xdp->data - xdp->data_hard_start;
-+
-+#ifdef HAVE_XSK_UMEM_ADJUST_OFFSET
-+		xdp->handle = xsk_umem_adjust_offset(rq->umem, xdp->handle, off);
-+#else
-+		xdp->handle = xdp->handle + off;
-+#endif
-+	}
-+#endif
-+#endif
- 	switch (act) {
- 	case XDP_PASS:
- 		return false;
-@@ -264,8 +393,12 @@ bool mlx5e_xdp_handle(struct mlx5e_rq *r
- 			goto xdp_abort;
- 		__set_bit(MLX5E_RQ_FLAG_XDP_XMIT, rq->flags); /* non-atomic */
- 		return true;
-+#ifdef HAVE_XDP_SUPPORT
- 	case XDP_REDIRECT:
--		if (au && xdp->rxq->mem.type != MEM_TYPE_XSK_BUFF_POOL) {
-+#ifdef HAVE_XSK_ZERO_COPY_SUPPORT
-+       		if (au && xdp->rxq->mem.type != MEM_TYPE_XSK_BUFF_POOL)
-+#endif
-+		{
- 			page_ref_sub(page, au->refcnt_bias);
- 			au->refcnt_bias = 0;
- 		}
-@@ -275,22 +408,36 @@ bool mlx5e_xdp_handle(struct mlx5e_rq *r
- 			goto xdp_abort;
- 		__set_bit(MLX5E_RQ_FLAG_XDP_XMIT, rq->flags);
- 		__set_bit(MLX5E_RQ_FLAG_XDP_REDIRECT, rq->flags);
-+#ifdef HAVE_XSK_ZERO_COPY_SUPPORT
- 		if (xdp->rxq->mem.type != MEM_TYPE_XSK_BUFF_POOL)
-+#endif
-+#ifdef HAVE_PAGE_DMA_ADDR
- 			mlx5e_page_dma_unmap(rq, virt_to_page(xdp->data));
-+#else
-+			mlx5e_page_dma_unmap(rq, au);
-+#endif
- 		rq->stats->xdp_redirect++;
- 		return true;
-+#endif
- 	default:
-+#ifdef HAVE_BPF_WARN_IVALID_XDP_ACTION_GET_3_PARAMS
- 		bpf_warn_invalid_xdp_action(rq->netdev, prog, act);
-+#else
-+		bpf_warn_invalid_xdp_action(act);
-+#endif
- 		fallthrough;
- 	case XDP_ABORTED:
- xdp_abort:
-+#if defined(HAVE_TRACE_XDP_EXCEPTION) && !defined(MLX_DISABLE_TRACEPOINTS)
- 		trace_xdp_exception(rq->netdev, prog, act);
- 		fallthrough;
-+#endif
- 	case XDP_DROP:
- 		rq->stats->xdp_drop++;
- 		return true;
- 	}
- }
-+#endif
- 
  static u16 mlx5e_xdpsq_get_next_pi(struct mlx5e_xdpsq *sq, u16 size)
  {
-@@ -463,25 +610,40 @@ mlx5e_xmit_xdp_frame(struct mlx5e_xdpsq
+ 	struct mlx5_wq_cyc *wq = &sq->wq;
+@@ -463,25 +610,40 @@ mlx5e_xmit_xdp_frame(struct mlx5e_xdpsq *sq, struct mlx5e_xmit_data *xdptxd,
  		     struct skb_shared_info *sinfo, int check_result)
  {
  	struct mlx5_wq_cyc       *wq   = &sq->wq;
@@ -315,7 +318,7 @@ Change-Id: I4d909bb550c8a94cd257d2fd2bfb2930048e5ada
  	ds_cnt = MLX5E_TX_WQE_EMPTY_DS_COUNT + 1;
  	if (sq->min_inline_mode != MLX5_INLINE_MODE_NONE)
  		ds_cnt++;
-@@ -502,9 +664,15 @@ mlx5e_xmit_xdp_frame(struct mlx5e_xdpsq
+@@ -502,9 +664,15 @@ mlx5e_xmit_xdp_frame(struct mlx5e_xdpsq *sq, struct mlx5e_xmit_data *xdptxd,
  
  		check_result = mlx5e_xmit_xdp_frame_check_stop_room(sq, stop_room);
  	}
@@ -331,7 +334,7 @@ Change-Id: I4d909bb550c8a94cd257d2fd2bfb2930048e5ada
  	pi = mlx5e_xdpsq_get_next_pi(sq, num_wqebbs);
  	wqe = mlx5_wq_cyc_get_wqe(wq, pi);
  	net_prefetchw(wqe);
-@@ -512,7 +680,9 @@ mlx5e_xmit_xdp_frame(struct mlx5e_xdpsq
+@@ -512,7 +680,9 @@ mlx5e_xmit_xdp_frame(struct mlx5e_xdpsq *sq, struct mlx5e_xmit_data *xdptxd,
  	cseg = &wqe->ctrl;
  	eseg = &wqe->eth;
  	dseg = wqe->data;
@@ -342,7 +345,7 @@ Change-Id: I4d909bb550c8a94cd257d2fd2bfb2930048e5ada
  	inline_hdr_sz = 0;
  
  	/* copy the inline part if required */
-@@ -524,6 +694,9 @@ mlx5e_xmit_xdp_frame(struct mlx5e_xdpsq
+@@ -524,6 +694,9 @@ mlx5e_xmit_xdp_frame(struct mlx5e_xdpsq *sq, struct mlx5e_xmit_data *xdptxd,
  		dma_addr += MLX5E_XDP_MIN_INLINE;
  		inline_hdr_sz = MLX5E_XDP_MIN_INLINE;
  		dseg++;
@@ -352,7 +355,7 @@ Change-Id: I4d909bb550c8a94cd257d2fd2bfb2930048e5ada
  	}
  
  	if (test_bit(MLX5E_SQ_STATE_TX_XDP_CSUM, &sq->state))
-@@ -536,15 +709,25 @@ mlx5e_xmit_xdp_frame(struct mlx5e_xdpsq
+@@ -536,15 +709,25 @@ mlx5e_xmit_xdp_frame(struct mlx5e_xdpsq *sq, struct mlx5e_xmit_data *xdptxd,
  	cseg->opmod_idx_opcode = cpu_to_be32((sq->pc << 8) | MLX5_OPCODE_SEND);
  
  	if (unlikely(test_bit(MLX5E_SQ_STATE_XDP_MULTIBUF, &sq->state))) {
@@ -380,7 +383,7 @@ Change-Id: I4d909bb550c8a94cd257d2fd2bfb2930048e5ada
  		for (i = 0; i < num_frags; i++) {
  			skb_frag_t *frag = &sinfo->frags[i];
  			dma_addr_t addr;
-@@ -557,9 +740,12 @@ mlx5e_xmit_xdp_frame(struct mlx5e_xdpsq
+@@ -557,9 +740,12 @@ mlx5e_xmit_xdp_frame(struct mlx5e_xdpsq *sq, struct mlx5e_xmit_data *xdptxd,
  			dseg->byte_count = cpu_to_be32(skb_frag_size(frag));
  			dseg->lkey = sq->mkey_be;
  		}
@@ -394,7 +397,7 @@ Change-Id: I4d909bb550c8a94cd257d2fd2bfb2930048e5ada
  		sq->db.wqe_info[pi] = (struct mlx5e_xdp_wqe_info) {
  			.num_wqebbs = num_wqebbs,
  			.num_pkts = num_pkts,
-@@ -580,9 +766,15 @@ mlx5e_xmit_xdp_frame(struct mlx5e_xdpsq
+@@ -580,9 +766,15 @@ mlx5e_xmit_xdp_frame(struct mlx5e_xdpsq *sq, struct mlx5e_xmit_data *xdptxd,
  
  static void mlx5e_free_xdpsq_desc(struct mlx5e_xdpsq *sq,
  				  struct mlx5e_xdp_wqe_info *wi,
@@ -412,7 +415,7 @@ Change-Id: I4d909bb550c8a94cd257d2fd2bfb2930048e5ada
  {
  	struct mlx5e_xdp_info_fifo *xdpi_fifo = &sq->db.xdpi_fifo;
  	u16 i;
-@@ -595,16 +787,25 @@ static void mlx5e_free_xdpsq_desc(struct
+@@ -595,16 +787,25 @@ static void mlx5e_free_xdpsq_desc(struct mlx5e_xdpsq *sq,
  			/* XDP_TX from the XSK RQ and XDP_REDIRECT */
  			dma_unmap_single(sq->pdev, xdpi.frame.dma_addr,
  					 xdpi.frame.xdpf->len, DMA_TO_DEVICE);
@@ -438,7 +441,7 @@ Change-Id: I4d909bb550c8a94cd257d2fd2bfb2930048e5ada
  		default:
  			WARN_ON_ONCE(true);
  		}
-@@ -613,14 +814,20 @@ static void mlx5e_free_xdpsq_desc(struct
+@@ -613,14 +814,20 @@ static void mlx5e_free_xdpsq_desc(struct mlx5e_xdpsq *sq,
  
  bool mlx5e_poll_xdpsq_cq(struct mlx5e_cq *cq)
  {
@@ -459,7 +462,7 @@ Change-Id: I4d909bb550c8a94cd257d2fd2bfb2930048e5ada
  
  	sq = container_of(cq, struct mlx5e_xdpsq, cq);
  
-@@ -653,7 +860,15 @@ bool mlx5e_poll_xdpsq_cq(struct mlx5e_cq
+@@ -653,7 +860,15 @@ bool mlx5e_poll_xdpsq_cq(struct mlx5e_cq *cq)
  
  			sqcc += wi->num_wqebbs;
  
@@ -476,7 +479,7 @@ Change-Id: I4d909bb550c8a94cd257d2fd2bfb2930048e5ada
  		} while (!last_wqe);
  
  		if (unlikely(get_cqe_opcode(cqe) != MLX5_CQE_REQ)) {
-@@ -666,10 +881,18 @@ bool mlx5e_poll_xdpsq_cq(struct mlx5e_cq
+@@ -666,10 +881,18 @@ bool mlx5e_poll_xdpsq_cq(struct mlx5e_cq *cq)
  		}
  	} while ((++i < MLX5E_TX_CQ_POLL_BUDGET) && (cqe = mlx5_cqwq_get_cqe(&cq->wq)));
  
@@ -495,7 +498,7 @@ Change-Id: I4d909bb550c8a94cd257d2fd2bfb2930048e5ada
  
  	sq->stats->cqes += i;
  
-@@ -684,12 +907,18 @@ bool mlx5e_poll_xdpsq_cq(struct mlx5e_cq
+@@ -684,12 +907,18 @@ bool mlx5e_poll_xdpsq_cq(struct mlx5e_cq *cq)
  
  void mlx5e_free_xdpsq_descs(struct mlx5e_xdpsq *sq)
  {
@@ -514,7 +517,7 @@ Change-Id: I4d909bb550c8a94cd257d2fd2bfb2930048e5ada
  
  	while (sq->cc != sq->pc) {
  		struct mlx5e_xdp_wqe_info *wi;
-@@ -700,16 +929,57 @@ void mlx5e_free_xdpsq_descs(struct mlx5e
+@@ -700,16 +929,57 @@ void mlx5e_free_xdpsq_descs(struct mlx5e_xdpsq *sq)
  
  		sq->cc += wi->num_wqebbs;
  
@@ -573,7 +576,7 @@ Change-Id: I4d909bb550c8a94cd257d2fd2bfb2930048e5ada
  int mlx5e_xdp_xmit(struct net_device *dev, int n, struct xdp_frame **frames,
  		   u32 flags)
  {
-@@ -771,25 +1041,90 @@ int mlx5e_xdp_xmit(struct net_device *de
+@@ -771,25 +1041,90 @@ int mlx5e_xdp_xmit(struct net_device *dev, int n, struct xdp_frame **frames,
  	return nxmit;
  }
  
@@ -621,7 +624,7 @@ Change-Id: I4d909bb550c8a94cd257d2fd2bfb2930048e5ada
 +	if (unlikely(dma_mapping_error(sq->pdev, xdptxd.dma_addr))) {
 +		err = -ENOMEM;
 +		goto err_release_page;
- 	}
++	}
 +
 +	xdpi.mode = MLX5E_XDP_XMIT_MODE_FRAME;
 +	xdpi.frame.xdpf = xdpf;
@@ -632,7 +635,7 @@ Change-Id: I4d909bb550c8a94cd257d2fd2bfb2930048e5ada
 +				 xdptxd.len, DMA_TO_DEVICE);
 +		err = -ENOSPC;
 +		goto err_release_page;
-+	}
+ 	}
 +
 +	return 0;
 +

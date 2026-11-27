@@ -6,6 +6,8 @@ Change-Id: I73f3242528de3e2bb2fc301b748bcfd4d9db6895
  net/sunrpc/xprtrdma/rpc_rdma.c | 182 ++++++++++++++++++++++++++++++++-
  1 file changed, 180 insertions(+), 2 deletions(-)
 
+diff --git a/net/sunrpc/xprtrdma/rpc_rdma.c b/net/sunrpc/xprtrdma/rpc_rdma.c
+index xxxxxxx..xxxxxxx 100644
 --- a/net/sunrpc/xprtrdma/rpc_rdma.c
 +++ b/net/sunrpc/xprtrdma/rpc_rdma.c
 @@ -52,8 +52,15 @@
@@ -24,7 +26,7 @@ Change-Id: I73f3242528de3e2bb2fc301b748bcfd4d9db6895
  /* Returns size of largest RPC-over-RDMA header in a Call message
   *
   * The largest Call header contains a full-size Read list and a
-@@ -307,11 +314,19 @@ static struct rpcrdma_mr_seg *rpcrdma_mr
+@@ -307,11 +314,19 @@ static struct rpcrdma_mr_seg *rpcrdma_mr_prepare(struct rpcrdma_xprt *r_xprt,
  	}
  
  	rpcrdma_mr_push(*mr, &req->rl_registered);
@@ -44,7 +46,7 @@ Change-Id: I73f3242528de3e2bb2fc301b748bcfd4d9db6895
  	rpcrdma_mrs_refresh(r_xprt);
  	return ERR_PTR(-EAGAIN);
  }
-@@ -361,7 +376,9 @@ static int rpcrdma_encode_read_list(stru
+@@ -361,7 +376,9 @@ static int rpcrdma_encode_read_list(struct rpcrdma_xprt *r_xprt,
  		if (encode_read_segment(xdr, mr, pos) < 0)
  			return -EMSGSIZE;
  
@@ -54,7 +56,7 @@ Change-Id: I73f3242528de3e2bb2fc301b748bcfd4d9db6895
  		r_xprt->rx_stats.read_chunk_count++;
  		nsegs -= mr->mr_nents;
  	} while (nsegs);
-@@ -425,7 +442,9 @@ static int rpcrdma_encode_write_list(str
+@@ -425,7 +442,9 @@ static int rpcrdma_encode_write_list(struct rpcrdma_xprt *r_xprt,
  		if (encode_rdma_segment(xdr, mr) < 0)
  			return -EMSGSIZE;
  
@@ -64,7 +66,7 @@ Change-Id: I73f3242528de3e2bb2fc301b748bcfd4d9db6895
  		r_xprt->rx_stats.write_chunk_count++;
  		r_xprt->rx_stats.total_rdma_request += mr->mr_length;
  		nchunks++;
-@@ -436,8 +455,10 @@ static int rpcrdma_encode_write_list(str
+@@ -436,8 +455,10 @@ static int rpcrdma_encode_write_list(struct rpcrdma_xprt *r_xprt,
  		if (encode_rdma_segment(xdr, ep->re_write_pad_mr) < 0)
  			return -EMSGSIZE;
  
@@ -75,7 +77,7 @@ Change-Id: I73f3242528de3e2bb2fc301b748bcfd4d9db6895
  		r_xprt->rx_stats.write_chunk_count++;
  		r_xprt->rx_stats.total_rdma_request += mr->mr_length;
  		nchunks++;
-@@ -503,7 +524,9 @@ static int rpcrdma_encode_reply_chunk(st
+@@ -503,7 +524,9 @@ static int rpcrdma_encode_reply_chunk(struct rpcrdma_xprt *r_xprt,
  		if (encode_rdma_segment(xdr, mr) < 0)
  			return -EMSGSIZE;
  
@@ -85,7 +87,7 @@ Change-Id: I73f3242528de3e2bb2fc301b748bcfd4d9db6895
  		r_xprt->rx_stats.reply_chunk_count++;
  		r_xprt->rx_stats.total_rdma_request += mr->mr_length;
  		nchunks++;
-@@ -625,7 +648,9 @@ static bool rpcrdma_prepare_pagelist(str
+@@ -625,7 +648,9 @@ static bool rpcrdma_prepare_pagelist(struct rpcrdma_req *req,
  	return true;
  
  out_mapping_err:
@@ -95,7 +97,7 @@ Change-Id: I73f3242528de3e2bb2fc301b748bcfd4d9db6895
  	return false;
  }
  
-@@ -653,7 +678,9 @@ static bool rpcrdma_prepare_tail_iov(str
+@@ -653,7 +678,9 @@ static bool rpcrdma_prepare_tail_iov(struct rpcrdma_req *req,
  	return true;
  
  out_mapping_err:
@@ -105,7 +107,7 @@ Change-Id: I73f3242528de3e2bb2fc301b748bcfd4d9db6895
  	return false;
  }
  
-@@ -833,7 +860,9 @@ inline int rpcrdma_prepare_send_sges(str
+@@ -833,7 +860,9 @@ inline int rpcrdma_prepare_send_sges(struct rpcrdma_xprt *r_xprt,
  out_unmap:
  	rpcrdma_sendctx_unmap(req->rl_sendctx);
  out_nosc:
@@ -115,7 +117,7 @@ Change-Id: I73f3242528de3e2bb2fc301b748bcfd4d9db6895
  	return ret;
  }
  
-@@ -867,15 +896,23 @@ rpcrdma_marshal_req(struct rpcrdma_xprt
+@@ -867,15 +896,23 @@ rpcrdma_marshal_req(struct rpcrdma_xprt *r_xprt, struct rpc_rqst *rqst)
  	__be32 *p;
  	int ret;
  
@@ -139,7 +141,7 @@ Change-Id: I73f3242528de3e2bb2fc301b748bcfd4d9db6895
  
  	/* Fixed header fields */
  	ret = -EMSGSIZE;
-@@ -891,7 +928,7 @@ rpcrdma_marshal_req(struct rpcrdma_xprt
+@@ -891,7 +928,7 @@ rpcrdma_marshal_req(struct rpcrdma_xprt *r_xprt, struct rpc_rqst *rqst)
  	 * is not allowed.
  	 */
  	ddp_allowed = !test_bit(RPCAUTH_AUTH_DATATOUCH,
@@ -148,7 +150,7 @@ Change-Id: I73f3242528de3e2bb2fc301b748bcfd4d9db6895
  
  	/*
  	 * Chunks needed for results?
-@@ -937,6 +974,14 @@ rpcrdma_marshal_req(struct rpcrdma_xprt
+@@ -937,6 +974,14 @@ rpcrdma_marshal_req(struct rpcrdma_xprt *r_xprt, struct rpc_rqst *rqst)
  		rtype = rpcrdma_areadch;
  	}
  
@@ -163,7 +165,7 @@ Change-Id: I73f3242528de3e2bb2fc301b748bcfd4d9db6895
  	/* This implementation supports the following combinations
  	 * of chunk lists in one RPC-over-RDMA Call message:
  	 *
-@@ -974,11 +1019,20 @@ rpcrdma_marshal_req(struct rpcrdma_xprt
+@@ -974,11 +1019,20 @@ rpcrdma_marshal_req(struct rpcrdma_xprt *r_xprt, struct rpc_rqst *rqst)
  	if (ret)
  		goto out_err;
  
@@ -184,7 +186,7 @@ Change-Id: I73f3242528de3e2bb2fc301b748bcfd4d9db6895
  	r_xprt->rx_stats.failed_marshal_count++;
  	frwr_reset(req);
  	return ret;
-@@ -1013,7 +1067,9 @@ void rpcrdma_reset_cwnd(struct rpcrdma_x
+@@ -1013,7 +1067,9 @@ void rpcrdma_reset_cwnd(struct rpcrdma_xprt *r_xprt)
  	struct rpc_xprt *xprt = &r_xprt->rx_xprt;
  
  	spin_lock(&xprt->transport_lock);
@@ -194,7 +196,7 @@ Change-Id: I73f3242528de3e2bb2fc301b748bcfd4d9db6895
  	__rpcrdma_update_cwnd_locked(xprt, &r_xprt->rx_buf, 1);
  	spin_unlock(&xprt->transport_lock);
  }
-@@ -1107,8 +1163,10 @@ rpcrdma_inline_fixup(struct rpc_rqst *rq
+@@ -1107,8 +1163,10 @@ rpcrdma_inline_fixup(struct rpc_rqst *rqst, char *srcp, int copy_len, int pad)
  		rqst->rq_private_buf.tail[0].iov_base = srcp;
  	}
  
@@ -205,7 +207,7 @@ Change-Id: I73f3242528de3e2bb2fc301b748bcfd4d9db6895
  	return fixup_copy_count;
  }
  
-@@ -1176,7 +1234,9 @@ static int decode_rdma_segment(struct xd
+@@ -1176,7 +1234,9 @@ static int decode_rdma_segment(struct xdr_stream *xdr, u32 *length)
  		return -EIO;
  
  	xdr_decode_rdma_segment(p, &handle, length, &offset);
@@ -215,7 +217,7 @@ Change-Id: I73f3242528de3e2bb2fc301b748bcfd4d9db6895
  	return 0;
  }
  
-@@ -1329,13 +1389,19 @@ rpcrdma_decode_error(struct rpcrdma_xprt
+@@ -1329,13 +1389,19 @@ rpcrdma_decode_error(struct rpcrdma_xprt *r_xprt, struct rpcrdma_rep *rep,
  		p = xdr_inline_decode(xdr, 2 * sizeof(*p));
  		if (!p)
  			break;
@@ -235,7 +237,7 @@ Change-Id: I73f3242528de3e2bb2fc301b748bcfd4d9db6895
  	}
  
  	return -EIO;
-@@ -1351,16 +1417,28 @@ rpcrdma_decode_error(struct rpcrdma_xprt
+@@ -1351,16 +1417,28 @@ rpcrdma_decode_error(struct rpcrdma_xprt *r_xprt, struct rpcrdma_rep *rep,
   */
  void rpcrdma_unpin_rqst(struct rpcrdma_rep *rep)
  {
@@ -264,7 +266,7 @@ Change-Id: I73f3242528de3e2bb2fc301b748bcfd4d9db6895
  }
  
  /**
-@@ -1374,7 +1452,9 @@ void rpcrdma_unpin_rqst(struct rpcrdma_r
+@@ -1374,7 +1452,9 @@ void rpcrdma_unpin_rqst(struct rpcrdma_rep *rep)
  void rpcrdma_complete_rqst(struct rpcrdma_rep *rep)
  {
  	struct rpcrdma_xprt *r_xprt = rep->rr_rxprt;
@@ -274,7 +276,7 @@ Change-Id: I73f3242528de3e2bb2fc301b748bcfd4d9db6895
  	struct rpc_rqst *rqst = rep->rr_rqst;
  	int status;
  
-@@ -1395,20 +1475,39 @@ void rpcrdma_complete_rqst(struct rpcrdm
+@@ -1395,20 +1475,39 @@ void rpcrdma_complete_rqst(struct rpcrdma_rep *rep)
  		goto out_badheader;
  
  out:
@@ -314,7 +316,7 @@ Change-Id: I73f3242528de3e2bb2fc301b748bcfd4d9db6895
  static void rpcrdma_reply_done(struct kref *kref)
  {
  	struct rpcrdma_req *req =
-@@ -1416,6 +1515,7 @@ static void rpcrdma_reply_done(struct kr
+@@ -1416,6 +1515,7 @@ static void rpcrdma_reply_done(struct kref *kref)
  
  	rpcrdma_complete_rqst(req->rl_reply);
  }
@@ -322,7 +324,7 @@ Change-Id: I73f3242528de3e2bb2fc301b748bcfd4d9db6895
  
  /**
   * rpcrdma_reply_handler - Process received RPC/RDMA messages
-@@ -1441,8 +1541,13 @@ void rpcrdma_reply_handler(struct rpcrdm
+@@ -1441,8 +1541,13 @@ void rpcrdma_reply_handler(struct rpcrdma_rep *rep)
  		xprt->reestablish_timeout = 0;
  
  	/* Fixed transport header fields */
@@ -336,7 +338,7 @@ Change-Id: I73f3242528de3e2bb2fc301b748bcfd4d9db6895
  	p = xdr_inline_decode(&rep->rr_stream, 4 * sizeof(*p));
  	if (unlikely(!p))
  		goto out_shortreply;
-@@ -1460,12 +1565,36 @@ void rpcrdma_reply_handler(struct rpcrdm
+@@ -1460,12 +1565,36 @@ void rpcrdma_reply_handler(struct rpcrdma_rep *rep)
  	/* Match incoming rpcrdma_rep to an rpcrdma_req to
  	 * get context for handling any incoming chunks.
  	 */
@@ -373,7 +375,7 @@ Change-Id: I73f3242528de3e2bb2fc301b748bcfd4d9db6895
  
  	if (credits == 0)
  		credits = 1;	/* don't deadlock */
-@@ -1476,14 +1605,25 @@ void rpcrdma_reply_handler(struct rpcrdm
+@@ -1476,14 +1605,25 @@ void rpcrdma_reply_handler(struct rpcrdma_rep *rep)
  	if (buf->rb_credits != credits)
  		rpcrdma_update_cwnd(r_xprt, credits);
  
@@ -400,7 +402,7 @@ Change-Id: I73f3242528de3e2bb2fc301b748bcfd4d9db6895
  	if (rep->rr_wc_flags & IB_WC_WITH_INVALIDATE)
  		frwr_reminv(rep, &req->rl_registered);
  	if (!list_empty(&req->rl_registered))
-@@ -1491,19 +1631,57 @@ void rpcrdma_reply_handler(struct rpcrdm
+@@ -1491,19 +1631,57 @@ void rpcrdma_reply_handler(struct rpcrdma_rep *rep)
  		/* LocalInv completion will complete the RPC */
  	else
  		kref_put(&req->rl_kref, rpcrdma_reply_done);

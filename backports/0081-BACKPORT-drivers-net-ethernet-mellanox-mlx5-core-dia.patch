@@ -7,6 +7,8 @@ Change-Id: If70d7cf8f74f32009570b0731435cb7d40e81569
  .../mlx5/core/diag/en_tc_tracepoint.h         | 28 +++++++++++++++++++
  1 file changed, 28 insertions(+)
 
+diff --git a/drivers/net/ethernet/mellanox/mlx5/core/diag/en_tc_tracepoint.h b/drivers/net/ethernet/mellanox/mlx5/core/diag/en_tc_tracepoint.h
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/net/ethernet/mellanox/mlx5/core/diag/en_tc_tracepoint.h
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/diag/en_tc_tracepoint.h
 @@ -1,6 +1,7 @@
@@ -17,7 +19,7 @@ Change-Id: If70d7cf8f74f32009570b0731435cb7d40e81569
  #undef TRACE_SYSTEM
  #define TRACE_SYSTEM mlx5
  
-@@ -27,10 +28,18 @@ DECLARE_EVENT_CLASS(mlx5e_flower_templat
+@@ -27,10 +28,18 @@ DECLARE_EVENT_CLASS(mlx5e_flower_template,
  		    TP_ARGS(f),
  		    TP_STRUCT__entry(__field(void *, cookie)
  				     __field(unsigned int, num)
@@ -36,7 +38,7 @@ Change-Id: If70d7cf8f74f32009570b0731435cb7d40e81569
  			__entry->num = (f->rule ?
  				f->rule->action.num_entries : 0);
  			if (__entry->num)
-@@ -38,6 +47,15 @@ DECLARE_EVENT_CLASS(mlx5e_flower_templat
+@@ -38,6 +47,15 @@ DECLARE_EVENT_CLASS(mlx5e_flower_template,
  						 f->rule->action.entries,
  						 f->rule->action.num_entries);
  			),
@@ -80,7 +82,7 @@ Change-Id: If70d7cf8f74f32009570b0731435cb7d40e81569
  );
  
  TRACE_EVENT(mlx5e_tc_update_neigh_used_value,
-@@ -112,3 +138,5 @@ TRACE_EVENT(mlx5e_tc_update_neigh_used_v
+@@ -112,3 +138,5 @@ TRACE_EVENT(mlx5e_tc_update_neigh_used_value,
  #undef TRACE_INCLUDE_FILE
  #define TRACE_INCLUDE_FILE en_tc_tracepoint
  #include <trace/define_trace.h>

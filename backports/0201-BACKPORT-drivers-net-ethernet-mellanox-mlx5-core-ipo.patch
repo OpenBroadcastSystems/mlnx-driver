@@ -7,9 +7,11 @@ Change-Id: I54a3198c8d389cbd5a94fd1420d6d80b2c923199
  .../mellanox/mlx5/core/ipoib/ipoib_vlan.c     | 28 ++++++++++++++++++-
  1 file changed, 27 insertions(+), 1 deletion(-)
 
+diff --git a/drivers/net/ethernet/mellanox/mlx5/core/ipoib/ipoib_vlan.c b/drivers/net/ethernet/mellanox/mlx5/core/ipoib/ipoib_vlan.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/net/ethernet/mellanox/mlx5/core/ipoib/ipoib_vlan.c
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/ipoib/ipoib_vlan.c
-@@ -73,8 +73,9 @@ static struct qpn_to_netdev *mlx5i_find_
+@@ -73,8 +73,9 @@ static struct qpn_to_netdev *mlx5i_find_qpn_to_netdev_node(struct hlist_head *bu
  {
  	struct hlist_head *h = &buckets[hash_32(qpn, MLX5I_MAX_LOG_PKEY_SUP)];
  	struct qpn_to_netdev *node;
@@ -20,7 +22,7 @@ Change-Id: I54a3198c8d389cbd5a94fd1420d6d80b2c923199
  		if (node->underlay_qpn == qpn)
  			return node;
  	}
-@@ -146,10 +147,28 @@ static const struct net_device_ops mlx5i
+@@ -146,10 +147,28 @@ static const struct net_device_ops mlx5i_pkey_netdev_ops = {
  	.ndo_open                = mlx5i_pkey_open,
  	.ndo_stop                = mlx5i_pkey_close,
  	.ndo_init                = mlx5i_pkey_dev_init,
@@ -49,7 +51,7 @@ Change-Id: I54a3198c8d389cbd5a94fd1420d6d80b2c923199
  };
  
  /* Child NDOs */
-@@ -298,6 +317,13 @@ static int mlx5i_pkey_init(struct mlx5_c
+@@ -298,6 +317,13 @@ static int mlx5i_pkey_init(struct mlx5_core_dev *mdev,
  	if (err)
  		return err;
  

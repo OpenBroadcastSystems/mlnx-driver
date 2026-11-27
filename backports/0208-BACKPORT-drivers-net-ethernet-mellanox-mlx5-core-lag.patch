@@ -6,6 +6,8 @@ Change-Id: I6fdae25a4ff5cca9d3d3646ad3e4b07a373b483a
  drivers/net/ethernet/mellanox/mlx5/core/lag/mpesw.c | 2 ++
  1 file changed, 2 insertions(+)
 
+diff --git a/drivers/net/ethernet/mellanox/mlx5/core/lag/mpesw.c b/drivers/net/ethernet/mellanox/mlx5/core/lag/mpesw.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/net/ethernet/mellanox/mlx5/core/lag/mpesw.c
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/lag/mpesw.c
 @@ -2,7 +2,9 @@

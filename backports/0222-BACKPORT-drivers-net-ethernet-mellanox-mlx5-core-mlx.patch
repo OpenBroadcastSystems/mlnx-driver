@@ -6,6 +6,8 @@ Change-Id: Idb3ddff0c515183e4020e962ab63ec4bbf5c84f7
  .../ethernet/mellanox/mlx5/core/mlx5_devm.c   | 52 +++++++++++++++++--
  1 file changed, 47 insertions(+), 5 deletions(-)
 
+diff --git a/drivers/net/ethernet/mellanox/mlx5/core/mlx5_devm.c b/drivers/net/ethernet/mellanox/mlx5/core/mlx5_devm.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/net/ethernet/mellanox/mlx5/core/mlx5_devm.c
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/mlx5_devm.c
 @@ -1,6 +1,5 @@
@@ -15,7 +17,7 @@ Change-Id: Idb3ddff0c515183e4020e962ab63ec4bbf5c84f7
  #include <linux/log2.h>
  #include "mlx5_core.h"
  #include "fs_core.h"
-@@ -137,21 +136,37 @@ bool mlx5_devm_is_devm_sf(struct mlx5_co
+@@ -137,21 +136,37 @@ bool mlx5_devm_is_devm_sf(struct mlx5_core_dev *dev, u32 sfnum)
  int mlx5_devm_sf_port_new(struct mlxdevm *devm_dev,
  			  const struct mlxdevm_port_new_attrs *attrs,
  			  struct netlink_ext_ack *extack,
@@ -54,7 +56,7 @@ Change-Id: Idb3ddff0c515183e4020e962ab63ec4bbf5c84f7
  			 xa_mk_value(attrs->sfnum), GFP_KERNEL);
  }
  
-@@ -161,11 +176,22 @@ int mlx5_devm_sf_port_del(struct mlxdevm
+@@ -161,11 +176,22 @@ int mlx5_devm_sf_port_del(struct mlxdevm *devm_dev,
  {
  	struct mlx5_devm_device *mdevm_dev;
  	struct devlink *devlink;
@@ -77,7 +79,7 @@ Change-Id: Idb3ddff0c515183e4020e962ab63ec4bbf5c84f7
  }
  
  int mlx5_devm_sf_port_fn_state_get(struct mlxdevm_port *port,
-@@ -183,8 +209,11 @@ int mlx5_devm_sf_port_fn_state_get(struc
+@@ -183,8 +209,11 @@ int mlx5_devm_sf_port_fn_state_get(struct mlxdevm_port *port,
  	memset(&devport, 0, sizeof(devport));
  	devport.devlink = devlink;
  	devport.index = port->index;
@@ -90,7 +92,7 @@ Change-Id: Idb3ddff0c515183e4020e962ab63ec4bbf5c84f7
  	if (!ret) {
  		*state = devlink_to_mlxdevm_state(dl_state);
  		*opstate = devlink_to_mlxdevm_opstate(dl_opstate);
-@@ -205,7 +234,12 @@ int mlx5_devm_sf_port_fn_state_set(struc
+@@ -205,7 +234,12 @@ int mlx5_devm_sf_port_fn_state_set(struct mlxdevm_port *port,
  	devport.devlink = devlink;
  	devport.index = port->index;
  	dl_state = mlxdevm_to_devlink_state(state);
@@ -103,7 +105,7 @@ Change-Id: Idb3ddff0c515183e4020e962ab63ec4bbf5c84f7
  }
  
  int mlx5_devm_sf_port_fn_hw_addr_get(struct mlxdevm_port *port,
-@@ -220,8 +254,12 @@ int mlx5_devm_sf_port_fn_hw_addr_get(str
+@@ -220,8 +254,12 @@ int mlx5_devm_sf_port_fn_hw_addr_get(struct mlxdevm_port *port,
  	devport.devlink = devlink;
  	devport.index = port->index;
  
@@ -118,7 +120,7 @@ Change-Id: Idb3ddff0c515183e4020e962ab63ec4bbf5c84f7
  }
  
  int mlx5_devm_sf_port_function_trust_get(struct mlxdevm_port *port,
-@@ -249,7 +287,11 @@ int mlx5_devm_sf_port_fn_hw_addr_set(str
+@@ -249,7 +287,11 @@ int mlx5_devm_sf_port_fn_hw_addr_set(struct mlxdevm_port *port,
  	memset(&devport, 0, sizeof(devport));
  	devport.devlink = devlink;
  	devport.index = port->index;

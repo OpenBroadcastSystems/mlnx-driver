@@ -6,6 +6,8 @@ Change-Id: I8c6e360e0ba91c51d8245225b3983c55be8ea605
  drivers/nvme/target/rdma.c | 39 ++++++++++++++++++++++++++++++++++++++
  1 file changed, 39 insertions(+)
 
+diff --git a/drivers/nvme/target/rdma.c b/drivers/nvme/target/rdma.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/nvme/target/rdma.c
 +++ b/drivers/nvme/target/rdma.c
 @@ -8,7 +8,9 @@
@@ -32,7 +34,7 @@ Change-Id: I8c6e360e0ba91c51d8245225b3983c55be8ea605
  MODULE_PARM_DESC(offload_mem_start,
  		 "Start address of the memory dedicated for P2P data transfer. If not set, the driver will allocate 1MB staging buffer per offload context."
  		 "Using bigger staging buffer will improve performance. Must be contiguous and aligned to" __stringify(PAGE_SIZE) "(default:0)");
-@@ -232,6 +239,13 @@ static int srq_size_set(const char *val,
+@@ -232,6 +239,13 @@ static int srq_size_set(const char *val, const struct kernel_param *kp)
  	return param_set_int(val, kp);
  }
  
@@ -46,7 +48,7 @@ Change-Id: I8c6e360e0ba91c51d8245225b3983c55be8ea605
  static int num_pages(int len)
  {
  	return 1 + (((len - 1) & PAGE_MASK) >> PAGE_SHIFT);
-@@ -639,7 +653,13 @@ static void nvmet_rdma_set_sig_domain(st
+@@ -639,7 +653,13 @@ static void nvmet_rdma_set_sig_domain(struct blk_integrity *bi,
  {
  	domain->sig_type = IB_SIG_TYPE_T10_DIF;
  	domain->sig.dif.bg_type = IB_T10DIF_CRC;
@@ -60,7 +62,7 @@ Change-Id: I8c6e360e0ba91c51d8245225b3983c55be8ea605
  	domain->sig.dif.ref_tag = le32_to_cpu(cmd->rw.reftag);
  	if (control & NVME_RW_PRINFO_PRCHK_REF)
  		domain->sig.dif.ref_remap = true;
-@@ -1443,7 +1463,11 @@ static void nvmet_rdma_free_queue(struct
+@@ -1443,7 +1463,11 @@ static void nvmet_rdma_free_queue(struct nvmet_rdma_queue *queue)
  				!queue->host_qid);
  	}
  	nvmet_rdma_free_rsps(queue);
@@ -72,7 +74,7 @@ Change-Id: I8c6e360e0ba91c51d8245225b3983c55be8ea605
  	kfree(queue);
  }
  
-@@ -1557,7 +1581,11 @@ nvmet_rdma_alloc_queue(struct nvmet_rdma
+@@ -1557,7 +1581,11 @@ nvmet_rdma_alloc_queue(struct nvmet_rdma_device *ndev,
  	spin_lock_init(&queue->rsps_lock);
  	INIT_LIST_HEAD(&queue->queue_list);
  
@@ -96,7 +98,7 @@ Change-Id: I8c6e360e0ba91c51d8245225b3983c55be8ea605
  out_destroy_sq:
  	nvmet_sq_destroy(&queue->nvme_sq);
  out_free_queue:
-@@ -2077,6 +2109,7 @@ static void nvmet_rdma_remove_port(struc
+@@ -2077,6 +2109,7 @@ static void nvmet_rdma_remove_port(struct nvmet_port *nport)
  static void nvmet_rdma_disc_port_addr(struct nvmet_req *req,
  		struct nvmet_port *nport, char *traddr)
  {
@@ -104,7 +106,7 @@ Change-Id: I8c6e360e0ba91c51d8245225b3983c55be8ea605
  	struct nvmet_rdma_port *port = nport->priv;
  	struct rdma_cm_id *cm_id = port->cm_id;
  
-@@ -2090,6 +2123,9 @@ static void nvmet_rdma_disc_port_addr(st
+@@ -2090,6 +2123,9 @@ static void nvmet_rdma_disc_port_addr(struct nvmet_req *req,
  	} else {
  		memcpy(traddr, nport->disc_addr.traddr, NVMF_TRADDR_SIZE);
  	}

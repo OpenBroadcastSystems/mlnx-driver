@@ -6,6 +6,8 @@ Change-Id: If64f3dc6fea4257fb19dc5910f74970981ac9df9
  drivers/infiniband/ulp/ipoib/ipoib_netlink.c | 25 +++++++++++++++++++-
  1 file changed, 24 insertions(+), 1 deletion(-)
 
+diff --git a/drivers/infiniband/ulp/ipoib/ipoib_netlink.c b/drivers/infiniband/ulp/ipoib/ipoib_netlink.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/infiniband/ulp/ipoib/ipoib_netlink.c
 +++ b/drivers/infiniband/ulp/ipoib/ipoib_netlink.c
 @@ -68,9 +68,14 @@ nla_put_failure:
@@ -41,7 +43,7 @@ Change-Id: If64f3dc6fea4257fb19dc5910f74970981ac9df9
  {
  	struct net_device *pdev;
  	struct ipoib_dev_priv *ppriv;
-@@ -108,8 +121,12 @@ static int ipoib_new_child_link(struct n
+@@ -108,8 +121,12 @@ static int ipoib_new_child_link(struct net *src_net, struct net_device *dev,
  
  	if (!tb[IFLA_LINK])
  		return -EINVAL;
@@ -55,7 +57,7 @@ Change-Id: If64f3dc6fea4257fb19dc5910f74970981ac9df9
  	if (!pdev || pdev->type != ARPHRD_INFINIBAND)
  		return -ENODEV;
  
-@@ -138,7 +155,11 @@ static int ipoib_new_child_link(struct n
+@@ -138,7 +155,11 @@ static int ipoib_new_child_link(struct net *src_net, struct net_device *dev,
  		return err;
  
  	if (data) {
@@ -67,7 +69,7 @@ Change-Id: If64f3dc6fea4257fb19dc5910f74970981ac9df9
  		if (err) {
  			unregister_netdevice(dev);
  			return err;
-@@ -167,7 +188,9 @@ static size_t ipoib_get_size(const struc
+@@ -167,7 +188,9 @@ static size_t ipoib_get_size(const struct net_device *dev)
  
  static struct rtnl_link_ops ipoib_link_ops __read_mostly = {
  	.kind		= "ipoib",

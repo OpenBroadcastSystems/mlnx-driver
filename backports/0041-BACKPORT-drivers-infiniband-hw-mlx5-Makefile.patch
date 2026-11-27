@@ -6,6 +6,8 @@ Change-Id: I06c6df0144ba9ac6317b912a505021278c7831c7
  drivers/infiniband/hw/mlx5/Makefile | 12 ++++++++----
  1 file changed, 8 insertions(+), 4 deletions(-)
 
+diff --git a/drivers/infiniband/hw/mlx5/Makefile b/drivers/infiniband/hw/mlx5/Makefile
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/infiniband/hw/mlx5/Makefile
 +++ b/drivers/infiniband/hw/mlx5/Makefile
 @@ -28,8 +28,12 @@ mlx5_ib-y := ah.o \

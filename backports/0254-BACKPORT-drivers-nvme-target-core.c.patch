@@ -6,9 +6,11 @@ Change-Id: I7afd79b05a4c7b2568e6a398374a183c2acf95fd
  drivers/nvme/target/core.c | 117 ++++++++++++++++++++++++++++++++++++-
  1 file changed, 116 insertions(+), 1 deletion(-)
 
+diff --git a/drivers/nvme/target/core.c b/drivers/nvme/target/core.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/nvme/target/core.c
 +++ b/drivers/nvme/target/core.c
-@@ -95,8 +95,13 @@ u16 nvmet_report_invalid_opcode(struct n
+@@ -95,8 +95,13 @@ u16 nvmet_report_invalid_opcode(struct nvmet_req *req)
  static struct nvmet_subsys *nvmet_find_get_subsys(struct nvmet_port *port,
  		const char *subsysnqn);
  
@@ -22,7 +24,7 @@ Change-Id: I7afd79b05a4c7b2568e6a398374a183c2acf95fd
  {
  	if (sg_pcopy_from_buffer(req->sg, req->sg_cnt, buf, len, off) != len) {
  		req->error_loc = offsetof(struct nvme_common_command, dptr);
-@@ -570,7 +575,9 @@ void nvmet_put_namespace(struct nvmet_ns
+@@ -570,7 +575,9 @@ void nvmet_put_namespace(struct nvmet_ns *ns)
  static void nvmet_ns_dev_disable(struct nvmet_ns *ns)
  {
  	nvmet_bdev_ns_disable(ns);
@@ -32,7 +34,7 @@ Change-Id: I7afd79b05a4c7b2568e6a398374a183c2acf95fd
  }
  
  static int nvmet_p2pmem_ns_enable(struct nvmet_ns *ns)
-@@ -662,8 +669,10 @@ bool nvmet_ns_revalidate(struct nvmet_ns
+@@ -662,8 +669,10 @@ bool nvmet_ns_revalidate(struct nvmet_ns *ns)
  
  	if (ns->bdev)
  		nvmet_bdev_ns_revalidate(ns);
@@ -63,7 +65,7 @@ Change-Id: I7afd79b05a4c7b2568e6a398374a183c2acf95fd
  	if (subsys->offloadble) {
  		ns->pdev = nvme_find_pdev_from_bdev(ns->bdev);
  		if (!ns->pdev) {
-@@ -888,10 +899,20 @@ static void nvmet_update_sq_head(struct
+@@ -888,10 +899,20 @@ static void nvmet_update_sq_head(struct nvmet_req *req)
  	if (req->sq->size) {
  		u32 old_sqhd, new_sqhd;
  
@@ -84,7 +86,7 @@ Change-Id: I7afd79b05a4c7b2568e6a398374a183c2acf95fd
  	}
  	req->cqe->sq_head = cpu_to_le16(req->sq->sqhd & 0x0000FFFF);
  }
-@@ -1105,12 +1126,16 @@ static u16 nvmet_parse_io_cmd(struct nvm
+@@ -1096,12 +1117,16 @@ static u16 nvmet_parse_io_cmd(struct nvmet_req *req)
  
  	switch (req->ns->csi) {
  	case NVME_CSI_NVM:
@@ -101,7 +103,7 @@ Change-Id: I7afd79b05a4c7b2568e6a398374a183c2acf95fd
  		return NVME_SC_INVALID_IO_CMD_SET;
  	default:
  		return NVME_SC_INVALID_IO_CMD_SET;
-@@ -1253,6 +1278,63 @@ static struct pci_dev *nvmet_req_find_p2
+@@ -1244,6 +1269,63 @@ static struct pci_dev *nvmet_req_find_p2p_dev(struct nvmet_req *req)
  	return radix_tree_lookup(&req->sq->ctrl->p2p_ns_map, req->ns->nsid);
  }
  
@@ -165,7 +167,7 @@ Change-Id: I7afd79b05a4c7b2568e6a398374a183c2acf95fd
  int nvmet_req_alloc_sgls(struct nvmet_req *req)
  {
  	struct pci_dev *p2p_dev = nvmet_req_find_p2p_dev(req);
-@@ -1260,21 +1342,37 @@ int nvmet_req_alloc_sgls(struct nvmet_re
+@@ -1251,21 +1333,37 @@ int nvmet_req_alloc_sgls(struct nvmet_req *req)
  	if (p2p_dev && !nvmet_req_alloc_p2pmem_sgls(p2p_dev, req))
  		return 0;
  
@@ -203,7 +205,7 @@ Change-Id: I7afd79b05a4c7b2568e6a398374a183c2acf95fd
  out:
  	return -ENOMEM;
  }
-@@ -1288,9 +1386,15 @@ void nvmet_req_free_sgls(struct nvmet_re
+@@ -1279,9 +1377,15 @@ void nvmet_req_free_sgls(struct nvmet_req *req)
  			pci_p2pmem_free_sgl(req->p2p_dev, req->metadata_sg);
  		req->p2p_dev = NULL;
  	} else {
@@ -219,7 +221,7 @@ Change-Id: I7afd79b05a4c7b2568e6a398374a183c2acf95fd
  	}
  
  	req->sg = NULL;
-@@ -1627,7 +1731,11 @@ u16 nvmet_alloc_ctrl(const char *subsysn
+@@ -1618,7 +1722,11 @@ u16 nvmet_alloc_ctrl(const char *subsysnqn, const char *hostnqn,
  	if (subsys->cntlid_min > subsys->cntlid_max)
  		goto out_free_sqs;
  
@@ -231,7 +233,7 @@ Change-Id: I7afd79b05a4c7b2568e6a398374a183c2acf95fd
  			     subsys->cntlid_min, subsys->cntlid_max,
  			     GFP_KERNEL);
  	if (ret < 0) {
-@@ -1696,7 +1804,11 @@ static void nvmet_ctrl_free(struct kref
+@@ -1687,7 +1795,11 @@ static void nvmet_ctrl_free(struct kref *ref)
  
  	nvmet_destroy_auth(ctrl);
  
@@ -243,7 +245,7 @@ Change-Id: I7afd79b05a4c7b2568e6a398374a183c2acf95fd
  
  	nvmet_async_events_free(ctrl);
  	kfree(ctrl->sqs);
-@@ -1916,3 +2028,6 @@ module_init(nvmet_init);
+@@ -1907,3 +2019,6 @@ module_init(nvmet_init);
  module_exit(nvmet_exit);
  
  MODULE_LICENSE("GPL v2");

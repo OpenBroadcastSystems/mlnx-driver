@@ -6,6 +6,8 @@ Change-Id: I7f46e0ab47230eeb73b742a92b3a32c0baa342bf
  drivers/net/ethernet/mellanox/mlx5/core/hwmon.c | 17 +++++++++++++++--
  1 file changed, 15 insertions(+), 2 deletions(-)
 
+diff --git a/drivers/net/ethernet/mellanox/mlx5/core/hwmon.c b/drivers/net/ethernet/mellanox/mlx5/core/hwmon.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/net/ethernet/mellanox/mlx5/core/hwmon.c
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/hwmon.c
 @@ -1,6 +1,9 @@
@@ -18,7 +20,7 @@ Change-Id: I7f46e0ab47230eeb73b742a92b3a32c0baa342bf
  #include <linux/hwmon.h>
  #include <linux/bitmap.h>
  #include <linux/mlx5/device.h>
-@@ -142,14 +145,23 @@ static umode_t mlx5_hwmon_is_visible(con
+@@ -142,14 +145,23 @@ static umode_t mlx5_hwmon_is_visible(const void *data, enum hwmon_sensor_types t
  }
  
  static int mlx5_hwmon_read_string(struct device *dev, enum hwmon_sensor_types type, u32 attr,
@@ -44,7 +46,7 @@ Change-Id: I7f46e0ab47230eeb73b742a92b3a32c0baa342bf
  	return 0;
  }
  
-@@ -416,3 +428,4 @@ void mlx5_hwmon_dev_unregister(struct ml
+@@ -416,3 +428,4 @@ void mlx5_hwmon_dev_unregister(struct mlx5_core_dev *mdev)
  	mlx5_hwmon_free(hwmon);
  	mdev->hwmon = NULL;
  }

@@ -6,9 +6,11 @@ Change-Id: Ic6376e87d71e8d327dc2a8ed72f6ba9d0fe6e2fe
  .../net/ethernet/mellanox/mlx5/core/sf/sf.h   | 25 +++++++++++++++++--
  1 file changed, 23 insertions(+), 2 deletions(-)
 
+diff --git a/drivers/net/ethernet/mellanox/mlx5/core/sf/sf.h b/drivers/net/ethernet/mellanox/mlx5/core/sf/sf.h
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/net/ethernet/mellanox/mlx5/core/sf/sf.h
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/sf/sf.h
-@@ -21,14 +21,35 @@ bool mlx5_sf_table_empty(const struct ml
+@@ -20,14 +20,35 @@ void mlx5_sf_table_cleanup(struct mlx5_core_dev *dev);
  int mlx5_devlink_sf_port_new(struct devlink *devlink,
  			     const struct devlink_port_new_attrs *add_attr,
  			     struct netlink_ext_ack *extack,

@@ -6,9 +6,11 @@ Change-Id: I8d89a77fb9b83bd4ba10b833e3a11f0f89c8ce8b
  drivers/infiniband/core/sa_query.c | 33 +++++++++++++++++++++++++++---
  1 file changed, 30 insertions(+), 3 deletions(-)
 
+diff --git a/drivers/infiniband/core/sa_query.c b/drivers/infiniband/core/sa_query.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/infiniband/core/sa_query.c
 +++ b/drivers/infiniband/core/sa_query.c
-@@ -709,10 +709,20 @@ static void ib_nl_set_path_rec_attrs(str
+@@ -709,10 +709,20 @@ static void ib_nl_set_path_rec_attrs(struct sk_buff *skb,
  	query->mad_buf->context[1] = NULL;
  
  	/* Construct the family header first */
@@ -30,7 +32,7 @@ Change-Id: I8d89a77fb9b83bd4ba10b833e3a11f0f89c8ce8b
  	header->port_num = query->port->port_num;
  
  	if ((comp_mask & IB_SA_PATH_REC_REVERSIBLE) &&
-@@ -986,8 +996,12 @@ static void ib_nl_request_timeout(struct
+@@ -986,8 +996,12 @@ static void ib_nl_request_timeout(struct work_struct *work)
  }
  
  int ib_nl_handle_set_timeout(struct sk_buff *skb,
@@ -43,7 +45,7 @@ Change-Id: I8d89a77fb9b83bd4ba10b833e3a11f0f89c8ce8b
  {
  	int timeout, delta, abs_delta;
  	const struct nlattr *attr;
-@@ -998,11 +1012,15 @@ int ib_nl_handle_set_timeout(struct sk_b
+@@ -998,11 +1012,15 @@ int ib_nl_handle_set_timeout(struct sk_buff *skb,
  	int ret;
  
  	if (!(nlh->nlmsg_flags & NLM_F_REQUEST) ||
@@ -61,7 +63,7 @@ Change-Id: I8d89a77fb9b83bd4ba10b833e3a11f0f89c8ce8b
  	attr = (const struct nlattr *)tb[LS_NLA_TYPE_TIMEOUT];
  	if (ret || !attr)
  		goto settimeout_out;
-@@ -1053,8 +1071,13 @@ static inline int ib_nl_is_good_resolve_
+@@ -1053,8 +1071,13 @@ static inline int ib_nl_is_good_resolve_resp(const struct nlmsghdr *nlh)
  	if (nlh->nlmsg_flags & RDMA_NL_LS_F_ERR)
  		return 0;
  
@@ -75,7 +77,7 @@ Change-Id: I8d89a77fb9b83bd4ba10b833e3a11f0f89c8ce8b
  	if (ret)
  		return 0;
  
-@@ -1062,8 +1085,12 @@ static inline int ib_nl_is_good_resolve_
+@@ -1062,8 +1085,12 @@ static inline int ib_nl_is_good_resolve_resp(const struct nlmsghdr *nlh)
  }
  
  int ib_nl_handle_resolve_resp(struct sk_buff *skb,

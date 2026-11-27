@@ -7,9 +7,11 @@ Change-Id: I905a244ca550d28ff09ea75fd8fceb04cf7a7c14
  drivers/net/ethernet/mellanox/mlx5/core/en_accel/ipsec.h | 3 +--
  1 file changed, 1 insertion(+), 2 deletions(-)
 
+diff --git a/drivers/net/ethernet/mellanox/mlx5/core/en_accel/ipsec.h b/drivers/net/ethernet/mellanox/mlx5/core/en_accel/ipsec.h
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/net/ethernet/mellanox/mlx5/core/en_accel/ipsec.h
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/en_accel/ipsec.h
-@@ -114,6 +114,7 @@ enum mlx5_ipsec_cap {
+@@ -98,6 +98,7 @@ enum mlx5_ipsec_cap {
  
  struct mlx5e_priv;
  
@@ -17,7 +19,7 @@ Change-Id: I905a244ca550d28ff09ea75fd8fceb04cf7a7c14
  struct mlx5e_ipsec_hw_stats {
  	u64 ipsec_rx_pkts;
  	u64 ipsec_rx_bytes;
-@@ -287,8 +288,6 @@ struct mlx5e_ipsec_pol_entry {
+@@ -207,8 +208,6 @@ struct mlx5e_ipsec_pol_entry {
  	struct mlx5_accel_pol_xfrm_attrs attrs;
  };
  

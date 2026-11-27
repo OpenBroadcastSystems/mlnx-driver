@@ -6,9 +6,11 @@ Change-Id: If446d7a13e1c648784082fda97335cd8c58f2bc0
  drivers/infiniband/ulp/isert/ib_isert.c | 128 +++++++++++++++++++++++-
  1 file changed, 125 insertions(+), 3 deletions(-)
 
+diff --git a/drivers/infiniband/ulp/isert/ib_isert.c b/drivers/infiniband/ulp/isert/ib_isert.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/infiniband/ulp/isert/ib_isert.c
 +++ b/drivers/infiniband/ulp/isert/ib_isert.c
-@@ -1081,8 +1081,14 @@ isert_handle_scsi_cmd(struct isert_conn
+@@ -1081,8 +1081,14 @@ isert_handle_scsi_cmd(struct isert_conn *isert_conn,
  	unsol_data = cmd->unsolicited_data;
  	data_len = cmd->se_cmd.data_length;
  
@@ -23,7 +25,7 @@ Change-Id: If446d7a13e1c648784082fda97335cd8c58f2bc0
  	rc = iscsit_process_scsi_cmd(conn, cmd, hdr);
  	if (rc < 0) {
  		return 0;
-@@ -1094,7 +1100,12 @@ isert_handle_scsi_cmd(struct isert_conn
+@@ -1094,7 +1100,12 @@ isert_handle_scsi_cmd(struct isert_conn *isert_conn,
  	if (!imm_data)
  		return 0;
  
@@ -54,7 +56,7 @@ Change-Id: If446d7a13e1c648784082fda97335cd8c58f2bc0
  
  	return 0;
  }
-@@ -1472,8 +1491,11 @@ isert_put_cmd(struct isert_cmd *isert_cm
+@@ -1472,8 +1491,11 @@ isert_put_cmd(struct isert_cmd *isert_cmd, bool comp_err)
  			if (comp_err &&
  			    cmd->se_cmd.t_state == TRANSPORT_WRITE_PENDING) {
  				struct se_cmd *se_cmd = &cmd->se_cmd;
@@ -67,7 +69,7 @@ Change-Id: If446d7a13e1c648784082fda97335cd8c58f2bc0
  			}
  		}
  
-@@ -1574,12 +1596,20 @@ isert_check_pi_status(struct se_cmd *se_
+@@ -1574,12 +1596,20 @@ isert_check_pi_status(struct se_cmd *se_cmd, struct ib_mr *sig_mr)
  		}
  		sec_offset_err = mr_status.sig_err.sig_err_offset;
  		do_div(sec_offset_err, block_size);
@@ -88,7 +90,7 @@ Change-Id: If446d7a13e1c648784082fda97335cd8c58f2bc0
  			  mr_status.sig_err.expected,
  			  mr_status.sig_err.actual);
  		ret = 1;
-@@ -1866,16 +1896,27 @@ isert_get_sup_prot_ops(struct iscsit_con
+@@ -1866,16 +1896,27 @@ isert_get_sup_prot_ops(struct iscsit_conn *conn)
  {
  	struct isert_conn *isert_conn = conn->context;
  	struct isert_device *device = isert_conn->device;
@@ -118,7 +120,7 @@ Change-Id: If446d7a13e1c648784082fda97335cd8c58f2bc0
  	isert_info("conn %p PI offload disabled\n", isert_conn);
  	isert_conn->pi_support = false;
  	isert_conn->sig_pipeline = false;
-@@ -2429,11 +2470,47 @@ isert_set_conn_info(struct iscsi_np *np,
+@@ -2429,11 +2470,47 @@ isert_set_conn_info(struct iscsi_np *np, struct iscsit_conn *conn,
  {
  	struct rdma_cm_id *cm_id = isert_conn->cm_id;
  	struct rdma_route *cm_route = &cm_id->route;
@@ -166,7 +168,7 @@ Change-Id: If446d7a13e1c648784082fda97335cd8c58f2bc0
  }
  
  static int
-@@ -2568,8 +2645,17 @@ isert_wait4cmds(struct iscsit_conn *conn
+@@ -2568,8 +2645,17 @@ isert_wait4cmds(struct iscsit_conn *conn)
  	isert_info("iscsit_conn %p\n", conn);
  
  	if (conn->sess) {
@@ -184,7 +186,7 @@ Change-Id: If446d7a13e1c648784082fda97335cd8c58f2bc0
  	}
  }
  
-@@ -2608,6 +2694,7 @@ isert_put_unsol_pending_cmds(struct iscs
+@@ -2608,6 +2694,7 @@ isert_put_unsol_pending_cmds(struct iscsit_conn *conn)
  	}
  }
  
@@ -192,7 +194,7 @@ Change-Id: If446d7a13e1c648784082fda97335cd8c58f2bc0
  static void isert_wait_conn(struct iscsit_conn *conn)
  {
  	struct isert_conn *isert_conn = conn->context;
-@@ -2625,15 +2712,40 @@ static void isert_wait_conn(struct iscsi
+@@ -2625,15 +2712,40 @@ static void isert_wait_conn(struct iscsit_conn *conn)
  
  	queue_work(isert_release_wq, &isert_conn->release_work);
  }
@@ -233,7 +235,7 @@ Change-Id: If446d7a13e1c648784082fda97335cd8c58f2bc0
  static void isert_get_rx_pdu(struct iscsit_conn *conn)
  {
  	struct completion comp;
-@@ -2642,17 +2754,22 @@ static void isert_get_rx_pdu(struct iscs
+@@ -2642,17 +2754,22 @@ static void isert_get_rx_pdu(struct iscsit_conn *conn)
  
  	wait_for_completion_interruptible(&comp);
  }
@@ -256,7 +258,7 @@ Change-Id: If446d7a13e1c648784082fda97335cd8c58f2bc0
  	.iscsit_free_conn	= isert_free_conn,
  	.iscsit_get_login_rx	= isert_get_login_rx,
  	.iscsit_put_login_tx	= isert_put_login_tx,
-@@ -2662,7 +2779,9 @@ static struct iscsit_transport iser_targ
+@@ -2662,7 +2779,9 @@ static struct iscsit_transport iser_target_transport = {
  	.iscsit_queue_data_in	= isert_put_datain,
  	.iscsit_queue_status	= isert_put_response,
  	.iscsit_aborted_task	= isert_aborted_task,

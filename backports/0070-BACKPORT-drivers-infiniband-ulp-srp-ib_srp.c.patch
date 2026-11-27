@@ -6,6 +6,8 @@ Change-Id: I6362e188780efe56f1e454e3e52fcff2c821d3b9
  drivers/infiniband/ulp/srp/ib_srp.c | 526 +++++++++++++++++++++++++++-
  1 file changed, 523 insertions(+), 3 deletions(-)
 
+diff --git a/drivers/infiniband/ulp/srp/ib_srp.c b/drivers/infiniband/ulp/srp/ib_srp.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/infiniband/ulp/srp/ib_srp.c
 +++ b/drivers/infiniband/ulp/srp/ib_srp.c
 @@ -64,6 +64,31 @@
@@ -54,7 +56,7 @@ Change-Id: I6362e188780efe56f1e454e3e52fcff2c821d3b9
  
  module_param(allow_ext_sg, bool, 0444);
  MODULE_PARM_DESC(allow_ext_sg,
-@@ -960,6 +990,7 @@ static void srp_disconnect_target(struct
+@@ -960,6 +990,7 @@ static void srp_disconnect_target(struct srp_target_port *target)
  	}
  }
  
@@ -62,7 +64,7 @@ Change-Id: I6362e188780efe56f1e454e3e52fcff2c821d3b9
  static int srp_exit_cmd_priv(struct Scsi_Host *shost, struct scsi_cmnd *cmd)
  {
  	struct srp_target_port *target = host_to_target(shost);
-@@ -1011,6 +1042,81 @@ static int srp_init_cmd_priv(struct Scsi
+@@ -1011,6 +1042,81 @@ static int srp_init_cmd_priv(struct Scsi_Host *shost, struct scsi_cmnd *cmd)
  out:
  	return ret;
  }
@@ -152,7 +154,7 @@ Change-Id: I6362e188780efe56f1e454e3e52fcff2c821d3b9
  	const struct attribute_group **g;
  	struct attribute **attr;
  
-@@ -1032,6 +1139,12 @@ static void srp_del_scsi_host_attr(struc
+@@ -1032,6 +1139,12 @@ static void srp_del_scsi_host_attr(struct Scsi_Host *shost)
  			device_remove_file(&shost->shost_dev, dev_attr);
  		}
  	}
@@ -165,7 +167,7 @@ Change-Id: I6362e188780efe56f1e454e3e52fcff2c821d3b9
  }
  
  static void srp_remove_target(struct srp_target_port *target)
-@@ -1047,13 +1160,25 @@ static void srp_remove_target(struct srp
+@@ -1047,13 +1160,25 @@ static void srp_remove_target(struct srp_target_port *target)
  	scsi_remove_host(target->scsi_host);
  	srp_stop_rport_timers(target->rport);
  	srp_disconnect_target(target);
@@ -191,7 +193,7 @@ Change-Id: I6362e188780efe56f1e454e3e52fcff2c821d3b9
  	kfree(target->ch);
  	target->ch = NULL;
  
-@@ -1257,6 +1382,9 @@ static void srp_free_req(struct srp_rdma
+@@ -1257,6 +1382,9 @@ static void srp_free_req(struct srp_rdma_ch *ch, struct srp_request *req,
  
  	spin_lock_irqsave(&ch->lock, flags);
  	ch->req_lim += req_lim_delta;
@@ -201,7 +203,7 @@ Change-Id: I6362e188780efe56f1e454e3e52fcff2c821d3b9
  	spin_unlock_irqrestore(&ch->lock, flags);
  }
  
-@@ -1268,20 +1396,34 @@ static void srp_finish_req(struct srp_rd
+@@ -1268,20 +1396,34 @@ static void srp_finish_req(struct srp_rdma_ch *ch, struct srp_request *req,
  	if (scmnd) {
  		srp_free_req(ch, req, scmnd, 0);
  		scmnd->result = result;
@@ -236,7 +238,7 @@ Change-Id: I6362e188780efe56f1e454e3e52fcff2c821d3b9
  	struct srp_rdma_ch *ch = &target->ch[blk_mq_unique_tag_to_hwq(tag)];
  	struct srp_request *req = scsi_cmd_priv(scmnd);
  
-@@ -1298,6 +1440,25 @@ static void srp_terminate_io(struct srp_
+@@ -1298,6 +1440,25 @@ static void srp_terminate_io(struct srp_rport *rport)
  
  	scsi_host_busy_iter(target->scsi_host, srp_terminate_cmd, &context);
  }
@@ -262,7 +264,7 @@ Change-Id: I6362e188780efe56f1e454e3e52fcff2c821d3b9
  
  /* Calculate maximum initiator to target information unit length. */
  static uint32_t srp_max_it_iu_len(int cmd_sg_cnt, bool use_imm_data,
-@@ -1352,6 +1513,7 @@ static int srp_rport_reconnect(struct sr
+@@ -1352,6 +1513,7 @@ static int srp_rport_reconnect(struct srp_rport *rport)
  		ch = &target->ch[i];
  		ret += srp_new_cm_id(ch);
  	}
@@ -270,7 +272,7 @@ Change-Id: I6362e188780efe56f1e454e3e52fcff2c821d3b9
  	{
  		struct srp_terminate_context context = {
  			.srp_target = target, .scsi_result = DID_RESET << 16};
-@@ -1359,6 +1521,16 @@ static int srp_rport_reconnect(struct sr
+@@ -1359,6 +1521,16 @@ static int srp_rport_reconnect(struct srp_rport *rport)
  		scsi_host_busy_iter(target->scsi_host, srp_terminate_cmd,
  				    &context);
  	}
@@ -287,7 +289,7 @@ Change-Id: I6362e188780efe56f1e454e3e52fcff2c821d3b9
  	for (i = 0; i < target->ch_count; i++) {
  		ch = &target->ch[i];
  		/*
-@@ -1936,6 +2108,9 @@ static void srp_process_rsp(struct srp_r
+@@ -1936,6 +2108,9 @@ static void srp_process_rsp(struct srp_rdma_ch *ch, struct srp_rsp *rsp)
  	struct srp_request *req;
  	struct scsi_cmnd *scmnd;
  	unsigned long flags;
@@ -297,7 +299,7 @@ Change-Id: I6362e188780efe56f1e454e3e52fcff2c821d3b9
  
  	if (unlikely(rsp->tag & SRP_TAG_TSK_MGMT)) {
  		spin_lock_irqsave(&ch->lock, flags);
-@@ -1952,12 +2127,31 @@ static void srp_process_rsp(struct srp_r
+@@ -1952,12 +2127,31 @@ static void srp_process_rsp(struct srp_rdma_ch *ch, struct srp_rsp *rsp)
  		}
  		spin_unlock_irqrestore(&ch->lock, flags);
  	} else {
@@ -329,7 +331,7 @@ Change-Id: I6362e188780efe56f1e454e3e52fcff2c821d3b9
  			shost_printk(KERN_ERR, target->scsi_host,
  				     "Null scmnd for RSP w/tag %#016llx received on ch %td / QP %#x\n",
  				     rsp->tag, ch - target->ch, ch->qp->qp_num);
-@@ -1989,7 +2183,14 @@ static void srp_process_rsp(struct srp_r
+@@ -1989,7 +2183,14 @@ static void srp_process_rsp(struct srp_rdma_ch *ch, struct srp_rsp *rsp)
  		srp_free_req(ch, req, scmnd,
  			     be32_to_cpu(rsp->req_lim_delta));
  
@@ -344,7 +346,7 @@ Change-Id: I6362e188780efe56f1e454e3e52fcff2c821d3b9
  	}
  }
  
-@@ -2051,9 +2252,10 @@ static void srp_process_aer_req(struct s
+@@ -2051,9 +2252,10 @@ static void srp_process_aer_req(struct srp_rdma_ch *ch,
  		.tag = req->tag,
  	};
  	s32 delta = be32_to_cpu(req->req_lim_delta);
@@ -356,7 +358,7 @@ Change-Id: I6362e188780efe56f1e454e3e52fcff2c821d3b9
  
  	if (srp_response_common(ch, delta, &rsp, sizeof(rsp)))
  		shost_printk(KERN_ERR, target->scsi_host, PFX
-@@ -2151,39 +2353,84 @@ static void srp_handle_qp_err(struct ib_
+@@ -2151,39 +2353,84 @@ static void srp_handle_qp_err(struct ib_cq *cq, struct ib_wc *wc,
  	}
  	target->qp_in_error = true;
  }
@@ -441,7 +443,7 @@ Change-Id: I6362e188780efe56f1e454e3e52fcff2c821d3b9
  	cmd = iu->buf;
  	memset(cmd, 0, sizeof *cmd);
  
-@@ -2212,7 +2459,11 @@ static int srp_queuecommand(struct Scsi_
+@@ -2212,7 +2459,11 @@ static int srp_queuecommand(struct Scsi_Host *shost, struct scsi_cmnd *scmnd)
  		 * to reduce queue depth temporarily.
  		 */
  		scmnd->result = len == -ENOMEM ?
@@ -474,7 +476,7 @@ Change-Id: I6362e188780efe56f1e454e3e52fcff2c821d3b9
  		ret = 0;
  	} else {
  		ret = SCSI_MLQUEUE_HOST_BUSY;
-@@ -2700,6 +2962,30 @@ static int srp_rdma_cm_handler(struct rd
+@@ -2700,6 +2962,30 @@ static int srp_rdma_cm_handler(struct rdma_cm_id *cm_id,
  	return 0;
  }
  
@@ -505,7 +507,7 @@ Change-Id: I6362e188780efe56f1e454e3e52fcff2c821d3b9
  /**
   * srp_change_queue_depth - setting device queue depth
   * @sdev: scsi device struct
-@@ -2707,13 +2993,40 @@ static int srp_rdma_cm_handler(struct rd
+@@ -2707,13 +2993,40 @@ static int srp_rdma_cm_handler(struct rdma_cm_id *cm_id,
   *
   * Returns queue depth.
   */
@@ -546,7 +548,7 @@ Change-Id: I6362e188780efe56f1e454e3e52fcff2c821d3b9
  
  static int srp_send_tsk_mgmt(struct srp_rdma_ch *ch, u64 req_tag, u64 lun,
  			     u8 func, u8 *status)
-@@ -2784,7 +3097,11 @@ static int srp_send_tsk_mgmt(struct srp_
+@@ -2784,7 +3097,11 @@ static int srp_send_tsk_mgmt(struct srp_rdma_ch *ch, u64 req_tag, u64 lun,
  static int srp_abort(struct scsi_cmnd *scmnd)
  {
  	struct srp_target_port *target = host_to_target(scmnd->device->host);
@@ -558,7 +560,7 @@ Change-Id: I6362e188780efe56f1e454e3e52fcff2c821d3b9
  	u32 tag;
  	u16 ch_idx;
  	struct srp_rdma_ch *ch;
-@@ -2792,8 +3109,21 @@ static int srp_abort(struct scsi_cmnd *s
+@@ -2792,8 +3109,21 @@ static int srp_abort(struct scsi_cmnd *scmnd)
  
  	shost_printk(KERN_ERR, target->scsi_host, "SRP abort called\n");
  
@@ -580,7 +582,7 @@ Change-Id: I6362e188780efe56f1e454e3e52fcff2c821d3b9
  	if (WARN_ON_ONCE(ch_idx >= target->ch_count))
  		return SUCCESS;
  	ch = &target->ch[ch_idx];
-@@ -2811,7 +3141,11 @@ static int srp_abort(struct scsi_cmnd *s
+@@ -2811,7 +3141,11 @@ static int srp_abort(struct scsi_cmnd *scmnd)
  	if (ret == SUCCESS) {
  		srp_free_req(ch, req, scmnd, 0);
  		scmnd->result = DID_ABORT << 16;
@@ -592,7 +594,7 @@ Change-Id: I6362e188780efe56f1e454e3e52fcff2c821d3b9
  	}
  
  	return ret;
-@@ -2854,6 +3188,20 @@ static int srp_target_alloc(struct scsi_
+@@ -2854,6 +3188,20 @@ static int srp_target_alloc(struct scsi_target *starget)
  	return 0;
  }
  
@@ -613,7 +615,7 @@ Change-Id: I6362e188780efe56f1e454e3e52fcff2c821d3b9
  static int srp_slave_configure(struct scsi_device *sdev)
  {
  	struct Scsi_Host *shost = sdev->host;
-@@ -3050,6 +3398,7 @@ static ssize_t allow_ext_sg_show(struct
+@@ -3050,6 +3398,7 @@ static ssize_t allow_ext_sg_show(struct device *dev,
  
  static DEVICE_ATTR_RO(allow_ext_sg);
  
@@ -621,7 +623,7 @@ Change-Id: I6362e188780efe56f1e454e3e52fcff2c821d3b9
  static struct attribute *srp_host_attrs[] = {
  	&dev_attr_id_ext.attr,
  	&dev_attr_ioc_guid.attr,
-@@ -3071,18 +3420,47 @@ static struct attribute *srp_host_attrs[
+@@ -3071,18 +3420,47 @@ static struct attribute *srp_host_attrs[] = {
  };
  
  ATTRIBUTE_GROUPS(srp_host);
@@ -669,7 +671,7 @@ Change-Id: I6362e188780efe56f1e454e3e52fcff2c821d3b9
  	.eh_timed_out			= srp_timed_out,
  	.eh_abort_handler		= srp_abort,
  	.eh_device_reset_handler	= srp_reset_device,
-@@ -3092,9 +3470,26 @@ static struct scsi_host_template srp_tem
+@@ -3092,9 +3470,26 @@ static struct scsi_host_template srp_template = {
  	.can_queue			= SRP_DEFAULT_CMD_SQ_SIZE,
  	.this_id			= -1,
  	.cmd_per_lun			= SRP_DEFAULT_CMD_SQ_SIZE,
@@ -696,7 +698,7 @@ Change-Id: I6362e188780efe56f1e454e3e52fcff2c821d3b9
  };
  
  static int srp_sdev_count(struct Scsi_Host *host)
-@@ -3287,6 +3682,7 @@ static const match_table_t srp_opt_token
+@@ -3287,6 +3682,7 @@ static const match_table_t srp_opt_tokens = {
  	{ SRP_OPT_ERR,			NULL 			}
  };
  
@@ -704,7 +706,7 @@ Change-Id: I6362e188780efe56f1e454e3e52fcff2c821d3b9
  /**
   * srp_parse_in - parse an IP address and port number combination
   * @net:	   [in]  Network namespace.
-@@ -3327,6 +3723,28 @@ static int srp_parse_in(struct net *net,
+@@ -3327,6 +3723,28 @@ static int srp_parse_in(struct net *net, struct sockaddr_storage *sa,
  	pr_debug("%s -> %pISpfsc\n", addr_port_str, sa);
  	return ret;
  }
@@ -733,7 +735,7 @@ Change-Id: I6362e188780efe56f1e454e3e52fcff2c821d3b9
  
  static int srp_parse_options(struct net *net, const char *buf,
  			     struct srp_target_port *target)
-@@ -3435,8 +3853,12 @@ static int srp_parse_options(struct net
+@@ -3435,8 +3853,12 @@ static int srp_parse_options(struct net *net, const char *buf,
  				ret = -ENOMEM;
  				goto out;
  			}
@@ -746,7 +748,7 @@ Change-Id: I6362e188780efe56f1e454e3e52fcff2c821d3b9
  			if (ret < 0) {
  				pr_warn("bad source parameter '%s'\n", p);
  				kfree(p);
-@@ -3452,8 +3874,13 @@ static int srp_parse_options(struct net
+@@ -3452,8 +3874,13 @@ static int srp_parse_options(struct net *net, const char *buf,
  				ret = -ENOMEM;
  				goto out;
  			}
@@ -760,7 +762,7 @@ Change-Id: I6362e188780efe56f1e454e3e52fcff2c821d3b9
  			if (!has_port)
  				ret = -EINVAL;
  			if (ret < 0) {
-@@ -3590,12 +4017,20 @@ static int srp_parse_options(struct net
+@@ -3590,12 +4017,20 @@ static int srp_parse_options(struct net *net, const char *buf,
  					p, ret);
  				goto out;
  			}
@@ -781,7 +783,7 @@ Change-Id: I6362e188780efe56f1e454e3e52fcff2c821d3b9
  			target->sg_tablesize = token;
  			break;
  
-@@ -3700,7 +4135,14 @@ static ssize_t add_target_store(struct d
+@@ -3700,7 +4135,14 @@ static ssize_t add_target_store(struct device *dev,
  	struct srp_device *srp_dev = host->srp_dev;
  	struct ib_device *ibdev = srp_dev->dev;
  	int ret, i, ch_idx;
@@ -796,7 +798,7 @@ Change-Id: I6362e188780efe56f1e454e3e52fcff2c821d3b9
  	bool multich = false;
  	uint32_t max_iu_len;
  
-@@ -3714,20 +4156,44 @@ static ssize_t add_target_store(struct d
+@@ -3714,20 +4156,44 @@ static ssize_t add_target_store(struct device *dev,
  	target_host->max_id      = 1;
  	target_host->max_lun     = -1LL;
  	target_host->max_cmd_len = sizeof ((struct srp_cmd *) (void *) 0L)->cdb;
@@ -842,7 +844,7 @@ Change-Id: I6362e188780efe56f1e454e3e52fcff2c821d3b9
  	target->allow_ext_sg	= allow_ext_sg;
  	target->tl_retry_count	= 7;
  	target->queue_size	= SRP_DEFAULT_QUEUE_SIZE;
-@@ -3746,6 +4212,14 @@ static ssize_t add_target_store(struct d
+@@ -3746,6 +4212,14 @@ static ssize_t add_target_store(struct device *dev,
  	if (ret)
  		goto out;
  
@@ -857,7 +859,7 @@ Change-Id: I6362e188780efe56f1e454e3e52fcff2c821d3b9
  	if (!srp_conn_unique(target->srp_host, target)) {
  		if (target->using_rdma_cm) {
  			shost_printk(KERN_INFO, target->scsi_host,
-@@ -3771,7 +4245,7 @@ static ssize_t add_target_store(struct d
+@@ -3771,7 +4245,7 @@ static ssize_t add_target_store(struct device *dev,
  	}
  
  	if (srp_dev->use_fast_reg) {
@@ -866,7 +868,7 @@ Change-Id: I6362e188780efe56f1e454e3e52fcff2c821d3b9
  		max_sectors_per_mr = srp_dev->max_pages_per_mr <<
  				  (ilog2(srp_dev->mr_page_size) - 9);
  		/*
-@@ -3794,6 +4268,13 @@ static ssize_t add_target_store(struct d
+@@ -3794,6 +4268,13 @@ static ssize_t add_target_store(struct device *dev,
  		pr_debug("max_sectors = %u; max_pages_per_mr = %u; mr_page_size = %u; max_sectors_per_mr = %u; mr_per_cmd = %u\n",
  			 target->scsi_host->max_sectors, srp_dev->max_pages_per_mr, srp_dev->mr_page_size,
  			 max_sectors_per_mr, mr_per_cmd);
@@ -880,7 +882,7 @@ Change-Id: I6362e188780efe56f1e454e3e52fcff2c821d3b9
  	}
  
  	target_host->sg_tablesize = target->sg_tablesize;
-@@ -3826,6 +4307,12 @@ static ssize_t add_target_store(struct d
+@@ -3826,6 +4307,12 @@ static ssize_t add_target_store(struct device *dev,
  	if (!target->ch)
  		goto out;
  
@@ -893,7 +895,7 @@ Change-Id: I6362e188780efe56f1e454e3e52fcff2c821d3b9
  	for (ch_idx = 0; ch_idx < target->ch_count; ++ch_idx) {
  		ch = &target->ch[ch_idx];
  		ch->target = target;
-@@ -3840,6 +4327,11 @@ static ssize_t add_target_store(struct d
+@@ -3840,6 +4327,11 @@ static ssize_t add_target_store(struct device *dev,
  		if (ret)
  			goto err_disconnect;
  
@@ -905,7 +907,7 @@ Change-Id: I6362e188780efe56f1e454e3e52fcff2c821d3b9
  		ret = srp_connect_ch(ch, max_iu_len, multich);
  		if (ret) {
  			char dst[64];
-@@ -3858,15 +4350,25 @@ static ssize_t add_target_store(struct d
+@@ -3858,15 +4350,25 @@ static ssize_t add_target_store(struct device *dev,
  				goto free_ch;
  			} else {
  				srp_free_ch_ib(target, ch);

@@ -6,6 +6,8 @@ Change-Id: I880ea2565f4a3915ce18fc2d6359a613ab752281
  drivers/infiniband/ulp/ipoib/ipoib.h | 24 ++++++++++++++++++++++++
  1 file changed, 24 insertions(+)
 
+diff --git a/drivers/infiniband/ulp/ipoib/ipoib.h b/drivers/infiniband/ulp/ipoib/ipoib.h
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/infiniband/ulp/ipoib/ipoib.h
 +++ b/drivers/infiniband/ulp/ipoib/ipoib.h
 @@ -42,6 +42,9 @@

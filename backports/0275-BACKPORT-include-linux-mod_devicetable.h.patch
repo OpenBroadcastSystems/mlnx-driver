@@ -6,6 +6,8 @@ Change-Id: If5607f730836d42633ca8f74ceaef948a3d0de60
  include/linux/mod_devicetable.h | 7 +++++++
  1 file changed, 7 insertions(+)
 
+diff --git a/include/linux/mod_devicetable.h b/include/linux/mod_devicetable.h
+index xxxxxxx..xxxxxxx 100644
 --- a/include/linux/mod_devicetable.h
 +++ b/include/linux/mod_devicetable.h
 @@ -8,9 +8,14 @@

@@ -6,6 +6,8 @@ Change-Id: Iaf429fa20d2c96177953ebf95df10b3e931c871e
  net/sunrpc/xprtrdma/svc_rdma_backchannel.c | 75 +++++++++++++++++++---
  1 file changed, 67 insertions(+), 8 deletions(-)
 
+diff --git a/net/sunrpc/xprtrdma/svc_rdma_backchannel.c b/net/sunrpc/xprtrdma/svc_rdma_backchannel.c
+index xxxxxxx..xxxxxxx 100644
 --- a/net/sunrpc/xprtrdma/svc_rdma_backchannel.c
 +++ b/net/sunrpc/xprtrdma/svc_rdma_backchannel.c
 @@ -8,7 +8,9 @@
@@ -18,7 +20,7 @@ Change-Id: Iaf429fa20d2c96177953ebf95df10b3e931c871e
  
  /**
   * svc_rdma_handle_bc_reply - Process incoming backchannel Reply
-@@ -24,11 +26,21 @@ void svc_rdma_handle_bc_reply(struct svc
+@@ -24,11 +26,21 @@ void svc_rdma_handle_bc_reply(struct svc_rqst *rqstp,
  	struct rpcrdma_xprt *r_xprt = rpcx_to_rdmax(xprt);
  	struct xdr_buf *rcvbuf = &rqstp->rq_arg;
  	struct kvec *dst, *src = &rcvbuf->head[0];
@@ -40,7 +42,7 @@ Change-Id: Iaf429fa20d2c96177953ebf95df10b3e931c871e
  	req = xprt_lookup_rqst(xprt, *rdma_resp);
  	if (!req)
  		goto out_unlock;
-@@ -38,25 +50,52 @@ void svc_rdma_handle_bc_reply(struct svc
+@@ -38,25 +50,52 @@ void svc_rdma_handle_bc_reply(struct svc_rqst *rqstp,
  	if (dst->iov_len < src->iov_len)
  		goto out_unlock;
  	memcpy(dst->iov_base, src->iov_base, src->iov_len);
@@ -93,7 +95,7 @@ Change-Id: Iaf429fa20d2c96177953ebf95df10b3e931c871e
  }
  
  /* Send a reverse-direction RPC Call.
-@@ -76,8 +115,9 @@ static int svc_rdma_bc_sendto(struct svc
+@@ -76,8 +115,9 @@ static int svc_rdma_bc_sendto(struct svcxprt_rdma *rdma,
  			      struct rpc_rqst *rqst,
  			      struct svc_rdma_send_ctxt *sctxt)
  {
@@ -104,7 +106,7 @@ Change-Id: Iaf429fa20d2c96177953ebf95df10b3e931c871e
  
  	rctxt = svc_rdma_recv_ctxt_get(rdma);
  	if (!rctxt)
-@@ -85,6 +125,10 @@ static int svc_rdma_bc_sendto(struct svc
+@@ -85,6 +125,10 @@ static int svc_rdma_bc_sendto(struct svcxprt_rdma *rdma,
  
  	ret = svc_rdma_map_reply_msg(rdma, sctxt, rctxt, &rqst->rq_snd_buf);
  	svc_rdma_recv_ctxt_put(rdma, rctxt);
@@ -115,7 +117,7 @@ Change-Id: Iaf429fa20d2c96177953ebf95df10b3e931c871e
  	if (ret < 0)
  		return -EIO;
  
-@@ -93,13 +137,7 @@ static int svc_rdma_bc_sendto(struct svc
+@@ -93,13 +137,7 @@ static int svc_rdma_bc_sendto(struct svcxprt_rdma *rdma,
  	 */
  	get_page(virt_to_page(rqst->rq_buffer));
  	sctxt->sc_send_wr.opcode = IB_WR_SEND;
@@ -145,7 +147,7 @@ Change-Id: Iaf429fa20d2c96177953ebf95df10b3e931c871e
  	struct svc_xprt *sxprt = rqst->rq_xprt->bc_xprt;
  	struct svcxprt_rdma *rdma =
  		container_of(sxprt, struct svcxprt_rdma, sc_xprt);
-@@ -198,7 +242,11 @@ static int xprt_rdma_bc_send_request(str
+@@ -198,7 +242,11 @@ static int xprt_rdma_bc_send_request(struct rpc_rqst *rqst)
  
  	ret = rpcrdma_bc_send_request(rdma, rqst);
  	if (ret == -ENOTCONN)

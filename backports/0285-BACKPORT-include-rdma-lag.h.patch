@@ -6,6 +6,8 @@ Change-Id: Iac639228e0782e5b9ca9273c8ca7d2c67af8cd04
  include/rdma/lag.h | 4 ++++
  1 file changed, 4 insertions(+)
 
+diff --git a/include/rdma/lag.h b/include/rdma/lag.h
+index xxxxxxx..xxxxxxx 100644
 --- a/include/rdma/lag.h
 +++ b/include/rdma/lag.h
 @@ -6,7 +6,11 @@

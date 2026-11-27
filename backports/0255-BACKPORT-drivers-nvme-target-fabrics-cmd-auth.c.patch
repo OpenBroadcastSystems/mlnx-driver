@@ -6,6 +6,8 @@ Change-Id: I6a0f0695be9cc1d6cd349c946e6d663e86ca28c9
  drivers/nvme/target/fabrics-cmd-auth.c | 10 ++++++++++
  1 file changed, 10 insertions(+)
 
+diff --git a/drivers/nvme/target/fabrics-cmd-auth.c b/drivers/nvme/target/fabrics-cmd-auth.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/nvme/target/fabrics-cmd-auth.c
 +++ b/drivers/nvme/target/fabrics-cmd-auth.c
 @@ -4,10 +4,18 @@

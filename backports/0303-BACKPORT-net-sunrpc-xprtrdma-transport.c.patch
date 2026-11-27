@@ -6,6 +6,8 @@ Change-Id: I4cfde369df60bea158ed0f74ae14f412fb7a360e
  net/sunrpc/xprtrdma/transport.c | 170 +++++++++++++++++++++++++++++++-
  1 file changed, 167 insertions(+), 3 deletions(-)
 
+diff --git a/net/sunrpc/xprtrdma/transport.c b/net/sunrpc/xprtrdma/transport.c
+index xxxxxxx..xxxxxxx 100644
 --- a/net/sunrpc/xprtrdma/transport.c
 +++ b/net/sunrpc/xprtrdma/transport.c
 @@ -58,8 +58,15 @@
@@ -24,7 +26,7 @@ Change-Id: I4cfde369df60bea158ed0f74ae14f412fb7a360e
  /*
   * tunables
   */
-@@ -69,7 +76,9 @@ unsigned int xprt_rdma_max_inline_read =
+@@ -69,7 +76,9 @@ unsigned int xprt_rdma_max_inline_read = RPCRDMA_DEF_INLINE;
  unsigned int xprt_rdma_max_inline_write = RPCRDMA_DEF_INLINE;
  unsigned int xprt_rdma_memreg_strategy		= RPCRDMA_FRWR;
  int xprt_rdma_pad_optimize;
@@ -34,7 +36,7 @@ Change-Id: I4cfde369df60bea158ed0f74ae14f412fb7a360e
  
  #if IS_ENABLED(CONFIG_SUNRPC_DEBUG)
  
-@@ -81,6 +90,9 @@ static unsigned int max_padding = PAGE_S
+@@ -81,6 +90,9 @@ static unsigned int max_padding = PAGE_SIZE;
  static unsigned int min_memreg = RPCRDMA_BOUNCEBUFFERS;
  static unsigned int max_memreg = RPCRDMA_LAST - 1;
  static unsigned int dummy;
@@ -44,7 +46,7 @@ Change-Id: I4cfde369df60bea158ed0f74ae14f412fb7a360e
  
  static struct ctl_table_header *sunrpc_table_header;
  
-@@ -118,7 +130,11 @@ static struct ctl_table xr_tunables_tabl
+@@ -118,7 +130,11 @@ static struct ctl_table xr_tunables_table[] = {
  		.maxlen		= sizeof(unsigned int),
  		.mode		= 0644,
  		.proc_handler	= proc_dointvec_minmax,
@@ -56,7 +58,7 @@ Change-Id: I4cfde369df60bea158ed0f74ae14f412fb7a360e
  		.extra2		= &max_padding,
  	},
  	{
-@@ -140,6 +156,7 @@ static struct ctl_table xr_tunables_tabl
+@@ -140,6 +156,7 @@ static struct ctl_table xr_tunables_table[] = {
  	{ },
  };
  
@@ -64,7 +66,7 @@ Change-Id: I4cfde369df60bea158ed0f74ae14f412fb7a360e
  static struct ctl_table sunrpc_table[] = {
  	{
  		.procname	= "sunrpc",
-@@ -148,10 +165,15 @@ static struct ctl_table sunrpc_table[] =
+@@ -148,10 +165,15 @@ static struct ctl_table sunrpc_table[] = {
  	},
  	{ },
  };
@@ -80,7 +82,7 @@ Change-Id: I4cfde369df60bea158ed0f74ae14f412fb7a360e
  
  static void
  xprt_rdma_format_addresses4(struct rpc_xprt *xprt, struct sockaddr *sap)
-@@ -235,11 +257,13 @@ xprt_rdma_connect_worker(struct work_str
+@@ -235,11 +257,13 @@ xprt_rdma_connect_worker(struct work_struct *work)
  	struct rpcrdma_xprt *r_xprt = container_of(work, struct rpcrdma_xprt,
  						   rx_connect_worker.work);
  	struct rpc_xprt *xprt = &r_xprt->rx_xprt;
@@ -95,7 +97,7 @@ Change-Id: I4cfde369df60bea158ed0f74ae14f412fb7a360e
  	rc = rpcrdma_xprt_connect(r_xprt);
  	xprt_clear_connecting(xprt);
  	if (!rc) {
-@@ -249,11 +273,22 @@ xprt_rdma_connect_worker(struct work_str
+@@ -249,11 +273,22 @@ xprt_rdma_connect_worker(struct work_struct *work)
  					   xprt->stat.connect_start;
  		xprt_set_connected(xprt);
  		rc = -EAGAIN;
@@ -118,7 +120,7 @@ Change-Id: I4cfde369df60bea158ed0f74ae14f412fb7a360e
  }
  
  /**
-@@ -270,7 +305,9 @@ xprt_rdma_inject_disconnect(struct rpc_x
+@@ -270,7 +305,9 @@ xprt_rdma_inject_disconnect(struct rpc_xprt *xprt)
  {
  	struct rpcrdma_xprt *r_xprt = rpcx_to_rdmax(xprt);
  
@@ -128,7 +130,7 @@ Change-Id: I4cfde369df60bea158ed0f74ae14f412fb7a360e
  	rdma_disconnect(r_xprt->rx_ep->re_id);
  }
  
-@@ -322,16 +359,24 @@ xprt_setup_rdma(struct xprt_create *args
+@@ -322,16 +359,24 @@ xprt_setup_rdma(struct xprt_create *args)
  	if (!try_module_get(THIS_MODULE))
  		return ERR_PTR(-EIO);
  
@@ -153,7 +155,7 @@ Change-Id: I4cfde369df60bea158ed0f74ae14f412fb7a360e
  	xprt->bind_timeout = RPCRDMA_BIND_TO;
  	xprt->reestablish_timeout = RPCRDMA_INIT_REEST_TO;
  	xprt->idle_timeout = RPCRDMA_IDLE_DISC_TO;
-@@ -347,7 +392,9 @@ xprt_setup_rdma(struct xprt_create *args
+@@ -347,7 +392,9 @@ xprt_setup_rdma(struct xprt_create *args)
  	/* Ensure xprt->addr holds valid server TCP (not RDMA)
  	 * address, for any side protocols which peek at it */
  	xprt->prot = IPPROTO_TCP;
@@ -163,7 +165,7 @@ Change-Id: I4cfde369df60bea158ed0f74ae14f412fb7a360e
  	xprt->addrlen = args->addrlen;
  	memcpy(&xprt->addr, sap, xprt->addrlen);
  
-@@ -435,6 +482,7 @@ xprt_rdma_timer(struct rpc_xprt *xprt, s
+@@ -435,6 +482,7 @@ xprt_rdma_timer(struct rpc_xprt *xprt, struct rpc_task *task)
  	xprt_force_disconnect(xprt);
  }
  
@@ -171,7 +173,7 @@ Change-Id: I4cfde369df60bea158ed0f74ae14f412fb7a360e
  /**
   * xprt_rdma_set_connect_timeout - set timeouts for establishing a connection
   * @xprt: controlling transport instance
-@@ -448,7 +496,9 @@ static void xprt_rdma_set_connect_timeou
+@@ -448,7 +496,9 @@ static void xprt_rdma_set_connect_timeout(struct rpc_xprt *xprt,
  {
  	struct rpcrdma_xprt *r_xprt = rpcx_to_rdmax(xprt);
  
@@ -181,7 +183,7 @@ Change-Id: I4cfde369df60bea158ed0f74ae14f412fb7a360e
  
  	spin_lock(&xprt->transport_lock);
  
-@@ -472,6 +522,7 @@ static void xprt_rdma_set_connect_timeou
+@@ -472,6 +522,7 @@ static void xprt_rdma_set_connect_timeout(struct rpc_xprt *xprt,
  
  	spin_unlock(&xprt->transport_lock);
  }
@@ -189,7 +191,7 @@ Change-Id: I4cfde369df60bea158ed0f74ae14f412fb7a360e
  
  /**
   * xprt_rdma_connect - schedule an attempt to reconnect
-@@ -484,19 +535,42 @@ xprt_rdma_connect(struct rpc_xprt *xprt,
+@@ -484,19 +535,42 @@ xprt_rdma_connect(struct rpc_xprt *xprt, struct rpc_task *task)
  {
  	struct rpcrdma_xprt *r_xprt = rpcx_to_rdmax(xprt);
  	struct rpcrdma_ep *ep = r_xprt->rx_ep;
@@ -233,7 +235,7 @@ Change-Id: I4cfde369df60bea158ed0f74ae14f412fb7a360e
  /**
   * xprt_rdma_alloc_slot - allocate an rpc_rqst
   * @xprt: controlling RPC transport
-@@ -521,7 +595,12 @@ xprt_rdma_alloc_slot(struct rpc_xprt *xp
+@@ -521,7 +595,12 @@ xprt_rdma_alloc_slot(struct rpc_xprt *xprt, struct rpc_task *task)
  
  out_sleep:
  	task->tk_status = -ENOMEM;
@@ -246,7 +248,7 @@ Change-Id: I4cfde369df60bea158ed0f74ae14f412fb7a360e
  }
  
  /**
-@@ -536,12 +615,20 @@ xprt_rdma_free_slot(struct rpc_xprt *xpr
+@@ -536,12 +615,20 @@ xprt_rdma_free_slot(struct rpc_xprt *xprt, struct rpc_rqst *rqst)
  	struct rpcrdma_xprt *r_xprt =
  		container_of(xprt, struct rpcrdma_xprt, rx_xprt);
  
@@ -267,7 +269,7 @@ Change-Id: I4cfde369df60bea158ed0f74ae14f412fb7a360e
  
  static bool rpcrdma_check_regbuf(struct rpcrdma_xprt *r_xprt,
  				 struct rpcrdma_regbuf *rb, size_t size,
-@@ -569,8 +656,30 @@ xprt_rdma_allocate(struct rpc_task *task
+@@ -569,8 +656,30 @@ xprt_rdma_allocate(struct rpc_task *task)
  {
  	struct rpc_rqst *rqst = task->tk_rqstp;
  	struct rpcrdma_xprt *r_xprt = rpcx_to_rdmax(rqst->rq_xprt);
@@ -298,7 +300,7 @@ Change-Id: I4cfde369df60bea158ed0f74ae14f412fb7a360e
  
  	if (!rpcrdma_check_regbuf(r_xprt, req->rl_sendbuf, rqst->rq_callsize,
  				  flags))
-@@ -579,11 +688,19 @@ xprt_rdma_allocate(struct rpc_task *task
+@@ -579,11 +688,19 @@ xprt_rdma_allocate(struct rpc_task *task)
  				  flags))
  		goto out_fail;
  
@@ -359,7 +361,7 @@ Change-Id: I4cfde369df60bea158ed0f74ae14f412fb7a360e
  	struct rpc_xprt *xprt = rqst->rq_xprt;
  	struct rpcrdma_req *req = rpcr_to_rdmar(rqst);
  	struct rpcrdma_xprt *r_xprt = rpcx_to_rdmax(xprt);
-@@ -643,8 +778,10 @@ xprt_rdma_send_request(struct rpc_rqst *
+@@ -643,8 +778,10 @@ xprt_rdma_send_request(struct rpc_rqst *rqst)
  	if (!xprt_connected(xprt))
  		return -ENOTCONN;
  
@@ -370,7 +372,7 @@ Change-Id: I4cfde369df60bea158ed0f74ae14f412fb7a360e
  
  	rc = rpcrdma_marshal_req(r_xprt, rqst);
  	if (rc < 0)
-@@ -660,11 +797,13 @@ xprt_rdma_send_request(struct rpc_rqst *
+@@ -660,11 +797,13 @@ xprt_rdma_send_request(struct rpc_rqst *rqst)
  
  	rqst->rq_xmit_bytes_sent += rqst->rq_snd_buf.len;
  
@@ -384,7 +386,7 @@ Change-Id: I4cfde369df60bea158ed0f74ae14f412fb7a360e
  	return 0;
  
  failed_marshal:
-@@ -730,14 +869,26 @@ xprt_rdma_disable_swap(struct rpc_xprt *
+@@ -730,14 +869,26 @@ xprt_rdma_disable_swap(struct rpc_xprt *xprt)
  /*
   * Plumbing for rpc transport switch and kernel module
   */
@@ -412,7 +414,7 @@ Change-Id: I4cfde369df60bea158ed0f74ae14f412fb7a360e
  	.timer			= xprt_rdma_timer,
  	.rpcbind		= rpcb_getport_async,	/* sunrpc/rpcb_clnt.c */
  	.set_port		= xprt_rdma_set_port,
-@@ -747,15 +898,22 @@ static const struct rpc_xprt_ops xprt_rd
+@@ -747,15 +898,22 @@ static const struct rpc_xprt_ops xprt_rdma_procs = {
  	.send_request		= xprt_rdma_send_request,
  	.close			= xprt_rdma_close,
  	.destroy		= xprt_rdma_destroy,

@@ -7,6 +7,8 @@ Signed-off-by: Tom Wu <tomwu@nvidia.com>
  include/trace/events/rpcrdma.h | 4 ++++
  1 file changed, 4 insertions(+)
 
+diff --git a/include/trace/events/rpcrdma.h b/include/trace/events/rpcrdma.h
+index xxxxxxx..xxxxxxx 100644
 --- a/include/trace/events/rpcrdma.h
 +++ b/include/trace/events/rpcrdma.h
 @@ -10,6 +10,8 @@

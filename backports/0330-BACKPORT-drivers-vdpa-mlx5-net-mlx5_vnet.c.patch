@@ -6,6 +6,8 @@ Change-Id: I2b7b4e34b012ca68a7e8d8e3778813223ef8f2ad
  drivers/vdpa/mlx5/net/mlx5_vnet.c | 16 ++++++++++++----
  1 file changed, 12 insertions(+), 4 deletions(-)
 
+diff --git a/drivers/vdpa/mlx5/net/mlx5_vnet.c b/drivers/vdpa/mlx5/net/mlx5_vnet.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/vdpa/mlx5/net/mlx5_vnet.c
 +++ b/drivers/vdpa/mlx5/net/mlx5_vnet.c
 @@ -1,6 +1,7 @@
@@ -27,7 +29,7 @@ Change-Id: I2b7b4e34b012ca68a7e8d8e3778813223ef8f2ad
  #define VALID_FEATURES_MASK                                                                        \
  	(BIT_ULL(VIRTIO_NET_F_CSUM) | BIT_ULL(VIRTIO_NET_F_GUEST_CSUM) |                                   \
  	 BIT_ULL(VIRTIO_NET_F_CTRL_GUEST_OFFLOADS) | BIT_ULL(VIRTIO_NET_F_MTU) | BIT_ULL(VIRTIO_NET_F_MAC) |   \
-@@ -2829,6 +2826,7 @@ static int mlx5_vdpa_set_map(struct vdpa
+@@ -2823,6 +2820,7 @@ static int mlx5_vdpa_set_map(struct vdpa_device *vdev, unsigned int asid,
  	return err;
  }
  
@@ -35,7 +37,7 @@ Change-Id: I2b7b4e34b012ca68a7e8d8e3778813223ef8f2ad
  static struct device *mlx5_get_vq_dma_dev(struct vdpa_device *vdev, u16 idx)
  {
  	struct mlx5_vdpa_dev *mvdev = to_mvdev(vdev);
-@@ -2838,6 +2836,7 @@ static struct device *mlx5_get_vq_dma_de
+@@ -2832,6 +2830,7 @@ static struct device *mlx5_get_vq_dma_dev(struct vdpa_device *vdev, u16 idx)
  
  	return mvdev->vdev.dma_dev;
  }
@@ -43,7 +45,7 @@ Change-Id: I2b7b4e34b012ca68a7e8d8e3778813223ef8f2ad
  
  static void mlx5_vdpa_free(struct vdpa_device *vdev)
  {
-@@ -3055,7 +3054,9 @@ static const struct vdpa_config_ops mlx5
+@@ -3049,7 +3048,9 @@ static const struct vdpa_config_ops mlx5_vdpa_ops = {
  	.get_generation = mlx5_vdpa_get_generation,
  	.set_map = mlx5_vdpa_set_map,
  	.set_group_asid = mlx5_set_group_asid,
@@ -53,7 +55,7 @@ Change-Id: I2b7b4e34b012ca68a7e8d8e3778813223ef8f2ad
  	.free = mlx5_vdpa_free,
  	.suspend = mlx5_vdpa_suspend,
  };
-@@ -3434,3 +3435,10 @@ static struct auxiliary_driver mlx5v_dri
+@@ -3428,3 +3429,10 @@ static struct auxiliary_driver mlx5v_driver = {
  };
  
  module_auxiliary_driver(mlx5v_driver);

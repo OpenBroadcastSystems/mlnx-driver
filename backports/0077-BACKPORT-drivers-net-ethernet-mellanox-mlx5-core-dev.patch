@@ -6,9 +6,11 @@ Change-Id: I2401fa2335e07dd13b0c5692be97d4c8026776bf
  drivers/net/ethernet/mellanox/mlx5/core/dev.c | 152 +++++++++++++++++-
  1 file changed, 145 insertions(+), 7 deletions(-)
 
+diff --git a/drivers/net/ethernet/mellanox/mlx5/core/dev.c b/drivers/net/ethernet/mellanox/mlx5/core/dev.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/net/ethernet/mellanox/mlx5/core/dev.c
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/dev.c
-@@ -109,16 +109,26 @@ bool mlx5_eth_supported(struct mlx5_core
+@@ -109,16 +109,26 @@ bool mlx5_eth_supported(struct mlx5_core_dev *dev)
  	return true;
  }
  
@@ -35,7 +37,7 @@ Change-Id: I2401fa2335e07dd13b0c5692be97d4c8026776bf
  
  bool mlx5_vnet_supported(struct mlx5_core_dev *dev)
  {
-@@ -142,16 +152,26 @@ bool mlx5_vnet_supported(struct mlx5_cor
+@@ -142,16 +152,26 @@ bool mlx5_vnet_supported(struct mlx5_core_dev *dev)
  	return true;
  }
  
@@ -62,7 +64,7 @@ Change-Id: I2401fa2335e07dd13b0c5692be97d4c8026776bf
  
  static bool is_ib_rep_supported(struct mlx5_core_dev *dev)
  {
-@@ -213,16 +233,26 @@ bool mlx5_rdma_supported(struct mlx5_cor
+@@ -213,16 +233,26 @@ bool mlx5_rdma_supported(struct mlx5_core_dev *dev)
  	return true;
  }
  
@@ -136,7 +138,7 @@ Change-Id: I2401fa2335e07dd13b0c5692be97d4c8026776bf
  }
  
  int mlx5_adev_init(struct mlx5_core_dev *dev)
-@@ -350,14 +397,27 @@ bool mlx5_dev_is_lightweight(struct mlx5
+@@ -338,14 +385,27 @@ static void del_adev(struct auxiliary_device *adev)
  
  int mlx5_attach_device(struct mlx5_core_dev *dev)
  {
@@ -164,7 +166,7 @@ Change-Id: I2401fa2335e07dd13b0c5692be97d4c8026776bf
  	for (i = 0; i < ARRAY_SIZE(mlx5_adev_devices); i++) {
  		if (!priv->adev[i]) {
  			bool is_supported = false;
-@@ -401,20 +461,40 @@ int mlx5_attach_device(struct mlx5_core_
+@@ -389,20 +449,40 @@ int mlx5_attach_device(struct mlx5_core_dev *dev)
  			break;
  		}
  	}
@@ -205,7 +207,7 @@ Change-Id: I2401fa2335e07dd13b0c5692be97d4c8026776bf
  	for (i = ARRAY_SIZE(mlx5_adev_devices) - 1; i >= 0; i--) {
  		if (!priv->adev[i])
  			continue;
-@@ -443,19 +523,41 @@ skip_suspend:
+@@ -431,19 +511,41 @@ skip_suspend:
  		del_adev(&priv->adev[i]->adev);
  		priv->adev[i] = NULL;
  	}
@@ -247,7 +249,7 @@ Change-Id: I2401fa2335e07dd13b0c5692be97d4c8026776bf
  	if (ret)
  		mlx5_unregister_device(dev);
  
-@@ -464,12 +566,25 @@ int mlx5_register_device(struct mlx5_cor
+@@ -452,12 +554,25 @@ int mlx5_register_device(struct mlx5_core_dev *dev)
  
  void mlx5_unregister_device(struct mlx5_core_dev *dev)
  {
@@ -273,7 +275,7 @@ Change-Id: I2401fa2335e07dd13b0c5692be97d4c8026776bf
  }
  
  static int add_drivers(struct mlx5_core_dev *dev)
-@@ -541,21 +656,35 @@ del_adev:
+@@ -525,21 +640,35 @@ del_adev:
  	}
  }
  
@@ -311,7 +313,7 @@ Change-Id: I2401fa2335e07dd13b0c5692be97d4c8026776bf
  }
  
  bool mlx5_same_hw_devs(struct mlx5_core_dev *dev, struct mlx5_core_dev *peer_dev)
-@@ -599,7 +728,11 @@ static void *pci_get_other_drvdata(struc
+@@ -583,7 +712,11 @@ static void *pci_get_other_drvdata(struct device *this, struct device *other)
  	return pci_get_drvdata(to_pci_dev(other));
  }
  
@@ -323,7 +325,7 @@ Change-Id: I2401fa2335e07dd13b0c5692be97d4c8026776bf
  {
  	struct mlx5_core_dev *mdev, *this = (struct mlx5_core_dev *)data;
  
-@@ -616,8 +749,13 @@ static int next_phys_dev_lag(struct devi
+@@ -600,8 +733,13 @@ static int next_phys_dev_lag(struct device *dev, const void *data)
  	return _next_phys_dev(mdev, data);
  }
  

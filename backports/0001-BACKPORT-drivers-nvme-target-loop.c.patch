@@ -6,9 +6,11 @@ Change-Id: If8b0c6a0985942e15579e581ffa4691bcac9b46f
  drivers/nvme/target/loop.c | 68 ++++++++++++++++++++++++++++++++++++++
  1 file changed, 68 insertions(+)
 
+diff --git a/drivers/nvme/target/loop.c b/drivers/nvme/target/loop.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/nvme/target/loop.c
 +++ b/drivers/nvme/target/loop.c
-@@ -78,7 +78,11 @@ static void nvme_loop_complete_rq(struct
+@@ -78,7 +78,11 @@ static void nvme_loop_complete_rq(struct request *req)
  {
  	struct nvme_loop_iod *iod = blk_mq_rq_to_pdu(req);
  
@@ -20,7 +22,7 @@ Change-Id: If8b0c6a0985942e15579e581ffa4691bcac9b46f
  	nvme_complete_rq(req);
  }
  
-@@ -157,16 +161,29 @@ static blk_status_t nvme_loop_queue_rq(s
+@@ -157,16 +161,29 @@ static blk_status_t nvme_loop_queue_rq(struct blk_mq_hw_ctx *hctx,
  
  	if (blk_rq_nr_phys_segments(req)) {
  		iod->sg_table.sgl = iod->first_sgl;
@@ -50,7 +52,7 @@ Change-Id: If8b0c6a0985942e15579e581ffa4691bcac9b46f
  	}
  
  	queue_work(nvmet_wq, &iod->work);
-@@ -203,6 +220,7 @@ static int nvme_loop_init_iod(struct nvm
+@@ -203,6 +220,7 @@ static int nvme_loop_init_iod(struct nvme_loop_ctrl *ctrl,
  	return 0;
  }
  
@@ -58,7 +60,7 @@ Change-Id: If8b0c6a0985942e15579e581ffa4691bcac9b46f
  static int nvme_loop_init_request(struct blk_mq_tag_set *set,
  		struct request *req, unsigned int hctx_idx,
  		unsigned int numa_node)
-@@ -215,8 +233,35 @@ static int nvme_loop_init_request(struct
+@@ -215,8 +233,35 @@ static int nvme_loop_init_request(struct blk_mq_tag_set *set,
  	return nvme_loop_init_iod(ctrl, blk_mq_rq_to_pdu(req),
  			(set == &ctrl->tag_set) ? hctx_idx + 1 : 0);
  }
@@ -94,7 +96,7 @@ Change-Id: If8b0c6a0985942e15579e581ffa4691bcac9b46f
  
  static int nvme_loop_init_hctx(struct blk_mq_hw_ctx *hctx, void *data,
  		unsigned int hctx_idx)
-@@ -232,7 +277,9 @@ static int nvme_loop_init_hctx(struct bl
+@@ -232,7 +277,9 @@ static int nvme_loop_init_hctx(struct blk_mq_hw_ctx *hctx, void *data,
  	 * then we can remove the dynamically allocated lock class for each
  	 * flush queue, that way may cause horrible boot delay.
  	 */
@@ -104,7 +106,7 @@ Change-Id: If8b0c6a0985942e15579e581ffa4691bcac9b46f
  
  	hctx->driver_data = queue;
  	return 0;
-@@ -250,17 +297,35 @@ static int nvme_loop_init_admin_hctx(str
+@@ -250,17 +297,35 @@ static int nvme_loop_init_admin_hctx(struct blk_mq_hw_ctx *hctx, void *data,
  	return 0;
  }
  

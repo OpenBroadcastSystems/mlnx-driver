@@ -7,9 +7,11 @@ Change-Id: I244bd522d00e09216f5f2f26a40919319d9a7f18
  .../ethernet/mellanox/mlx5/core/ipoib/ipoib.c | 94 ++++++++++++++++++-
  1 file changed, 89 insertions(+), 5 deletions(-)
 
+diff --git a/drivers/net/ethernet/mellanox/mlx5/core/ipoib/ipoib.c b/drivers/net/ethernet/mellanox/mlx5/core/ipoib/ipoib.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/net/ethernet/mellanox/mlx5/core/ipoib/ipoib.c
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/ipoib/ipoib.c
-@@ -47,11 +47,28 @@ static int mlx5i_change_mtu(struct net_d
+@@ -47,11 +47,28 @@ static int mlx5i_change_mtu(struct net_device *netdev, int new_mtu);
  static const struct net_device_ops mlx5i_netdev_ops = {
  	.ndo_open                = mlx5i_open,
  	.ndo_stop                = mlx5i_close,
@@ -42,7 +44,7 @@ Change-Id: I244bd522d00e09216f5f2f26a40919319d9a7f18
  };
  
  /* IPoIB mlx5 netdev profile */
-@@ -76,16 +93,45 @@ static void mlx5i_build_nic_params(struc
+@@ -76,16 +93,45 @@ static void mlx5i_build_nic_params(struct mlx5_core_dev *mdev,
  	MLX5E_SET_PFLAG(params, MLX5E_PFLAG_RX_CQE_COMPRESS, params->rx_cqe_compress_def);
  }
  
@@ -89,7 +91,7 @@ Change-Id: I244bd522d00e09216f5f2f26a40919319d9a7f18
  	mlx5i_build_nic_params(mdev, &priv->channels.params);
  
  	mlx5e_timestamp_init(priv);
-@@ -99,6 +145,9 @@ int mlx5i_init(struct mlx5_core_dev *mde
+@@ -99,6 +145,9 @@ int mlx5i_init(struct mlx5_core_dev *mdev, struct net_device *netdev)
  	netdev->hw_features    |= NETIF_F_TSO6;
  	netdev->hw_features    |= NETIF_F_RXCSUM;
  	netdev->hw_features    |= NETIF_F_RXHASH;
@@ -99,7 +101,7 @@ Change-Id: I244bd522d00e09216f5f2f26a40919319d9a7f18
  
  	netdev->netdev_ops = &mlx5i_netdev_ops;
  	netdev->ethtool_ops = &mlx5i_ethtool_ops;
-@@ -145,10 +194,20 @@ static void mlx5i_grp_sw_update_stats(st
+@@ -145,10 +194,20 @@ static void mlx5i_grp_sw_update_stats(struct mlx5e_priv *priv)
  	priv->stats.sw.tx_queue_dropped = s.tx_dropped;
  }
  
@@ -120,7 +122,7 @@ Change-Id: I244bd522d00e09216f5f2f26a40919319d9a7f18
  
  	mlx5i_grp_sw_update_stats(priv);
  
-@@ -157,6 +216,10 @@ void mlx5i_get_stats(struct net_device *
+@@ -157,6 +216,10 @@ void mlx5i_get_stats(struct net_device *dev, struct rtnl_link_stats64 *stats)
  	stats->tx_packets = sstats->tx_packets;
  	stats->tx_bytes   = sstats->tx_bytes;
  	stats->tx_dropped = sstats->tx_queue_dropped;
@@ -131,7 +133,7 @@ Change-Id: I244bd522d00e09216f5f2f26a40919319d9a7f18
  }
  
  struct net_device *mlx5i_parent_get(struct net_device *netdev)
-@@ -376,7 +439,9 @@ static int mlx5i_create_flow_steering(st
+@@ -376,7 +439,9 @@ static int mlx5i_create_flow_steering(struct mlx5e_priv *priv)
  	if (err) {
  		netdev_err(priv->netdev, "Failed to create arfs tables, err=%d\n",
  			   err);
@@ -141,7 +143,7 @@ Change-Id: I244bd522d00e09216f5f2f26a40919319d9a7f18
  	}
  
  	err = mlx5e_create_ttc_table(priv->fs, priv->rx_res);
-@@ -537,13 +602,21 @@ int mlx5i_dev_init(struct net_device *de
+@@ -537,13 +602,21 @@ int mlx5i_dev_init(struct net_device *dev)
  {
  	struct mlx5e_priv    *priv   = mlx5i_epriv(dev);
  	struct mlx5i_priv    *ipriv  = priv->ppriv;
@@ -163,7 +165,7 @@ Change-Id: I244bd522d00e09216f5f2f26a40919319d9a7f18
  
  	/* Add QPN to net-device mapping to HT */
  	mlx5i_pkey_add_qpn(dev, ipriv->qpn);
-@@ -703,7 +776,13 @@ static int mlx5i_xmit(struct net_device
+@@ -703,7 +776,13 @@ static int mlx5i_xmit(struct net_device *dev, struct sk_buff *skb,
  	struct mlx5_ib_ah *mah   = to_mah(address);
  	struct mlx5i_priv *ipriv = epriv->ppriv;
  
@@ -177,7 +179,7 @@ Change-Id: I244bd522d00e09216f5f2f26a40919319d9a7f18
  
  	return NETDEV_TX_OK;
  }
-@@ -805,8 +884,10 @@ static int mlx5_rdma_setup_rn(struct ib_
+@@ -805,8 +884,10 @@ static int mlx5_rdma_setup_rn(struct ib_device *ibdev, u32 port_num,
  	rn->detach_mcast = mlx5i_detach_mcast;
  	rn->set_id = mlx5i_set_pkey_index;
  
@@ -188,7 +190,7 @@ Change-Id: I244bd522d00e09216f5f2f26a40919319d9a7f18
  
  	return 0;
  
-@@ -841,6 +922,9 @@ int mlx5_rdma_rn_get_params(struct mlx5_
+@@ -841,6 +922,9 @@ int mlx5_rdma_rn_get_params(struct mlx5_core_dev *mdev,
  		.rxqs = nch,
  		.param = mdev,
  		.initialize_rdma_netdev = mlx5_rdma_setup_rn,

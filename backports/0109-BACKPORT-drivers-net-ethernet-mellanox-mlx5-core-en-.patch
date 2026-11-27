@@ -7,6 +7,8 @@ Change-Id: Ie11692351ae6f9fb9b99af9368fe27f018b892f1
  .../mellanox/mlx5/core/en/reporter_rx.c       | 326 ++++++++++++++++--
  1 file changed, 298 insertions(+), 28 deletions(-)
 
+diff --git a/drivers/net/ethernet/mellanox/mlx5/core/en/reporter_rx.c b/drivers/net/ethernet/mellanox/mlx5/core/en/reporter_rx.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/net/ethernet/mellanox/mlx5/core/en/reporter_rx.c
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/en/reporter_rx.c
 @@ -8,6 +8,7 @@
@@ -25,7 +27,7 @@ Change-Id: Ie11692351ae6f9fb9b99af9368fe27f018b892f1
  
  static int mlx5e_wait_for_icosq_flush(struct mlx5e_icosq *icosq)
  {
-@@ -76,8 +78,10 @@ static int mlx5e_rx_reporter_err_icosq_c
+@@ -76,8 +78,10 @@ static int mlx5e_rx_reporter_err_icosq_cqe_recover(void *ctx)
  
  	/* mlx5e_close_rq cancels this work before RQ and ICOSQ are killed. */
  	rq = &icosq->channel->rq;
@@ -36,7 +38,7 @@ Change-Id: Ie11692351ae6f9fb9b99af9368fe27f018b892f1
  	mdev = icosq->channel->mdev;
  	dev = icosq->channel->netdev;
  	err = mlx5_core_query_sq_state(mdev, icosq->sqn, &state);
-@@ -170,25 +174,30 @@ static int mlx5e_rx_reporter_timeout_rec
+@@ -170,25 +174,30 @@ static int mlx5e_rx_reporter_timeout_recover(void *ctx)
  	return err;
  }
  
@@ -84,7 +86,7 @@ Change-Id: Ie11692351ae6f9fb9b99af9368fe27f018b892f1
  	int err;
  
  	err = mlx5e_health_fmsg_named_obj_nest_start(fmsg, "ICOSQ");
-@@ -237,6 +246,7 @@ static int mlx5e_reporter_icosq_diagnose
+@@ -237,6 +246,7 @@ static int mlx5e_reporter_icosq_diagnose(struct mlx5e_icosq *icosq, u8 hw_state,
  		return err;
  
  	return mlx5e_health_fmsg_named_obj_nest_end(fmsg);
@@ -92,7 +94,7 @@ Change-Id: Ie11692351ae6f9fb9b99af9368fe27f018b892f1
  }
  
  static int
-@@ -257,6 +267,16 @@ mlx5e_rx_reporter_build_diagnose_output_
+@@ -257,6 +267,16 @@ mlx5e_rx_reporter_build_diagnose_output_rq_common(struct mlx5e_rq *rq,
  	wq_head = mlx5e_rqwq_get_head(rq);
  	wqe_counter = mlx5e_rqwq_get_wqe_counter(rq);
  
@@ -109,7 +111,7 @@ Change-Id: Ie11692351ae6f9fb9b99af9368fe27f018b892f1
  	err = devlink_fmsg_u32_pair_put(fmsg, "rqn", rq->rqn);
  	if (err)
  		return err;
-@@ -288,11 +308,16 @@ mlx5e_rx_reporter_build_diagnose_output_
+@@ -288,11 +308,16 @@ mlx5e_rx_reporter_build_diagnose_output_rq_common(struct mlx5e_rq *rq,
  	err = mlx5e_health_eq_diag_fmsg(rq->cq.mcq.eq, fmsg);
  	if (err)
  		return err;
@@ -126,7 +128,7 @@ Change-Id: Ie11692351ae6f9fb9b99af9368fe27f018b892f1
  		err = mlx5_core_query_sq_state(rq->mdev, icosq->sqn, &icosq_hw_state);
  		if (err)
  			return err;
-@@ -300,14 +325,45 @@ mlx5e_rx_reporter_build_diagnose_output_
+@@ -300,14 +325,45 @@ mlx5e_rx_reporter_build_diagnose_output_rq_common(struct mlx5e_rq *rq,
  		err = mlx5e_reporter_icosq_diagnose(icosq, icosq_hw_state, fmsg);
  		if (err)
  			return err;
@@ -173,7 +175,7 @@ Change-Id: Ie11692351ae6f9fb9b99af9368fe27f018b892f1
  	int err;
  
  	err = devlink_fmsg_obj_nest_start(fmsg);
-@@ -323,22 +379,39 @@ static int mlx5e_rx_reporter_build_diagn
+@@ -323,22 +379,39 @@ static int mlx5e_rx_reporter_build_diagnose_output(struct mlx5e_rq *rq,
  		return err;
  
  	return devlink_fmsg_obj_nest_end(fmsg);
@@ -214,7 +216,7 @@ Change-Id: Ie11692351ae6f9fb9b99af9368fe27f018b892f1
  	err = mlx5e_health_fmsg_named_obj_nest_start(fmsg, "RQ");
  	if (err)
  		return err;
-@@ -364,12 +437,23 @@ static int mlx5e_rx_reporter_diagnose_ge
+@@ -364,12 +437,23 @@ static int mlx5e_rx_reporter_diagnose_generic_rq(struct mlx5e_rq *rq,
  		return err;
  
  	return mlx5e_health_fmsg_named_obj_nest_end(fmsg);
@@ -238,7 +240,7 @@ Change-Id: Ie11692351ae6f9fb9b99af9368fe27f018b892f1
  	int err;
  
  	err = mlx5e_health_fmsg_named_obj_nest_start(fmsg, "PTP");
-@@ -385,17 +469,31 @@ mlx5e_rx_reporter_diagnose_common_ptp_co
+@@ -385,17 +469,31 @@ mlx5e_rx_reporter_diagnose_common_ptp_config(struct mlx5e_priv *priv, struct mlx
  		return err;
  
  	return mlx5e_health_fmsg_named_obj_nest_end(fmsg);
@@ -270,7 +272,7 @@ Change-Id: Ie11692351ae6f9fb9b99af9368fe27f018b892f1
  	err = mlx5e_health_fmsg_named_obj_nest_start(fmsg, "Common config");
  	if (err)
  		return err;
-@@ -411,11 +509,23 @@ mlx5e_rx_reporter_diagnose_common_config
+@@ -411,11 +509,23 @@ mlx5e_rx_reporter_diagnose_common_config(struct devlink_health_reporter *reporte
  	}
  
  	return mlx5e_health_fmsg_named_obj_nest_end(fmsg);
@@ -295,7 +297,7 @@ Change-Id: Ie11692351ae6f9fb9b99af9368fe27f018b892f1
  	int err;
  
  	err = devlink_fmsg_obj_nest_start(fmsg);
-@@ -435,21 +545,33 @@ static int mlx5e_rx_reporter_build_diagn
+@@ -435,21 +545,33 @@ static int mlx5e_rx_reporter_build_diagnose_output_ptp_rq(struct mlx5e_rq *rq,
  		return err;
  
  	return 0;
@@ -331,7 +333,7 @@ Change-Id: Ie11692351ae6f9fb9b99af9368fe27f018b892f1
  	err = mlx5e_rx_reporter_diagnose_common_config(reporter, fmsg);
  	if (err)
  		goto unlock;
-@@ -457,27 +579,48 @@ static int mlx5e_rx_reporter_diagnose(st
+@@ -457,27 +579,48 @@ static int mlx5e_rx_reporter_diagnose(struct devlink_health_reporter *reporter,
  	err = devlink_fmsg_arr_pair_nest_start(fmsg, "RQs");
  	if (err)
  		goto unlock;
@@ -344,11 +346,10 @@ Change-Id: Ie11692351ae6f9fb9b99af9368fe27f018b892f1
 +#ifdef HAVE_XSK_ZERO_COPY_SUPPORT
  		rq = test_bit(MLX5E_CHANNEL_STATE_XSK, c->state) ?
  			&c->xskrq : &c->rq;
--
 +#else
 +		rq = &c->rq;
 +#endif
-+
+ 
 +#ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
 +		mlx5e_rx_reporter_build_diagnose_output(rq, fmsg);
 +#else
@@ -381,7 +382,7 @@ Change-Id: Ie11692351ae6f9fb9b99af9368fe27f018b892f1
  }
  
  static int mlx5e_rx_reporter_dump_icosq(struct mlx5e_priv *priv, struct devlink_fmsg *fmsg,
-@@ -485,17 +628,31 @@ static int mlx5e_rx_reporter_dump_icosq(
+@@ -485,17 +628,31 @@ static int mlx5e_rx_reporter_dump_icosq(struct mlx5e_priv *priv, struct devlink_
  {
  	struct mlx5e_txqsq *icosq = ctx;
  	struct mlx5_rsc_key key = {};
@@ -413,7 +414,7 @@ Change-Id: Ie11692351ae6f9fb9b99af9368fe27f018b892f1
  	err = mlx5e_health_rsc_fmsg_dump(priv, &key, fmsg);
  	if (err)
  		return err;
-@@ -511,11 +668,17 @@ static int mlx5e_rx_reporter_dump_icosq(
+@@ -511,11 +668,17 @@ static int mlx5e_rx_reporter_dump_icosq(struct mlx5e_priv *priv, struct devlink_
  	err = mlx5e_health_fmsg_named_obj_nest_start(fmsg, "QPC");
  	if (err)
  		return err;
@@ -431,7 +432,7 @@ Change-Id: Ie11692351ae6f9fb9b99af9368fe27f018b892f1
  	err = mlx5e_health_rsc_fmsg_dump(priv, &key, fmsg);
  	if (err)
  		return err;
-@@ -527,10 +690,18 @@ static int mlx5e_rx_reporter_dump_icosq(
+@@ -527,10 +690,18 @@ static int mlx5e_rx_reporter_dump_icosq(struct mlx5e_priv *priv, struct devlink_
  	err = mlx5e_health_fmsg_named_obj_nest_start(fmsg, "send_buff");
  	if (err)
  		return err;
@@ -442,15 +443,15 @@ Change-Id: Ie11692351ae6f9fb9b99af9368fe27f018b892f1
 +#ifndef HAVE_INT_DEVLINK_FMSG_U8_PAIR
 +	mlx5e_health_rsc_fmsg_dump(priv, &key, fmsg);
 +	mlx5e_health_fmsg_named_obj_nest_end(fmsg);
- 
-+	mlx5e_health_fmsg_named_obj_nest_end(fmsg);
 +
++	mlx5e_health_fmsg_named_obj_nest_end(fmsg);
+ 
 +	return 0;
 +#else
  	err = mlx5e_health_rsc_fmsg_dump(priv, &key, fmsg);
  	if (err)
  		return err;
-@@ -540,6 +711,7 @@ static int mlx5e_rx_reporter_dump_icosq(
+@@ -540,6 +711,7 @@ static int mlx5e_rx_reporter_dump_icosq(struct mlx5e_priv *priv, struct devlink_
  		return err;
  
  	return mlx5e_health_fmsg_named_obj_nest_end(fmsg);
@@ -458,7 +459,7 @@ Change-Id: Ie11692351ae6f9fb9b99af9368fe27f018b892f1
  }
  
  static int mlx5e_rx_reporter_dump_rq(struct mlx5e_priv *priv, struct devlink_fmsg *fmsg,
-@@ -547,17 +719,32 @@ static int mlx5e_rx_reporter_dump_rq(str
+@@ -547,17 +719,32 @@ static int mlx5e_rx_reporter_dump_rq(struct mlx5e_priv *priv, struct devlink_fms
  {
  	struct mlx5_rsc_key key = {};
  	struct mlx5e_rq *rq = ctx;
@@ -491,7 +492,7 @@ Change-Id: Ie11692351ae6f9fb9b99af9368fe27f018b892f1
  	err = mlx5e_health_rsc_fmsg_dump(priv, &key, fmsg);
  	if (err)
  		return err;
-@@ -573,11 +760,18 @@ static int mlx5e_rx_reporter_dump_rq(str
+@@ -573,11 +760,18 @@ static int mlx5e_rx_reporter_dump_rq(struct mlx5e_priv *priv, struct devlink_fms
  	err = mlx5e_health_fmsg_named_obj_nest_start(fmsg, "QPC");
  	if (err)
  		return err;
@@ -510,7 +511,7 @@ Change-Id: Ie11692351ae6f9fb9b99af9368fe27f018b892f1
  	err = mlx5e_health_rsc_fmsg_dump(priv, &key, fmsg);
  	if (err)
  		return err;
-@@ -589,9 +783,18 @@ static int mlx5e_rx_reporter_dump_rq(str
+@@ -589,9 +783,18 @@ static int mlx5e_rx_reporter_dump_rq(struct mlx5e_priv *priv, struct devlink_fms
  	err = mlx5e_health_fmsg_named_obj_nest_start(fmsg, "receive_buff");
  	if (err)
  		return err;
@@ -529,7 +530,7 @@ Change-Id: Ie11692351ae6f9fb9b99af9368fe27f018b892f1
  	err = mlx5e_health_rsc_fmsg_dump(priv, &key, fmsg);
  	if (err)
  		return err;
-@@ -601,6 +804,7 @@ static int mlx5e_rx_reporter_dump_rq(str
+@@ -601,6 +804,7 @@ static int mlx5e_rx_reporter_dump_rq(struct mlx5e_priv *priv, struct devlink_fms
  		return err;
  
  	return mlx5e_health_fmsg_named_obj_nest_end(fmsg);
@@ -537,7 +538,7 @@ Change-Id: Ie11692351ae6f9fb9b99af9368fe27f018b892f1
  }
  
  static int mlx5e_rx_reporter_dump_all_rqs(struct mlx5e_priv *priv,
-@@ -608,17 +812,31 @@ static int mlx5e_rx_reporter_dump_all_rq
+@@ -608,17 +812,31 @@ static int mlx5e_rx_reporter_dump_all_rqs(struct mlx5e_priv *priv,
  {
  	struct mlx5e_ptp *ptp_ch = priv->channels.ptp;
  	struct mlx5_rsc_key key = {};
@@ -569,7 +570,7 @@ Change-Id: Ie11692351ae6f9fb9b99af9368fe27f018b892f1
  	err = mlx5e_health_rsc_fmsg_dump(priv, &key, fmsg);
  	if (err)
  		return err;
-@@ -632,13 +850,25 @@ static int mlx5e_rx_reporter_dump_all_rq
+@@ -632,13 +850,25 @@ static int mlx5e_rx_reporter_dump_all_rqs(struct mlx5e_priv *priv,
  		return err;
  
  	for (i = 0; i < priv->channels.num; i++) {
@@ -595,7 +596,7 @@ Change-Id: Ie11692351ae6f9fb9b99af9368fe27f018b892f1
  	if (ptp_ch && test_bit(MLX5E_PTP_STATE_RX, ptp_ch->state)) {
  		err = mlx5e_health_queue_dump(priv, fmsg, ptp_ch->rq.rqn, "PTP RQ");
  		if (err)
-@@ -646,6 +876,7 @@ static int mlx5e_rx_reporter_dump_all_rq
+@@ -646,6 +876,7 @@ static int mlx5e_rx_reporter_dump_all_rqs(struct mlx5e_priv *priv,
  	}
  
  	return devlink_fmsg_arr_pair_nest_end(fmsg);
@@ -603,7 +604,7 @@ Change-Id: Ie11692351ae6f9fb9b99af9368fe27f018b892f1
  }
  
  static int mlx5e_rx_reporter_dump_from_ctx(struct mlx5e_priv *priv,
-@@ -656,8 +887,11 @@ static int mlx5e_rx_reporter_dump_from_c
+@@ -656,8 +887,11 @@ static int mlx5e_rx_reporter_dump_from_ctx(struct mlx5e_priv *priv,
  }
  
  static int mlx5e_rx_reporter_dump(struct devlink_health_reporter *reporter,
@@ -617,7 +618,7 @@ Change-Id: Ie11692351ae6f9fb9b99af9368fe27f018b892f1
  {
  	struct mlx5e_priv *priv = devlink_health_reporter_priv(reporter);
  	struct mlx5e_err_ctx *err_ctx = context;
-@@ -666,6 +900,8 @@ static int mlx5e_rx_reporter_dump(struct
+@@ -666,6 +900,8 @@ static int mlx5e_rx_reporter_dump(struct devlink_health_reporter *reporter,
  			 mlx5e_rx_reporter_dump_all_rqs(priv, fmsg);
  }
  
@@ -626,7 +627,7 @@ Change-Id: Ie11692351ae6f9fb9b99af9368fe27f018b892f1
  void mlx5e_reporter_rx_timeout(struct mlx5e_rq *rq)
  {
  	char icosq_str[MLX5E_REPORTER_PER_Q_MAX_LEN] = {};
-@@ -676,7 +912,9 @@ void mlx5e_reporter_rx_timeout(struct ml
+@@ -676,7 +912,9 @@ void mlx5e_reporter_rx_timeout(struct mlx5e_rq *rq)
  
  	err_ctx.ctx = rq;
  	err_ctx.recover = mlx5e_rx_reporter_timeout_recover;
@@ -636,7 +637,7 @@ Change-Id: Ie11692351ae6f9fb9b99af9368fe27f018b892f1
  
  	if (icosq)
  		snprintf(icosq_str, sizeof(icosq_str), "ICOSQ: 0x%x, ", icosq->sqn);
-@@ -695,7 +933,9 @@ void mlx5e_reporter_rq_cqe_err(struct ml
+@@ -695,7 +933,9 @@ void mlx5e_reporter_rq_cqe_err(struct mlx5e_rq *rq)
  
  	err_ctx.ctx = rq;
  	err_ctx.recover = mlx5e_rx_reporter_err_rq_cqe_recover;
@@ -646,7 +647,7 @@ Change-Id: Ie11692351ae6f9fb9b99af9368fe27f018b892f1
  	snprintf(err_str, sizeof(err_str), "ERR CQE on RQ: 0x%x", rq->rqn);
  
  	mlx5e_health_report(priv, priv->rx_reporter, err_str, &err_ctx);
-@@ -709,7 +949,9 @@ void mlx5e_reporter_icosq_cqe_err(struct
+@@ -709,7 +949,9 @@ void mlx5e_reporter_icosq_cqe_err(struct mlx5e_icosq *icosq)
  
  	err_ctx.ctx = icosq;
  	err_ctx.recover = mlx5e_rx_reporter_err_icosq_cqe_recover;
@@ -656,7 +657,7 @@ Change-Id: Ie11692351ae6f9fb9b99af9368fe27f018b892f1
  	snprintf(err_str, sizeof(err_str), "ERR CQE on ICOSQ: 0x%x", icosq->sqn);
  
  	mlx5e_health_report(priv, priv->rx_reporter, err_str, &err_ctx);
-@@ -725,6 +967,7 @@ void mlx5e_reporter_icosq_resume_recover
+@@ -725,6 +967,7 @@ void mlx5e_reporter_icosq_resume_recovery(struct mlx5e_channel *c)
  	mutex_unlock(&c->icosq_recovery_lock);
  }
  
@@ -664,7 +665,7 @@ Change-Id: Ie11692351ae6f9fb9b99af9368fe27f018b892f1
  static const struct devlink_health_reporter_ops mlx5_rx_reporter_ops = {
  	.name = "rx",
  	.recover = mlx5e_rx_reporter_recover,
-@@ -733,20 +976,41 @@ static const struct devlink_health_repor
+@@ -733,20 +976,41 @@ static const struct devlink_health_reporter_ops mlx5_rx_reporter_ops = {
  };
  
  #define MLX5E_REPORTER_RX_GRACEFUL_PERIOD 500
@@ -710,7 +711,7 @@ Change-Id: Ie11692351ae6f9fb9b99af9368fe27f018b892f1
  }
  
  void mlx5e_reporter_rx_destroy(struct mlx5e_priv *priv)
-@@ -754,6 +1018,12 @@ void mlx5e_reporter_rx_destroy(struct ml
+@@ -754,6 +1018,12 @@ void mlx5e_reporter_rx_destroy(struct mlx5e_priv *priv)
  	if (!priv->rx_reporter)
  		return;
  

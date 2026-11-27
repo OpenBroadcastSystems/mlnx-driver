@@ -6,6 +6,8 @@ Change-Id: If27094f30b87b2f135485df007f0598d9131cf13
  .../ethernet/mellanox/mlx5/core/en_stats.h    | 38 ++++++++++++++++++-
  1 file changed, 36 insertions(+), 2 deletions(-)
 
+diff --git a/drivers/net/ethernet/mellanox/mlx5/core/en_stats.h b/drivers/net/ethernet/mellanox/mlx5/core/en_stats.h
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/net/ethernet/mellanox/mlx5/core/en_stats.h
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/en_stats.h
 @@ -33,6 +33,10 @@
@@ -19,7 +21,7 @@ Change-Id: If27094f30b87b2f135485df007f0598d9131cf13
  #define MLX5E_READ_CTR64_CPU(ptr, dsc, i) \
  	(*(u64 *)((char *)ptr + dsc[i].offset))
  #define MLX5E_READ_CTR64_BE(ptr, dsc, i) \
-@@ -114,9 +118,11 @@ void mlx5e_stats_update_ndo_stats(struct
+@@ -114,9 +118,11 @@ void mlx5e_stats_update_ndo_stats(struct mlx5e_priv *priv);
  
  void mlx5e_stats_pause_get(struct mlx5e_priv *priv,
  			   struct ethtool_pause_stats *pause_stats);
@@ -32,7 +34,7 @@ Change-Id: If27094f30b87b2f135485df007f0598d9131cf13
  void mlx5e_stats_eth_phy_get(struct mlx5e_priv *priv,
  			     struct ethtool_eth_phy_stats *phy_stats);
  void mlx5e_stats_eth_mac_get(struct mlx5e_priv *priv,
-@@ -126,8 +132,11 @@ void mlx5e_stats_eth_ctrl_get(struct mlx
+@@ -126,8 +132,11 @@ void mlx5e_stats_eth_ctrl_get(struct mlx5e_priv *priv,
  void mlx5e_stats_rmon_get(struct mlx5e_priv *priv,
  			  struct ethtool_rmon_stats *rmon,
  			  const struct ethtool_rmon_hist_range **ranges);
@@ -88,7 +90,7 @@ Change-Id: If27094f30b87b2f135485df007f0598d9131cf13
  	u64 rx_wqe_err;
  	u64 rx_mpwqe_filler_cqes;
  	u64 rx_mpwqe_filler_strides;
-@@ -226,6 +248,7 @@ struct mlx5e_sw_stats {
+@@ -223,6 +245,7 @@ struct mlx5e_sw_stats {
  	u64 rx_pp_recycle_released_ref;
  #endif
  #ifdef CONFIG_MLX5_EN_TLS
@@ -96,7 +98,7 @@ Change-Id: If27094f30b87b2f135485df007f0598d9131cf13
  	u64 tx_tls_encrypted_packets;
  	u64 tx_tls_encrypted_bytes;
  	u64 tx_tls_ooo;
-@@ -246,6 +269,7 @@ struct mlx5e_sw_stats {
+@@ -243,6 +266,7 @@ struct mlx5e_sw_stats {
  	u64 rx_tls_resync_res_retry;
  	u64 rx_tls_resync_res_skip;
  	u64 rx_tls_err;
@@ -104,7 +106,7 @@ Change-Id: If27094f30b87b2f135485df007f0598d9131cf13
  #endif
  
  	u64 rx_xsk_packets;
-@@ -358,8 +382,10 @@ struct mlx5e_rq_stats {
+@@ -355,8 +379,10 @@ struct mlx5e_rq_stats {
  	u64 mcast_packets;
  	u64 ecn_mark;
  	u64 removed_vlan_packets;
@@ -115,7 +117,7 @@ Change-Id: If27094f30b87b2f135485df007f0598d9131cf13
  	u64 wqe_err;
  	u64 mpwqe_filler_cqes;
  	u64 mpwqe_filler_strides;
-@@ -394,6 +420,7 @@ struct mlx5e_rq_stats {
+@@ -388,6 +414,7 @@ struct mlx5e_rq_stats {
  	u64 pp_recycle_released_ref;
  #endif
  #ifdef CONFIG_MLX5_EN_TLS
@@ -123,7 +125,7 @@ Change-Id: If27094f30b87b2f135485df007f0598d9131cf13
  	u64 tls_decrypted_packets;
  	u64 tls_decrypted_bytes;
  	u64 tls_resync_req_pkt;
-@@ -404,6 +431,7 @@ struct mlx5e_rq_stats {
+@@ -398,6 +425,7 @@ struct mlx5e_rq_stats {
  	u64 tls_resync_res_retry;
  	u64 tls_resync_res_skip;
  	u64 tls_err;
@@ -131,7 +133,7 @@ Change-Id: If27094f30b87b2f135485df007f0598d9131cf13
  #endif
  };
  
-@@ -440,10 +468,15 @@ struct mlx5e_sq_stats {
+@@ -434,10 +462,15 @@ struct mlx5e_sq_stats {
  	u64 recover;
  	/* dirtied @completion */
  	u64 cqes ____cacheline_aligned_in_smp;
@@ -147,7 +149,7 @@ Change-Id: If27094f30b87b2f135485df007f0598d9131cf13
  struct mlx5e_xdpsq_stats {
  	u64 xmit;
  	u64 mpwqe;
-@@ -454,6 +487,7 @@ struct mlx5e_xdpsq_stats {
+@@ -448,6 +481,7 @@ struct mlx5e_xdpsq_stats {
  	/* dirtied @completion */
  	u64 cqes ____cacheline_aligned_in_smp;
  };

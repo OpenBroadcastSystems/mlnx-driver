@@ -6,6 +6,8 @@ Change-Id: I439aac0c5a950bb7b27528dca2d95ebe39653751
  drivers/infiniband/core/trace.c | 2 ++
  1 file changed, 2 insertions(+)
 
+diff --git a/drivers/infiniband/core/trace.c b/drivers/infiniband/core/trace.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/infiniband/core/trace.c
 +++ b/drivers/infiniband/core/trace.c
 @@ -7,6 +7,8 @@

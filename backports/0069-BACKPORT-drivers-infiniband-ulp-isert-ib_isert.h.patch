@@ -6,6 +6,8 @@ Change-Id: I7579f89cc4723330d23d832e9efc8af9306b201a
  drivers/infiniband/ulp/isert/ib_isert.h | 17 +++++++++++++++++
  1 file changed, 17 insertions(+)
 
+diff --git a/drivers/infiniband/ulp/isert/ib_isert.h b/drivers/infiniband/ulp/isert/ib_isert.h
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/infiniband/ulp/isert/ib_isert.h
 +++ b/drivers/infiniband/ulp/isert/ib_isert.h
 @@ -11,6 +11,23 @@

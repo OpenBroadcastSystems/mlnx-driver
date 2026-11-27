@@ -7,9 +7,11 @@ Change-Id: Ic71639c2961f2451afc4a1695ff9ec537d0a54e8
  .../ethernet/mellanox/mlx5/core/sriov_sysfs.c | 30 +++++++++++++++++++
  1 file changed, 30 insertions(+)
 
+diff --git a/drivers/net/ethernet/mellanox/mlx5/core/sriov_sysfs.c b/drivers/net/ethernet/mellanox/mlx5/core/sriov_sysfs.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/net/ethernet/mellanox/mlx5/core/sriov_sysfs.c
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/sriov_sysfs.c
-@@ -1170,25 +1170,43 @@ static struct attribute *vf_paging_attrs
+@@ -1138,25 +1138,43 @@ static struct attribute *vf_paging_attrs[] = {
  	NULL
  };
  
@@ -53,7 +55,7 @@ Change-Id: Ic71639c2961f2451afc4a1695ff9ec537d0a54e8
  };
  
  VF_ATTR(rate);
-@@ -1204,11 +1222,17 @@ static struct attribute *vf_meters_eth_a
+@@ -1172,11 +1190,17 @@ static struct attribute *vf_meters_eth_attrs[] = {
  	NULL
  };
  
@@ -71,7 +73,7 @@ Change-Id: Ic71639c2961f2451afc4a1695ff9ec537d0a54e8
  };
  #endif /* CONFIG_MLX5_ESWITCH */
  
-@@ -1219,11 +1243,17 @@ static struct attribute *vf_ib_attrs[] =
+@@ -1187,11 +1211,17 @@ static struct attribute *vf_ib_attrs[] = {
  	NULL
  };
  

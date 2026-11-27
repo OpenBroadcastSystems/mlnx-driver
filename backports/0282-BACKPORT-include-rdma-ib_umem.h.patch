@@ -6,6 +6,8 @@ Change-Id: I6ddefdf8526ec86c31a31027ef8d770fc4ee650f
  include/rdma/ib_umem.h | 50 +++++++++++++++++++++++++++++++++++++++---
  1 file changed, 47 insertions(+), 3 deletions(-)
 
+diff --git a/include/rdma/ib_umem.h b/include/rdma/ib_umem.h
+index xxxxxxx..xxxxxxx 100644
 --- a/include/rdma/ib_umem.h
 +++ b/include/rdma/ib_umem.h
 @@ -7,6 +7,8 @@
@@ -48,7 +50,7 @@ Change-Id: I6ddefdf8526ec86c31a31027ef8d770fc4ee650f
  };
  
  struct ib_umem_dmabuf {
-@@ -62,8 +77,13 @@ static inline int ib_umem_offset(struct
+@@ -62,8 +77,13 @@ static inline int ib_umem_offset(struct ib_umem *umem)
  static inline unsigned long ib_umem_dma_offset(struct ib_umem *umem,
  					       unsigned long pgsz)
  {
@@ -62,7 +64,7 @@ Change-Id: I6ddefdf8526ec86c31a31027ef8d770fc4ee650f
  }
  
  static inline size_t ib_umem_num_dma_blocks(struct ib_umem *umem,
-@@ -83,8 +103,12 @@ static inline void __rdma_umem_block_ite
+@@ -83,8 +103,12 @@ static inline void __rdma_umem_block_iter_start(struct ib_block_iter *biter,
  						struct ib_umem *umem,
  						unsigned long pgsz)
  {
@@ -75,7 +77,7 @@ Change-Id: I6ddefdf8526ec86c31a31027ef8d770fc4ee650f
  }
  
  /**
-@@ -104,7 +128,11 @@ static inline void __rdma_umem_block_ite
+@@ -104,7 +128,11 @@ static inline void __rdma_umem_block_iter_start(struct ib_block_iter *biter,
  
  #ifdef CONFIG_INFINIBAND_USER_MEM
  
@@ -87,7 +89,7 @@ Change-Id: I6ddefdf8526ec86c31a31027ef8d770fc4ee650f
  			    size_t size, int access);
  void ib_umem_release(struct ib_umem *umem);
  int ib_umem_copy_from(void *dst, struct ib_umem *umem, size_t offset,
-@@ -135,7 +163,11 @@ static inline unsigned long ib_umem_find
+@@ -135,7 +163,11 @@ static inline unsigned long ib_umem_find_best_pgoff(struct ib_umem *umem,
  						    unsigned long pgsz_bitmap,
  						    u64 pgoff_bitmask)
  {
@@ -99,7 +101,7 @@ Change-Id: I6ddefdf8526ec86c31a31027ef8d770fc4ee650f
  	dma_addr_t dma_addr;
  
  	dma_addr = sg_dma_address(sg) + (umem->address & ~PAGE_MASK);
-@@ -154,7 +186,11 @@ struct ib_umem_dmabuf *ib_umem_dmabuf_ge
+@@ -154,7 +186,11 @@ struct ib_umem_dmabuf *ib_umem_dmabuf_get_pinned(struct ib_device *device,
  int ib_umem_dmabuf_map_pages(struct ib_umem_dmabuf *umem_dmabuf);
  void ib_umem_dmabuf_unmap_pages(struct ib_umem_dmabuf *umem_dmabuf);
  void ib_umem_dmabuf_release(struct ib_umem_dmabuf *umem_dmabuf);
@@ -111,7 +113,7 @@ Change-Id: I6ddefdf8526ec86c31a31027ef8d770fc4ee650f
  				 size_t size, int access,
  				 unsigned long peer_mem_flags);
  void ib_umem_activate_invalidation_notifier(struct ib_umem *umem,
-@@ -166,7 +202,11 @@ void ib_umem_stop_invalidation_notifier(
+@@ -166,7 +202,11 @@ void ib_umem_stop_invalidation_notifier(struct ib_umem *umem);
  
  #include <linux/err.h>
  
@@ -123,7 +125,7 @@ Change-Id: I6ddefdf8526ec86c31a31027ef8d770fc4ee650f
  					  unsigned long addr, size_t size,
  					  int access)
  {
-@@ -210,10 +250,14 @@ static inline int ib_umem_dmabuf_map_pag
+@@ -210,10 +250,14 @@ static inline int ib_umem_dmabuf_map_pages(struct ib_umem_dmabuf *umem_dmabuf)
  }
  static inline void ib_umem_dmabuf_unmap_pages(struct ib_umem_dmabuf *umem_dmabuf) { }
  static inline void ib_umem_dmabuf_release(struct ib_umem_dmabuf *umem_dmabuf) { }

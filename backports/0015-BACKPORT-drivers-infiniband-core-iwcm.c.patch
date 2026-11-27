@@ -6,6 +6,8 @@ Change-Id: If2f81e8993a5c76403bbe88e0e7b0f79c5c9ef9a
  drivers/infiniband/core/iwcm.c | 13 +++++++++++++
  1 file changed, 13 insertions(+)
 
+diff --git a/drivers/infiniband/core/iwcm.c b/drivers/infiniband/core/iwcm.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/infiniband/core/iwcm.c
 +++ b/drivers/infiniband/core/iwcm.c
 @@ -58,6 +58,9 @@
@@ -26,7 +28,7 @@ Change-Id: If2f81e8993a5c76403bbe88e0e7b0f79c5c9ef9a
  static struct ctl_table_header *iwcm_ctl_table_hdr;
  static struct ctl_table iwcm_ctl_table[] = {
  	{
-@@ -113,6 +117,7 @@ static struct ctl_table iwcm_ctl_table[]
+@@ -113,6 +117,7 @@ static struct ctl_table iwcm_ctl_table[] = {
  	},
  	{ }
  };
@@ -34,7 +36,7 @@ Change-Id: If2f81e8993a5c76403bbe88e0e7b0f79c5c9ef9a
  
  /*
   * The following services provide a mechanism for pre-allocating iwcm_work
-@@ -480,6 +485,7 @@ static void iw_cm_check_wildcard(struct
+@@ -480,6 +485,7 @@ static void iw_cm_check_wildcard(struct sockaddr_storage *pm_addr,
  			cm4_outaddr->sin_addr = cm4_addr->sin_addr;
  		}
  	} else {
@@ -42,7 +44,7 @@ Change-Id: If2f81e8993a5c76403bbe88e0e7b0f79c5c9ef9a
  		struct sockaddr_in6 *pm6_addr = (struct sockaddr_in6 *)pm_addr;
  
  		if (ipv6_addr_type(&pm6_addr->sin6_addr) == IPV6_ADDR_ANY) {
-@@ -490,6 +496,7 @@ static void iw_cm_check_wildcard(struct
+@@ -490,6 +496,7 @@ static void iw_cm_check_wildcard(struct sockaddr_storage *pm_addr,
  
  			cm6_outaddr->sin6_addr = cm6_addr->sin6_addr;
  		}

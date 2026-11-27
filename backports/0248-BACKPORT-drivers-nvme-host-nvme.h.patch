@@ -7,6 +7,8 @@ Signed-off-by: Dana Benbasat <dbenbasat@nvidia.com>
  drivers/nvme/host/nvme.h | 189 ++++++++++++++++++++++++++++++++++++++-
  1 file changed, 188 insertions(+), 1 deletion(-)
 
+diff --git a/drivers/nvme/host/nvme.h b/drivers/nvme/host/nvme.h
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/nvme/host/nvme.h
 +++ b/drivers/nvme/host/nvme.h
 @@ -6,12 +6,32 @@
@@ -95,7 +97,7 @@ Signed-off-by: Dana Benbasat <dbenbasat@nvidia.com>
  
  	/*
  	 * The controller needs a delay before starts checking the device
-@@ -194,7 +234,11 @@ static inline u16 nvme_req_qid(struct re
+@@ -194,7 +234,11 @@ static inline u16 nvme_req_qid(struct request *req)
  	if (!req->q->queuedata)
  		return 0;
  
@@ -195,7 +197,7 @@ Signed-off-by: Dana Benbasat <dbenbasat@nvidia.com>
  };
  
  /*
-@@ -683,6 +753,20 @@ static inline bool nvme_is_path_error(u1
+@@ -683,6 +753,20 @@ static inline bool nvme_is_path_error(u16 status)
  	return (status & 0x700) == 0x300;
  }
  
@@ -216,7 +218,7 @@ Signed-off-by: Dana Benbasat <dbenbasat@nvidia.com>
  /*
   * Fill in the status and result information from the CQE, and then figure out
   * if blk-mq will need to use IPI magic to complete the request, and if yes do
-@@ -702,9 +786,20 @@ static inline bool nvme_try_complete_req
+@@ -702,9 +786,20 @@ static inline bool nvme_try_complete_req(struct request *req, __le16 status,
  	rq->result = result;
  	/* inject error when permitted by fault injection framework */
  	nvme_should_fail(req);
@@ -237,7 +239,7 @@ Signed-off-by: Dana Benbasat <dbenbasat@nvidia.com>
  }
  
  static inline void nvme_get_ctrl(struct nvme_ctrl *ctrl)
-@@ -726,6 +821,7 @@ static inline bool nvme_is_aen_req(u16 q
+@@ -726,6 +821,7 @@ static inline bool nvme_is_aen_req(u16 qid, __u16 command_id)
  void nvme_complete_rq(struct request *req);
  void nvme_complete_batch_req(struct request *req);
  
@@ -245,7 +247,7 @@ Signed-off-by: Dana Benbasat <dbenbasat@nvidia.com>
  static __always_inline void nvme_complete_batch(struct io_comp_batch *iob,
  						void (*fn)(struct request *rq))
  {
-@@ -737,9 +833,16 @@ static __always_inline void nvme_complet
+@@ -737,9 +833,16 @@ static __always_inline void nvme_complete_batch(struct io_comp_batch *iob,
  	}
  	blk_mq_end_request_batch(iob);
  }
@@ -262,7 +264,7 @@ Signed-off-by: Dana Benbasat <dbenbasat@nvidia.com>
  void nvme_cancel_tagset(struct nvme_ctrl *ctrl);
  void nvme_cancel_admin_tagset(struct nvme_ctrl *ctrl);
  bool nvme_change_ctrl_state(struct nvme_ctrl *ctrl,
-@@ -753,10 +856,18 @@ void nvme_start_ctrl(struct nvme_ctrl *c
+@@ -753,10 +856,18 @@ void nvme_start_ctrl(struct nvme_ctrl *ctrl);
  void nvme_stop_ctrl(struct nvme_ctrl *ctrl);
  int nvme_init_ctrl_finish(struct nvme_ctrl *ctrl, bool was_suspended);
  int nvme_alloc_admin_tag_set(struct nvme_ctrl *ctrl, struct blk_mq_tag_set *set,
@@ -281,7 +283,7 @@ Signed-off-by: Dana Benbasat <dbenbasat@nvidia.com>
  		unsigned int cmd_size);
  void nvme_remove_io_tag_set(struct nvme_ctrl *ctrl);
  
-@@ -777,13 +888,31 @@ void nvme_wait_freeze(struct nvme_ctrl *
+@@ -777,13 +888,31 @@ void nvme_wait_freeze(struct nvme_ctrl *ctrl);
  int nvme_wait_freeze_timeout(struct nvme_ctrl *ctrl, long timeout);
  void nvme_start_freeze(struct nvme_ctrl *ctrl);
  
@@ -313,7 +315,7 @@ Signed-off-by: Dana Benbasat <dbenbasat@nvidia.com>
  void nvme_cleanup_cmd(struct request *req);
  blk_status_t nvme_setup_cmd(struct nvme_ns *ns, struct request *req);
  blk_status_t nvme_fail_nonready_command(struct nvme_ctrl *ctrl,
-@@ -803,10 +932,17 @@ static inline bool nvme_check_ready(stru
+@@ -803,10 +932,17 @@ static inline bool nvme_check_ready(struct nvme_ctrl *ctrl, struct request *rq,
  }
  int nvme_submit_sync_cmd(struct request_queue *q, struct nvme_command *cmd,
  		void *buf, unsigned bufflen);
@@ -331,7 +333,7 @@ Signed-off-by: Dana Benbasat <dbenbasat@nvidia.com>
  int nvme_set_features(struct nvme_ctrl *dev, unsigned int fid,
  		      unsigned int dword11, void *buffer, size_t buflen,
  		      u32 *result);
-@@ -835,18 +971,28 @@ long nvme_ns_head_chr_ioctl(struct file
+@@ -835,18 +971,28 @@ long nvme_ns_head_chr_ioctl(struct file *file, unsigned int cmd,
  		unsigned long arg);
  long nvme_dev_ioctl(struct file *file, unsigned int cmd,
  		unsigned long arg);
@@ -360,7 +362,7 @@ Signed-off-by: Dana Benbasat <dbenbasat@nvidia.com>
  extern const struct pr_ops nvme_pr_ops;
  extern const struct block_device_operations nvme_ns_head_ops;
  extern const struct attribute_group nvme_dev_attrs_group;
-@@ -876,15 +1022,27 @@ bool nvme_mpath_clear_current_path(struc
+@@ -876,15 +1022,27 @@ bool nvme_mpath_clear_current_path(struct nvme_ns *ns);
  void nvme_mpath_revalidate_paths(struct nvme_ns *ns);
  void nvme_mpath_clear_ctrl_paths(struct nvme_ctrl *ctrl);
  void nvme_mpath_shutdown_disk(struct nvme_ns_head *head);
@@ -388,7 +390,7 @@ Signed-off-by: Dana Benbasat <dbenbasat@nvidia.com>
  }
  
  extern bool multipath;
-@@ -928,7 +1086,12 @@ static inline void nvme_mpath_clear_ctrl
+@@ -928,7 +1086,12 @@ static inline void nvme_mpath_clear_ctrl_paths(struct nvme_ctrl *ctrl)
  static inline void nvme_mpath_shutdown_disk(struct nvme_ns_head *head)
  {
  }
@@ -401,7 +403,7 @@ Signed-off-by: Dana Benbasat <dbenbasat@nvidia.com>
  {
  }
  static inline void nvme_mpath_init_ctrl(struct nvme_ctrl *ctrl)
-@@ -937,9 +1100,11 @@ static inline void nvme_mpath_init_ctrl(
+@@ -937,9 +1100,11 @@ static inline void nvme_mpath_init_ctrl(struct nvme_ctrl *ctrl)
  static inline int nvme_mpath_init_identify(struct nvme_ctrl *ctrl,
  		struct nvme_id_ctrl *id)
  {
@@ -414,7 +416,7 @@ Signed-off-by: Dana Benbasat <dbenbasat@nvidia.com>
  	return 0;
  }
  static inline void nvme_mpath_update(struct nvme_ctrl *ctrl)
-@@ -972,8 +1137,10 @@ static inline void nvme_mpath_end_reques
+@@ -972,8 +1137,10 @@ static inline void nvme_mpath_end_request(struct request *rq)
  #endif /* CONFIG_NVME_MULTIPATH */
  
  int nvme_revalidate_zones(struct nvme_ns *ns);
@@ -425,7 +427,7 @@ Signed-off-by: Dana Benbasat <dbenbasat@nvidia.com>
  #ifdef CONFIG_BLK_DEV_ZONED
  int nvme_update_zone_info(struct nvme_ns *ns, unsigned lbaf);
  blk_status_t nvme_setup_zone_mgmt_send(struct nvme_ns *ns, struct request *req,
-@@ -1016,8 +1183,10 @@ static inline void nvme_hwmon_exit(struc
+@@ -1016,8 +1183,10 @@ static inline void nvme_hwmon_exit(struct nvme_ctrl *ctrl)
  
  static inline void nvme_start_request(struct request *rq)
  {
@@ -436,7 +438,7 @@ Signed-off-by: Dana Benbasat <dbenbasat@nvidia.com>
  	blk_mq_start_request(rq);
  }
  
-@@ -1062,7 +1231,15 @@ struct nvme_ns *disk_to_nvme_ns(struct g
+@@ -1062,7 +1231,15 @@ struct nvme_ns *disk_to_nvme_ns(struct gendisk *disk);
  u32 nvme_command_effects(struct nvme_ctrl *ctrl, struct nvme_ns *ns,
  			 u8 opcode);
  u32 nvme_passthru_start(struct nvme_ctrl *ctrl, struct nvme_ns *ns, u8 opcode);
@@ -452,7 +454,7 @@ Signed-off-by: Dana Benbasat <dbenbasat@nvidia.com>
  void nvme_passthru_end(struct nvme_ctrl *ctrl, struct nvme_ns *ns, u32 effects,
  		       struct nvme_command *cmd, int status);
  struct nvme_ctrl *nvme_ctrl_from_file(struct file *file);
-@@ -1073,6 +1250,16 @@ static inline bool nvme_multi_css(struct
+@@ -1073,6 +1250,16 @@ static inline bool nvme_multi_css(struct nvme_ctrl *ctrl)
  {
  	return (ctrl->ctrl_config & NVME_CC_CSS_MASK) == NVME_CC_CSS_CSI;
  }

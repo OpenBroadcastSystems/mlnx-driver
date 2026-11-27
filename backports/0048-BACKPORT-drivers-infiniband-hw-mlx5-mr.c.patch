@@ -6,6 +6,8 @@ Change-Id: I604069d778d55d11ef9384205358ee3618401da2
  drivers/infiniband/hw/mlx5/mr.c | 89 +++++++++++++++++++++++++++++----
  1 file changed, 78 insertions(+), 11 deletions(-)
 
+diff --git a/drivers/infiniband/hw/mlx5/mr.c b/drivers/infiniband/hw/mlx5/mr.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/infiniband/hw/mlx5/mr.c
 +++ b/drivers/infiniband/hw/mlx5/mr.c
 @@ -40,7 +40,9 @@
@@ -18,7 +20,7 @@ Change-Id: I604069d778d55d11ef9384205358ee3618401da2
  #include <rdma/ib_umem_odp.h>
  #include "dm.h"
  #include "mlx5_ib.h"
-@@ -74,7 +76,9 @@ static void set_mkc_access_pd_addr_field
+@@ -74,7 +76,9 @@ static void set_mkc_access_pd_addr_fields(void *mkc, int acc, u64 start_addr,
  	MLX5_SET(mkc, mkc, lr, 1);
  
  	if (acc & IB_ACCESS_RELAXED_ORDERING) {
@@ -28,7 +30,7 @@ Change-Id: I604069d778d55d11ef9384205358ee3618401da2
  		bool ro_read = MLX5_CAP_GEN(dev->mdev, relaxed_ordering_read);
  		bool ro_read_pci_en =
  			MLX5_CAP_GEN(dev->mdev,
-@@ -83,9 +87,13 @@ static void set_mkc_access_pd_addr_field
+@@ -83,9 +87,13 @@ static void set_mkc_access_pd_addr_fields(void *mkc, int acc, u64 start_addr,
  		if (MLX5_CAP_GEN(dev->mdev, relaxed_ordering_write))
  			MLX5_SET(mkc, mkc, relaxed_ordering_write, 1);
  
@@ -42,7 +44,7 @@ Change-Id: I604069d778d55d11ef9384205358ee3618401da2
  			MLX5_SET(mkc, mkc, relaxed_ordering_read, 1);
  	}
  
-@@ -456,7 +464,11 @@ static ssize_t cur_show(struct cache_ord
+@@ -456,7 +464,11 @@ static ssize_t cur_show(struct cache_order *co, struct order_attribute *oa,
  	struct mlx5_cache_ent *ent = container_of(co, struct mlx5_cache_ent, co);
  	int err;
  
@@ -54,7 +56,7 @@ Change-Id: I604069d778d55d11ef9384205358ee3618401da2
  	return err;
  }
  
-@@ -531,7 +543,11 @@ static ssize_t size_show(struct cache_or
+@@ -531,7 +543,11 @@ static ssize_t size_show(struct cache_order *co, struct order_attribute *oa,
  	struct mlx5_cache_ent *ent = container_of(co, struct mlx5_cache_ent, co);
  	int err;
  
@@ -66,7 +68,7 @@ Change-Id: I604069d778d55d11ef9384205358ee3618401da2
  	return err;
  }
  
-@@ -675,10 +691,17 @@ static struct attribute *order_default_a
+@@ -675,10 +691,17 @@ static struct attribute *order_default_attrs[] = {
  	NULL
  };
  
@@ -87,7 +89,7 @@ Change-Id: I604069d778d55d11ef9384205358ee3618401da2
  };
  
  static bool someone_releasing(struct mlx5_mkey_cache *cache)
-@@ -966,9 +989,17 @@ static void clean_keys(struct mlx5_ib_de
+@@ -966,9 +989,17 @@ static void clean_keys(struct mlx5_ib_dev *dev, struct mlx5_cache_ent *ent)
  	xa_unlock_irq(&ent->mkeys);
  }
  
@@ -106,7 +108,7 @@ Change-Id: I604069d778d55d11ef9384205358ee3618401da2
  
  	WRITE_ONCE(dev->fill_delay, 0);
  }
-@@ -1072,7 +1103,11 @@ int mlx5_mkey_cache_init(struct mlx5_ib_
+@@ -1072,7 +1103,11 @@ int mlx5_mkey_cache_init(struct mlx5_ib_dev *dev)
  	}
  
  	mlx5_cmd_init_async_ctx(dev->mdev, &dev->async_ctx);
@@ -118,7 +120,7 @@ Change-Id: I604069d778d55d11ef9384205358ee3618401da2
  	mlx5_mkey_cache_sysfs_init(dev);
  	mutex_lock(&cache->rb_lock);
  	for (i = 0; i <= mkey_cache_max_order(dev); i++) {
-@@ -1538,6 +1573,7 @@ static struct ib_mr *create_real_mr(stru
+@@ -1538,6 +1573,7 @@ static struct ib_mr *create_real_mr(struct ib_pd *pd, struct ib_umem *umem,
  	return &mr->ibmr;
  }
  
@@ -126,7 +128,7 @@ Change-Id: I604069d778d55d11ef9384205358ee3618401da2
  static struct ib_mr *create_user_odp_mr(struct ib_pd *pd, u64 start, u64 length,
  					u64 iova, int access_flags,
  					struct ib_udata *udata)
-@@ -1559,7 +1595,7 @@ static struct ib_mr *create_user_odp_mr(
+@@ -1559,7 +1595,7 @@ static struct ib_mr *create_user_odp_mr(struct ib_pd *pd, u64 start, u64 length,
  		if (!(dev->odp_caps.general_caps & IB_ODP_SUPPORT_IMPLICIT))
  			return ERR_PTR(-EINVAL);
  
@@ -135,7 +137,7 @@ Change-Id: I604069d778d55d11ef9384205358ee3618401da2
  		if (IS_ERR(mr))
  			return ERR_CAST(mr);
  		return &mr->ibmr;
-@@ -1569,8 +1605,12 @@ static struct ib_mr *create_user_odp_mr(
+@@ -1569,8 +1605,12 @@ static struct ib_mr *create_user_odp_mr(struct ib_pd *pd, u64 start, u64 length,
  	if (!mlx5r_umr_can_load_pas(dev, length))
  		return ERR_PTR(-EINVAL);
  
@@ -156,7 +158,7 @@ Change-Id: I604069d778d55d11ef9384205358ee3618401da2
  
  struct ib_mr *mlx5_ib_reg_user_mr(struct ib_pd *pd, u64 start, u64 length,
  				  u64 iova, int access_flags,
-@@ -1608,17 +1649,25 @@ struct ib_mr *mlx5_ib_reg_user_mr(struct
+@@ -1608,17 +1649,25 @@ struct ib_mr *mlx5_ib_reg_user_mr(struct ib_pd *pd, u64 start, u64 length,
  
  	mlx5_ib_dbg(dev, "start 0x%llx, iova 0x%llx, length 0x%llx, access_flags 0x%x\n",
  		    start, iova, length, access_flags);
@@ -183,7 +185,7 @@ Change-Id: I604069d778d55d11ef9384205358ee3618401da2
  static void mlx5_ib_dmabuf_invalidate_cb(struct dma_buf_attachment *attach)
  {
  	struct ib_umem_dmabuf *umem_dmabuf = attach->importer_priv;
-@@ -1634,10 +1683,11 @@ static void mlx5_ib_dmabuf_invalidate_cb
+@@ -1634,10 +1683,11 @@ static void mlx5_ib_dmabuf_invalidate_cb(struct dma_buf_attachment *attach)
  }
  
  static struct dma_buf_attach_ops mlx5_ib_dmabuf_attach_ops = {
@@ -204,7 +206,7 @@ Change-Id: I604069d778d55d11ef9384205358ee3618401da2
  
  /*
   * True if the change in access flags can be done via UMR, only some access
-@@ -1857,8 +1908,11 @@ struct ib_mr *mlx5_ib_rereg_user_mr(stru
+@@ -1857,8 +1908,11 @@ struct ib_mr *mlx5_ib_rereg_user_mr(struct ib_mr *ib_mr, int flags, u64 start,
  	    can_use_umr_rereg_access(dev, mr->access_flags, new_access_flags)) {
  		struct ib_umem *new_umem;
  		unsigned long page_size;
@@ -217,7 +219,7 @@ Change-Id: I604069d778d55d11ef9384205358ee3618401da2
  					    new_access_flags,
  					    IB_PEER_MEM_INVAL_SUPP);
  		if (IS_ERR(new_umem))
-@@ -1992,8 +2046,10 @@ static int mlx5_revoke_mr(struct mlx5_ib
+@@ -1992,8 +2046,10 @@ static int mlx5_revoke_mr(struct mlx5_ib_mr *mr)
  	struct mlx5_ib_dev *dev = to_mdev(mr->ibmr.device);
  	struct mlx5_cache_ent *ent = mr->mmkey.cache_ent;
  	bool is_odp = is_odp_mr(mr);
@@ -228,7 +230,7 @@ Change-Id: I604069d778d55d11ef9384205358ee3618401da2
  	int rc = 0;
  
  	if (mr->mmkey.cacheable && !mlx5r_umr_revoke_mr(mr) && !cache_ent_find_and_store(dev, mr))
-@@ -2002,8 +2058,10 @@ static int mlx5_revoke_mr(struct mlx5_ib
+@@ -2002,8 +2058,10 @@ static int mlx5_revoke_mr(struct mlx5_ib_mr *mr)
  	if (is_odp)
  		mutex_lock(&to_ib_umem_odp(mr->umem)->umem_mutex);
  
@@ -253,7 +255,7 @@ Change-Id: I604069d778d55d11ef9384205358ee3618401da2
  
  	return rc;
  }
-@@ -2963,10 +3023,17 @@ static struct attribute *cache_default_a
+@@ -2963,10 +3023,17 @@ static struct attribute *cache_default_attrs[] = {
  	NULL
  };
  

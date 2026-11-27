@@ -6,6 +6,8 @@ Change-Id: I3f4346f6141a3aac360f951a14fcd3f84bd72c74
  drivers/infiniband/core/verbs.c | 46 +++++++++++++++++++++++++++++++++
  1 file changed, 46 insertions(+)
 
+diff --git a/drivers/infiniband/core/verbs.c b/drivers/infiniband/core/verbs.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/infiniband/core/verbs.c
 +++ b/drivers/infiniband/core/verbs.c
 @@ -53,7 +53,9 @@
@@ -18,7 +20,7 @@ Change-Id: I3f4346f6141a3aac360f951a14fcd3f84bd72c74
  
  static int ib_resolve_eth_dmac(struct ib_device *device,
  			       struct rdma_ah_attr *ah_attr);
-@@ -1905,7 +1907,11 @@ int ib_get_eth_speed(struct ib_device *d
+@@ -1905,7 +1907,11 @@ int ib_get_eth_speed(struct ib_device *dev, u32 port_num, u16 *speed, u8 *width)
  	int rc;
  	u32 netdev_speed;
  	struct net_device *netdev;
@@ -30,7 +32,7 @@ Change-Id: I3f4346f6141a3aac360f951a14fcd3f84bd72c74
  
  	if (rdma_port_get_link_layer(dev, port_num) != IB_LINK_LAYER_ETHERNET)
  		return -EINVAL;
-@@ -1915,13 +1921,22 @@ int ib_get_eth_speed(struct ib_device *d
+@@ -1915,13 +1921,22 @@ int ib_get_eth_speed(struct ib_device *dev, u32 port_num, u16 *speed, u8 *width)
  		return -ENODEV;
  
  	rtnl_lock();
@@ -53,7 +55,7 @@ Change-Id: I3f4346f6141a3aac360f951a14fcd3f84bd72c74
  	} else {
  		netdev_speed = SPEED_1000;
  		pr_warn("%s speed is unknown, defaulting to %u\n", netdev->name,
-@@ -2203,7 +2218,9 @@ int ib_dereg_mr_user(struct ib_mr *mr, s
+@@ -2203,7 +2218,9 @@ int ib_dereg_mr_user(struct ib_mr *mr, struct ib_udata *udata)
  	struct ib_sig_attrs *sig_attrs = mr->sig_attrs;
  	int ret;
  
@@ -63,7 +65,7 @@ Change-Id: I3f4346f6141a3aac360f951a14fcd3f84bd72c74
  	rdma_restrack_del(&mr->res);
  	ret = mr->device->ops.dereg_mr(mr, udata);
  	if (!ret) {
-@@ -2262,7 +2279,9 @@ struct ib_mr *ib_alloc_mr(struct ib_pd *
+@@ -2262,7 +2279,9 @@ struct ib_mr *ib_alloc_mr(struct ib_pd *pd, enum ib_mr_type mr_type,
  	rdma_restrack_parent_name(&mr->res, &pd->res);
  	rdma_restrack_add(&mr->res);
  out:
@@ -73,7 +75,7 @@ Change-Id: I3f4346f6141a3aac360f951a14fcd3f84bd72c74
  	return mr;
  }
  EXPORT_SYMBOL(ib_alloc_mr);
-@@ -2323,7 +2342,9 @@ struct ib_mr *ib_alloc_mr_integrity(stru
+@@ -2323,7 +2342,9 @@ struct ib_mr *ib_alloc_mr_integrity(struct ib_pd *pd,
  	rdma_restrack_parent_name(&mr->res, &pd->res);
  	rdma_restrack_add(&mr->res);
  out:
@@ -103,7 +105,7 @@ Change-Id: I3f4346f6141a3aac360f951a14fcd3f84bd72c74
  }
  EXPORT_SYMBOL(ib_drain_rq);
  
-@@ -3000,6 +3025,27 @@ bool __rdma_block_iter_next(struct ib_bl
+@@ -3000,6 +3025,27 @@ bool __rdma_block_iter_next(struct ib_block_iter *biter)
  }
  EXPORT_SYMBOL(__rdma_block_iter_next);
  

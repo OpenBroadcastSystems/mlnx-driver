@@ -6,6 +6,8 @@ Change-Id: I755b4b8c80acb638112d1e34d4a10366d77e42cb
  drivers/net/ethernet/mellanox/mlxfw/mlxfw.h | 33 +++++++++++++++++----
  1 file changed, 28 insertions(+), 5 deletions(-)
 
+diff --git a/drivers/net/ethernet/mellanox/mlxfw/mlxfw.h b/drivers/net/ethernet/mellanox/mlxfw/mlxfw.h
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/net/ethernet/mellanox/mlxfw/mlxfw.h
 +++ b/drivers/net/ethernet/mellanox/mlxfw/mlxfw.h
 @@ -13,23 +13,33 @@ struct mlxfw_dev {

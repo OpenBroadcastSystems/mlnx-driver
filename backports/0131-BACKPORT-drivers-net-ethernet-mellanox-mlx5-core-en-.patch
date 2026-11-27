@@ -6,6 +6,8 @@ Change-Id: I38a7ec2b1c21ad98ce93a6efab3ad5aa2dceaaa8
  drivers/net/ethernet/mellanox/mlx5/core/en/tc_ct.h | 7 +++++++
  1 file changed, 7 insertions(+)
 
+diff --git a/drivers/net/ethernet/mellanox/mlx5/core/en/tc_ct.h b/drivers/net/ethernet/mellanox/mlx5/core/en/tc_ct.h
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/net/ethernet/mellanox/mlx5/core/en/tc_ct.h
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/en/tc_ct.h
 @@ -8,13 +8,18 @@
@@ -27,7 +29,7 @@ Change-Id: I38a7ec2b1c21ad98ce93a6efab3ad5aa2dceaaa8
  
  struct mlx5_fs_chains;
  struct mlx5_tc_ct_priv;
-@@ -141,6 +146,8 @@ mlx5_tc_ct_lables_mapping_set(struct mlx
+@@ -140,6 +145,8 @@ mlx5_tc_ct_lables_mapping_set(struct mlx5_core_dev *dev, bool enable);
  
  #else /* CONFIG_MLX5_TC_CT */
  

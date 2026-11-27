@@ -6,6 +6,8 @@ Change-Id: I486785327a8fc2be5a309b02bfd2f0dc57256b85
  drivers/net/ethernet/mellanox/mlx5/core/en_common.c | 5 +++++
  1 file changed, 5 insertions(+)
 
+diff --git a/drivers/net/ethernet/mellanox/mlx5/core/en_common.c b/drivers/net/ethernet/mellanox/mlx5/core/en_common.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/net/ethernet/mellanox/mlx5/core/en_common.c
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/en_common.c
 @@ -40,10 +40,15 @@

@@ -6,6 +6,8 @@ Change-Id: I288f294eaf3b72ef5bab16a402ae33fd115a8153
  drivers/nvme/host/auth.c | 3 ++-
  1 file changed, 2 insertions(+), 1 deletion(-)
 
+diff --git a/drivers/nvme/host/auth.c b/drivers/nvme/host/auth.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/nvme/host/auth.c
 +++ b/drivers/nvme/host/auth.c
 @@ -2,7 +2,7 @@

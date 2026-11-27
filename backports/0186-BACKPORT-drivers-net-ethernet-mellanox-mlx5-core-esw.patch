@@ -6,9 +6,11 @@ Change-Id: If3fa18e7dcf8c636dc493b2e1b4c2029cec44333
  drivers/net/ethernet/mellanox/mlx5/core/esw/qos.h | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
+diff --git a/drivers/net/ethernet/mellanox/mlx5/core/esw/qos.h b/drivers/net/ethernet/mellanox/mlx5/core/esw/qos.h
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/net/ethernet/mellanox/mlx5/core/esw/qos.h
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/esw/qos.h
-@@ -80,6 +80,6 @@ int mlx5_esw_devlink_rate_parent_set(str
+@@ -79,6 +79,6 @@ int mlx5_esw_devlink_rate_parent_set(struct devlink_rate *devlink_rate,
  
  #endif /* HAVE_DEVLINK_HAS_RATE_FUNCTIONS */
  

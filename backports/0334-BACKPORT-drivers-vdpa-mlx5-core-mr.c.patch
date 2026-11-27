@@ -6,6 +6,8 @@ Change-Id: Iaab57703f4cec1ba2e0c1f24bb8dfb9f01e194c5
  drivers/vdpa/mlx5/core/mr.c | 2 ++
  1 file changed, 2 insertions(+)
 
+diff --git a/drivers/vdpa/mlx5/core/mr.c b/drivers/vdpa/mlx5/core/mr.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/vdpa/mlx5/core/mr.c
 +++ b/drivers/vdpa/mlx5/core/mr.c
 @@ -1,6 +1,7 @@
@@ -16,7 +18,7 @@ Change-Id: Iaab57703f4cec1ba2e0c1f24bb8dfb9f01e194c5
  #include <linux/vhost_types.h>
  #include <linux/vdpa.h>
  #include <linux/gcd.h>
-@@ -619,3 +620,4 @@ int mlx5_vdpa_handle_set_map(struct mlx5
+@@ -576,3 +577,4 @@ int mlx5_vdpa_handle_set_map(struct mlx5_vdpa_dev *mvdev, struct vhost_iotlb *io
  
  	return err;
  }

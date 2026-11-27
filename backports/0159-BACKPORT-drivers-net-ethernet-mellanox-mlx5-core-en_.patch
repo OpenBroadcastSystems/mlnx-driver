@@ -7,6 +7,8 @@ Change-Id: I785ac9f409521bb0ef8b07ddb3d31985270476f8
  .../mellanox/mlx5/core/en_accel/ktls_rx.c     | 58 ++++++++++++++++++-
  1 file changed, 57 insertions(+), 1 deletion(-)
 
+diff --git a/drivers/net/ethernet/mellanox/mlx5/core/en_accel/ktls_rx.c b/drivers/net/ethernet/mellanox/mlx5/core/en_accel/ktls_rx.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/net/ethernet/mellanox/mlx5/core/en_accel/ktls_rx.c
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/en_accel/ktls_rx.c
 @@ -1,6 +1,7 @@
@@ -39,7 +41,7 @@ Change-Id: I785ac9f409521bb0ef8b07ddb3d31985270476f8
  	u32 rxq;
  	DECLARE_BITMAP(flags, MLX5E_NUM_PRIV_RX_FLAGS);
  
-@@ -148,7 +155,11 @@ post_static_params(struct mlx5e_icosq *s
+@@ -148,7 +155,11 @@ post_static_params(struct mlx5e_icosq *sq,
  	wqe = MLX5E_TLS_FETCH_SET_STATIC_PARAMS_WQE(sq, pi);
  	mlx5e_ktls_build_static_params(wqe, sq->pc, sq->sqn, &priv_rx->crypto_info,
  				       mlx5e_tir_get_tirn(&priv_rx->tir),
@@ -51,7 +53,7 @@ Change-Id: I785ac9f409521bb0ef8b07ddb3d31985270476f8
  				       priv_rx->resync.seq, false,
  				       TLS_OFFLOAD_CTX_DIR_RX);
  	wi = (struct mlx5e_icosq_wqe_info) {
-@@ -382,6 +393,7 @@ static void resync_handle_seq_match(stru
+@@ -382,6 +393,7 @@ static void resync_handle_seq_match(struct mlx5e_ktls_offload_context_rx *priv_r
  		       sizeof(info->rec_seq));
  		break;
  	}
@@ -59,7 +61,7 @@ Change-Id: I785ac9f409521bb0ef8b07ddb3d31985270476f8
  	case TLS_CIPHER_AES_GCM_256: {
  		struct tls12_crypto_info_aes_gcm_256 *info =
  			&priv_rx->crypto_info.crypto_info_256;
-@@ -390,6 +402,7 @@ static void resync_handle_seq_match(stru
+@@ -390,6 +402,7 @@ static void resync_handle_seq_match(struct mlx5e_ktls_offload_context_rx *priv_r
  		       sizeof(info->rec_seq));
  		break;
  	}
@@ -67,7 +69,7 @@ Change-Id: I785ac9f409521bb0ef8b07ddb3d31985270476f8
  	default:
  		WARN_ONCE(1, "Unsupported cipher type %u\n",
  			  priv_rx->crypto_info.crypto_info.cipher_type);
-@@ -428,7 +441,9 @@ void mlx5e_ktls_handle_get_psv_completio
+@@ -428,7 +441,9 @@ void mlx5e_ktls_handle_get_psv_completion(struct mlx5e_icosq_wqe_info *wi,
  	struct mlx5e_ktls_rx_resync_ctx *resync;
  	u8 tracker_state, auth_state, *ctx;
  	struct device *dev;
@@ -77,7 +79,7 @@ Change-Id: I785ac9f409521bb0ef8b07ddb3d31985270476f8
  
  	priv_rx = buf->priv_rx;
  	resync = &priv_rx->resync;
-@@ -448,9 +463,14 @@ void mlx5e_ktls_handle_get_psv_completio
+@@ -448,9 +463,14 @@ void mlx5e_ktls_handle_get_psv_completion(struct mlx5e_icosq_wqe_info *wi,
  		goto out;
  	}
  
@@ -92,7 +94,7 @@ Change-Id: I785ac9f409521bb0ef8b07ddb3d31985270476f8
  out:
  	mlx5e_ktls_priv_rx_put(priv_rx);
  	dma_unmap_single(dev, buf->dma_addr, PROGRESS_PARAMS_PADDED_SIZE, DMA_FROM_DEVICE);
-@@ -487,10 +507,12 @@ static void resync_update_sn(struct mlx5
+@@ -487,10 +507,12 @@ static void resync_update_sn(struct mlx5e_rq *rq, struct sk_buff *skb)
  	struct net_device *netdev = rq->netdev;
  	struct net *net = dev_net(netdev);
  	struct sock *sk = NULL;
@@ -106,7 +108,7 @@ Change-Id: I785ac9f409521bb0ef8b07ddb3d31985270476f8
  	int depth = 0;
  
  	__vlan_get_protocol(skb, eth->h_proto, &depth);
-@@ -500,7 +522,11 @@ static void resync_update_sn(struct mlx5
+@@ -500,7 +522,11 @@ static void resync_update_sn(struct mlx5e_rq *rq, struct sk_buff *skb)
  		depth += sizeof(struct iphdr);
  		th = (void *)iph + sizeof(struct iphdr);
  
@@ -118,7 +120,7 @@ Change-Id: I785ac9f409521bb0ef8b07ddb3d31985270476f8
  					     iph->saddr, th->source, iph->daddr,
  					     th->dest, netdev->ifindex);
  #if IS_ENABLED(CONFIG_IPV6)
-@@ -510,7 +536,11 @@ static void resync_update_sn(struct mlx5
+@@ -510,7 +536,11 @@ static void resync_update_sn(struct mlx5e_rq *rq, struct sk_buff *skb)
  		depth += sizeof(struct ipv6hdr);
  		th = (void *)ipv6h + sizeof(struct ipv6hdr);
  
@@ -130,7 +132,7 @@ Change-Id: I785ac9f409521bb0ef8b07ddb3d31985270476f8
  						&ipv6h->saddr, th->source,
  						&ipv6h->daddr, ntohs(th->dest),
  						netdev->ifindex, 0);
-@@ -528,10 +558,14 @@ static void resync_update_sn(struct mlx5
+@@ -528,10 +558,14 @@ static void resync_update_sn(struct mlx5e_rq *rq, struct sk_buff *skb)
  	if (unlikely(!resync_queue_get_psv(sk)))
  		goto unref;
  
@@ -145,7 +147,7 @@ Change-Id: I785ac9f409521bb0ef8b07ddb3d31985270476f8
  
  unref:
  	sock_gen_put(sk);
-@@ -611,7 +645,9 @@ int mlx5e_ktls_add_rx(struct net_device
+@@ -611,7 +645,9 @@ int mlx5e_ktls_add_rx(struct net_device *netdev, struct sock *sk,
  	struct mlx5e_ktls_offload_context_rx *priv_rx;
  	struct mlx5e_ktls_rx_resync_ctx *resync;
  	struct tls_context *tls_ctx;
@@ -155,7 +157,7 @@ Change-Id: I785ac9f409521bb0ef8b07ddb3d31985270476f8
  	struct mlx5e_priv *priv;
  	int rxq, err;
  
-@@ -626,10 +662,12 @@ int mlx5e_ktls_add_rx(struct net_device
+@@ -626,10 +662,12 @@ int mlx5e_ktls_add_rx(struct net_device *netdev, struct sock *sk,
  		priv_rx->crypto_info.crypto_info_128 =
  			*(struct tls12_crypto_info_aes_gcm_128 *)crypto_info;
  		break;
@@ -168,7 +170,7 @@ Change-Id: I785ac9f409521bb0ef8b07ddb3d31985270476f8
  	default:
  		WARN_ONCE(1, "Unsupported cipher type %u\n",
  			  crypto_info->cipher_type);
-@@ -637,12 +675,19 @@ int mlx5e_ktls_add_rx(struct net_device
+@@ -637,12 +675,19 @@ int mlx5e_ktls_add_rx(struct net_device *netdev, struct sock *sk,
  		goto err_cipher_type;
  	}
  
@@ -188,7 +190,7 @@ Change-Id: I785ac9f409521bb0ef8b07ddb3d31985270476f8
  
  	INIT_LIST_HEAD(&priv_rx->list);
  	spin_lock_init(&priv_rx->lock);
-@@ -664,8 +709,10 @@ int mlx5e_ktls_add_rx(struct net_device
+@@ -664,8 +709,10 @@ int mlx5e_ktls_add_rx(struct net_device *netdev, struct sock *sk,
  	accel_rule_init(&priv_rx->rule, priv);
  	resync = &priv_rx->resync;
  	resync_init(resync, priv);
@@ -199,7 +201,7 @@ Change-Id: I785ac9f409521bb0ef8b07ddb3d31985270476f8
  
  	err = post_rx_param_wqes(priv->channels.c[rxq], priv_rx, start_offload_tcp_sn);
  	if (err)
-@@ -678,7 +725,11 @@ int mlx5e_ktls_add_rx(struct net_device
+@@ -678,7 +725,11 @@ int mlx5e_ktls_add_rx(struct net_device *netdev, struct sock *sk,
  err_post_wqes:
  	mlx5e_tir_destroy(&priv_rx->tir);
  err_create_tir:
@@ -211,7 +213,7 @@ Change-Id: I785ac9f409521bb0ef8b07ddb3d31985270476f8
  err_cipher_type:
  	kfree(priv_rx);
  	return err;
-@@ -710,7 +761,11 @@ void mlx5e_ktls_del_rx(struct net_device
+@@ -710,7 +761,11 @@ void mlx5e_ktls_del_rx(struct net_device *netdev, struct tls_context *tls_ctx)
  		mlx5e_accel_fs_del_sk(priv_rx->rule.rule);
  
  	mlx5e_tir_destroy(&priv_rx->tir);
@@ -223,7 +225,7 @@ Change-Id: I785ac9f409521bb0ef8b07ddb3d31985270476f8
  	/* priv_rx should normally be freed here, but if there is an outstanding
  	 * GET_PSV, deallocation will be delayed until the CQE for GET_PSV is
  	 * processed.
-@@ -783,3 +838,4 @@ bool mlx5e_ktls_rx_handle_resync_list(st
+@@ -783,3 +838,4 @@ bool mlx5e_ktls_rx_handle_resync_list(struct mlx5e_channel *c, int budget)
  
  	return i == budget;
  }

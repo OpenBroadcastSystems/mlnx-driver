@@ -6,6 +6,8 @@ Change-Id: I6519eae8d4d79b6c8c21a19baa1d1765a332fb4f
  drivers/base/auxiliary.c | 64 +++++++++++++++++++++++++++++++++++-----
  1 file changed, 57 insertions(+), 7 deletions(-)
 
+diff --git a/drivers/base/auxiliary.c b/drivers/base/auxiliary.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/base/auxiliary.c
 +++ b/drivers/base/auxiliary.c
 @@ -19,7 +19,7 @@
@@ -17,7 +19,7 @@ Change-Id: I6519eae8d4d79b6c8c21a19baa1d1765a332fb4f
  
  /**
   * DOC: PURPOSE
-@@ -189,7 +189,7 @@ static int auxiliary_match(struct device
+@@ -189,7 +189,7 @@ static int auxiliary_match(struct device *dev, struct device_driver *drv)
  	return !!auxiliary_match_id(auxdrv->id_table, auxdev);
  }
  
@@ -26,7 +28,7 @@ Change-Id: I6519eae8d4d79b6c8c21a19baa1d1765a332fb4f
  {
  	const char *name, *p;
  
-@@ -211,27 +211,55 @@ static int auxiliary_bus_probe(struct de
+@@ -211,27 +211,55 @@ static int auxiliary_bus_probe(struct device *dev)
  	struct auxiliary_device *auxdev = to_auxiliary_dev(dev);
  	int ret;
  
@@ -82,7 +84,7 @@ Change-Id: I6519eae8d4d79b6c8c21a19baa1d1765a332fb4f
  }
  
  static void auxiliary_bus_shutdown(struct device *dev)
-@@ -353,9 +381,17 @@ EXPORT_SYMBOL_GPL(__auxiliary_device_add
+@@ -353,9 +381,17 @@ EXPORT_SYMBOL_GPL(__auxiliary_device_add);
   * if it does.  If the callback returns non-zero, this function will
   * return to the caller and not iterate over any more devices.
   */
@@ -103,7 +105,7 @@ Change-Id: I6519eae8d4d79b6c8c21a19baa1d1765a332fb4f
  {
  	struct device *dev;
  
-@@ -417,7 +453,21 @@ void auxiliary_driver_unregister(struct
+@@ -417,7 +453,21 @@ void auxiliary_driver_unregister(struct auxiliary_driver *auxdrv)
  }
  EXPORT_SYMBOL_GPL(auxiliary_driver_unregister);
  

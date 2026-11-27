@@ -6,6 +6,8 @@ Change-Id: I947d2fac11ccc3e3b2fcfafaa47fe7e4c10c8a7d
  drivers/nvme/host/tcp.c | 197 +++++++++++++++++++++++++++++++++++++++-
  1 file changed, 195 insertions(+), 2 deletions(-)
 
+diff --git a/drivers/nvme/host/tcp.c b/drivers/nvme/host/tcp.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/nvme/host/tcp.c
 +++ b/drivers/nvme/host/tcp.c
 @@ -3,6 +3,9 @@
@@ -38,7 +40,7 @@ Change-Id: I947d2fac11ccc3e3b2fcfafaa47fe7e4c10c8a7d
  };
  
  static LIST_HEAD(nvme_tcp_ctrl_list);
-@@ -289,19 +297,29 @@ static void nvme_tcp_init_iter(struct nv
+@@ -289,19 +297,29 @@ static void nvme_tcp_init_iter(struct nvme_tcp_request *req,
  		offset = 0;
  	} else {
  		struct bio *bio = req->curr_bio;
@@ -68,7 +70,7 @@ Change-Id: I947d2fac11ccc3e3b2fcfafaa47fe7e4c10c8a7d
  	req->iter.iov_offset = offset;
  }
  
-@@ -314,7 +332,11 @@ static inline void nvme_tcp_advance_req(
+@@ -314,7 +332,11 @@ static inline void nvme_tcp_advance_req(struct nvme_tcp_request *req,
  	if (!iov_iter_count(&req->iter) &&
  	    req->data_sent < req->data_len) {
  		req->curr_bio = req->curr_bio->bi_next;
@@ -80,7 +82,7 @@ Change-Id: I947d2fac11ccc3e3b2fcfafaa47fe7e4c10c8a7d
  	}
  }
  
-@@ -794,7 +816,11 @@ static int nvme_tcp_recv_data(struct nvm
+@@ -794,7 +816,11 @@ static int nvme_tcp_recv_data(struct nvme_tcp_queue *queue, struct sk_buff *skb,
  				nvme_tcp_init_recv_ctx(queue);
  				return -EIO;
  			}
@@ -92,7 +94,7 @@ Change-Id: I947d2fac11ccc3e3b2fcfafaa47fe7e4c10c8a7d
  		}
  
  		/* we can read only from what is left in this bio */
-@@ -918,7 +944,9 @@ static void nvme_tcp_data_ready(struct s
+@@ -918,7 +944,9 @@ static void nvme_tcp_data_ready(struct sock *sk)
  {
  	struct nvme_tcp_queue *queue;
  
@@ -102,7 +104,7 @@ Change-Id: I947d2fac11ccc3e3b2fcfafaa47fe7e4c10c8a7d
  
  	read_lock_bh(&sk->sk_callback_lock);
  	queue = sk->sk_user_data;
-@@ -994,11 +1022,18 @@ static int nvme_tcp_try_send_data(struct
+@@ -994,11 +1022,18 @@ static int nvme_tcp_try_send_data(struct nvme_tcp_request *req)
  	u32 h2cdata_left = req->h2cdata_left;
  
  	while (true) {
@@ -121,7 +123,7 @@ Change-Id: I947d2fac11ccc3e3b2fcfafaa47fe7e4c10c8a7d
  		int ret, flags = MSG_DONTWAIT;
  
  		if (last && !queue->data_digest && !nvme_tcp_queue_more(queue))
-@@ -1013,6 +1048,21 @@ static int nvme_tcp_try_send_data(struct
+@@ -1013,6 +1048,21 @@ static int nvme_tcp_try_send_data(struct nvme_tcp_request *req)
  			ret = sock_no_sendpage(queue->sock, page, offset, len,
  					flags);
  		}
@@ -143,7 +145,7 @@ Change-Id: I947d2fac11ccc3e3b2fcfafaa47fe7e4c10c8a7d
  		if (ret <= 0)
  			return ret;
  
-@@ -1051,22 +1101,40 @@ static int nvme_tcp_try_send_cmd_pdu(str
+@@ -1051,22 +1101,40 @@ static int nvme_tcp_try_send_cmd_pdu(struct nvme_tcp_request *req)
  {
  	struct nvme_tcp_queue *queue = req->queue;
  	struct nvme_tcp_cmd_pdu *pdu = nvme_tcp_req_cmd_pdu(req);
@@ -184,7 +186,7 @@ Change-Id: I947d2fac11ccc3e3b2fcfafaa47fe7e4c10c8a7d
  	if (unlikely(ret <= 0))
  		return ret;
  
-@@ -1090,6 +1158,10 @@ static int nvme_tcp_try_send_data_pdu(st
+@@ -1090,6 +1158,10 @@ static int nvme_tcp_try_send_data_pdu(struct nvme_tcp_request *req)
  {
  	struct nvme_tcp_queue *queue = req->queue;
  	struct nvme_tcp_data_pdu *pdu = nvme_tcp_req_data_pdu(req);
@@ -195,7 +197,7 @@ Change-Id: I947d2fac11ccc3e3b2fcfafaa47fe7e4c10c8a7d
  	u8 hdgst = nvme_tcp_hdgst_len(queue);
  	int len = sizeof(*pdu) - req->offset + hdgst;
  	int ret;
-@@ -1098,6 +1170,7 @@ static int nvme_tcp_try_send_data_pdu(st
+@@ -1098,6 +1170,7 @@ static int nvme_tcp_try_send_data_pdu(struct nvme_tcp_request *req)
  		nvme_tcp_hdgst(queue->snd_hash, pdu, sizeof(*pdu));
  
  	if (!req->h2cdata_left)
@@ -203,7 +205,7 @@ Change-Id: I947d2fac11ccc3e3b2fcfafaa47fe7e4c10c8a7d
  		ret = kernel_sendpage(queue->sock, virt_to_page(pdu),
  				offset_in_page(pdu) + req->offset, len,
  				MSG_DONTWAIT | MSG_MORE | MSG_SENDPAGE_NOTLAST);
-@@ -1105,6 +1178,13 @@ static int nvme_tcp_try_send_data_pdu(st
+@@ -1105,6 +1178,13 @@ static int nvme_tcp_try_send_data_pdu(struct nvme_tcp_request *req)
  		ret = sock_no_sendpage(queue->sock, virt_to_page(pdu),
  				offset_in_page(pdu) + req->offset, len,
  				MSG_DONTWAIT | MSG_MORE);
@@ -217,7 +219,7 @@ Change-Id: I947d2fac11ccc3e3b2fcfafaa47fe7e4c10c8a7d
  	if (unlikely(ret <= 0))
  		return ret;
  
-@@ -1165,7 +1245,6 @@ static int nvme_tcp_try_send(struct nvme
+@@ -1165,7 +1245,6 @@ static int nvme_tcp_try_send(struct nvme_tcp_queue *queue)
  			return 0;
  	}
  	req = queue->request;
@@ -225,7 +227,7 @@ Change-Id: I947d2fac11ccc3e3b2fcfafaa47fe7e4c10c8a7d
  	noreclaim_flag = memalloc_noreclaim_save();
  	if (req->state == NVME_TCP_SEND_CMD_PDU) {
  		ret = nvme_tcp_try_send_cmd_pdu(req);
-@@ -1338,6 +1417,10 @@ static void nvme_tcp_free_queue(struct n
+@@ -1338,6 +1417,10 @@ static void nvme_tcp_free_queue(struct nvme_ctrl *nctrl, int qid)
  	mutex_destroy(&queue->queue_lock);
  }
  
@@ -244,7 +246,7 @@ Change-Id: I947d2fac11ccc3e3b2fcfafaa47fe7e4c10c8a7d
  static bool nvme_tcp_admin_queue(struct nvme_tcp_queue *queue)
  {
  	return nvme_tcp_queue_id(queue) == 0;
-@@ -1498,12 +1582,19 @@ static void nvme_tcp_set_queue_io_cpu(st
+@@ -1498,12 +1582,19 @@ static void nvme_tcp_set_queue_io_cpu(struct nvme_tcp_queue *queue)
  				ctrl->io_queues[HCTX_TYPE_READ] - 1;
  	queue->io_cpu = cpumask_next_wrap(n - 1, cpu_online_mask, -1, false);
  }
@@ -264,7 +266,7 @@ Change-Id: I947d2fac11ccc3e3b2fcfafaa47fe7e4c10c8a7d
  
  	mutex_init(&queue->queue_lock);
  	queue->ctrl = ctrl;
-@@ -1529,10 +1620,32 @@ static int nvme_tcp_alloc_queue(struct n
+@@ -1529,10 +1620,32 @@ static int nvme_tcp_alloc_queue(struct nvme_ctrl *nctrl, int qid)
  	nvme_tcp_reclassify_socket(queue->sock);
  
  	/* Single syn retry */
@@ -297,7 +299,7 @@ Change-Id: I947d2fac11ccc3e3b2fcfafaa47fe7e4c10c8a7d
  
  	/*
  	 * Cleanup whatever is sitting in the TCP transmit queue on socket
-@@ -1545,15 +1658,37 @@ static int nvme_tcp_alloc_queue(struct n
+@@ -1545,15 +1658,37 @@ static int nvme_tcp_alloc_queue(struct nvme_ctrl *nctrl, int qid)
  		sock_set_priority(queue->sock->sk, so_priority);
  
  	/* Set socket type of service */
@@ -335,7 +337,7 @@ Change-Id: I947d2fac11ccc3e3b2fcfafaa47fe7e4c10c8a7d
  	queue->request = NULL;
  	queue->data_remaining = 0;
  	queue->ddgst_remaining = 0;
-@@ -1572,6 +1707,7 @@ static int nvme_tcp_alloc_queue(struct n
+@@ -1572,6 +1707,7 @@ static int nvme_tcp_alloc_queue(struct nvme_ctrl *nctrl, int qid)
  		}
  	}
  
@@ -343,7 +345,7 @@ Change-Id: I947d2fac11ccc3e3b2fcfafaa47fe7e4c10c8a7d
  	if (nctrl->opts->mask & NVMF_OPT_HOST_IFACE) {
  		char *iface = nctrl->opts->host_iface;
  		sockptr_t optval = KERNEL_SOCKPTR(iface);
-@@ -1585,6 +1721,7 @@ static int nvme_tcp_alloc_queue(struct n
+@@ -1585,6 +1721,7 @@ static int nvme_tcp_alloc_queue(struct nvme_ctrl *nctrl, int qid)
  			goto err_sock;
  		}
  	}
@@ -351,7 +353,7 @@ Change-Id: I947d2fac11ccc3e3b2fcfafaa47fe7e4c10c8a7d
  
  	queue->hdr_digest = nctrl->opts->hdr_digest;
  	queue->data_digest = nctrl->opts->data_digest;
-@@ -1813,6 +1950,7 @@ static unsigned int nvme_tcp_nr_io_queue
+@@ -1813,6 +1950,7 @@ static unsigned int nvme_tcp_nr_io_queues(struct nvme_ctrl *ctrl)
  static void nvme_tcp_set_io_queues(struct nvme_ctrl *nctrl,
  		unsigned int nr_io_queues)
  {
@@ -359,7 +361,7 @@ Change-Id: I947d2fac11ccc3e3b2fcfafaa47fe7e4c10c8a7d
  	struct nvme_tcp_ctrl *ctrl = to_tcp_ctrl(nctrl);
  	struct nvmf_ctrl_options *opts = nctrl->opts;
  
-@@ -1843,6 +1981,7 @@ static void nvme_tcp_set_io_queues(struc
+@@ -1843,6 +1981,7 @@ static void nvme_tcp_set_io_queues(struct nvme_ctrl *nctrl,
  		ctrl->io_queues[HCTX_TYPE_POLL] =
  			min(opts->nr_poll_queues, nr_io_queues);
  	}
@@ -367,7 +369,7 @@ Change-Id: I947d2fac11ccc3e3b2fcfafaa47fe7e4c10c8a7d
  }
  
  static int nvme_tcp_alloc_io_queues(struct nvme_ctrl *ctrl)
-@@ -1889,7 +2028,11 @@ static int nvme_tcp_configure_io_queues(
+@@ -1889,7 +2028,11 @@ static int nvme_tcp_configure_io_queues(struct nvme_ctrl *ctrl, bool new)
  	if (new) {
  		ret = nvme_alloc_io_tag_set(ctrl, &to_tcp_ctrl(ctrl)->tag_set,
  				&nvme_tcp_mq_ops,
@@ -379,7 +381,7 @@ Change-Id: I947d2fac11ccc3e3b2fcfafaa47fe7e4c10c8a7d
  				sizeof(struct nvme_tcp_request));
  		if (ret)
  			goto out_free_io_queues;
-@@ -2301,7 +2444,12 @@ static void nvme_tcp_complete_timed_out(
+@@ -2301,7 +2444,12 @@ static void nvme_tcp_complete_timed_out(struct request *rq)
  	nvmf_complete_timed_out_request(rq);
  }
  
@@ -393,7 +395,7 @@ Change-Id: I947d2fac11ccc3e3b2fcfafaa47fe7e4c10c8a7d
  {
  	struct nvme_tcp_request *req = blk_mq_rq_to_pdu(rq);
  	struct nvme_ctrl *ctrl = &req->queue->ctrl->ctrl;
-@@ -2414,6 +2562,7 @@ static blk_status_t nvme_tcp_setup_cmd_p
+@@ -2414,6 +2562,7 @@ static blk_status_t nvme_tcp_setup_cmd_pdu(struct nvme_ns *ns,
  	return 0;
  }
  
@@ -401,7 +403,7 @@ Change-Id: I947d2fac11ccc3e3b2fcfafaa47fe7e4c10c8a7d
  static void nvme_tcp_commit_rqs(struct blk_mq_hw_ctx *hctx)
  {
  	struct nvme_tcp_queue *queue = hctx->driver_data;
-@@ -2421,6 +2570,7 @@ static void nvme_tcp_commit_rqs(struct b
+@@ -2421,6 +2570,7 @@ static void nvme_tcp_commit_rqs(struct blk_mq_hw_ctx *hctx)
  	if (!llist_empty(&queue->req_list))
  		queue_work_on(queue->io_cpu, nvme_tcp_wq, &queue->io_work);
  }
@@ -409,7 +411,7 @@ Change-Id: I947d2fac11ccc3e3b2fcfafaa47fe7e4c10c8a7d
  
  static blk_status_t nvme_tcp_queue_rq(struct blk_mq_hw_ctx *hctx,
  		const struct blk_mq_queue_data *bd)
-@@ -2446,8 +2596,13 @@ static blk_status_t nvme_tcp_queue_rq(st
+@@ -2446,8 +2596,13 @@ static blk_status_t nvme_tcp_queue_rq(struct blk_mq_hw_ctx *hctx,
  	return BLK_STS_OK;
  }
  
@@ -423,7 +425,7 @@ Change-Id: I947d2fac11ccc3e3b2fcfafaa47fe7e4c10c8a7d
  	struct nvme_tcp_ctrl *ctrl = to_tcp_ctrl(set->driver_data);
  	struct nvmf_ctrl_options *opts = ctrl->ctrl.opts;
  
-@@ -2487,9 +2642,25 @@ static void nvme_tcp_map_queues(struct b
+@@ -2487,9 +2642,25 @@ static void nvme_tcp_map_queues(struct blk_mq_tag_set *set)
  		ctrl->io_queues[HCTX_TYPE_DEFAULT],
  		ctrl->io_queues[HCTX_TYPE_READ],
  		ctrl->io_queues[HCTX_TYPE_POLL]);
@@ -449,7 +451,7 @@ Change-Id: I947d2fac11ccc3e3b2fcfafaa47fe7e4c10c8a7d
  {
  	struct nvme_tcp_queue *queue = hctx->driver_data;
  	struct sock *sk = queue->sock->sk;
-@@ -2498,18 +2669,26 @@ static int nvme_tcp_poll(struct blk_mq_h
+@@ -2498,18 +2669,26 @@ static int nvme_tcp_poll(struct blk_mq_hw_ctx *hctx, struct io_comp_batch *iob)
  		return 0;
  
  	set_bit(NVME_TCP_Q_POLLING, &queue->flags);
@@ -476,7 +478,7 @@ Change-Id: I947d2fac11ccc3e3b2fcfafaa47fe7e4c10c8a7d
  
  	len = nvmf_get_address(ctrl, buf, size);
  
-@@ -2517,7 +2696,11 @@ static int nvme_tcp_get_address(struct n
+@@ -2517,7 +2696,11 @@ static int nvme_tcp_get_address(struct nvme_ctrl *ctrl, char *buf, int size)
  
  	if (!test_bit(NVME_TCP_Q_LIVE, &queue->flags))
  		goto done;
@@ -507,7 +509,7 @@ Change-Id: I947d2fac11ccc3e3b2fcfafaa47fe7e4c10c8a7d
  };
  
  static const struct blk_mq_ops nvme_tcp_admin_mq_ops = {
-@@ -2632,6 +2819,7 @@ static struct nvme_ctrl *nvme_tcp_create
+@@ -2632,6 +2819,7 @@ static struct nvme_ctrl *nvme_tcp_create_ctrl(struct device *dev,
  		}
  	}
  
@@ -515,7 +517,7 @@ Change-Id: I947d2fac11ccc3e3b2fcfafaa47fe7e4c10c8a7d
  	if (opts->mask & NVMF_OPT_HOST_IFACE) {
  		if (!__dev_get_by_name(&init_net, opts->host_iface)) {
  			pr_err("invalid interface passed: %s\n",
-@@ -2640,6 +2828,7 @@ static struct nvme_ctrl *nvme_tcp_create
+@@ -2640,6 +2828,7 @@ static struct nvme_ctrl *nvme_tcp_create_ctrl(struct device *dev,
  			goto out_free_ctrl;
  		}
  	}
@@ -523,7 +525,7 @@ Change-Id: I947d2fac11ccc3e3b2fcfafaa47fe7e4c10c8a7d
  
  	if (!opts->duplicate_connect && nvme_tcp_existing_controller(opts)) {
  		ret = -EALREADY;
-@@ -2697,7 +2886,11 @@ static struct nvmf_transport_ops nvme_tc
+@@ -2697,7 +2886,11 @@ static struct nvmf_transport_ops nvme_tcp_transport = {
  			  NVMF_OPT_HOST_TRADDR | NVMF_OPT_CTRL_LOSS_TMO |
  			  NVMF_OPT_HDR_DIGEST | NVMF_OPT_DATA_DIGEST |
  			  NVMF_OPT_NR_WRITE_QUEUES | NVMF_OPT_NR_POLL_QUEUES |

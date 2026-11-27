@@ -6,6 +6,8 @@ Change-Id: I79c3898c916b0df405c7e9cc696a14fa43f00b31
  include/rdma/rdma_netlink.h | 10 ++++++++--
  1 file changed, 8 insertions(+), 2 deletions(-)
 
+diff --git a/include/rdma/rdma_netlink.h b/include/rdma/rdma_netlink.h
+index xxxxxxx..xxxxxxx 100644
 --- a/include/rdma/rdma_netlink.h
 +++ b/include/rdma/rdma_netlink.h
 @@ -3,6 +3,8 @@

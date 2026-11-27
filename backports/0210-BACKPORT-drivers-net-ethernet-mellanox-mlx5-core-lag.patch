@@ -7,6 +7,8 @@ Change-Id: Ia6f9df4d2a53824c9e55e811469c6e6d678148d4
  drivers/net/ethernet/mellanox/mlx5/core/lag/port_sel.h | 7 +++++--
  1 file changed, 5 insertions(+), 2 deletions(-)
 
+diff --git a/drivers/net/ethernet/mellanox/mlx5/core/lag/port_sel.h b/drivers/net/ethernet/mellanox/mlx5/core/lag/port_sel.h
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/net/ethernet/mellanox/mlx5/core/lag/port_sel.h
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/lag/port_sel.h
 @@ -28,8 +28,7 @@ struct mlx5_lag_port_sel {
@@ -19,7 +21,7 @@ Change-Id: Ia6f9df4d2a53824c9e55e811469c6e6d678148d4
  int mlx5_lag_port_sel_modify(struct mlx5_lag *ldev, u8 *ports);
  void mlx5_lag_port_sel_destroy(struct mlx5_lag *ldev);
  int mlx5_lag_port_sel_create(struct mlx5_lag *ldev,
-@@ -37,7 +36,11 @@ int mlx5_lag_port_sel_create(struct mlx5
+@@ -37,7 +36,11 @@ int mlx5_lag_port_sel_create(struct mlx5_lag *ldev,
  
  #else /* CONFIG_MLX5_ESWITCH */
  static inline int mlx5_lag_port_sel_create(struct mlx5_lag *ldev,

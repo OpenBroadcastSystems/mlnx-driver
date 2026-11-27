@@ -6,6 +6,8 @@ Change-Id: Ia2163e52132739a0a5c2dde5220c616aa9478331
  drivers/vfio/pci/mlx5/main.c | 10 ++++++++++
  1 file changed, 10 insertions(+)
 
+diff --git a/drivers/vfio/pci/mlx5/main.c b/drivers/vfio/pci/mlx5/main.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/vfio/pci/mlx5/main.c
 +++ b/drivers/vfio/pci/mlx5/main.c
 @@ -3,6 +3,7 @@
@@ -16,7 +18,7 @@ Change-Id: Ia2163e52132739a0a5c2dde5220c616aa9478331
  #include <linux/device.h>
  #include <linux/eventfd.h>
  #include <linux/file.h>
-@@ -1317,9 +1318,14 @@ static const struct vfio_device_ops mlx5
+@@ -1317,9 +1318,14 @@ static const struct vfio_device_ops mlx5vf_pci_ops = {
  	.mmap = vfio_pci_core_mmap,
  	.request = vfio_pci_core_request,
  	.match = vfio_pci_core_match,
@@ -31,7 +33,7 @@ Change-Id: Ia2163e52132739a0a5c2dde5220c616aa9478331
  };
  
  static int mlx5vf_pci_probe(struct pci_dev *pdev,
-@@ -1370,11 +1376,15 @@ static struct pci_driver mlx5vf_pci_driv
+@@ -1370,11 +1376,15 @@ static struct pci_driver mlx5vf_pci_driver = {
  	.probe = mlx5vf_pci_probe,
  	.remove = mlx5vf_pci_remove,
  	.err_handler = &mlx5vf_err_handlers,

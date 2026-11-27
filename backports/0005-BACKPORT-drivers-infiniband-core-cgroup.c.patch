@@ -6,6 +6,8 @@ Change-Id: I0a6bc7e0516fdbb5d40d6400534b343a51c4ec05
  drivers/infiniband/core/cgroup.c | 4 ++++
  1 file changed, 4 insertions(+)
 
+diff --git a/drivers/infiniband/core/cgroup.c b/drivers/infiniband/core/cgroup.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/infiniband/core/cgroup.c
 +++ b/drivers/infiniband/core/cgroup.c
 @@ -3,6 +3,8 @@
@@ -17,7 +19,7 @@ Change-Id: I0a6bc7e0516fdbb5d40d6400534b343a51c4ec05
  #include "core_priv.h"
  
  /**
-@@ -51,3 +53,5 @@ void ib_rdmacg_uncharge(struct ib_rdmacg
+@@ -51,3 +53,5 @@ void ib_rdmacg_uncharge(struct ib_rdmacg_object *cg_obj,
  			resource_index);
  }
  EXPORT_SYMBOL(ib_rdmacg_uncharge);

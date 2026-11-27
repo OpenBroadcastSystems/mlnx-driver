@@ -6,6 +6,8 @@ Change-Id: I515b62a32f749bfd2a1c47335d66fa2e980bc34d
  net/sunrpc/xprtrdma/xprt_rdma.h | 86 +++++++++++++++++++++++++++++++++
  1 file changed, 86 insertions(+)
 
+diff --git a/net/sunrpc/xprtrdma/xprt_rdma.h b/net/sunrpc/xprtrdma/xprt_rdma.h
+index xxxxxxx..xxxxxxx 100644
 --- a/net/sunrpc/xprtrdma/xprt_rdma.h
 +++ b/net/sunrpc/xprtrdma/xprt_rdma.h
 @@ -314,7 +314,9 @@ enum {
@@ -134,7 +136,7 @@ Change-Id: I515b62a32f749bfd2a1c47335d66fa2e980bc34d
  /*
   * Endpoint calls - xprtrdma/verbs.c
   */
-@@ -576,6 +642,21 @@ static inline void rpcrdma_set_xdrlen(st
+@@ -576,6 +642,21 @@ static inline void rpcrdma_set_xdrlen(struct xdr_buf *xdr, size_t len)
  	xdr->len = len;
  }
  

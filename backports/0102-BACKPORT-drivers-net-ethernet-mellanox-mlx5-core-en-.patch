@@ -7,6 +7,8 @@ Change-Id: Ia0a8253b10f68f52237e577c0f5130336052e099
  .../ethernet/mellanox/mlx5/core/en/rep/bond.c   | 17 ++++++++++++++++-
  1 file changed, 16 insertions(+), 1 deletion(-)
 
+diff --git a/drivers/net/ethernet/mellanox/mlx5/core/en/rep/bond.c b/drivers/net/ethernet/mellanox/mlx5/core/en/rep/bond.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/net/ethernet/mellanox/mlx5/core/en/rep/bond.c
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/en/rep/bond.c
 @@ -3,8 +3,12 @@
@@ -23,7 +25,7 @@ Change-Id: Ia0a8253b10f68f52237e577c0f5130336052e099
  #include "mlx5_core.h"
  #include "eswitch.h"
  #include "esw/acl/ofld.h"
-@@ -193,9 +197,11 @@ static void mlx5e_rep_changelowerstate_e
+@@ -193,9 +197,11 @@ static void mlx5e_rep_changelowerstate_event(struct net_device *netdev, void *pt
  	struct mlx5e_rep_priv *rpriv;
  	struct net_device *lag_dev;
  	struct mlx5e_priv *priv;
@@ -35,7 +37,7 @@ Change-Id: Ia0a8253b10f68f52237e577c0f5130336052e099
  	u16 fwd_vport_num;
  	int err;
  
-@@ -212,9 +218,12 @@ static void mlx5e_rep_changelowerstate_e
+@@ -212,9 +218,12 @@ static void mlx5e_rep_changelowerstate_event(struct net_device *netdev, void *pt
  	if (!lag_dev)
  		return;
  
@@ -48,7 +50,7 @@ Change-Id: Ia0a8253b10f68f52237e577c0f5130336052e099
  	/* Point everyone's egress acl to the vport of the active representor */
  	netdev_for_each_lower_dev(lag_dev, dev, iter) {
  		priv = netdev_priv(dev);
-@@ -235,6 +244,7 @@ static void mlx5e_rep_changelowerstate_e
+@@ -235,6 +244,7 @@ static void mlx5e_rep_changelowerstate_event(struct net_device *netdev, void *pt
  					    acl_vport_num, err);
  		}
  	}
@@ -56,7 +58,7 @@ Change-Id: Ia0a8253b10f68f52237e577c0f5130336052e099
  
  	/* Insert new rx_rule for unique bond_metadata, save it as active vport's
  	 * rx_rule with new destination as active vport's root_ft
-@@ -315,6 +325,11 @@ int mlx5e_rep_bond_init(struct mlx5e_rep
+@@ -315,6 +325,11 @@ int mlx5e_rep_bond_init(struct mlx5e_rep_priv *rpriv)
  	if (!mlx5_esw_acl_egress_fwd2vport_supported(priv->mdev->priv.eswitch))
  		goto out;
  

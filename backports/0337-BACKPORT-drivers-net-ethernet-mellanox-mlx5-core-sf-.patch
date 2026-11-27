@@ -7,9 +7,11 @@ Change-Id: Ib486d8df05da19a56afce42a5d463daf45811f03
  .../ethernet/mellanox/mlx5/core/sf/hw_table.c | 28 +++++++++++++++++--
  1 file changed, 26 insertions(+), 2 deletions(-)
 
+diff --git a/drivers/net/ethernet/mellanox/mlx5/core/sf/hw_table.c b/drivers/net/ethernet/mellanox/mlx5/core/sf/hw_table.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/net/ethernet/mellanox/mlx5/core/sf/hw_table.c
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/sf/hw_table.c
-@@ -244,9 +244,16 @@ static void mlx5_sf_hw_table_hwc_cleanup
+@@ -244,9 +244,16 @@ static void mlx5_sf_hw_table_hwc_cleanup(struct mlx5_sf_hwc_table *hwc)
  	kfree(hwc->sfs);
  }
  
@@ -26,7 +28,7 @@ Change-Id: Ib486d8df05da19a56afce42a5d463daf45811f03
  }
  
  static int mlx5_sf_hw_table_res_register(struct mlx5_core_dev *dev, u16 max_fn,
-@@ -258,17 +265,29 @@ static int mlx5_sf_hw_table_res_register
+@@ -258,17 +265,29 @@ static int mlx5_sf_hw_table_res_register(struct mlx5_core_dev *dev, u16 max_fn,
  
  	devlink_resource_size_params_init(&size_params, max_fn, max_fn, 1,
  					  DEVLINK_RESOURCE_UNIT_ENTRY);
@@ -56,7 +58,7 @@ Change-Id: Ib486d8df05da19a56afce42a5d463daf45811f03
  
  int mlx5_sf_hw_table_init(struct mlx5_core_dev *dev)
  {
-@@ -288,10 +307,10 @@ int mlx5_sf_hw_table_init(struct mlx5_co
+@@ -288,10 +307,10 @@ int mlx5_sf_hw_table_init(struct mlx5_core_dev *dev)
  	err = mlx5_esw_sf_max_hpf_functions(dev, &max_ext_fn, &ext_base_id);
  	if (err)
  		return err;
@@ -79,7 +81,7 @@ Change-Id: Ib486d8df05da19a56afce42a5d463daf45811f03
  	return err;
  }
  
-@@ -341,7 +362,10 @@ void mlx5_sf_hw_table_cleanup(struct mlx
+@@ -341,7 +362,10 @@ void mlx5_sf_hw_table_cleanup(struct mlx5_core_dev *dev)
  	mutex_destroy(&table->table_lock);
  	kfree(table);
  res_unregister:

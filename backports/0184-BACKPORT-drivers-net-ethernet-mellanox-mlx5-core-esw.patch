@@ -7,6 +7,8 @@ Change-Id: I6e467a57b89f85df6eb95ea64831a1f729742a23
  .../mellanox/mlx5/core/esw/devlink_port.c     | 195 +++++++++++++++++-
  1 file changed, 192 insertions(+), 3 deletions(-)
 
+diff --git a/drivers/net/ethernet/mellanox/mlx5/core/esw/devlink_port.c b/drivers/net/ethernet/mellanox/mlx5/core/esw/devlink_port.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/net/ethernet/mellanox/mlx5/core/esw/devlink_port.c
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/esw/devlink_port.c
 @@ -2,9 +2,13 @@
@@ -23,7 +25,7 @@ Change-Id: I6e467a57b89f85df6eb95ea64831a1f729742a23
  static void
  mlx5_esw_get_port_parent_id(struct mlx5_core_dev *dev, struct netdev_phys_item_id *ppid)
  {
-@@ -14,7 +18,9 @@ mlx5_esw_get_port_parent_id(struct mlx5_
+@@ -14,7 +18,9 @@ mlx5_esw_get_port_parent_id(struct mlx5_core_dev *dev, struct netdev_phys_item_i
  	ppid->id_len = sizeof(parent_id);
  	memcpy(ppid->id, &parent_id, sizeof(parent_id));
  }
@@ -33,7 +35,7 @@ Change-Id: I6e467a57b89f85df6eb95ea64831a1f729742a23
  static bool mlx5_esw_devlink_port_supported(struct mlx5_eswitch *esw, u16 vport_num)
  {
  	return vport_num == MLX5_VPORT_UPLINK ||
-@@ -25,12 +31,17 @@ static bool mlx5_esw_devlink_port_suppor
+@@ -25,12 +31,17 @@ static bool mlx5_esw_devlink_port_supported(struct mlx5_eswitch *esw, u16 vport_
  
  static struct devlink_port *mlx5_esw_dl_port_alloc(struct mlx5_eswitch *esw, u16 vport_num)
  {
@@ -51,7 +53,7 @@ Change-Id: I6e467a57b89f85df6eb95ea64831a1f729742a23
  	u16 pfnum;
  
  	dl_port = kzalloc(sizeof(*dl_port), GFP_KERNEL);
-@@ -39,41 +50,116 @@ static struct devlink_port *mlx5_esw_dl_
+@@ -39,41 +50,116 @@ static struct devlink_port *mlx5_esw_dl_port_alloc(struct mlx5_eswitch *esw, u16
  
  	mlx5_esw_get_port_parent_id(dev, &ppid);
  	pfnum = mlx5_get_dev_index(dev);
@@ -169,7 +171,7 @@ Change-Id: I6e467a57b89f85df6eb95ea64831a1f729742a23
  	struct mlx5_core_dev *dev = esw->dev;
  	struct devlink_port *dl_port;
  	unsigned int dl_port_index;
-@@ -94,26 +180,53 @@ int mlx5_esw_offloads_devlink_port_regis
+@@ -94,26 +180,53 @@ int mlx5_esw_offloads_devlink_port_register(struct mlx5_eswitch *esw, u16 vport_
  
  	devlink = priv_to_devlink(dev);
  	dl_port_index = mlx5_esw_vport_to_devlink_port_index(dev, vport_num);
@@ -223,7 +225,7 @@ Change-Id: I6e467a57b89f85df6eb95ea64831a1f729742a23
  	struct mlx5_vport *vport;
  
  	if (!mlx5_esw_devlink_port_supported(esw, vport_num))
-@@ -123,15 +236,26 @@ void mlx5_esw_offloads_devlink_port_unre
+@@ -123,15 +236,26 @@ void mlx5_esw_offloads_devlink_port_unregister(struct mlx5_eswitch *esw, u16 vpo
  	if (IS_ERR(vport))
  		return;
  
@@ -252,7 +254,7 @@ Change-Id: I6e467a57b89f85df6eb95ea64831a1f729742a23
  }
  
  struct devlink_port *mlx5_esw_offloads_devlink_port(struct mlx5_eswitch *esw, u16 vport_num)
-@@ -142,9 +266,27 @@ struct devlink_port *mlx5_esw_offloads_d
+@@ -142,9 +266,27 @@ struct devlink_port *mlx5_esw_offloads_devlink_port(struct mlx5_eswitch *esw, u1
  	return IS_ERR(vport) ? ERR_CAST(vport) : vport->dl_port;
  }
  
@@ -280,7 +282,7 @@ Change-Id: I6e467a57b89f85df6eb95ea64831a1f729742a23
  	struct mlx5_core_dev *dev = esw->dev;
  	struct netdev_phys_item_id ppid = {};
  	unsigned int dl_port_index;
-@@ -161,23 +303,54 @@ int _mlx5_esw_devlink_sf_port_register(s
+@@ -161,23 +303,54 @@ int _mlx5_esw_devlink_sf_port_register(struct mlx5_eswitch *esw, struct devlink_
  	mlx5_esw_get_port_parent_id(dev, &ppid);
  	memcpy(dl_port->attrs.switch_id.id, &ppid.id[0], ppid.id_len);
  	dl_port->attrs.switch_id.id_len = ppid.id_len;
@@ -335,7 +337,7 @@ Change-Id: I6e467a57b89f85df6eb95ea64831a1f729742a23
  }
  
  int mlx5_esw_devlink_sf_port_register(struct mlx5_eswitch *esw,
-@@ -187,10 +360,12 @@ int mlx5_esw_devlink_sf_port_register(st
+@@ -187,10 +360,12 @@ int mlx5_esw_devlink_sf_port_register(struct mlx5_eswitch *esw,
  {
  	int err = 0;
  
@@ -348,7 +350,7 @@ Change-Id: I6e467a57b89f85df6eb95ea64831a1f729742a23
  
  #if IS_ENABLED(CONFIG_MLXDEVM)
  	err = mlx5_devm_sf_port_register(esw->dev, vport_num, controller, sfnum, dl_port);
-@@ -200,27 +375,41 @@ int mlx5_esw_devlink_sf_port_register(st
+@@ -200,27 +375,41 @@ int mlx5_esw_devlink_sf_port_register(struct mlx5_eswitch *esw,
  
  void _mlx5_esw_devlink_sf_port_unregister(struct mlx5_eswitch *esw, u16 vport_num)
  {

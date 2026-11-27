@@ -219,10 +219,25 @@ void mlx5e_create_debugfs(struct mlx5e_priv *priv)
 		mlx5e_create_channel_debugfs(priv, i);
 }
 
+static void mlx5e_debugfs_lookup_and_free(const char *name, struct dentry *parent)
+{
+	struct dentry *dent;
+
+#ifdef HAVE_DEBUGFS_LOOKUP
+	dent = debugfs_lookup(name, parent);
+#else
+	dent = mlx5e_debugfs_lookup(name, parent);
+#endif
+	if (dent && dent->d_inode)
+		kvfree(dent->d_inode->i_private);
+#ifdef HAVE_DEBUGFS_LOOKUP
+	dput(dent);
+#endif
+}
+
 void mlx5e_debugs_free_recursive_private_data(struct mlx5e_priv *priv)
 {
 	char name[MLX5_MAX_DEBUGFS_NAME_LEN] = {};
-	struct dentry *dent;
 	int i;
 
 	if (priv->shared_rq)
@@ -231,25 +246,13 @@ void mlx5e_debugs_free_recursive_private_data(struct mlx5e_priv *priv)
 	for (i = 0; i < MLX5E_NUM_INDIR_TIRS; i++) {
 		snprintf(name, MLX5_MAX_DEBUGFS_NAME_LEN, "indir-tirn-%d", i);
 
-#ifdef HAVE_DEBUGFS_LOOKUP
-		dent = debugfs_lookup(name, priv->netdev_dfs_root);
-#else
-		dent = mlx5e_debugfs_lookup(name, priv->netdev_dfs_root);
-#endif
-		if (dent && dent->d_inode && dent->d_inode->i_private)
-			kvfree(dent->d_inode->i_private);
+		mlx5e_debugfs_lookup_and_free(name, priv->netdev_dfs_root);
 	}
 
 	for (i = 0; i < priv->max_nch; i++) {
 		snprintf(name, MLX5_MAX_DEBUGFS_NAME_LEN, "dir-tirn-%d", i);
 
-#ifdef HAVE_DEBUGFS_LOOKUP
-		dent = debugfs_lookup(name, priv->netdev_dfs_root);
-#else
-		dent = mlx5e_debugfs_lookup(name, priv->netdev_dfs_root);
-#endif
-		if (dent && dent->d_inode && dent->d_inode->i_private)
-			kvfree(dent->d_inode->i_private);
+		mlx5e_debugfs_lookup_and_free(name, priv->netdev_dfs_root);
 	}
 }
 

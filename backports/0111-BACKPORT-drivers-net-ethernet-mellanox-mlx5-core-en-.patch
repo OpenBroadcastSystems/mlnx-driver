@@ -6,6 +6,8 @@ Change-Id: I8e85da54cb379c715ed63d6b2f8ecd5b4ab2d60d
  drivers/net/ethernet/mellanox/mlx5/core/en/rss.c | 4 ++++
  1 file changed, 4 insertions(+)
 
+diff --git a/drivers/net/ethernet/mellanox/mlx5/core/en/rss.c b/drivers/net/ethernet/mellanox/mlx5/core/en/rss.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/net/ethernet/mellanox/mlx5/core/en/rss.c
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/en/rss.c
 @@ -327,7 +327,11 @@ err_out:

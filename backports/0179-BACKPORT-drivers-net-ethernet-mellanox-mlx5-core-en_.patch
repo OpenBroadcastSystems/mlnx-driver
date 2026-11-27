@@ -6,9 +6,11 @@ Change-Id: Iee548c3280b0bd6654b830a6c613b84700ecc5aa
  .../net/ethernet/mellanox/mlx5/core/en_tc.h   | 60 +++++++++++++++++++
  1 file changed, 60 insertions(+)
 
+diff --git a/drivers/net/ethernet/mellanox/mlx5/core/en_tc.h b/drivers/net/ethernet/mellanox/mlx5/core/en_tc.h
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/net/ethernet/mellanox/mlx5/core/en_tc.h
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/en_tc.h
-@@ -197,6 +197,8 @@ int mlx5e_delete_flower(struct net_devic
+@@ -197,6 +197,8 @@ int mlx5e_delete_flower(struct net_device *dev, struct mlx5e_priv *priv,
  
  int mlx5e_stats_flower(struct net_device *dev, struct mlx5e_priv *priv,
  		       struct flow_cls_offload *f, unsigned long flags);
@@ -17,7 +19,7 @@ Change-Id: Iee548c3280b0bd6654b830a6c613b84700ecc5aa
  int mlx5e_tc_fill_action_stats(struct mlx5e_priv *priv,
  			       struct flow_offload_action *fl_act);
  
-@@ -302,6 +304,17 @@ void mlx5e_tc_set_ethertype(struct mlx5_
+@@ -302,6 +304,17 @@ void mlx5e_tc_set_ethertype(struct mlx5_core_dev *mdev,
  			    struct flow_match_basic *match, bool outer,
  			    void *headers_c, void *headers_v);
  
@@ -35,7 +37,7 @@ Change-Id: Iee548c3280b0bd6654b830a6c613b84700ecc5aa
  int mlx5e_tc_nic_init(struct mlx5e_priv *priv);
  void mlx5e_tc_nic_cleanup(struct mlx5e_priv *priv);
  
-@@ -343,6 +356,23 @@ static inline void mlx5e_tc_ht_cleanup(s
+@@ -343,6 +356,23 @@ static inline void mlx5e_tc_ht_cleanup(struct rhashtable *tc_ht) {}
  static inline int
  mlx5e_setup_tc_block_cb(enum tc_setup_type type, void *type_data, void *cb_priv)
  { return -EOPNOTSUPP; }
@@ -59,7 +61,7 @@ Change-Id: Iee548c3280b0bd6654b830a6c613b84700ecc5aa
  
  #endif /* CONFIG_MLX5_CLS_ACT */
  
-@@ -368,6 +398,23 @@ static inline int  mlx5e_tc_num_filters(
+@@ -368,6 +398,23 @@ static inline int  mlx5e_tc_num_filters(struct mlx5e_priv *priv,
  static inline int
  mlx5e_setup_tc_block_cb(enum tc_setup_type type, void *type_data, void *cb_priv)
  { return -EOPNOTSUPP; }
@@ -83,7 +85,7 @@ Change-Id: Iee548c3280b0bd6654b830a6c613b84700ecc5aa
  #endif
  
  #if IS_ENABLED(CONFIG_MLX5_CLS_ACT)
-@@ -389,12 +436,25 @@ static inline bool mlx5e_cqe_regb_chain(
+@@ -389,12 +436,25 @@ static inline bool mlx5e_cqe_regb_chain(struct mlx5_cqe64 *cqe)
  	return false;
  }
  

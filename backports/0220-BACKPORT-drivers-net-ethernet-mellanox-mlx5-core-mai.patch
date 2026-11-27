@@ -6,6 +6,8 @@ Change-Id: I638714ff4c04c4667206e3bd3d9fad956c685d17
  .../net/ethernet/mellanox/mlx5/core/main.c    | 237 +++++++++++++++++-
  1 file changed, 224 insertions(+), 13 deletions(-)
 
+diff --git a/drivers/net/ethernet/mellanox/mlx5/core/main.c b/drivers/net/ethernet/mellanox/mlx5/core/main.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/net/ethernet/mellanox/mlx5/core/main.c
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/main.c
 @@ -77,7 +77,9 @@
@@ -18,7 +20,7 @@ Change-Id: I638714ff4c04c4667206e3bd3d9fad956c685d17
  
  MODULE_AUTHOR("Eli Cohen <eli@mellanox.com>");
  MODULE_DESCRIPTION("Mellanox 5th generation network adapters (ConnectX series) core driver");
-@@ -93,6 +95,13 @@ static unsigned int prof_sel = MLX5_DEFA
+@@ -93,6 +95,13 @@ static unsigned int prof_sel = MLX5_DEFAULT_PROF;
  module_param_named(prof_sel, prof_sel, uint, 0444);
  MODULE_PARM_DESC(prof_sel, "profile selector. Valid range 0 - 3");
  
@@ -51,7 +53,7 @@ Change-Id: I638714ff4c04c4667206e3bd3d9fad956c685d17
  					      DEVLINK_PARAM_GENERIC_ID_MAX_MACS,
  					      &val);
  	if (!err)
-@@ -720,14 +734,20 @@ static int max_uc_list_get_devlink_param
+@@ -720,14 +734,20 @@ static int max_uc_list_get_devlink_param(struct mlx5_core_dev *dev)
  	mlx5_core_dbg(dev, "Failed to get param. err = %d\n", err);
  	return err;
  }
@@ -72,7 +74,7 @@ Change-Id: I638714ff4c04c4667206e3bd3d9fad956c685d17
  					      DEVLINK_PARAM_GENERIC_ID_ENABLE_ROCE,
  					      &val);
  
-@@ -736,6 +756,9 @@ bool mlx5_is_roce_on(struct mlx5_core_de
+@@ -736,6 +756,9 @@ bool mlx5_is_roce_on(struct mlx5_core_dev *dev)
  
  	mlx5_core_dbg(dev, "Failed to get param. err = %d\n", err);
  	return MLX5_CAP_GEN(dev, roce);
@@ -82,7 +84,7 @@ Change-Id: I638714ff4c04c4667206e3bd3d9fad956c685d17
  }
  EXPORT_SYMBOL(mlx5_is_roce_on);
  
-@@ -768,7 +791,9 @@ static int handle_hca_cap(struct mlx5_co
+@@ -768,7 +791,9 @@ static int handle_hca_cap(struct mlx5_core_dev *dev, void *set_ctx)
  {
  	struct mlx5_profile *prof = &dev->profile;
  	void *set_hca_cap;
@@ -92,7 +94,7 @@ Change-Id: I638714ff4c04c4667206e3bd3d9fad956c685d17
  	int err;
  
  	err = mlx5_core_get_caps(dev, MLX5_CAP_GENERAL);
-@@ -843,18 +868,24 @@ static int handle_hca_cap(struct mlx5_co
+@@ -843,18 +868,24 @@ static int handle_hca_cap(struct mlx5_core_dev *dev, void *set_ctx)
  
  	mlx5_vhca_state_cap_handle(dev, set_hca_cap);
  
@@ -117,7 +119,7 @@ Change-Id: I638714ff4c04c4667206e3bd3d9fad956c685d17
  
  	return set_caps(dev, set_ctx, MLX5_SET_HCA_CAP_OP_MOD_GENERAL_DEVICE);
  }
-@@ -875,8 +906,12 @@ static int handle_hca_cap(struct mlx5_co
+@@ -875,8 +906,12 @@ static int handle_hca_cap(struct mlx5_core_dev *dev, void *set_ctx)
   */
  static bool is_roce_fw_disabled(struct mlx5_core_dev *dev)
  {
@@ -130,7 +132,7 @@ Change-Id: I638714ff4c04c4667206e3bd3d9fad956c685d17
  }
  
  static int handle_hca_cap_roce(struct mlx5_core_dev *dev, void *set_ctx)
-@@ -1096,6 +1131,9 @@ static ssize_t mlx5_roce_enable_show_ena
+@@ -1096,6 +1131,9 @@ static ssize_t mlx5_roce_enable_show_enabled(struct device *device,
  	struct mlx5_core_dev *dev = pci_get_drvdata(pdev);
  	int ret;
  
@@ -140,7 +142,7 @@ Change-Id: I638714ff4c04c4667206e3bd3d9fad956c685d17
  	mutex_lock(&dev->roce.state_lock);
  	ret = dev->roce.enabled;
  	mutex_unlock(&dev->roce.state_lock);
-@@ -1109,11 +1147,15 @@ static ssize_t mlx5_roce_enable_set_enab
+@@ -1109,11 +1147,15 @@ static ssize_t mlx5_roce_enable_set_enabled(struct device *device,
  {
  	struct pci_dev *pdev = container_of(device, struct pci_dev, dev);
  	struct mlx5_core_dev *dev = pci_get_drvdata(pdev);
@@ -158,7 +160,7 @@ Change-Id: I638714ff4c04c4667206e3bd3d9fad956c685d17
  	ret = kstrtobool(buf, &val);
  	if (ret)
  		return -EINVAL;
-@@ -1121,15 +1163,26 @@ static ssize_t mlx5_roce_enable_set_enab
+@@ -1121,15 +1163,26 @@ static ssize_t mlx5_roce_enable_set_enabled(struct device *device,
  	if (val && !MLX5_CAP_GEN(dev, roce))
  		return -EOPNOTSUPP;
  
@@ -178,11 +180,11 @@ Change-Id: I638714ff4c04c4667206e3bd3d9fad956c685d17
 +#if !defined(HAVE_DEVLINK_HAS_RELOAD) && !defined(HAVE_DEVLINK_HAS_RELOAD_UP_DOWN)
 +	if (mlx5_sf_dev_allocated(dev))
 +		return -EOPNOTSUPP;
- 
--	return count;
++
 +	if (!change)
 +		return count;
-+
+ 
+-	return count;
 +	mlx5_unload_one(dev, false);
 +	ret = mlx5_load_one(dev, false);
 +#endif
@@ -190,7 +192,7 @@ Change-Id: I638714ff4c04c4667206e3bd3d9fad956c685d17
  }
  
  static DEVICE_ATTR(roce_enable, 0644, mlx5_roce_enable_show_enabled,
-@@ -1574,7 +1627,7 @@ static int mlx5_function_teardown(struct
+@@ -1574,7 +1627,7 @@ static int mlx5_function_teardown(struct mlx5_core_dev *dev, bool boot)
  
  static int mlx5_load(struct mlx5_core_dev *dev)
  {
@@ -199,7 +201,7 @@ Change-Id: I638714ff4c04c4667206e3bd3d9fad956c685d17
  
  	dev->priv.uar = mlx5_get_uars_page(dev);
  	if (IS_ERR(dev->priv.uar)) {
-@@ -1661,15 +1714,19 @@ static int mlx5_load(struct mlx5_core_de
+@@ -1661,15 +1714,19 @@ static int mlx5_load(struct mlx5_core_dev *dev)
  
  	mlx5_sf_dev_table_create(dev);
  
@@ -229,7 +231,7 @@ Change-Id: I638714ff4c04c4667206e3bd3d9fad956c685d17
  	mlx5_sf_dev_table_destroy(dev);
  	mlx5_eswitch_disable(dev->priv.eswitch);
  	mlx5_sriov_detach(dev);
-@@ -1723,9 +1782,15 @@ static void mlx5_unload(struct mlx5_core
+@@ -1723,9 +1782,15 @@ static void mlx5_unload(struct mlx5_core_dev *dev)
  	mlx5_put_uars_page(dev, dev->priv.uar);
  }
  
@@ -245,7 +247,7 @@ Change-Id: I638714ff4c04c4667206e3bd3d9fad956c685d17
  	int err = 0;
  
  	mutex_lock(&dev->intf_state_mutex);
-@@ -1745,12 +1810,23 @@ int mlx5_init_one_devl_locked(struct mlx
+@@ -1745,12 +1810,23 @@ int mlx5_init_one_devl_locked(struct mlx5_core_dev *dev)
  	/* In case of light_probe, mlx5_devlink is already registered.
  	 * Hence, don't register devlink again.
  	 */
@@ -287,7 +289,7 @@ Change-Id: I638714ff4c04c4667206e3bd3d9fad956c685d17
  int mlx5_init_one(struct mlx5_core_dev *dev)
  {
  	struct devlink *devlink = priv_to_devlink(dev);
-@@ -1794,6 +1873,7 @@ int mlx5_init_one(struct mlx5_core_dev *
+@@ -1794,6 +1873,7 @@ int mlx5_init_one(struct mlx5_core_dev *dev)
  	devl_unlock(devlink);
  	return err;
  }
@@ -307,7 +309,7 @@ Change-Id: I638714ff4c04c4667206e3bd3d9fad956c685d17
  
  	mlx5_unregister_device(dev);
  	if (!mlx5_core_is_sf(dev) && mlx5_try_fast_unload(dev))
-@@ -1877,15 +1959,23 @@ void mlx5_uninit_one(struct mlx5_core_de
+@@ -1877,15 +1959,23 @@ void mlx5_uninit_one(struct mlx5_core_dev *dev)
  	mlx5_function_teardown(dev, true);
  out:
  	mutex_unlock(&dev->intf_state_mutex);
@@ -339,7 +341,7 @@ Change-Id: I638714ff4c04c4667206e3bd3d9fad956c685d17
  int mlx5_load_one(struct mlx5_core_dev *dev, bool recovery)
  {
  	struct devlink *devlink = priv_to_devlink(dev);
-@@ -1943,10 +2034,17 @@ int mlx5_load_one(struct mlx5_core_dev *
+@@ -1943,10 +2034,17 @@ int mlx5_load_one(struct mlx5_core_dev *dev, bool recovery)
  	devl_unlock(devlink);
  	return ret;
  }
@@ -365,7 +367,7 @@ Change-Id: I638714ff4c04c4667206e3bd3d9fad956c685d17
  void mlx5_unload_one(struct mlx5_core_dev *dev, bool suspend)
  {
  	struct devlink *devlink = priv_to_devlink(dev);
-@@ -1972,7 +2071,9 @@ void mlx5_unload_one(struct mlx5_core_de
+@@ -1972,7 +2071,9 @@ void mlx5_unload_one(struct mlx5_core_dev *dev, bool suspend)
  	mlx5_unload_one_devl_locked(dev, suspend);
  	devl_unlock(devlink);
  }
@@ -375,7 +377,7 @@ Change-Id: I638714ff4c04c4667206e3bd3d9fad956c685d17
  /* In case of light probe, we don't need a full query of hca_caps, but only the bellow caps.
   * A full query of hca_caps will be done when the device will reload.
   */
-@@ -2009,7 +2110,9 @@ static int mlx5_query_hca_caps_light(str
+@@ -2009,7 +2110,9 @@ static int mlx5_query_hca_caps_light(struct mlx5_core_dev *dev)
  
  int mlx5_init_one_light(struct mlx5_core_dev *dev)
  {
@@ -385,7 +387,7 @@ Change-Id: I638714ff4c04c4667206e3bd3d9fad956c685d17
  	int err;
  
  	dev->state = MLX5_DEVICE_STATE_UP;
-@@ -2025,9 +2128,17 @@ int mlx5_init_one_light(struct mlx5_core
+@@ -2025,9 +2128,17 @@ int mlx5_init_one_light(struct mlx5_core_dev *dev)
  		goto query_hca_caps_err;
  	}
  
@@ -420,7 +422,7 @@ Change-Id: I638714ff4c04c4667206e3bd3d9fad956c685d17
  	if (dev->state != MLX5_DEVICE_STATE_UP)
  		return;
  	mlx5_function_disable(dev, true);
-@@ -2066,6 +2181,7 @@ void mlx5_unload_one_light(struct mlx5_c
+@@ -2066,6 +2181,7 @@ void mlx5_unload_one_light(struct mlx5_core_dev *dev)
  	mlx5_function_disable(dev, false);
  	dev->state = MLX5_DEVICE_STATE_INTERNAL_ERROR;
  }
@@ -428,7 +430,7 @@ Change-Id: I638714ff4c04c4667206e3bd3d9fad956c685d17
  
  static const int types[] = {
  	MLX5_CAP_GENERAL,
-@@ -2143,9 +2259,13 @@ int mlx5_mdev_init(struct mlx5_core_dev
+@@ -2143,9 +2259,13 @@ int mlx5_mdev_init(struct mlx5_core_dev *dev, int profile_idx)
  	int err;
  
  	memcpy(&dev->profile, &profile[profile_idx], sizeof(dev->profile));
@@ -442,7 +444,7 @@ Change-Id: I638714ff4c04c4667206e3bd3d9fad956c685d17
  	mutex_init(&dev->mlx5e_res.uplink_netdev_lock);
  
  	mutex_init(&priv->bfregs.reg_head.lock);
-@@ -2190,7 +2310,11 @@ int mlx5_mdev_init(struct mlx5_core_dev
+@@ -2190,7 +2310,11 @@ int mlx5_mdev_init(struct mlx5_core_dev *dev, int profile_idx)
  	 * Those values are supplied to FW as part of the init HCA command to
  	 * be used by both driver and FW when it's applicable.
  	 */
@@ -464,7 +466,7 @@ Change-Id: I638714ff4c04c4667206e3bd3d9fad956c685d17
  	return err;
  }
  
-@@ -2223,7 +2349,11 @@ void mlx5_mdev_uninit(struct mlx5_core_d
+@@ -2223,7 +2349,11 @@ void mlx5_mdev_uninit(struct mlx5_core_dev *dev)
  	struct mlx5_priv *priv = &dev->priv;
  
  	if (priv->sw_vhca_id > 0)
@@ -476,7 +478,7 @@ Change-Id: I638714ff4c04c4667206e3bd3d9fad956c685d17
  
  	mlx5_hca_caps_free(dev);
  	mlx5_adev_cleanup(dev);
-@@ -2237,13 +2367,18 @@ void mlx5_mdev_uninit(struct mlx5_core_d
+@@ -2237,13 +2367,18 @@ void mlx5_mdev_uninit(struct mlx5_core_dev *dev)
  	mutex_destroy(&priv->bfregs.reg_head.lock);
  	mutex_destroy(&dev->mlx5e_res.uplink_netdev_lock);
  	mutex_destroy(&dev->intf_state_mutex);
@@ -496,7 +498,7 @@ Change-Id: I638714ff4c04c4667206e3bd3d9fad956c685d17
  	int err;
  
  	devlink = mlx5_devlink_alloc(&pdev->dev);
-@@ -2253,16 +2388,29 @@ static int probe_one(struct pci_dev *pde
+@@ -2253,16 +2388,29 @@ static int probe_one(struct pci_dev *pdev, const struct pci_device_id *id)
  	}
  
  	err = device_create_file(&pdev->dev, mlx5_roce_enable_dev_attrs);
@@ -527,7 +529,7 @@ Change-Id: I638714ff4c04c4667206e3bd3d9fad956c685d17
  	dev->priv.adev_idx = mlx5_adev_idx_alloc();
  	if (dev->priv.adev_idx < 0) {
  		err = dev->priv.adev_idx;
-@@ -2298,12 +2446,20 @@ static int probe_one(struct pci_dev *pde
+@@ -2298,12 +2446,20 @@ static int probe_one(struct pci_dev *pdev, const struct pci_device_id *id)
  	if (err)
  		dev_err(&pdev->dev, "mlx5_crdump_enable failed with error code %d\n", err);
  
@@ -569,7 +571,7 @@ Change-Id: I638714ff4c04c4667206e3bd3d9fad956c685d17
  
  	set_bit(MLX5_BREAK_FW_WAIT, &dev->intf_state);
  	/* mlx5_drain_fw_reset() and mlx5_drain_health_wq() are using
-@@ -2335,15 +2501,25 @@ static void remove_one(struct pci_dev *p
+@@ -2335,15 +2501,25 @@ static void remove_one(struct pci_dev *pdev)
  	mlx5_drain_fw_reset(dev);
  	mlx5_drain_health_wq(dev);
  
@@ -595,7 +597,7 @@ Change-Id: I638714ff4c04c4667206e3bd3d9fad956c685d17
  	device_remove_file(&pdev->dev, mlx5_roce_enable_dev_attrs);
  	mlx5_devlink_free(devlink);
  }
-@@ -2371,6 +2547,11 @@ static pci_ers_result_t mlx5_pci_err_det
+@@ -2371,6 +2547,11 @@ static pci_ers_result_t mlx5_pci_err_detected(struct pci_dev *pdev,
  
  	mlx5_pci_trace(dev, "Enter, pci channel state = %d\n", state);
  
@@ -607,7 +609,7 @@ Change-Id: I638714ff4c04c4667206e3bd3d9fad956c685d17
  	mlx5_enter_error_state(dev, false);
  	mlx5_error_sw_reset(dev);
  	mlx5_unload_one(dev, false);
-@@ -2423,6 +2604,11 @@ static pci_ers_result_t mlx5_pci_slot_re
+@@ -2423,6 +2604,11 @@ static pci_ers_result_t mlx5_pci_slot_reset(struct pci_dev *pdev)
  	mlx5_core_info(dev, "%s Device state = %d pci_status: %d. Enter\n",
  		       __func__, dev->state, dev->pci_status);
  
@@ -619,7 +621,7 @@ Change-Id: I638714ff4c04c4667206e3bd3d9fad956c685d17
  	err = mlx5_pci_enable_device(dev);
  	if (err) {
  		mlx5_core_err(dev, "%s: mlx5_pci_enable_device failed with error code: %d\n",
-@@ -2455,12 +2641,19 @@ static void mlx5_pci_resume(struct pci_d
+@@ -2455,12 +2641,19 @@ static void mlx5_pci_resume(struct pci_dev *pdev)
  
  	mlx5_pci_trace(dev, "Enter, loading driver..\n");
  
@@ -639,7 +641,7 @@ Change-Id: I638714ff4c04c4667206e3bd3d9fad956c685d17
  
  	mlx5_pci_trace(dev, "Done, err = %d, device %s\n", err,
  		       !err ? "recovered" : "Failed");
-@@ -2479,6 +2672,12 @@ static void shutdown(struct pci_dev *pde
+@@ -2479,6 +2672,12 @@ static void shutdown(struct pci_dev *pdev)
  	int err;
  
  	mlx5_core_info(dev, "Shutdown was called\n");
@@ -652,7 +654,7 @@ Change-Id: I638714ff4c04c4667206e3bd3d9fad956c685d17
  	set_bit(MLX5_BREAK_FW_WAIT, &dev->intf_state);
  	err = mlx5_try_fast_unload(dev);
  	if (err) {
-@@ -2540,7 +2739,11 @@ MODULE_DEVICE_TABLE(pci, mlx5_core_pci_t
+@@ -2540,7 +2739,11 @@ MODULE_DEVICE_TABLE(pci, mlx5_core_pci_table);
  void mlx5_disable_device(struct mlx5_core_dev *dev)
  {
  	mlx5_error_sw_reset(dev);
@@ -664,7 +666,7 @@ Change-Id: I638714ff4c04c4667206e3bd3d9fad956c685d17
  }
  
  int mlx5_recover_device(struct mlx5_core_dev *dev)
-@@ -2551,7 +2754,11 @@ int mlx5_recover_device(struct mlx5_core
+@@ -2551,7 +2754,11 @@ int mlx5_recover_device(struct mlx5_core_dev *dev)
  			return -EIO;
  	}
  
@@ -676,7 +678,7 @@ Change-Id: I638714ff4c04c4667206e3bd3d9fad956c685d17
  }
  
  static struct pci_driver mlx5_core_driver = {
-@@ -2564,10 +2771,13 @@ static struct pci_driver mlx5_core_drive
+@@ -2564,10 +2771,13 @@ static struct pci_driver mlx5_core_driver = {
  	.shutdown	= shutdown,
  	.err_handler	= &mlx5_err_handler,
  	.sriov_configure   = mlx5_core_sriov_configure,
@@ -690,7 +692,7 @@ Change-Id: I638714ff4c04c4667206e3bd3d9fad956c685d17
  /**
   * mlx5_vf_get_core_dev - Get the mlx5 core device from a given VF PCI device if
   *                     mlx5_core is its driver.
-@@ -2609,6 +2819,7 @@ void mlx5_vf_put_core_dev(struct mlx5_co
+@@ -2609,6 +2819,7 @@ void mlx5_vf_put_core_dev(struct mlx5_core_dev *mdev)
  	mutex_unlock(&mdev->intf_state_mutex);
  }
  EXPORT_SYMBOL(mlx5_vf_put_core_dev);

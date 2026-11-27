@@ -6,9 +6,11 @@ Change-Id: I60937b7a9cf50117afebc0a132d50352b8dd7b33
  drivers/net/ethernet/mellanox/mlx5/core/cmd.c | 61 ++++++++++++++++++-
  1 file changed, 60 insertions(+), 1 deletion(-)
 
+diff --git a/drivers/net/ethernet/mellanox/mlx5/core/cmd.c b/drivers/net/ethernet/mellanox/mlx5/core/cmd.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/net/ethernet/mellanox/mlx5/core/cmd.c
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/cmd.c
-@@ -1042,7 +1042,11 @@ static void cmd_work_handler(struct work
+@@ -1042,7 +1042,11 @@ static void cmd_work_handler(struct work_struct *work)
  	lay->status_own = CMD_OWNER_HW;
  	set_signature(ent, !cmd->checksum_disabled);
  	dump_command(dev, ent, 1);
@@ -20,7 +22,7 @@ Change-Id: I60937b7a9cf50117afebc0a132d50352b8dd7b33
  	cmd_mode = cmd->mode;
  
  	if (ent->callback && schedule_delayed_work(&ent->cb_timeout_work, cb_timeout))
-@@ -1210,6 +1214,9 @@ static int mlx5_cmd_invoke(struct mlx5_c
+@@ -1210,6 +1214,9 @@ static int mlx5_cmd_invoke(struct mlx5_core_dev *dev, struct mlx5_cmd_msg *in,
  	struct mlx5_cmd *cmd = &dev->cmd;
  	struct mlx5_cmd_work_ent *ent;
  	struct mlx5_cmd_stats *stats;
@@ -30,7 +32,7 @@ Change-Id: I60937b7a9cf50117afebc0a132d50352b8dd7b33
  	u8 status = 0;
  	int err = 0;
  	s64 ds;
-@@ -1251,7 +1258,14 @@ static int mlx5_cmd_invoke(struct mlx5_c
+@@ -1251,7 +1258,14 @@ static int mlx5_cmd_invoke(struct mlx5_core_dev *dev, struct mlx5_cmd_msg *in,
  	if (err == -ETIMEDOUT || err == -ECANCELED)
  		goto out_free;
  
@@ -45,7 +47,7 @@ Change-Id: I60937b7a9cf50117afebc0a132d50352b8dd7b33
  	if (ent->op < MLX5_CMD_OP_MAX) {
  		stats = &cmd->stats[ent->op];
  		spin_lock_irq(&stats->lock);
-@@ -1378,13 +1392,22 @@ static struct mlx5_cmd_mailbox *alloc_cm
+@@ -1378,13 +1392,22 @@ static struct mlx5_cmd_mailbox *alloc_cmd_box(struct mlx5_core_dev *dev,
  	if (!mailbox)
  		return ERR_PTR(-ENOMEM);
  
@@ -68,7 +70,7 @@ Change-Id: I60937b7a9cf50117afebc0a132d50352b8dd7b33
  	mailbox->next = NULL;
  
  	return mailbox;
-@@ -1674,6 +1697,9 @@ static void mlx5_cmd_comp_handler(struct
+@@ -1674,6 +1697,9 @@ static void mlx5_cmd_comp_handler(struct mlx5_core_dev *dev, u64 vec, enum mlx5_
  	struct mlx5_cmd *cmd = &dev->cmd;
  	struct mlx5_cmd_work_ent *ent;
  	mlx5_cmd_cbk_t callback;
@@ -78,7 +80,7 @@ Change-Id: I60937b7a9cf50117afebc0a132d50352b8dd7b33
  	void *context;
  	int err;
  	int i;
-@@ -1712,7 +1738,11 @@ static void mlx5_cmd_comp_handler(struct
+@@ -1712,7 +1738,11 @@ static void mlx5_cmd_comp_handler(struct mlx5_core_dev *dev, u64 vec, enum mlx5_
  				continue;
  			}
  
@@ -90,7 +92,7 @@ Change-Id: I60937b7a9cf50117afebc0a132d50352b8dd7b33
  				cmd_ent_put(ent); /* timeout work was canceled */
  
  			if (comp_type != MLX5_CMD_COMP_TYPE_FORCED || /* Real FW completion */
-@@ -1722,7 +1752,11 @@ static void mlx5_cmd_comp_handler(struct
+@@ -1722,7 +1752,11 @@ static void mlx5_cmd_comp_handler(struct mlx5_core_dev *dev, u64 vec, enum mlx5_
  				cmd_ent_put(ent);
  			}
  
@@ -102,7 +104,7 @@ Change-Id: I60937b7a9cf50117afebc0a132d50352b8dd7b33
  			memcpy(ent->out->first.data, ent->lay->out, sizeof(ent->lay->out));
  			dump_command(dev, ent, 0);
  
-@@ -1740,7 +1774,14 @@ static void mlx5_cmd_comp_handler(struct
+@@ -1740,7 +1774,14 @@ static void mlx5_cmd_comp_handler(struct mlx5_core_dev *dev, u64 vec, enum mlx5_
  			}
  
  			if (ent->callback) {
@@ -117,7 +119,7 @@ Change-Id: I60937b7a9cf50117afebc0a132d50352b8dd7b33
  				if (ent->op < MLX5_CMD_OP_MAX) {
  					stats = &cmd->stats[ent->op];
  					spin_lock_irqsave(&stats->lock, flags);
-@@ -2218,7 +2259,11 @@ static void create_msg_cache(struct mlx5
+@@ -2218,7 +2259,11 @@ static void create_msg_cache(struct mlx5_core_dev *dev)
  
  static int alloc_cmd_page(struct mlx5_core_dev *dev, struct mlx5_cmd *cmd)
  {
@@ -130,7 +132,7 @@ Change-Id: I60937b7a9cf50117afebc0a132d50352b8dd7b33
  						&cmd->alloc_dma, GFP_KERNEL);
  	if (!cmd->cmd_alloc_buf)
  		return -ENOMEM;
-@@ -2233,7 +2278,11 @@ static int alloc_cmd_page(struct mlx5_co
+@@ -2233,7 +2278,11 @@ static int alloc_cmd_page(struct mlx5_core_dev *dev, struct mlx5_cmd *cmd)
  
  	dma_free_coherent(mlx5_core_dma_dev(dev), MLX5_ADAPTER_PAGE_SIZE, cmd->cmd_alloc_buf,
  			  cmd->alloc_dma);
@@ -142,7 +144,7 @@ Change-Id: I60937b7a9cf50117afebc0a132d50352b8dd7b33
  						2 * MLX5_ADAPTER_PAGE_SIZE - 1,
  						&cmd->alloc_dma, GFP_KERNEL);
  	if (!cmd->cmd_alloc_buf)
-@@ -2586,7 +2635,11 @@ static ssize_t real_miss_store(struct de
+@@ -2586,7 +2635,11 @@ static ssize_t real_miss_store(struct device *dev, struct device_attribute *attr
  	return count;
  }
  
@@ -154,7 +156,7 @@ Change-Id: I60937b7a9cf50117afebc0a132d50352b8dd7b33
  	.show = cmd_cache_attr_show,
  	.store = cmd_cache_attr_store,
  };
-@@ -2615,11 +2668,17 @@ static struct attribute *cmd_cache_defau
+@@ -2615,11 +2668,17 @@ static struct attribute *cmd_cache_default_attrs[] = {
  	NULL
  };
  

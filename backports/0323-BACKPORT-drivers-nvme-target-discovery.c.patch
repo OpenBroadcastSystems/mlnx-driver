@@ -7,9 +7,11 @@ Change-Id: I65ece7bde6e813f5ed8c837b9f4e85130fd66268
  drivers/nvme/target/discovery.c | 9 ++++++++-
  1 file changed, 8 insertions(+), 1 deletion(-)
 
+diff --git a/drivers/nvme/target/discovery.c b/drivers/nvme/target/discovery.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/nvme/target/discovery.c
 +++ b/drivers/nvme/target/discovery.c
-@@ -253,6 +253,9 @@ static void nvmet_execute_disc_identify(
+@@ -253,6 +253,9 @@ static void nvmet_execute_disc_identify(struct nvmet_req *req)
  	struct nvmet_ctrl *ctrl = req->sq->ctrl;
  	struct nvme_id_ctrl *id;
  	u16 status = 0;
@@ -19,7 +21,7 @@ Change-Id: I65ece7bde6e813f5ed8c837b9f4e85130fd66268
  
  	if (!nvmet_check_transfer_len(req, NVME_IDENTIFY_DATA_SIZE))
  		return;
-@@ -295,7 +298,11 @@ static void nvmet_execute_disc_identify(
+@@ -295,7 +298,11 @@ static void nvmet_execute_disc_identify(struct nvmet_req *req)
  
  	id->oaes = cpu_to_le32(NVMET_DISC_AEN_CFG_OPTIONAL);
  

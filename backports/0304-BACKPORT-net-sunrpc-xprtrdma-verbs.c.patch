@@ -6,6 +6,8 @@ Change-Id: I9884b81dbc2ee256967407df5860ba14f26e5474
  net/sunrpc/xprtrdma/verbs.c | 92 +++++++++++++++++++++++++++++++++++++
  1 file changed, 92 insertions(+)
 
+diff --git a/net/sunrpc/xprtrdma/verbs.c b/net/sunrpc/xprtrdma/verbs.c
+index xxxxxxx..xxxxxxx 100644
 --- a/net/sunrpc/xprtrdma/verbs.c
 +++ b/net/sunrpc/xprtrdma/verbs.c
 @@ -55,14 +55,27 @@
@@ -36,7 +38,7 @@ Change-Id: I9884b81dbc2ee256967407df5860ba14f26e5474
  static int rpcrdma_sendctxs_create(struct rpcrdma_xprt *r_xprt);
  static void rpcrdma_sendctxs_destroy(struct rpcrdma_xprt *r_xprt);
  static void rpcrdma_sendctx_put_locked(struct rpcrdma_xprt *r_xprt,
-@@ -145,7 +158,9 @@ static void rpcrdma_wc_send(struct ib_cq
+@@ -145,7 +158,9 @@ static void rpcrdma_wc_send(struct ib_cq *cq, struct ib_wc *wc)
  	struct rpcrdma_xprt *r_xprt = cq->cq_context;
  
  	/* WARNING: Only wr_cqe and status are reliable at this point */
@@ -46,7 +48,7 @@ Change-Id: I9884b81dbc2ee256967407df5860ba14f26e5474
  	rpcrdma_sendctx_put_locked(r_xprt, sc);
  	rpcrdma_flush_disconnect(r_xprt, wc);
  }
-@@ -164,7 +179,9 @@ static void rpcrdma_wc_receive(struct ib
+@@ -164,7 +179,9 @@ static void rpcrdma_wc_receive(struct ib_cq *cq, struct ib_wc *wc)
  	struct rpcrdma_xprt *r_xprt = cq->cq_context;
  
  	/* WARNING: Only wr_cqe and status are reliable at this point */
@@ -56,7 +58,7 @@ Change-Id: I9884b81dbc2ee256967407df5860ba14f26e5474
  	--r_xprt->rx_ep->re_receive_count;
  	if (wc->status != IB_WC_SUCCESS)
  		goto out_flushed;
-@@ -252,7 +269,9 @@ rpcrdma_cm_event_handler(struct rdma_cm_
+@@ -252,7 +269,9 @@ rpcrdma_cm_event_handler(struct rdma_cm_id *id, struct rdma_cm_event *event)
  		rpcrdma_ep_get(ep);
  		ep->re_connect_status = 1;
  		rpcrdma_update_cm_private(ep, &event->param.conn);
@@ -66,7 +68,7 @@ Change-Id: I9884b81dbc2ee256967407df5860ba14f26e5474
  		wake_up_all(&ep->re_connect_wait);
  		break;
  	case RDMA_CM_EVENT_CONNECT_ERROR:
-@@ -531,7 +550,9 @@ int rpcrdma_xprt_connect(struct rpcrdma_
+@@ -531,7 +550,9 @@ int rpcrdma_xprt_connect(struct rpcrdma_xprt *r_xprt)
  	frwr_wp_create(r_xprt);
  
  out:
@@ -76,7 +78,7 @@ Change-Id: I9884b81dbc2ee256967407df5860ba14f26e5474
  	return rc;
  }
  
-@@ -556,7 +577,9 @@ void rpcrdma_xprt_disconnect(struct rpcr
+@@ -556,7 +577,9 @@ void rpcrdma_xprt_disconnect(struct rpcrdma_xprt *r_xprt)
  
  	id = ep->re_id;
  	rc = rdma_disconnect(id);
@@ -86,7 +88,7 @@ Change-Id: I9884b81dbc2ee256967407df5860ba14f26e5474
  
  	rpcrdma_xprt_drain(r_xprt);
  	rpcrdma_reps_unmap(r_xprt);
-@@ -641,6 +664,9 @@ static int rpcrdma_sendctxs_create(struc
+@@ -641,6 +664,9 @@ static int rpcrdma_sendctxs_create(struct rpcrdma_xprt *r_xprt)
  		buf->rb_sc_ctxs[i] = sc;
  	}
  
@@ -108,7 +110,7 @@ Change-Id: I9884b81dbc2ee256967407df5860ba14f26e5474
  	r_xprt->rx_stats.empty_sendctx_q++;
  	return NULL;
  }
-@@ -731,7 +761,14 @@ static void rpcrdma_sendctx_put_locked(s
+@@ -731,7 +761,14 @@ static void rpcrdma_sendctx_put_locked(struct rpcrdma_xprt *r_xprt,
  	/* Paired with READ_ONCE */
  	smp_store_release(&buf->rb_sc_tail, next_tail);
  
@@ -123,7 +125,7 @@ Change-Id: I9884b81dbc2ee256967407df5860ba14f26e5474
  }
  
  static void
-@@ -765,7 +802,12 @@ rpcrdma_mrs_create(struct rpcrdma_xprt *
+@@ -765,7 +802,12 @@ rpcrdma_mrs_create(struct rpcrdma_xprt *r_xprt)
  	}
  
  	r_xprt->rx_stats.mrs_allocated += count;
@@ -136,7 +138,7 @@ Change-Id: I9884b81dbc2ee256967407df5860ba14f26e5474
  }
  
  static void
-@@ -777,7 +819,9 @@ rpcrdma_mr_refresh_worker(struct work_st
+@@ -777,7 +819,9 @@ rpcrdma_mr_refresh_worker(struct work_struct *work)
  						   rx_buf);
  
  	rpcrdma_mrs_create(r_xprt);
@@ -146,7 +148,7 @@ Change-Id: I9884b81dbc2ee256967407df5860ba14f26e5474
  }
  
  /**
-@@ -795,7 +839,11 @@ void rpcrdma_mrs_refresh(struct rpcrdma_
+@@ -795,7 +839,11 @@ void rpcrdma_mrs_refresh(struct rpcrdma_xprt *r_xprt)
  	 */
  	if (ep->re_connect_status != 1)
  		return;
@@ -158,7 +160,7 @@ Change-Id: I9884b81dbc2ee256967407df5860ba14f26e5474
  }
  
  /**
-@@ -893,8 +941,10 @@ static int rpcrdma_reqs_setup(struct rpc
+@@ -893,8 +941,10 @@ static int rpcrdma_reqs_setup(struct rpcrdma_xprt *r_xprt)
  
  static void rpcrdma_req_reset(struct rpcrdma_req *req)
  {
@@ -169,7 +171,7 @@ Change-Id: I9884b81dbc2ee256967407df5860ba14f26e5474
  
  	rpcrdma_regbuf_free(req->rl_rdmabuf);
  	req->rl_rdmabuf = NULL;
-@@ -951,9 +1001,13 @@ struct rpcrdma_rep *rpcrdma_rep_create(s
+@@ -951,9 +1001,13 @@ struct rpcrdma_rep *rpcrdma_rep_create(struct rpcrdma_xprt *r_xprt,
  	rep->rr_recv_wr.num_sge = 1;
  	rep->rr_temp = temp;
  
@@ -191,7 +193,7 @@ Change-Id: I9884b81dbc2ee256967407df5860ba14f26e5474
  static void rpcrdma_rep_free(struct rpcrdma_rep *rep)
  {
  	rpcrdma_regbuf_free(rep->rr_rdmabuf);
-@@ -980,6 +1035,14 @@ static void rpcrdma_rep_destroy(struct r
+@@ -980,6 +1035,14 @@ static void rpcrdma_rep_destroy(struct rpcrdma_rep *rep)
  
  	rpcrdma_rep_free(rep);
  }
@@ -206,7 +208,7 @@ Change-Id: I9884b81dbc2ee256967407df5860ba14f26e5474
  
  static struct rpcrdma_rep *rpcrdma_rep_get_locked(struct rpcrdma_buffer *buf)
  {
-@@ -1022,6 +1085,7 @@ static void rpcrdma_reps_destroy(struct
+@@ -1022,6 +1085,7 @@ static void rpcrdma_reps_destroy(struct rpcrdma_buffer *buf)
  {
  	struct rpcrdma_rep *rep;
  
@@ -214,7 +216,7 @@ Change-Id: I9884b81dbc2ee256967407df5860ba14f26e5474
  	spin_lock(&buf->rb_lock);
  	while ((rep = list_first_entry_or_null(&buf->rb_all_reps,
  					       struct rpcrdma_rep,
-@@ -1034,6 +1098,10 @@ static void rpcrdma_reps_destroy(struct
+@@ -1034,6 +1098,10 @@ static void rpcrdma_reps_destroy(struct rpcrdma_buffer *buf)
  		spin_lock(&buf->rb_lock);
  	}
  	spin_unlock(&buf->rb_lock);
@@ -225,7 +227,7 @@ Change-Id: I9884b81dbc2ee256967407df5860ba14f26e5474
  }
  
  /**
-@@ -1051,6 +1119,9 @@ int rpcrdma_buffer_create(struct rpcrdma
+@@ -1051,6 +1119,9 @@ int rpcrdma_buffer_create(struct rpcrdma_xprt *r_xprt)
  	spin_lock_init(&buf->rb_lock);
  	INIT_LIST_HEAD(&buf->rb_mrs);
  	INIT_LIST_HEAD(&buf->rb_all_mrs);
@@ -255,7 +257,7 @@ Change-Id: I9884b81dbc2ee256967407df5860ba14f26e5474
  /**
   * rpcrdma_req_destroy - Destroy an rpcrdma_req object
   * @req: unused object to be destroyed
-@@ -1294,7 +1378,9 @@ bool __rpcrdma_regbuf_dma_map(struct rpc
+@@ -1294,7 +1378,9 @@ bool __rpcrdma_regbuf_dma_map(struct rpcrdma_xprt *r_xprt,
  	rb->rg_iov.addr = ib_dma_map_single(device, rdmab_data(rb),
  					    rdmab_length(rb), rb->rg_direction);
  	if (ib_dma_mapping_error(device, rdmab_addr(rb))) {
@@ -265,7 +267,7 @@ Change-Id: I9884b81dbc2ee256967407df5860ba14f26e5474
  		return false;
  	}
  
-@@ -1365,7 +1451,9 @@ void rpcrdma_post_recvs(struct rpcrdma_x
+@@ -1365,7 +1451,9 @@ void rpcrdma_post_recvs(struct rpcrdma_xprt *r_xprt, int needed, bool temp)
  			break;
  
  		rep->rr_cid.ci_queue_id = ep->re_attr.recv_cq->res.id;
@@ -275,7 +277,7 @@ Change-Id: I9884b81dbc2ee256967407df5860ba14f26e5474
  		rep->rr_recv_wr.next = wr;
  		wr = &rep->rr_recv_wr;
  		--needed;
-@@ -1377,7 +1465,9 @@ void rpcrdma_post_recvs(struct rpcrdma_x
+@@ -1377,7 +1465,9 @@ void rpcrdma_post_recvs(struct rpcrdma_xprt *r_xprt, int needed, bool temp)
  	rc = ib_post_recv(ep->re_id->qp, wr,
  			  (const struct ib_recv_wr **)&bad_wr);
  	if (rc) {
@@ -285,7 +287,7 @@ Change-Id: I9884b81dbc2ee256967407df5860ba14f26e5474
  		for (wr = bad_wr; wr;) {
  			struct rpcrdma_rep *rep;
  
-@@ -1391,7 +1481,9 @@ void rpcrdma_post_recvs(struct rpcrdma_x
+@@ -1391,7 +1481,9 @@ void rpcrdma_post_recvs(struct rpcrdma_xprt *r_xprt, int needed, bool temp)
  		complete(&ep->re_done);
  
  out:

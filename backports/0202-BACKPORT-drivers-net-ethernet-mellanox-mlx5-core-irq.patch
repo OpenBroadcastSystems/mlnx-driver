@@ -7,9 +7,11 @@ Change-Id: Iebfd26495bfe77df581cc393d8e5e9393cba2ccf
  .../mellanox/mlx5/core/irq_affinity.c         | 22 ++++++++++++++++++-
  1 file changed, 21 insertions(+), 1 deletion(-)
 
+diff --git a/drivers/net/ethernet/mellanox/mlx5/core/irq_affinity.c b/drivers/net/ethernet/mellanox/mlx5/core/irq_affinity.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/net/ethernet/mellanox/mlx5/core/irq_affinity.c
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/irq_affinity.c
-@@ -152,10 +152,15 @@ mlx5_irq_affinity_request(struct mlx5_ir
+@@ -152,10 +152,15 @@ mlx5_irq_affinity_request(struct mlx5_irq_pool *pool, const struct cpumask *req_
  out:
  	mlx5_irq_get_locked(least_loaded_irq);
  	if (mlx5_irq_read_locked(least_loaded_irq) > pool->max_threshold)
@@ -25,7 +27,7 @@ Change-Id: Iebfd26495bfe77df581cc393d8e5e9393cba2ccf
  unlock:
  	mutex_unlock(&pool->lock);
  	return least_loaded_irq;
-@@ -166,12 +171,21 @@ void mlx5_irq_affinity_irqs_release(stru
+@@ -166,12 +171,21 @@ void mlx5_irq_affinity_irqs_release(struct mlx5_core_dev *dev, struct mlx5_irq *
  {
  	struct mlx5_irq_pool *pool = mlx5_irq_pool_get(dev);
  	int i;
@@ -47,7 +49,7 @@ Change-Id: Iebfd26495bfe77df581cc393d8e5e9393cba2ccf
  		if (mlx5_irq_put(irqs[i]))
  			if (pool->irqs_per_cpu)
  				cpu_put(pool, cpu);
-@@ -198,7 +212,7 @@ int mlx5_irq_affinity_irqs_request_auto(
+@@ -198,7 +212,7 @@ int mlx5_irq_affinity_irqs_request_auto(struct mlx5_core_dev *dev, int nirqs,
  {
  	struct mlx5_irq_pool *pool = mlx5_irq_pool_get(dev);
  	cpumask_var_t req_mask;
@@ -56,7 +58,7 @@ Change-Id: Iebfd26495bfe77df581cc393d8e5e9393cba2ccf
  	int i = 0;
  
  	if (!zalloc_cpumask_var(&req_mask, GFP_KERNEL))
-@@ -217,10 +231,16 @@ int mlx5_irq_affinity_irqs_request_auto(
+@@ -217,10 +231,16 @@ int mlx5_irq_affinity_irqs_request_auto(struct mlx5_core_dev *dev, int nirqs,
  			break;
  		irqs[i] = irq;
  		cpumask_clear_cpu(cpumask_first(mlx5_irq_get_affinity_mask(irq)), req_mask);

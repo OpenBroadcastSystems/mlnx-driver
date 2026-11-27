@@ -7,6 +7,8 @@ Change-Id: Ife5844e6c9fa0e84cf4eb7f2842a6a96f8fd94c7
  .../mellanox/mlx5/core/en/tc_tun_vxlan.c      | 83 ++++++++++++++++---
  1 file changed, 72 insertions(+), 11 deletions(-)
 
+diff --git a/drivers/net/ethernet/mellanox/mlx5/core/en/tc_tun_vxlan.c b/drivers/net/ethernet/mellanox/mlx5/core/en/tc_tun_vxlan.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/net/ethernet/mellanox/mlx5/core/en/tc_tun_vxlan.c
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/en/tc_tun_vxlan.c
 @@ -1,6 +1,7 @@
@@ -17,7 +19,7 @@ Change-Id: Ife5844e6c9fa0e84cf4eb7f2842a6a96f8fd94c7
  #include <net/ip_tunnels.h>
  #include <net/vxlan.h>
  #include "lib/vxlan.h"
-@@ -18,9 +19,12 @@ static int mlx5e_tc_tun_calc_hlen_vxlan(
+@@ -18,9 +19,12 @@ static int mlx5e_tc_tun_calc_hlen_vxlan(struct mlx5e_encap_entry *e)
  
  static int mlx5e_tc_tun_check_udp_dport_vxlan(struct mlx5e_priv *priv,
  					      struct flow_cls_offload *f)
@@ -31,7 +33,7 @@ Change-Id: Ife5844e6c9fa0e84cf4eb7f2842a6a96f8fd94c7
  	struct flow_match_ports enc_ports;
  
  	if (!flow_rule_match_key(rule, FLOW_DISSECTOR_KEY_ENC_PORTS))
-@@ -32,8 +36,10 @@ static int mlx5e_tc_tun_check_udp_dport_
+@@ -32,8 +36,10 @@ static int mlx5e_tc_tun_check_udp_dport_vxlan(struct mlx5e_priv *priv,
  
  	if (!mlx5_vxlan_lookup_port(priv->mdev->vxlan,
  				    be16_to_cpu(enc_ports.key->dst))) {
@@ -42,7 +44,7 @@ Change-Id: Ife5844e6c9fa0e84cf4eb7f2842a6a96f8fd94c7
  		netdev_warn(priv->netdev,
  			    "UDP port %d is not registered as a VXLAN port\n",
  			    be16_to_cpu(enc_ports.key->dst));
-@@ -68,8 +74,10 @@ static int mlx5e_tc_tun_init_encap_attr_
+@@ -68,8 +74,10 @@ static int mlx5e_tc_tun_init_encap_attr_vxlan(struct net_device *tunnel_dev,
  	e->tunnel = &vxlan_tunnel;
  
  	if (!mlx5_vxlan_lookup_port(priv->mdev->vxlan, dst_port)) {
@@ -53,7 +55,7 @@ Change-Id: Ife5844e6c9fa0e84cf4eb7f2842a6a96f8fd94c7
  		netdev_warn(priv->netdev,
  			    "%d isn't an offloaded vxlan udp dport\n",
  			    dst_port);
-@@ -80,24 +88,30 @@ static int mlx5e_tc_tun_init_encap_attr_
+@@ -80,24 +88,30 @@ static int mlx5e_tc_tun_init_encap_attr_vxlan(struct net_device *tunnel_dev,
  	return 0;
  }
  
@@ -94,7 +96,7 @@ Change-Id: Ife5844e6c9fa0e84cf4eb7f2842a6a96f8fd94c7
  
  static int mlx5e_gen_ip_tunnel_header_vxlan(char buf[],
  					    __u8 *ip_proto,
-@@ -109,7 +123,11 @@ static int mlx5e_gen_ip_tunnel_header_vx
+@@ -109,7 +123,11 @@ static int mlx5e_gen_ip_tunnel_header_vxlan(char buf[],
  	struct vxlan_metadata *md;
  	struct vxlanhdr *vxh;
  
@@ -106,7 +108,7 @@ Change-Id: Ife5844e6c9fa0e84cf4eb7f2842a6a96f8fd94c7
  	    e->tun_info->options_len != sizeof(*md))
  		return -EOPNOTSUPP;
  	vxh = (struct vxlanhdr *)((char *)udp + sizeof(struct udphdr));
-@@ -118,7 +136,11 @@ static int mlx5e_gen_ip_tunnel_header_vx
+@@ -118,7 +136,11 @@ static int mlx5e_gen_ip_tunnel_header_vxlan(char buf[],
  	udp->dest = tun_key->tp_dst;
  	vxh->vx_flags = VXLAN_HF_VNI;
  	vxh->vx_vni = vxlan_vni_field(tun_id);
@@ -118,7 +120,7 @@ Change-Id: Ife5844e6c9fa0e84cf4eb7f2842a6a96f8fd94c7
  		md = ip_tunnel_info_opts((struct ip_tunnel_info *)e->tun_info);
  		vxlan_build_gbp_hdr(vxh, md);
  	}
-@@ -131,7 +153,9 @@ static int mlx5e_tc_tun_parse_vxlan_gbp_
+@@ -131,7 +153,9 @@ static int mlx5e_tc_tun_parse_vxlan_gbp_option(struct mlx5e_priv *priv,
  					       struct flow_cls_offload *f)
  {
  	struct flow_rule *rule = flow_cls_offload_flow_rule(f);
@@ -128,7 +130,7 @@ Change-Id: Ife5844e6c9fa0e84cf4eb7f2842a6a96f8fd94c7
  	struct flow_match_enc_opts enc_opts;
  	void *misc5_c, *misc5_v;
  	u32 *gbp, *gbp_mask;
-@@ -140,20 +164,30 @@ static int mlx5e_tc_tun_parse_vxlan_gbp_
+@@ -140,20 +164,30 @@ static int mlx5e_tc_tun_parse_vxlan_gbp_option(struct mlx5e_priv *priv,
  
  	if (memchr_inv(&enc_opts.mask->data, 0, sizeof(enc_opts.mask->data)) &&
  	    !MLX5_CAP_ESW_FT_FIELD_SUPPORT_2(priv->mdev, tunnel_header_0_1)) {
@@ -159,7 +161,7 @@ Change-Id: Ife5844e6c9fa0e84cf4eb7f2842a6a96f8fd94c7
  		netdev_warn(priv->netdev, "VxLAN GBP option/mask len is not 32 bits\n");
  		return -EINVAL;
  	}
-@@ -162,7 +196,13 @@ static int mlx5e_tc_tun_parse_vxlan_gbp_
+@@ -162,7 +196,13 @@ static int mlx5e_tc_tun_parse_vxlan_gbp_option(struct mlx5e_priv *priv,
  	gbp_mask = (u32 *)&enc_opts.mask->data[0];
  
  	if (*gbp_mask & ~VXLAN_GBP_MASK) {
@@ -173,7 +175,7 @@ Change-Id: Ife5844e6c9fa0e84cf4eb7f2842a6a96f8fd94c7
  		netdev_warn(priv->netdev, "Wrong VxLAN GBP mask(0x%08X)\n", *gbp_mask);
  		return -EINVAL;
  	}
-@@ -184,7 +224,9 @@ static int mlx5e_tc_tun_parse_vxlan(stru
+@@ -184,7 +224,9 @@ static int mlx5e_tc_tun_parse_vxlan(struct mlx5e_priv *priv,
  				    void *headers_v)
  {
  	struct flow_rule *rule = flow_cls_offload_flow_rule(f);
@@ -183,7 +185,7 @@ Change-Id: Ife5844e6c9fa0e84cf4eb7f2842a6a96f8fd94c7
  	struct flow_match_enc_keyid enc_keyid;
  	void *misc_c, *misc_v;
  
-@@ -211,8 +253,10 @@ static int mlx5e_tc_tun_parse_vxlan(stru
+@@ -211,8 +253,10 @@ static int mlx5e_tc_tun_parse_vxlan(struct mlx5e_priv *priv,
  
  	if (!MLX5_CAP_ESW_FLOWTABLE_FDB(priv->mdev,
  					ft_field_support.outer_vxlan_vni)) {
@@ -194,7 +196,7 @@ Change-Id: Ife5844e6c9fa0e84cf4eb7f2842a6a96f8fd94c7
  		netdev_warn(priv->netdev,
  			    "Matching on VXLAN VNI is not supported\n");
  		return -EOPNOTSUPP;
-@@ -231,13 +275,29 @@ static int mlx5e_tc_tun_parse_vxlan(stru
+@@ -231,13 +275,29 @@ static int mlx5e_tc_tun_parse_vxlan(struct mlx5e_priv *priv,
  static bool mlx5e_tc_tun_encap_info_equal_vxlan(struct mlx5e_encap_key *a,
  						struct mlx5e_encap_key *b)
  {

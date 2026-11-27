@@ -7,6 +7,8 @@ Change-Id: Icb4f891822ce9c0ebe5328c9b3998d4039f154c5
  .../mellanox/mlx5/core/en_accel/ipsec.c       | 154 ++++++++++++++++--
  1 file changed, 137 insertions(+), 17 deletions(-)
 
+diff --git a/drivers/net/ethernet/mellanox/mlx5/core/en_accel/ipsec.c b/drivers/net/ethernet/mellanox/mlx5/core/en_accel/ipsec.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/net/ethernet/mellanox/mlx5/core/en_accel/ipsec.c
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/en_accel/ipsec.c
 @@ -35,6 +35,7 @@
@@ -17,7 +19,7 @@ Change-Id: Icb4f891822ce9c0ebe5328c9b3998d4039f154c5
  #include <net/netevent.h>
  
  #include "en.h"
-@@ -51,10 +52,12 @@ static struct mlx5e_ipsec_sa_entry *to_i
+@@ -51,10 +52,12 @@ static struct mlx5e_ipsec_sa_entry *to_ipsec_sa_entry(struct xfrm_state *x)
  	return (struct mlx5e_ipsec_sa_entry *)x->xso.offload_handle;
  }
  
@@ -30,7 +32,7 @@ Change-Id: Icb4f891822ce9c0ebe5328c9b3998d4039f154c5
  
  static void mlx5e_ipsec_handle_tx_limit(struct work_struct *_work)
  {
-@@ -83,6 +86,7 @@ static void mlx5e_ipsec_handle_tx_limit(
+@@ -83,6 +86,7 @@ static void mlx5e_ipsec_handle_tx_limit(struct work_struct *_work)
  
  static bool mlx5e_ipsec_update_esn_state(struct mlx5e_ipsec_sa_entry *sa_entry)
  {
@@ -38,7 +40,7 @@ Change-Id: Icb4f891822ce9c0ebe5328c9b3998d4039f154c5
  	struct xfrm_state *x = sa_entry->x;
  	u32 seq_bottom = 0;
  	u32 esn, esn_msb;
-@@ -139,6 +143,7 @@ static bool mlx5e_ipsec_update_esn_state
+@@ -139,6 +143,7 @@ static bool mlx5e_ipsec_update_esn_state(struct mlx5e_ipsec_sa_entry *sa_entry)
  		sa_entry->esn_state.overlap = 1;
  		return true;
  	}
@@ -46,7 +48,7 @@ Change-Id: Icb4f891822ce9c0ebe5328c9b3998d4039f154c5
  
  	return false;
  }
-@@ -271,7 +276,11 @@ static void mlx5e_ipsec_init_macs(struct
+@@ -271,7 +276,11 @@ static void mlx5e_ipsec_init_macs(struct mlx5e_ipsec_sa_entry *sa_entry,
  	    attrs->type != XFRM_DEV_OFFLOAD_PACKET)
  		return;
  
@@ -58,7 +60,7 @@ Change-Id: Icb4f891822ce9c0ebe5328c9b3998d4039f154c5
  
  	mlx5_query_mac_address(mdev, addr);
  	switch (attrs->dir) {
-@@ -336,8 +345,14 @@ void mlx5e_ipsec_build_accel_xfrm_attrs(
+@@ -336,8 +345,14 @@ void mlx5e_ipsec_build_accel_xfrm_attrs(struct mlx5e_ipsec_sa_entry *sa_entry,
  	/* iv len */
  	aes_gcm->icv_len = x->aead->alg_icv_len;
  
@@ -86,7 +88,7 @@ Change-Id: Icb4f891822ce9c0ebe5328c9b3998d4039f154c5
  	attrs->reqid = x->props.reqid;
  	attrs->upspec.dport = ntohs(x->sel.dport);
  	attrs->upspec.dport_mask = ntohs(x->sel.dport_mask);
-@@ -461,6 +480,7 @@ static int mlx5e_xfrm_validate_state(str
+@@ -461,6 +480,7 @@ static int mlx5e_xfrm_validate_state(struct mlx5_core_dev *mdev,
  		return -EINVAL;
  	}
  
@@ -94,7 +96,7 @@ Change-Id: Icb4f891822ce9c0ebe5328c9b3998d4039f154c5
  	switch (x->xso.type) {
  	case XFRM_DEV_OFFLOAD_CRYPTO:
  		if (!(mlx5_ipsec_device_caps(mdev) & MLX5_IPSEC_CAP_CRYPTO)) {
-@@ -518,6 +538,7 @@ static int mlx5e_xfrm_validate_state(str
+@@ -518,6 +538,7 @@ static int mlx5e_xfrm_validate_state(struct mlx5_core_dev *mdev,
  		NL_SET_ERR_MSG_MOD(extack, "Unsupported xfrm offload type");
  		return -EINVAL;
  	}
@@ -102,7 +104,7 @@ Change-Id: Icb4f891822ce9c0ebe5328c9b3998d4039f154c5
  	return 0;
  }
  
-@@ -537,9 +558,11 @@ static void mlx5e_ipsec_set_esn_ops(stru
+@@ -537,9 +558,11 @@ static void mlx5e_ipsec_set_esn_ops(struct mlx5e_ipsec_sa_entry *sa_entry)
  {
  	struct xfrm_state *x = sa_entry->x;
  
@@ -114,7 +116,7 @@ Change-Id: Icb4f891822ce9c0ebe5328c9b3998d4039f154c5
  
  	if (x->props.flags & XFRM_STATE_ESN) {
  		sa_entry->set_iv_op = mlx5e_ipsec_set_iv_esn;
-@@ -549,6 +572,7 @@ static void mlx5e_ipsec_set_esn_ops(stru
+@@ -549,6 +572,7 @@ static void mlx5e_ipsec_set_esn_ops(struct mlx5e_ipsec_sa_entry *sa_entry)
  	sa_entry->set_iv_op = mlx5e_ipsec_set_iv;
  }
  
@@ -122,7 +124,7 @@ Change-Id: Icb4f891822ce9c0ebe5328c9b3998d4039f154c5
  static void mlx5e_ipsec_handle_netdev_event(struct work_struct *_work)
  {
  	struct mlx5e_ipsec_work *work =
-@@ -572,9 +596,11 @@ static void mlx5e_ipsec_handle_netdev_ev
+@@ -572,9 +596,11 @@ static void mlx5e_ipsec_handle_netdev_event(struct work_struct *_work)
  	attrs->drop = false;
  	mlx5e_accel_ipsec_fs_modify(sa_entry);
  }
@@ -134,7 +136,7 @@ Change-Id: Icb4f891822ce9c0ebe5328c9b3998d4039f154c5
  	struct xfrm_state *x = sa_entry->x;
  	struct mlx5e_ipsec_work *work;
  	void *data = NULL;
-@@ -623,7 +649,35 @@ static int mlx5_ipsec_create_work(struct
+@@ -623,7 +649,35 @@ static int mlx5_ipsec_create_work(struct mlx5e_ipsec_sa_entry *sa_entry)
  
  free_work:
  	kfree(work);
@@ -171,7 +173,7 @@ Change-Id: Icb4f891822ce9c0ebe5328c9b3998d4039f154c5
  }
  
  static int mlx5e_ipsec_create_dwork(struct mlx5e_ipsec_sa_entry *sa_entry)
-@@ -631,11 +685,15 @@ static int mlx5e_ipsec_create_dwork(stru
+@@ -631,11 +685,15 @@ static int mlx5e_ipsec_create_dwork(struct mlx5e_ipsec_sa_entry *sa_entry)
  	struct xfrm_state *x = sa_entry->x;
  	struct mlx5e_ipsec_dwork *dwork;
  
@@ -187,7 +189,7 @@ Change-Id: Icb4f891822ce9c0ebe5328c9b3998d4039f154c5
  
  	if (x->lft.soft_packet_limit == XFRM_INF &&
  	    x->lft.hard_packet_limit == XFRM_INF)
-@@ -651,24 +709,38 @@ static int mlx5e_ipsec_create_dwork(stru
+@@ -651,24 +709,38 @@ static int mlx5e_ipsec_create_dwork(struct mlx5e_ipsec_sa_entry *sa_entry)
  	return 0;
  }
  
@@ -228,7 +230,7 @@ Change-Id: Icb4f891822ce9c0ebe5328c9b3998d4039f154c5
  	sa_entry = kzalloc(sizeof(*sa_entry), gfp);
  	if (!sa_entry)
  		return -ENOMEM;
-@@ -676,10 +748,10 @@ static int mlx5e_xfrm_add_state(struct x
+@@ -676,10 +748,10 @@ static int mlx5e_xfrm_add_state(struct xfrm_state *x,
  	sa_entry->x = x;
  	sa_entry->ipsec = ipsec;
  	/* Check if this SA is originated from acquire flow temporary SA */
@@ -241,7 +243,7 @@ Change-Id: Icb4f891822ce9c0ebe5328c9b3998d4039f154c5
  
  	err = mlx5e_xfrm_validate_state(priv->mdev, x, extack);
  	if (err)
-@@ -713,6 +785,7 @@ static int mlx5e_xfrm_add_state(struct x
+@@ -713,6 +785,7 @@ static int mlx5e_xfrm_add_state(struct xfrm_state *x,
  	if (err)
  		goto err_hw_ctx;
  
@@ -249,7 +251,7 @@ Change-Id: Icb4f891822ce9c0ebe5328c9b3998d4039f154c5
  	if (x->props.mode == XFRM_MODE_TUNNEL &&
  	    x->xso.type == XFRM_DEV_OFFLOAD_PACKET &&
  	    !mlx5e_ipsec_fs_tunnel_enabled(sa_entry)) {
-@@ -720,6 +793,7 @@ static int mlx5e_xfrm_add_state(struct x
+@@ -720,6 +793,7 @@ static int mlx5e_xfrm_add_state(struct xfrm_state *x,
  		err = -EINVAL;
  		goto err_add_rule;
  	}
@@ -257,7 +259,7 @@ Change-Id: Icb4f891822ce9c0ebe5328c9b3998d4039f154c5
  
  	/* We use *_bh() variant because xfrm_timer_handler(), which runs
  	 * in softirq context, can reach our state delete logic and we need
-@@ -736,12 +810,16 @@ static int mlx5e_xfrm_add_state(struct x
+@@ -736,12 +810,16 @@ static int mlx5e_xfrm_add_state(struct xfrm_state *x,
  		queue_delayed_work(ipsec->wq, &sa_entry->dwork->dwork,
  				   MLX5_IPSEC_RESCHED);
  
@@ -288,7 +290,7 @@ Change-Id: Icb4f891822ce9c0ebe5328c9b3998d4039f154c5
  	return err;
  }
  
-@@ -770,10 +853,10 @@ static void mlx5e_xfrm_del_state(struct
+@@ -770,10 +853,10 @@ static void mlx5e_xfrm_del_state(struct xfrm_state *x)
  	struct mlx5e_ipsec *ipsec = sa_entry->ipsec;
  	struct mlx5e_ipsec_sa_entry *old;
  
@@ -301,7 +303,7 @@ Change-Id: Icb4f891822ce9c0ebe5328c9b3998d4039f154c5
  
  	old = xa_erase_bh(&ipsec->sadb, sa_entry->ipsec_obj_id);
  	WARN_ON(old != sa_entry);
-@@ -790,10 +873,11 @@ static void mlx5e_xfrm_free_state(struct
+@@ -790,10 +873,11 @@ static void mlx5e_xfrm_free_state(struct xfrm_state *x)
  	struct mlx5e_ipsec_sa_entry *sa_entry = to_ipsec_sa_entry(x);
  	struct mlx5e_ipsec *ipsec = sa_entry->ipsec;
  
@@ -315,7 +317,7 @@ Change-Id: Icb4f891822ce9c0ebe5328c9b3998d4039f154c5
  
  	if (sa_entry->work)
  		cancel_work_sync(&sa_entry->work->work);
-@@ -808,7 +892,9 @@ static void mlx5e_xfrm_free_state(struct
+@@ -808,7 +892,9 @@ static void mlx5e_xfrm_free_state(struct xfrm_state *x)
  		kfree(sa_entry->work->data);
  	kfree(sa_entry->work);
  	mlx5_eswitch_unblock_ipsec(ipsec->mdev);
@@ -326,7 +328,7 @@ Change-Id: Icb4f891822ce9c0ebe5328c9b3998d4039f154c5
  	kfree(sa_entry);
  }
  
-@@ -842,7 +928,11 @@ static int mlx5e_ipsec_netevent_event(st
+@@ -842,7 +928,11 @@ static int mlx5e_ipsec_netevent_event(struct notifier_block *nb,
  		}
  
  		x = sa_entry->x;
@@ -338,7 +340,7 @@ Change-Id: Icb4f891822ce9c0ebe5328c9b3998d4039f154c5
  		data = sa_entry->work->data;
  
  		neigh_ha_snapshot(data->addr, n, netdev);
-@@ -918,7 +1008,9 @@ void mlx5e_ipsec_cleanup(struct mlx5e_pr
+@@ -918,7 +1008,9 @@ void mlx5e_ipsec_cleanup(struct mlx5e_priv *priv)
  	if (!ipsec)
  		return;
  
@@ -348,7 +350,7 @@ Change-Id: Icb4f891822ce9c0ebe5328c9b3998d4039f154c5
  
  	mlx5e_accel_ipsec_fs_cleanup(ipsec);
  	if (ipsec->netevent_nb.notifier_call) {
-@@ -947,6 +1039,7 @@ static bool mlx5e_ipsec_offload_ok(struc
+@@ -947,6 +1039,7 @@ static bool mlx5e_ipsec_offload_ok(struct sk_buff *skb, struct xfrm_state *x)
  	return true;
  }
  
@@ -356,7 +358,7 @@ Change-Id: Icb4f891822ce9c0ebe5328c9b3998d4039f154c5
  static void mlx5e_xfrm_advance_esn_state(struct xfrm_state *x)
  {
  	struct mlx5e_ipsec_sa_entry *sa_entry = to_ipsec_sa_entry(x);
-@@ -963,7 +1056,9 @@ static void mlx5e_xfrm_advance_esn_state
+@@ -963,7 +1056,9 @@ static void mlx5e_xfrm_advance_esn_state(struct xfrm_state *x)
  	mlx5e_ipsec_build_accel_xfrm_attrs(sa_entry, &sa_entry_shadow->attrs);
  	queue_work(sa_entry->ipsec->wq, &work->work);
  }
@@ -366,7 +368,7 @@ Change-Id: Icb4f891822ce9c0ebe5328c9b3998d4039f154c5
  static void mlx5e_xfrm_update_curlft(struct xfrm_state *x)
  {
  	struct mlx5e_ipsec_sa_entry *sa_entry = to_ipsec_sa_entry(x);
-@@ -973,16 +1068,18 @@ static void mlx5e_xfrm_update_curlft(str
+@@ -973,16 +1068,18 @@ static void mlx5e_xfrm_update_curlft(struct xfrm_state *x)
  	lockdep_assert(lockdep_is_held(&x->lock) ||
  		       lockdep_is_held(&dev_net(x->xso.real_dev)->xfrm.xfrm_cfg_mutex));
  
@@ -387,7 +389,7 @@ Change-Id: Icb4f891822ce9c0ebe5328c9b3998d4039f154c5
  static int mlx5e_xfrm_validate_policy(struct mlx5_core_dev *mdev,
  				      struct xfrm_policy *x,
  				      struct netlink_ext_ack *extack)
-@@ -1000,11 +1097,13 @@ static int mlx5e_xfrm_validate_policy(st
+@@ -1000,11 +1097,13 @@ static int mlx5e_xfrm_validate_policy(struct mlx5_core_dev *mdev,
  		return -EINVAL;
  	}
  
@@ -401,7 +403,7 @@ Change-Id: Icb4f891822ce9c0ebe5328c9b3998d4039f154c5
  
  	if (!x->xfrm_vec[0].reqid && sel->proto == IPPROTO_IP &&
  	    addr6_all_zero(sel->saddr.a6) && addr6_all_zero(sel->daddr.a6)) {
-@@ -1012,10 +1111,12 @@ static int mlx5e_xfrm_validate_policy(st
+@@ -1012,10 +1111,12 @@ static int mlx5e_xfrm_validate_policy(struct mlx5_core_dev *mdev,
  		return -EINVAL;
  	}
  
@@ -414,7 +416,7 @@ Change-Id: Icb4f891822ce9c0ebe5328c9b3998d4039f154c5
  
  	if (x->selector.proto != IPPROTO_IP &&
  	    x->selector.proto != IPPROTO_UDP &&
-@@ -1044,7 +1145,9 @@ static int mlx5e_xfrm_validate_policy(st
+@@ -1044,7 +1145,9 @@ static int mlx5e_xfrm_validate_policy(struct mlx5_core_dev *mdev,
  
  	return 0;
  }
@@ -424,14 +426,15 @@ Change-Id: Icb4f891822ce9c0ebe5328c9b3998d4039f154c5
  static void
  mlx5e_ipsec_build_accel_pol_attrs(struct mlx5e_ipsec_pol_entry *pol_entry,
  				  struct mlx5_accel_pol_xfrm_attrs *attrs)
-@@ -1069,14 +1172,24 @@ mlx5e_ipsec_build_accel_pol_attrs(struct
+@@ -1069,14 +1172,24 @@ mlx5e_ipsec_build_accel_pol_attrs(struct mlx5e_ipsec_pol_entry *pol_entry,
  	attrs->upspec.proto = sel->proto;
  	attrs->prio = x->priority;
  }
-+#endif
- 
+-
 -static int mlx5e_xfrm_add_policy(struct xfrm_policy *x,
 -				 struct netlink_ext_ack *extack)
++#endif
++
 +#ifdef HAVE_XDO_DEV_POLICY_ADD
 +static int mlx5e_xfrm_add_policy(struct xfrm_policy *x
 +#ifdef HAVE_XDO_DEV_POLICY_ADD_GET_EXTACK
@@ -451,7 +454,7 @@ Change-Id: Icb4f891822ce9c0ebe5328c9b3998d4039f154c5
  
  	priv = netdev_priv(netdev);
  	if (!priv->ipsec) {
-@@ -1130,18 +1243,25 @@ static void mlx5e_xfrm_free_policy(struc
+@@ -1130,18 +1243,25 @@ static void mlx5e_xfrm_free_policy(struct xfrm_policy *x)
  
  	kfree(pol_entry);
  }

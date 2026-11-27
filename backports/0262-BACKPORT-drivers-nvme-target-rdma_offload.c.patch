@@ -6,6 +6,8 @@ Change-Id: I30db0da0dbd353dc8df6c9df15042167bb905951
  drivers/nvme/target/rdma_offload.c | 23 +++++++++++++++++++++++
  1 file changed, 23 insertions(+)
 
+diff --git a/drivers/nvme/target/rdma_offload.c b/drivers/nvme/target/rdma_offload.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/nvme/target/rdma_offload.c
 +++ b/drivers/nvme/target/rdma_offload.c
 @@ -16,6 +16,10 @@
@@ -19,7 +21,7 @@ Change-Id: I30db0da0dbd353dc8df6c9df15042167bb905951
  
  static unsigned int
  __nvmet_rdma_peer_to_peer_sqe_inline_size(struct ib_nvmf_caps *nvmf_caps,
-@@ -365,6 +369,11 @@ static void nvmet_rdma_free_be_ctrl(stru
+@@ -365,6 +369,11 @@ static void nvmet_rdma_free_be_ctrl(struct nvmet_rdma_backend_ctrl *be_ctrl)
  {
  	int ret;
  
@@ -31,7 +33,7 @@ Change-Id: I30db0da0dbd353dc8df6c9df15042167bb905951
  	lockdep_assert_held(&be_ctrl->xrq->be_mutex);
  	list_del_init(&be_ctrl->entry);
  	be_ctrl->xrq->nr_be_ctrls--;
-@@ -559,6 +568,15 @@ nvmet_rdma_create_be_ctrl(struct nvmet_r
+@@ -552,6 +561,15 @@ nvmet_rdma_create_be_ctrl(struct nvmet_rdma_xrq *xrq,
  	}
  	mutex_unlock(&xrq->be_mutex);
  
@@ -47,7 +49,7 @@ Change-Id: I30db0da0dbd353dc8df6c9df15042167bb905951
  	be_ctrl = kzalloc(sizeof(*be_ctrl), GFP_KERNEL);
  	if (!be_ctrl) {
  		err = -ENOMEM;
-@@ -659,6 +677,11 @@ out_free_be_ctrl:
+@@ -652,6 +670,11 @@ out_free_be_ctrl:
  	kref_put(&xrq->ref, nvmet_rdma_destroy_xrq);
  	kfree(be_ctrl);
  out_err:

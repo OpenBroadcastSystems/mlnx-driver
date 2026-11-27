@@ -6,9 +6,11 @@ Change-Id: Ic1e299bfaaf983eb9799bbd09d6a0ffde7af561c
  drivers/infiniband/core/uverbs_uapi.c | 10 +++++++++-
  1 file changed, 9 insertions(+), 1 deletion(-)
 
+diff --git a/drivers/infiniband/core/uverbs_uapi.c b/drivers/infiniband/core/uverbs_uapi.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/infiniband/core/uverbs_uapi.c
 +++ b/drivers/infiniband/core/uverbs_uapi.c
-@@ -478,7 +478,11 @@ static void uapi_remove_range(struct uve
+@@ -478,7 +478,11 @@ static void uapi_remove_range(struct uverbs_api *uapi, u32 start, u32 last)
  		if (iter.index > last)
  			return;
  		kfree(rcu_dereference_protected(*slot, true));

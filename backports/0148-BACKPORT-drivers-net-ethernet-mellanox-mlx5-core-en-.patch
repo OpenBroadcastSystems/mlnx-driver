@@ -6,6 +6,8 @@ Change-Id: Ib659656c1a4b6a0dc28463ced2febda0e7371a21
  drivers/net/ethernet/mellanox/mlx5/core/en/xsk/rx.h | 12 +++++++++++-
  1 file changed, 11 insertions(+), 1 deletion(-)
 
+diff --git a/drivers/net/ethernet/mellanox/mlx5/core/en/xsk/rx.h b/drivers/net/ethernet/mellanox/mlx5/core/en/xsk/rx.h
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/net/ethernet/mellanox/mlx5/core/en/xsk/rx.h
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/en/xsk/rx.h
 @@ -4,12 +4,21 @@
@@ -31,7 +33,7 @@ Change-Id: Ib659656c1a4b6a0dc28463ced2febda0e7371a21
  int mlx5e_xsk_alloc_rx_wqes(struct mlx5e_rq *rq, u16 ix, int wqe_bulk);
  struct sk_buff *mlx5e_xsk_skb_from_cqe_mpwrq_linear(struct mlx5e_rq *rq,
  						    struct mlx5e_mpw_info *wi,
-@@ -22,4 +31,5 @@ struct sk_buff *mlx5e_xsk_skb_from_cqe_l
+@@ -22,4 +31,5 @@ struct sk_buff *mlx5e_xsk_skb_from_cqe_linear(struct mlx5e_rq *rq,
  					      struct mlx5_cqe64 *cqe,
  					      u32 cqe_bcnt);
  

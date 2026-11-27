@@ -1422,7 +1422,7 @@ static void mlx5e_fs_tc_free(struct mlx5e_flow_steering *fs)
 
 struct mlx5e_tc_table *mlx5e_fs_get_tc(struct mlx5e_flow_steering *fs)
 {
-	return fs->tc;
+	return fs ? fs->tc : NULL;
 }
 
 #ifdef CONFIG_MLX5_EN_RXNFC

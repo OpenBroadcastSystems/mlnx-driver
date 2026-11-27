@@ -6,6 +6,8 @@ Change-Id: I9ae7855c836ad8508c82b3d3578f02b803823339
  net/sunrpc/xprtrdma/svc_rdma_transport.c | 124 +++++++++++++++++++++++
  1 file changed, 124 insertions(+)
 
+diff --git a/net/sunrpc/xprtrdma/svc_rdma_transport.c b/net/sunrpc/xprtrdma/svc_rdma_transport.c
+index xxxxxxx..xxxxxxx 100644
 --- a/net/sunrpc/xprtrdma/svc_rdma_transport.c
 +++ b/net/sunrpc/xprtrdma/svc_rdma_transport.c
 @@ -59,7 +59,9 @@
@@ -18,7 +20,7 @@ Change-Id: I9ae7855c836ad8508c82b3d3578f02b803823339
  
  #define RPCDBG_FACILITY	RPCDBG_SVCXPRT
  
-@@ -70,21 +72,56 @@ static struct svc_xprt *svc_rdma_create(
+@@ -70,21 +72,56 @@ static struct svc_xprt *svc_rdma_create(struct svc_serv *serv,
  					struct sockaddr *sa, int salen,
  					int flags);
  static struct svc_xprt *svc_rdma_accept(struct svc_xprt *xprt);
@@ -115,7 +117,7 @@ Change-Id: I9ae7855c836ad8508c82b3d3578f02b803823339
  	switch (event->event) {
  	/* These are considered benign events */
  	case IB_EVENT_PATH_MIG:
-@@ -117,7 +181,12 @@ static void qp_event_handler(struct ib_e
+@@ -117,7 +181,12 @@ static void qp_event_handler(struct ib_event *event, void *context)
  	case IB_EVENT_QP_ACCESS_ERR:
  	case IB_EVENT_DEVICE_FATAL:
  	default:
@@ -128,7 +130,7 @@ Change-Id: I9ae7855c836ad8508c82b3d3578f02b803823339
  		break;
  	}
  }
-@@ -134,14 +203,24 @@ static struct svcxprt_rdma *svc_rdma_cre
+@@ -134,14 +203,24 @@ static struct svcxprt_rdma *svc_rdma_create_xprt(struct svc_serv *serv,
  	svc_xprt_init(net, &svc_rdma_class, &cma_xprt->sc_xprt, serv);
  	INIT_LIST_HEAD(&cma_xprt->sc_accept_q);
  	INIT_LIST_HEAD(&cma_xprt->sc_rq_dto_q);
@@ -153,7 +155,7 @@ Change-Id: I9ae7855c836ad8508c82b3d3578f02b803823339
  	spin_lock_init(&cma_xprt->sc_rw_ctxt_lock);
  
  	/*
-@@ -209,8 +288,10 @@ static void handle_connect_req(struct rd
+@@ -209,8 +288,10 @@ static void handle_connect_req(struct rdma_cm_id *new_cma_id,
  	newxprt->sc_xprt.xpt_remotelen = svc_addr_len(sa);
  	memcpy(&newxprt->sc_xprt.xpt_remote, sa,
  	       newxprt->sc_xprt.xpt_remotelen);
@@ -164,7 +166,7 @@ Change-Id: I9ae7855c836ad8508c82b3d3578f02b803823339
  
  	/* The remote port is arbitrary and not under the control of the
  	 * client ULP. Set it to a fixed value so that the DRC continues
-@@ -282,7 +363,12 @@ static int svc_rdma_cma_handler(struct r
+@@ -282,7 +363,12 @@ static int svc_rdma_cma_handler(struct rdma_cm_id *cma_id,
  		break;
  	case RDMA_CM_EVENT_DISCONNECTED:
  	case RDMA_CM_EVENT_DEVICE_REMOVAL:
@@ -177,7 +179,7 @@ Change-Id: I9ae7855c836ad8508c82b3d3578f02b803823339
  		break;
  	default:
  		break;
-@@ -308,7 +394,9 @@ static struct svc_xprt *svc_rdma_create(
+@@ -308,7 +394,9 @@ static struct svc_xprt *svc_rdma_create(struct svc_serv *serv,
  	if (!cma_xprt)
  		return ERR_PTR(-ENOMEM);
  	set_bit(XPT_LISTENER, &cma_xprt->sc_xprt.xpt_flags);
@@ -187,7 +189,7 @@ Change-Id: I9ae7855c836ad8508c82b3d3578f02b803823339
  
  	listen_id = rdma_create_id(net, svc_rdma_listen_handler, cma_xprt,
  				   RDMA_PS_TCP, IB_QPT_RC);
-@@ -402,14 +490,20 @@ static struct svc_xprt *svc_rdma_accept(
+@@ -402,14 +490,20 @@ static struct svc_xprt *svc_rdma_accept(struct svc_xprt *xprt)
  	newxprt->sc_max_req_size = svcrdma_max_req_size;
  	newxprt->sc_max_requests = svcrdma_max_requests;
  	newxprt->sc_max_bc_requests = svcrdma_max_bc_requests;
@@ -208,7 +210,7 @@ Change-Id: I9ae7855c836ad8508c82b3d3578f02b803823339
  		newxprt->sc_max_requests = rq_depth - 2;
  		newxprt->sc_max_bc_requests = 2;
  	}
-@@ -426,7 +520,9 @@ static struct svc_xprt *svc_rdma_accept(
+@@ -426,7 +520,9 @@ static struct svc_xprt *svc_rdma_accept(struct svc_xprt *xprt)
  
  	newxprt->sc_pd = ib_alloc_pd(dev, 0);
  	if (IS_ERR(newxprt->sc_pd)) {
@@ -218,7 +220,7 @@ Change-Id: I9ae7855c836ad8508c82b3d3578f02b803823339
  		goto errout;
  	}
  	newxprt->sc_sq_cq = ib_alloc_cq_any(dev, newxprt, newxprt->sc_sq_depth,
-@@ -460,7 +556,9 @@ static struct svc_xprt *svc_rdma_accept(
+@@ -460,7 +556,9 @@ static struct svc_xprt *svc_rdma_accept(struct svc_xprt *xprt)
  
  	ret = rdma_create_qp(newxprt->sc_cm_id, newxprt->sc_pd, &qp_attr);
  	if (ret) {
@@ -228,7 +230,7 @@ Change-Id: I9ae7855c836ad8508c82b3d3578f02b803823339
  		goto errout;
  	}
  	newxprt->sc_qp = newxprt->sc_cm_id->qp;
-@@ -469,7 +567,9 @@ static struct svc_xprt *svc_rdma_accept(
+@@ -469,7 +567,9 @@ static struct svc_xprt *svc_rdma_accept(struct svc_xprt *xprt)
  		newxprt->sc_snd_w_inv = false;
  	if (!rdma_protocol_iwarp(dev, newxprt->sc_port_num) &&
  	    !rdma_ib_or_roce(dev, newxprt->sc_port_num)) {
@@ -238,7 +240,7 @@ Change-Id: I9ae7855c836ad8508c82b3d3578f02b803823339
  		goto errout;
  	}
  
-@@ -491,7 +591,9 @@ static struct svc_xprt *svc_rdma_accept(
+@@ -491,7 +591,9 @@ static struct svc_xprt *svc_rdma_accept(struct svc_xprt *xprt)
  					   dev->attrs.max_qp_init_rd_atom);
  	if (!conn_param.initiator_depth) {
  		ret = -EINVAL;
@@ -248,7 +250,7 @@ Change-Id: I9ae7855c836ad8508c82b3d3578f02b803823339
  		goto errout;
  	}
  	conn_param.private_data = &pmsg;
-@@ -501,7 +603,9 @@ static struct svc_xprt *svc_rdma_accept(
+@@ -501,7 +603,9 @@ static struct svc_xprt *svc_rdma_accept(struct svc_xprt *xprt)
  	ret = rdma_accept(newxprt->sc_cm_id, &conn_param);
  	rdma_unlock_handler(newxprt->sc_cm_id);
  	if (ret) {
@@ -258,7 +260,7 @@ Change-Id: I9ae7855c836ad8508c82b3d3578f02b803823339
  		goto errout;
  	}
  
-@@ -531,6 +635,12 @@ static struct svc_xprt *svc_rdma_accept(
+@@ -531,6 +635,12 @@ static struct svc_xprt *svc_rdma_accept(struct svc_xprt *xprt)
  	return NULL;
  }
  
@@ -271,7 +273,7 @@ Change-Id: I9ae7855c836ad8508c82b3d3578f02b803823339
  static void svc_rdma_detach(struct svc_xprt *xprt)
  {
  	struct svcxprt_rdma *rdma =
-@@ -598,6 +708,20 @@ static int svc_rdma_has_wspace(struct sv
+@@ -598,6 +708,20 @@ static int svc_rdma_has_wspace(struct svc_xprt *xprt)
  	return 1;
  }
  

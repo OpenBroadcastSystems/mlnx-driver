@@ -6,6 +6,8 @@ Change-Id: I4cfbb90857319276189b5bebaf9175a7f3a63855
  drivers/infiniband/core/ud_header.c | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
+diff --git a/drivers/infiniband/core/ud_header.c b/drivers/infiniband/core/ud_header.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/infiniband/core/ud_header.c
 +++ b/drivers/infiniband/core/ud_header.c
 @@ -34,7 +34,7 @@

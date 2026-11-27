@@ -7,9 +7,11 @@ Change-Id: I2a0000738a0d83d23ab4ccddef98b5d8604f6d47
  .../ethernet/mellanox/mlx5/core/sf/devlink.c  | 42 +++++++++++++++++--
  1 file changed, 38 insertions(+), 4 deletions(-)
 
+diff --git a/drivers/net/ethernet/mellanox/mlx5/core/sf/devlink.c b/drivers/net/ethernet/mellanox/mlx5/core/sf/devlink.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/net/ethernet/mellanox/mlx5/core/sf/devlink.c
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/sf/devlink.c
-@@ -167,8 +167,12 @@ static bool mlx5_sf_is_active(const stru
+@@ -166,8 +166,12 @@ static bool mlx5_sf_is_active(const struct mlx5_sf *sf)
  {
  	return sf->hw_state == MLX5_VHCA_STATE_ACTIVE || sf->hw_state == MLX5_VHCA_STATE_IN_USE;
  }
@@ -24,7 +26,7 @@ Change-Id: I2a0000738a0d83d23ab4ccddef98b5d8604f6d47
  				      enum devlink_port_fn_state *state,
  				      enum devlink_port_fn_opstate *opstate,
  				      struct netlink_ext_ack *extack)
-@@ -254,7 +258,12 @@ out:
+@@ -253,7 +257,12 @@ out:
  	return err;
  }
  
@@ -38,7 +40,7 @@ Change-Id: I2a0000738a0d83d23ab4ccddef98b5d8604f6d47
  				      enum devlink_port_fn_state state,
  				      struct netlink_ext_ack *extack)
  {
-@@ -284,7 +293,11 @@ out:
+@@ -283,7 +292,11 @@ out:
  static int mlx5_sf_add(struct mlx5_core_dev *dev, struct mlx5_sf_table *table,
  		       const struct devlink_port_new_attrs *new_attr,
  		       struct netlink_ext_ack *extack,
@@ -50,7 +52,7 @@ Change-Id: I2a0000738a0d83d23ab4ccddef98b5d8604f6d47
  {
  	struct mlx5_eswitch *esw = dev->priv.eswitch;
  	struct mlx5_sf *sf;
-@@ -298,7 +311,11 @@ static int mlx5_sf_add(struct mlx5_core_
+@@ -297,7 +310,11 @@ static int mlx5_sf_add(struct mlx5_core_dev *dev, struct mlx5_sf_table *table,
  						new_attr->controller, new_attr->sfnum);
  	if (err)
  		goto esw_err;
@@ -62,7 +64,7 @@ Change-Id: I2a0000738a0d83d23ab4ccddef98b5d8604f6d47
  	trace_mlx5_sf_add(dev, sf->port_index, sf->controller, sf->hw_fn_id, new_attr->sfnum);
  	return 0;
  
-@@ -340,7 +357,11 @@ mlx5_sf_new_check_attr(struct mlx5_core_
+@@ -339,7 +356,11 @@ mlx5_sf_new_check_attr(struct mlx5_core_dev *dev, const struct devlink_port_new_
  int mlx5_devlink_sf_port_new(struct devlink *devlink,
  			     const struct devlink_port_new_attrs *new_attr,
  			     struct netlink_ext_ack *extack,
@@ -74,7 +76,7 @@ Change-Id: I2a0000738a0d83d23ab4ccddef98b5d8604f6d47
  {
  	struct mlx5_core_dev *dev = devlink_priv(devlink);
  	struct mlx5_sf_table *table;
-@@ -356,7 +377,11 @@ int mlx5_devlink_sf_port_new(struct devl
+@@ -355,7 +376,11 @@ int mlx5_devlink_sf_port_new(struct devlink *devlink,
  				   "Port add is only supported in eswitch switchdev mode or SF ports are disabled.");
  		return -EOPNOTSUPP;
  	}
@@ -86,7 +88,7 @@ Change-Id: I2a0000738a0d83d23ab4ccddef98b5d8604f6d47
  	mlx5_sf_table_put(table);
  	return err;
  }
-@@ -380,7 +405,12 @@ static void mlx5_sf_dealloc(struct mlx5_
+@@ -379,7 +404,12 @@ static void mlx5_sf_dealloc(struct mlx5_sf_table *table, struct mlx5_sf *sf)
  	}
  }
  
@@ -100,7 +102,7 @@ Change-Id: I2a0000738a0d83d23ab4ccddef98b5d8604f6d47
  			     struct netlink_ext_ack *extack)
  {
  	struct mlx5_core_dev *dev = devlink_priv(devlink);
-@@ -395,7 +425,11 @@ int mlx5_devlink_sf_port_del(struct devl
+@@ -394,7 +424,11 @@ int mlx5_devlink_sf_port_del(struct devlink *devlink, unsigned int port_index,
  				   "Port del is only supported in eswitch switchdev mode or SF ports are disabled.");
  		return -EOPNOTSUPP;
  	}

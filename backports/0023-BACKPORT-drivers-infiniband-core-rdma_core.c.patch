@@ -6,9 +6,11 @@ Change-Id: If655a9f9977768cbe25a666ef65573333e9a9659
  drivers/infiniband/core/rdma_core.c | 19 +++++++++++++++++--
  1 file changed, 17 insertions(+), 2 deletions(-)
 
+diff --git a/drivers/infiniband/core/rdma_core.c b/drivers/infiniband/core/rdma_core.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/infiniband/core/rdma_core.c
 +++ b/drivers/infiniband/core/rdma_core.c
-@@ -74,7 +74,13 @@ static int uverbs_try_lock_object(struct
+@@ -74,7 +74,13 @@ static int uverbs_try_lock_object(struct ib_uobject *uobj,
  	 */
  	switch (mode) {
  	case UVERBS_LOOKUP_READ:
@@ -22,7 +24,7 @@ Change-Id: If655a9f9977768cbe25a666ef65573333e9a9659
  			-EBUSY : 0;
  	case UVERBS_LOOKUP_WRITE:
  		/* lock is exclusive */
-@@ -435,15 +441,19 @@ alloc_begin_idr_uobject(const struct uve
+@@ -435,15 +441,19 @@ alloc_begin_idr_uobject(const struct uverbs_api_object *obj,
  	if (ret)
  		goto uobj_put;
  
@@ -42,7 +44,7 @@ Change-Id: If655a9f9977768cbe25a666ef65573333e9a9659
  uobj_put:
  	uverbs_uobject_put(uobj);
  	return ERR_PTR(ret);
-@@ -522,9 +532,10 @@ struct ib_uobject *rdma_alloc_begin_uobj
+@@ -522,9 +532,10 @@ struct ib_uobject *rdma_alloc_begin_uobject(const struct uverbs_api_object *obj,
  
  static void alloc_abort_idr_uobject(struct ib_uobject *uobj)
  {
@@ -54,7 +56,7 @@ Change-Id: If655a9f9977768cbe25a666ef65573333e9a9659
  	xa_erase(&uobj->ufile->idr, uobj->id);
  }
  
-@@ -543,15 +554,17 @@ static int __must_check destroy_hw_idr_u
+@@ -543,15 +554,17 @@ static int __must_check destroy_hw_idr_uobject(struct ib_uobject *uobj,
  	if (why == RDMA_REMOVE_ABORT)
  		return 0;
  
@@ -73,7 +75,7 @@ Change-Id: If655a9f9977768cbe25a666ef65573333e9a9659
  	/* Matches the kref in alloc_commit_idr_uobject */
  	uverbs_uobject_put(uobj);
  }
-@@ -865,8 +878,10 @@ static void ufile_destroy_ucontext(struc
+@@ -865,8 +878,10 @@ static void ufile_destroy_ucontext(struct ib_uverbs_file *ufile,
  			ib_dev->ops.disassociate_ucontext(ucontext);
  	}
  

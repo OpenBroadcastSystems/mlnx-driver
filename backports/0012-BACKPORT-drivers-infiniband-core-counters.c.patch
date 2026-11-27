@@ -6,9 +6,11 @@ Change-Id: I30eab75414528b7a677b43236d5dbf953047e2a5
  drivers/infiniband/core/counters.c | 15 ++++++++++++---
  1 file changed, 12 insertions(+), 3 deletions(-)
 
+diff --git a/drivers/infiniband/core/counters.c b/drivers/infiniband/core/counters.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/infiniband/core/counters.c
 +++ b/drivers/infiniband/core/counters.c
-@@ -40,8 +40,12 @@ static int __counter_set_mode(struct rdm
+@@ -40,8 +40,12 @@ static int __counter_set_mode(struct rdma_port_counter *port_counter,
   *
   */
  int rdma_counter_set_auto_mode(struct ib_device *dev, u32 port,
@@ -23,7 +25,7 @@ Change-Id: I30eab75414528b7a677b43236d5dbf953047e2a5
  {
  	struct rdma_port_counter *port_counter;
  	enum rdma_nl_counter_mode mode;
-@@ -63,15 +67,20 @@ int rdma_counter_set_auto_mode(struct ib
+@@ -63,15 +67,20 @@ int rdma_counter_set_auto_mode(struct ib_device *dev, u32 port,
  		ret = 0;
  		goto out;
  	}

@@ -6,6 +6,8 @@ Change-Id: I969543397a127f56dd6caa6491dfce7dca1045c0
  .../ethernet/mellanox/mlx5/core/en_dcbnl.c    | 60 +++++++++++++++++--
  1 file changed, 55 insertions(+), 5 deletions(-)
 
+diff --git a/drivers/net/ethernet/mellanox/mlx5/core/en_dcbnl.c b/drivers/net/ethernet/mellanox/mlx5/core/en_dcbnl.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/net/ethernet/mellanox/mlx5/core/en_dcbnl.c
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/en_dcbnl.c
 @@ -61,6 +61,7 @@ enum {
@@ -16,7 +18,7 @@ Change-Id: I969543397a127f56dd6caa6491dfce7dca1045c0
  static int mlx5e_set_trust_state(struct mlx5e_priv *priv, u8 trust_state);
  static int mlx5e_set_dscp2prio(struct mlx5e_priv *priv, u8 dscp, u8 prio);
  
-@@ -903,6 +904,7 @@ static void mlx5e_dcbnl_setpfcstate(stru
+@@ -903,6 +904,7 @@ static void mlx5e_dcbnl_setpfcstate(struct net_device *netdev, u8 state)
  	cee_cfg->pfc_enable = state;
  }
  
@@ -24,7 +26,7 @@ Change-Id: I969543397a127f56dd6caa6491dfce7dca1045c0
  static int mlx5e_dcbnl_getbuffer(struct net_device *dev,
  				 struct dcbnl_buffer *dcb_buffer)
  {
-@@ -987,8 +989,13 @@ static int mlx5e_dcbnl_setbuffer(struct
+@@ -986,8 +988,13 @@ static int mlx5e_dcbnl_setbuffer(struct net_device *dev,
  					      buffer_size, prio2buffer);
  	return err;
  }
@@ -38,7 +40,7 @@ Change-Id: I969543397a127f56dd6caa6491dfce7dca1045c0
  	.ieee_getets	= mlx5e_dcbnl_ieee_getets,
  	.ieee_setets	= mlx5e_dcbnl_ieee_setets,
  	.ieee_getmaxrate = mlx5e_dcbnl_ieee_getmaxrate,
-@@ -999,8 +1006,10 @@ static const struct dcbnl_rtnl_ops mlx5e
+@@ -998,8 +1005,10 @@ static const struct dcbnl_rtnl_ops mlx5e_dcbnl_ops = {
  	.ieee_delapp    = mlx5e_dcbnl_ieee_delapp,
  	.getdcbx	= mlx5e_dcbnl_getdcbx,
  	.setdcbx	= mlx5e_dcbnl_setdcbx,
@@ -49,7 +51,7 @@ Change-Id: I969543397a127f56dd6caa6491dfce7dca1045c0
  
  /* CEE interfaces */
  	.setall         = mlx5e_dcbnl_setall,
-@@ -1143,18 +1152,29 @@ static int mlx5e_update_trust_state_hw(s
+@@ -1142,18 +1151,29 @@ static int mlx5e_update_trust_state_hw(struct mlx5e_priv *priv, void *context)
  
  static int mlx5e_set_trust_state(struct mlx5e_priv *priv, u8 trust_state)
  {
@@ -79,7 +81,7 @@ Change-Id: I969543397a127f56dd6caa6491dfce7dca1045c0
  
  	new_params = priv->channels.params;
  	mlx5e_params_calc_trust_tx_min_inline_mode(priv->mdev, &new_params,
-@@ -1167,22 +1187,41 @@ static int mlx5e_set_trust_state(struct
+@@ -1166,22 +1186,41 @@ static int mlx5e_set_trust_state(struct mlx5e_priv *priv, u8 trust_state)
  	err = mlx5e_safe_switch_params(priv, &new_params,
  				       mlx5e_update_trust_state_hw,
  				       &trust_state, reset);
@@ -126,7 +128,7 @@ Change-Id: I969543397a127f56dd6caa6491dfce7dca1045c0
  
  	return 0;
  }
-@@ -1204,7 +1243,13 @@ static int mlx5e_trust_initialize(struct
+@@ -1203,7 +1242,13 @@ static int mlx5e_trust_initialize(struct mlx5e_priv *priv)
  	struct mlx5_core_dev *mdev = priv->mdev;
  	u8 trust_state;
  	int err;
@@ -140,7 +142,7 @@ Change-Id: I969543397a127f56dd6caa6491dfce7dca1045c0
  	const bool take_rtnl = priv->netdev->reg_state == NETREG_REGISTERED;
  
  	if (!MLX5_DSCP_SUPPORTED(mdev)) {
-@@ -1232,7 +1277,11 @@ static int mlx5e_trust_initialize(struct
+@@ -1231,7 +1276,11 @@ static int mlx5e_trust_initialize(struct mlx5e_priv *priv)
  	if (priv->dcbx_dp.trust_state == MLX5_QPTS_TRUST_DSCP) {
  		if (take_rtnl)
  			rtnl_lock();
@@ -152,7 +154,7 @@ Change-Id: I969543397a127f56dd6caa6491dfce7dca1045c0
  		if (take_rtnl)
  			rtnl_unlock();
  	}
-@@ -1285,3 +1334,4 @@ void mlx5e_dcbnl_initialize(struct mlx5e
+@@ -1284,3 +1333,4 @@ void mlx5e_dcbnl_initialize(struct mlx5e_priv *priv)
  
  	mlx5e_ets_init(priv);
  }

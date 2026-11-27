@@ -6,6 +6,8 @@ Change-Id: I2e7d8f67b76677d498458b8e2ef0a8a8fd84b564
  drivers/net/ethernet/mellanox/mlx5/core/devlink.h | 11 +++++++++++
  1 file changed, 11 insertions(+)
 
+diff --git a/drivers/net/ethernet/mellanox/mlx5/core/devlink.h b/drivers/net/ethernet/mellanox/mlx5/core/devlink.h
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/net/ethernet/mellanox/mlx5/core/devlink.h
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/devlink.h
 @@ -6,6 +6,7 @@
@@ -42,7 +44,7 @@ Change-Id: I2e7d8f67b76677d498458b8e2ef0a8a8fd84b564
  struct mlx5_core_dev;
  void mlx5_devlink_trap_report(struct mlx5_core_dev *dev, int trap_id, struct sk_buff *skb,
  			      struct devlink_port *dl_port);
-@@ -51,10 +57,15 @@ int mlx5_devlink_traps_get_action(struct
+@@ -51,10 +57,15 @@ int mlx5_devlink_traps_get_action(struct mlx5_core_dev *dev, int trap_id,
  				  enum devlink_trap_action *action);
  int mlx5_devlink_traps_register(struct devlink *devlink);
  void mlx5_devlink_traps_unregister(struct devlink *devlink);

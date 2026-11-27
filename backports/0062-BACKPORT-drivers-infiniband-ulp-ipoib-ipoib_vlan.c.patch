@@ -6,9 +6,11 @@ Change-Id: Iac88ecd338d458d9e942be18a2e7fe5d707ba5a3
  drivers/infiniband/ulp/ipoib/ipoib_vlan.c | 20 +++++++++++++++++---
  1 file changed, 17 insertions(+), 3 deletions(-)
 
+diff --git a/drivers/infiniband/ulp/ipoib/ipoib_vlan.c b/drivers/infiniband/ulp/ipoib/ipoib_vlan.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/infiniband/ulp/ipoib/ipoib_vlan.c
 +++ b/drivers/infiniband/ulp/ipoib/ipoib_vlan.c
-@@ -104,8 +104,9 @@ int __ipoib_vlan_add(struct ipoib_dev_pr
+@@ -104,8 +104,9 @@ int __ipoib_vlan_add(struct ipoib_dev_priv *ppriv, struct ipoib_dev_priv *priv,
  	 * We do not need to touch priv if register_netdevice fails, so just
  	 * always use this flow.
  	 */
@@ -34,7 +36,7 @@ Change-Id: Iac88ecd338d458d9e942be18a2e7fe5d707ba5a3
  	return result;
  }
  
-@@ -227,13 +234,15 @@ static void ipoib_vlan_delete_task(struc
+@@ -227,13 +234,15 @@ static void ipoib_vlan_delete_task(struct work_struct *work)
  	struct ipoib_vlan_delete_work *pwork =
  		container_of(work, struct ipoib_vlan_delete_work, work);
  	struct net_device *dev = pwork->dev;
@@ -52,7 +54,7 @@ Change-Id: Iac88ecd338d458d9e942be18a2e7fe5d707ba5a3
  
  		ipoib_dbg(ppriv, "delete child vlan %s\n", dev->name);
  		unregister_netdevice(dev);
-@@ -241,6 +250,11 @@ static void ipoib_vlan_delete_task(struc
+@@ -241,6 +250,11 @@ static void ipoib_vlan_delete_task(struct work_struct *work)
  
  	rtnl_unlock();
  

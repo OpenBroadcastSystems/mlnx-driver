@@ -6,6 +6,8 @@ Change-Id: I77e3f094b6c6c9a0a2b60abcd3da22d9ff50e923
  include/rdma/ib_addr.h | 11 +++++++++++
  1 file changed, 11 insertions(+)
 
+diff --git a/include/rdma/ib_addr.h b/include/rdma/ib_addr.h
+index xxxxxxx..xxxxxxx 100644
 --- a/include/rdma/ib_addr.h
 +++ b/include/rdma/ib_addr.h
 @@ -7,6 +7,8 @@
@@ -25,7 +27,7 @@ Change-Id: I77e3f094b6c6c9a0a2b60abcd3da22d9ff50e923
  
  /**
   * struct rdma_dev_addr - Contains resolved RDMA hardware addresses
-@@ -106,7 +109,11 @@ static inline int rdma_addr_gid_offset(s
+@@ -106,7 +109,11 @@ static inline int rdma_addr_gid_offset(struct rdma_dev_addr *dev_addr)
  	return dev_addr->dev_type == ARPHRD_INFINIBAND ? 4 : 0;
  }
  
@@ -37,7 +39,7 @@ Change-Id: I77e3f094b6c6c9a0a2b60abcd3da22d9ff50e923
  {
  	return is_vlan_dev(dev) ? vlan_dev_vlan_id(dev) : 0xffff;
  }
-@@ -239,7 +246,11 @@ static inline u16 rdma_get_vlan_id(union
+@@ -239,7 +246,11 @@ static inline u16 rdma_get_vlan_id(union ib_gid *dgid)
  	return vid < 0x1000 ? vid : 0xffff;
  }
  

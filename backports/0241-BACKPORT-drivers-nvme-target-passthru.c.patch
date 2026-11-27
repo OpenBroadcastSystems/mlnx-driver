@@ -6,9 +6,11 @@ Change-Id: I91ff6412775769bb309f08737ff9afabd2ecf47c
  drivers/nvme/target/passthru.c | 78 +++++++++++++++++++++++++++++++++-
  1 file changed, 77 insertions(+), 1 deletion(-)
 
+diff --git a/drivers/nvme/target/passthru.c b/drivers/nvme/target/passthru.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/nvme/target/passthru.c
 +++ b/drivers/nvme/target/passthru.c
-@@ -112,8 +112,13 @@ static u16 nvmet_passthru_override_id_ct
+@@ -112,8 +112,13 @@ static u16 nvmet_passthru_override_id_ctrl(struct nvmet_req *req)
  	 * nvmet_passthru_map_sg is limitted to using a single bio so limit
  	 * the mdts based on BIO_MAX_VECS as well
  	 */
@@ -22,7 +24,7 @@ Change-Id: I91ff6412775769bb309f08737ff9afabd2ecf47c
  
  	page_shift = NVME_CAP_MPSMIN(ctrl->cap) + 12;
  
-@@ -221,10 +226,26 @@ static void nvmet_passthru_execute_cmd_w
+@@ -221,10 +226,26 @@ static void nvmet_passthru_execute_cmd_work(struct work_struct *w)
  	struct nvme_ctrl *ctrl = nvme_req(rq)->ctrl;
  	struct nvme_ns *ns = rq->q->queuedata;
  	u32 effects;
@@ -49,7 +51,7 @@ Change-Id: I91ff6412775769bb309f08737ff9afabd2ecf47c
  	if (status == NVME_SC_SUCCESS &&
  	    req->cmd->common.opcode == nvme_admin_identify) {
  		switch (req->cmd->identify.cns) {
-@@ -238,8 +259,12 @@ static void nvmet_passthru_execute_cmd_w
+@@ -238,8 +259,12 @@ static void nvmet_passthru_execute_cmd_work(struct work_struct *w)
  			nvmet_passthru_override_id_descs(req);
  			break;
  		}
@@ -62,7 +64,7 @@ Change-Id: I91ff6412775769bb309f08737ff9afabd2ecf47c
  
  	req->cqe->result = nvme_req(rq)->result;
  	nvmet_req_complete(req, status);
-@@ -249,15 +274,22 @@ static void nvmet_passthru_execute_cmd_w
+@@ -249,15 +274,22 @@ static void nvmet_passthru_execute_cmd_work(struct work_struct *w)
  		nvme_passthru_end(ctrl, ns, effects, req->cmd, status);
  }
  
@@ -85,7 +87,7 @@ Change-Id: I91ff6412775769bb309f08737ff9afabd2ecf47c
  }
  
  static int nvmet_passthru_map_sg(struct nvmet_req *req, struct request *rq)
-@@ -265,19 +297,41 @@ static int nvmet_passthru_map_sg(struct
+@@ -265,19 +297,41 @@ static int nvmet_passthru_map_sg(struct nvmet_req *req, struct request *rq)
  	struct scatterlist *sg;
  	struct bio *bio;
  	int i;
@@ -127,7 +129,7 @@ Change-Id: I91ff6412775769bb309f08737ff9afabd2ecf47c
  
  	for_each_sg(req->sg, sg, req->sg_cnt, i) {
  		if (bio_add_pc_page(rq->q, bio, sg_page(sg), sg->length,
-@@ -287,7 +341,15 @@ static int nvmet_passthru_map_sg(struct
+@@ -287,7 +341,15 @@ static int nvmet_passthru_map_sg(struct nvmet_req *req, struct request *rq)
  		}
  	}
  
@@ -143,7 +145,7 @@ Change-Id: I91ff6412775769bb309f08737ff9afabd2ecf47c
  
  	return 0;
  }
-@@ -349,9 +411,23 @@ static void nvmet_passthru_execute_cmd(s
+@@ -349,9 +411,23 @@ static void nvmet_passthru_execute_cmd(struct nvmet_req *req)
  		req->p.rq = rq;
  		queue_work(nvmet_wq, &req->p.work);
  	} else {

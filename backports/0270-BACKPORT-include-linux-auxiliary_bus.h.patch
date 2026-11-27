@@ -6,6 +6,8 @@ Change-Id: Ibc44524a824425168c8aa9f27c5e41f8842f56da
  include/linux/auxiliary_bus.h | 16 ++++++++++++++++
  1 file changed, 16 insertions(+)
 
+diff --git a/include/linux/auxiliary_bus.h b/include/linux/auxiliary_bus.h
+index xxxxxxx..xxxxxxx 100644
 --- a/include/linux/auxiliary_bus.h
 +++ b/include/linux/auxiliary_bus.h
 @@ -8,6 +8,8 @@
@@ -17,7 +19,7 @@ Change-Id: Ibc44524a824425168c8aa9f27c5e41f8842f56da
  #include <linux/device.h>
  #include <linux/mod_devicetable.h>
  
-@@ -244,8 +246,22 @@ void auxiliary_driver_unregister(struct
+@@ -244,8 +246,22 @@ void auxiliary_driver_unregister(struct auxiliary_driver *auxdrv);
  #define module_auxiliary_driver(__auxiliary_driver) \
  	module_driver(__auxiliary_driver, auxiliary_driver_register, auxiliary_driver_unregister)
  

@@ -6,6 +6,8 @@ Change-Id: Iced33095abed702616645b53da24b24f27f7df97
  drivers/nvme/target/configfs.c | 107 ++++++++++++++++++++++++++-------
  1 file changed, 84 insertions(+), 23 deletions(-)
 
+diff --git a/drivers/nvme/target/configfs.c b/drivers/nvme/target/configfs.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/nvme/target/configfs.c
 +++ b/drivers/nvme/target/configfs.c
 @@ -3,11 +3,16 @@
@@ -49,7 +51,7 @@ Change-Id: Iced33095abed702616645b53da24b24f27f7df97
  
  static LIST_HEAD(nvmet_ports_list);
  struct list_head *nvmet_ports = &nvmet_ports_list;
-@@ -258,6 +265,7 @@ static ssize_t nvmet_param_inline_data_s
+@@ -258,6 +265,7 @@ static ssize_t nvmet_param_inline_data_size_store(struct config_item *item,
  CONFIGFS_ATTR(nvmet_, param_inline_data_size);
  
  #ifdef CONFIG_BLK_DEV_INTEGRITY
@@ -57,7 +59,7 @@ Change-Id: Iced33095abed702616645b53da24b24f27f7df97
  static ssize_t nvmet_param_pi_enable_show(struct config_item *item,
  		char *page)
  {
-@@ -284,6 +292,7 @@ static ssize_t nvmet_param_pi_enable_sto
+@@ -284,6 +292,7 @@ static ssize_t nvmet_param_pi_enable_store(struct config_item *item,
  
  CONFIGFS_ATTR(nvmet_, param_pi_enable);
  #endif
@@ -65,7 +67,7 @@ Change-Id: Iced33095abed702616645b53da24b24f27f7df97
  
  static ssize_t nvmet_addr_trtype_show(struct config_item *item,
  		char *page)
-@@ -501,7 +510,12 @@ static ssize_t nvmet_ns_device_path_stor
+@@ -501,7 +510,12 @@ static ssize_t nvmet_ns_device_path_store(struct config_item *item,
  
  	kfree(ns->device_path);
  	ret = -ENOMEM;
@@ -78,7 +80,7 @@ Change-Id: Iced33095abed702616645b53da24b24f27f7df97
  	if (!ns->device_path)
  		goto out_unlock;
  
-@@ -912,12 +926,13 @@ static struct configfs_item_operations n
+@@ -912,12 +926,13 @@ static struct configfs_item_operations nvmet_ns_item_ops = {
  	.release		= nvmet_ns_release,
  };
  
@@ -93,7 +95,7 @@ Change-Id: Iced33095abed702616645b53da24b24f27f7df97
  static ssize_t nvmet_offload_ctx_traddr_show(struct config_item *item, char *page)
  {
  	struct nvmet_offload_ctx *ctx = to_nvmet_offload_ctx(item);
-@@ -975,14 +990,15 @@ static struct configfs_attribute *nvmet_
+@@ -975,14 +990,15 @@ static struct configfs_attribute *nvmet_offload_ctx_attrs[] = {
  	NULL,
  };
  
@@ -111,7 +113,7 @@ Change-Id: Iced33095abed702616645b53da24b24f27f7df97
  
  static struct config_group *nvmet_ns_make(struct config_group *group,
  		const char *name)
-@@ -1008,10 +1024,12 @@ static struct config_group *nvmet_ns_mak
+@@ -1008,10 +1024,12 @@ static struct config_group *nvmet_ns_make(struct config_group *group,
  		goto out;
  	config_group_init_type_name(&ns->group, name, &nvmet_ns_type);
  
@@ -124,7 +126,7 @@ Change-Id: Iced33095abed702616645b53da24b24f27f7df97
  
  	pr_info("adding nsid %d to subsystem %s\n", nsid, subsys->subsysnqn);
  
-@@ -1024,7 +1042,7 @@ static struct configfs_group_operations
+@@ -1024,7 +1042,7 @@ static struct configfs_group_operations nvmet_namespaces_group_ops = {
  	.make_group		= nvmet_ns_make,
  };
  
@@ -133,7 +135,7 @@ Change-Id: Iced33095abed702616645b53da24b24f27f7df97
  	.ct_group_ops		= &nvmet_namespaces_group_ops,
  	.ct_owner		= THIS_MODULE,
  };
-@@ -1165,7 +1183,7 @@ static struct configfs_attribute *nvmet_
+@@ -1165,7 +1183,7 @@ static struct configfs_attribute *nvmet_passthru_attrs[] = {
  	NULL,
  };
  
@@ -156,7 +158,7 @@ Change-Id: Iced33095abed702616645b53da24b24f27f7df97
  {
  	struct nvmet_port *port = to_nvmet_port(parent->ci_parent);
  	struct nvmet_subsys *subsys = to_subsys(target);
-@@ -1258,7 +1281,11 @@ static void nvmet_port_subsys_drop_link(
+@@ -1258,7 +1281,11 @@ static void nvmet_port_subsys_drop_link(struct config_item *parent,
  			goto found;
  	}
  	up_write(&nvmet_config_sem);
@@ -178,7 +180,7 @@ Change-Id: Iced33095abed702616645b53da24b24f27f7df97
  }
  
  static struct configfs_item_operations nvmet_port_subsys_item_ops = {
-@@ -1280,7 +1310,7 @@ static struct configfs_item_operations n
+@@ -1280,7 +1310,7 @@ static struct configfs_item_operations nvmet_port_subsys_item_ops = {
  	.drop_link		= nvmet_port_subsys_drop_link,
  };
  
@@ -202,7 +204,7 @@ Change-Id: Iced33095abed702616645b53da24b24f27f7df97
  {
  	struct nvmet_subsys *subsys = to_subsys(parent->ci_parent);
  	struct nvmet_host *host = to_host(target);
-@@ -1340,7 +1376,11 @@ static void nvmet_allowed_hosts_drop_lin
+@@ -1340,7 +1376,11 @@ static void nvmet_allowed_hosts_drop_link(struct config_item *parent,
  			goto found;
  	}
  	up_write(&nvmet_config_sem);
@@ -224,7 +226,7 @@ Change-Id: Iced33095abed702616645b53da24b24f27f7df97
  }
  
  static struct configfs_item_operations nvmet_allowed_hosts_item_ops = {
-@@ -1355,7 +1398,7 @@ static struct configfs_item_operations n
+@@ -1355,7 +1398,7 @@ static struct configfs_item_operations nvmet_allowed_hosts_item_ops = {
  	.drop_link		= nvmet_allowed_hosts_drop_link,
  };
  
@@ -233,7 +235,7 @@ Change-Id: Iced33095abed702616645b53da24b24f27f7df97
  	.ct_item_ops		= &nvmet_allowed_hosts_item_ops,
  	.ct_owner		= THIS_MODULE,
  };
-@@ -1617,7 +1660,11 @@ static ssize_t nvmet_subsys_attr_model_s
+@@ -1617,7 +1660,11 @@ static ssize_t nvmet_subsys_attr_model_store_locked(struct nvmet_subsys *subsys,
  			return -EINVAL;
  	}
  
@@ -245,7 +247,7 @@ Change-Id: Iced33095abed702616645b53da24b24f27f7df97
  	if (!val)
  		return -ENOMEM;
  	kfree(subsys->model_number);
-@@ -1724,7 +1771,11 @@ static ssize_t nvmet_subsys_attr_firmwar
+@@ -1724,7 +1771,11 @@ static ssize_t nvmet_subsys_attr_firmware_store_locked(struct nvmet_subsys *subs
  			return -EINVAL;
  	}
  
@@ -257,7 +259,7 @@ Change-Id: Iced33095abed702616645b53da24b24f27f7df97
  	if (!val)
  		return -ENOMEM;
  
-@@ -1752,6 +1803,7 @@ static ssize_t nvmet_subsys_attr_firmwar
+@@ -1752,6 +1803,7 @@ static ssize_t nvmet_subsys_attr_firmware_store(struct config_item *item,
  CONFIGFS_ATTR(nvmet_subsys_, attr_firmware);
  
  #ifdef CONFIG_BLK_DEV_INTEGRITY
@@ -265,7 +267,7 @@ Change-Id: Iced33095abed702616645b53da24b24f27f7df97
  static ssize_t nvmet_subsys_attr_pi_enable_show(struct config_item *item,
  						char *page)
  {
-@@ -1773,6 +1825,7 @@ static ssize_t nvmet_subsys_attr_pi_enab
+@@ -1773,6 +1825,7 @@ static ssize_t nvmet_subsys_attr_pi_enable_store(struct config_item *item,
  CONFIGFS_ATTR(nvmet_subsys_, attr_pi_enable);
  #endif
  
@@ -273,18 +275,17 @@ Change-Id: Iced33095abed702616645b53da24b24f27f7df97
  static ssize_t nvmet_subsys_attr_qid_max_show(struct config_item *item,
  					      char *page)
  {
-@@ -1905,8 +1958,10 @@ static struct configfs_attribute *nvmet_
+@@ -1905,7 +1958,9 @@ static struct configfs_attribute *nvmet_subsys_attrs[] = {
  	&nvmet_subsys_attr_attr_ieee_oui,
  	&nvmet_subsys_attr_attr_firmware,
  #ifdef CONFIG_BLK_DEV_INTEGRITY
 +#ifdef HAVE_BLKDEV_BIO_INTEGRITY_BYTES
  	&nvmet_subsys_attr_attr_pi_enable,
- #endif
 +#endif
+ #endif
  	&nvmet_subsys_attr_attr_offload,
  	&nvmet_subsys_attr_attr_offload_subsys_unknown_ns_cmds,
- 	NULL,
-@@ -1927,7 +1982,7 @@ static struct configfs_item_operations n
+@@ -1927,7 +1982,7 @@ static struct configfs_item_operations nvmet_subsys_item_ops = {
  	.release		= nvmet_subsys_release,
  };
  
@@ -293,7 +294,7 @@ Change-Id: Iced33095abed702616645b53da24b24f27f7df97
  	.ct_item_ops		= &nvmet_subsys_item_ops,
  	.ct_attrs		= nvmet_subsys_attrs,
  	.ct_owner		= THIS_MODULE,
-@@ -1967,7 +2022,7 @@ static struct configfs_group_operations
+@@ -1967,7 +2022,7 @@ static struct configfs_group_operations nvmet_subsystems_group_ops = {
  	.make_group		= nvmet_subsys_make,
  };
  
@@ -302,7 +303,7 @@ Change-Id: Iced33095abed702616645b53da24b24f27f7df97
  	.ct_group_ops		= &nvmet_subsystems_group_ops,
  	.ct_owner		= THIS_MODULE,
  };
-@@ -2035,7 +2090,7 @@ static struct configfs_item_operations n
+@@ -2035,7 +2090,7 @@ static struct configfs_item_operations nvmet_referral_item_ops = {
  	.release	= nvmet_referral_release,
  };
  
@@ -311,7 +312,7 @@ Change-Id: Iced33095abed702616645b53da24b24f27f7df97
  	.ct_owner	= THIS_MODULE,
  	.ct_attrs	= nvmet_referral_attrs,
  	.ct_item_ops	= &nvmet_referral_item_ops,
-@@ -2061,7 +2116,7 @@ static struct configfs_group_operations
+@@ -2061,7 +2116,7 @@ static struct configfs_group_operations nvmet_referral_group_ops = {
  	.disconnect_notify	= nvmet_referral_notify,
  };
  
@@ -320,7 +321,7 @@ Change-Id: Iced33095abed702616645b53da24b24f27f7df97
  	.ct_owner	= THIS_MODULE,
  	.ct_group_ops	= &nvmet_referral_group_ops,
  };
-@@ -2140,7 +2195,7 @@ static struct configfs_item_operations n
+@@ -2140,7 +2195,7 @@ static struct configfs_item_operations nvmet_ana_group_item_ops = {
  	.release		= nvmet_ana_group_release,
  };
  
@@ -329,7 +330,7 @@ Change-Id: Iced33095abed702616645b53da24b24f27f7df97
  	.ct_item_ops		= &nvmet_ana_group_item_ops,
  	.ct_attrs		= nvmet_ana_group_attrs,
  	.ct_owner		= THIS_MODULE,
-@@ -2185,7 +2240,7 @@ static struct configfs_group_operations
+@@ -2185,7 +2240,7 @@ static struct configfs_group_operations nvmet_ana_groups_group_ops = {
  	.make_group		= nvmet_ana_groups_make_group,
  };
  
@@ -338,18 +339,17 @@ Change-Id: Iced33095abed702616645b53da24b24f27f7df97
  	.ct_group_ops		= &nvmet_ana_groups_group_ops,
  	.ct_owner		= THIS_MODULE,
  };
-@@ -2218,8 +2273,10 @@ static struct configfs_attribute *nvmet_
+@@ -2218,7 +2273,9 @@ static struct configfs_attribute *nvmet_port_attrs[] = {
  	&nvmet_attr_param_offload_queue_size,
  	&nvmet_attr_param_offload_passthrough_sqe_rw,
  #ifdef CONFIG_BLK_DEV_INTEGRITY
 +#ifdef HAVE_BLKDEV_BIO_INTEGRITY_BYTES
  	&nvmet_attr_param_pi_enable,
- #endif
 +#endif
+ #endif
  	NULL,
  };
- 
-@@ -2227,7 +2284,7 @@ static struct configfs_item_operations n
+@@ -2227,7 +2284,7 @@ static struct configfs_item_operations nvmet_port_item_ops = {
  	.release		= nvmet_port_release,
  };
  
@@ -358,7 +358,7 @@ Change-Id: Iced33095abed702616645b53da24b24f27f7df97
  	.ct_attrs		= nvmet_port_attrs,
  	.ct_item_ops		= &nvmet_port_item_ops,
  	.ct_owner		= THIS_MODULE,
-@@ -2303,7 +2360,7 @@ static struct configfs_group_operations
+@@ -2303,7 +2360,7 @@ static struct configfs_group_operations nvmet_ports_group_ops = {
  	.make_group		= nvmet_ports_make,
  };
  
@@ -367,7 +367,7 @@ Change-Id: Iced33095abed702616645b53da24b24f27f7df97
  	.ct_group_ops		= &nvmet_ports_group_ops,
  	.ct_owner		= THIS_MODULE,
  };
-@@ -2446,7 +2503,7 @@ static struct configfs_item_operations n
+@@ -2446,7 +2503,7 @@ static struct configfs_item_operations nvmet_host_item_ops = {
  	.release		= nvmet_host_release,
  };
  
@@ -376,7 +376,7 @@ Change-Id: Iced33095abed702616645b53da24b24f27f7df97
  	.ct_item_ops		= &nvmet_host_item_ops,
  #ifdef CONFIG_NVME_TARGET_AUTH
  	.ct_attrs		= nvmet_host_attrs,
-@@ -2477,14 +2534,14 @@ static struct configfs_group_operations
+@@ -2477,14 +2534,14 @@ static struct configfs_group_operations nvmet_hosts_group_ops = {
  	.make_group		= nvmet_hosts_make_group,
  };
  
@@ -393,7 +393,7 @@ Change-Id: Iced33095abed702616645b53da24b24f27f7df97
  	.ct_owner		= THIS_MODULE,
  };
  
-@@ -2499,16 +2556,19 @@ static struct configfs_subsystem nvmet_c
+@@ -2499,16 +2556,19 @@ static struct configfs_subsystem nvmet_configfs_subsystem = {
  
  void nvmet_offload_ctx_configfs_del(struct nvmet_offload_ctx *ctx)
  {
@@ -413,7 +413,7 @@ Change-Id: Iced33095abed702616645b53da24b24f27f7df97
  	char name[CONFIGFS_ITEM_NAME_LEN];
  
  	sprintf(name, "%d", ctx->id);
-@@ -2521,6 +2581,7 @@ int nvmet_offload_ctx_configfs_create(st
+@@ -2521,6 +2581,7 @@ int nvmet_offload_ctx_configfs_create(struct nvmet_offload_ctx *ctx)
  	if (res)
  		pr_err("failed to register configfs group for offload ctx %s\n",
  		       name);

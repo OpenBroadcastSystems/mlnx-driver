@@ -6,6 +6,8 @@ Change-Id: I9ec7958444a9353109c3c9bc46f91e5dbc9ac8dc
  include/net/psample.h | 2 ++
  1 file changed, 2 insertions(+)
 
+diff --git a/include/net/psample.h b/include/net/psample.h
+index xxxxxxx..xxxxxxx 100644
 --- a/include/net/psample.h
 +++ b/include/net/psample.h
 @@ -4,6 +4,8 @@

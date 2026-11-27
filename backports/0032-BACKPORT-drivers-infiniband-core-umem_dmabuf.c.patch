@@ -6,6 +6,8 @@ Change-Id: I25e065380c6699f5c541a4590c13d2b1a2920829
  drivers/infiniband/core/umem_dmabuf.c | 33 +++++++++++++++++++++++++++
  1 file changed, 33 insertions(+)
 
+diff --git a/drivers/infiniband/core/umem_dmabuf.c b/drivers/infiniband/core/umem_dmabuf.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/infiniband/core/umem_dmabuf.c
 +++ b/drivers/infiniband/core/umem_dmabuf.c
 @@ -3,6 +3,7 @@
@@ -39,7 +41,7 @@ Change-Id: I25e065380c6699f5c541a4590c13d2b1a2920829
  	int i;
  
  	dma_resv_assert_held(umem_dmabuf->attach->dmabuf->resv);
-@@ -59,8 +67,14 @@ int ib_umem_dmabuf_map_pages(struct ib_u
+@@ -59,8 +67,14 @@ int ib_umem_dmabuf_map_pages(struct ib_umem_dmabuf *umem_dmabuf)
  		cur += sg_dma_len(sg);
  	}
  
@@ -85,7 +87,7 @@ Change-Id: I25e065380c6699f5c541a4590c13d2b1a2920829
  }
  EXPORT_SYMBOL(ib_umem_dmabuf_map_pages);
  
-@@ -180,7 +210,9 @@ ib_umem_dmabuf_unsupported_move_notify(s
+@@ -180,7 +210,9 @@ ib_umem_dmabuf_unsupported_move_notify(struct dma_buf_attachment *attach)
  }
  
  static struct dma_buf_attach_ops ib_umem_dmabuf_attach_pinned_ops = {
@@ -95,7 +97,7 @@ Change-Id: I25e065380c6699f5c541a4590c13d2b1a2920829
  	.move_notify = ib_umem_dmabuf_unsupported_move_notify,
  };
  
-@@ -233,3 +265,4 @@ void ib_umem_dmabuf_release(struct ib_um
+@@ -233,3 +265,4 @@ void ib_umem_dmabuf_release(struct ib_umem_dmabuf *umem_dmabuf)
  	dma_buf_put(dmabuf);
  	kfree(umem_dmabuf);
  }

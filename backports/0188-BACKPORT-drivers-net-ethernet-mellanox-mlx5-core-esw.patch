@@ -6,9 +6,11 @@ Change-Id: If8ceed540532722bac8ced6220f4e4ac7e413297
  .../net/ethernet/mellanox/mlx5/core/eswitch.c | 117 +++++++++++++++++-
  1 file changed, 114 insertions(+), 3 deletions(-)
 
+diff --git a/drivers/net/ethernet/mellanox/mlx5/core/eswitch.c b/drivers/net/ethernet/mellanox/mlx5/core/eswitch.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/net/ethernet/mellanox/mlx5/core/eswitch.c
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/eswitch.c
-@@ -896,6 +896,7 @@ static int mlx5_esw_vport_caps_get(struc
+@@ -894,6 +894,7 @@ static int mlx5_esw_vport_caps_get(struct mlx5_eswitch *esw, struct mlx5_vport *
  	if (!MLX5_CAP_GEN_MAX(esw->dev, hca_cap_2))
  		goto out_free;
  
@@ -16,7 +18,7 @@ Change-Id: If8ceed540532722bac8ced6220f4e4ac7e413297
  	memset(query_ctx, 0, query_out_sz);
  	err = mlx5_vport_get_other_func_cap(esw->dev, vport->vport, query_ctx,
  					    MLX5_CAP_GENERAL_2);
-@@ -906,6 +907,7 @@ static int mlx5_esw_vport_caps_get(struc
+@@ -904,6 +905,7 @@ static int mlx5_esw_vport_caps_get(struct mlx5_eswitch *esw, struct mlx5_vport *
  	vport->info.mig_enabled = MLX5_GET(cmd_hca_cap_2, hca_caps, migratable);
  
  	err = mlx5_esw_ipsec_vf_offload_get(esw->dev, vport);
@@ -24,7 +26,7 @@ Change-Id: If8ceed540532722bac8ced6220f4e4ac7e413297
  out_free:
  	kfree(query_ctx);
  	return err;
-@@ -1003,7 +1005,7 @@ int mlx5_esw_vport_enable(struct mlx5_es
+@@ -1001,7 +1003,7 @@ int mlx5_esw_vport_enable(struct mlx5_eswitch *esw, u16 vport_num,
  			  enum mlx5_eswitch_vport_event enabled_events)
  {
  	struct mlx5_vport *vport;
@@ -33,7 +35,7 @@ Change-Id: If8ceed540532722bac8ced6220f4e4ac7e413297
  
  	vport = mlx5_eswitch_get_vport(esw, vport_num);
  	if (IS_ERR(vport))
-@@ -1413,7 +1415,11 @@ static void mlx5_eswitch_get_devlink_par
+@@ -1411,7 +1413,11 @@ static void mlx5_eswitch_get_devlink_param(struct mlx5_eswitch *esw)
  	union devlink_param_value val;
  	int err;
  
@@ -45,7 +47,7 @@ Change-Id: If8ceed540532722bac8ced6220f4e4ac7e413297
  					      MLX5_DEVLINK_PARAM_ID_ESW_LARGE_GROUP_NUM,
  					      &val);
  	if (!err) {
-@@ -1526,7 +1532,9 @@ int mlx5_eswitch_enable_locked(struct ml
+@@ -1524,7 +1530,9 @@ int mlx5_eswitch_enable_locked(struct mlx5_eswitch *esw, int num_vfs)
  {
  	int err;
  
@@ -55,7 +57,7 @@ Change-Id: If8ceed540532722bac8ced6220f4e4ac7e413297
  
  	if (!MLX5_CAP_ESW_FLOWTABLE_FDB(esw->dev, ft_support)) {
  		esw_warn(esw->dev, "FDB is not supported, aborting ...\n");
-@@ -1545,7 +1553,7 @@ int mlx5_eswitch_enable_locked(struct ml
+@@ -1543,7 +1551,7 @@ int mlx5_eswitch_enable_locked(struct mlx5_eswitch *esw, int num_vfs)
  	    mlx5_core_is_ecpf_esw_manager(esw->dev)) {
  		esw_warn(esw->dev,
  			 "Failed to enable switchdev mode. Must destroy VFs from host PF.\n");
@@ -64,7 +66,7 @@ Change-Id: If8ceed540532722bac8ced6220f4e4ac7e413297
  	}
  
  	MLX5_NB_INIT(&esw->nb, eswitch_vport_event, NIC_VPORT_CHANGE);
-@@ -1588,19 +1596,31 @@ abort:
+@@ -1586,19 +1594,31 @@ abort:
   */
  int mlx5_eswitch_enable(struct mlx5_eswitch *esw, int num_vfs)
  {
@@ -96,7 +98,7 @@ Change-Id: If8ceed540532722bac8ced6220f4e4ac7e413297
  	if (!mlx5_esw_is_fdb_created(esw)) {
  		ret = mlx5_eswitch_enable_locked(esw, num_vfs);
  	} else {
-@@ -1622,6 +1642,10 @@ int mlx5_eswitch_enable(struct mlx5_eswi
+@@ -1620,6 +1640,10 @@ int mlx5_eswitch_enable(struct mlx5_eswitch *esw, int num_vfs)
  				esw->esw_funcs.num_ec_vfs = num_vfs;
  		}
  	}
@@ -107,7 +109,7 @@ Change-Id: If8ceed540532722bac8ced6220f4e4ac7e413297
  
  	if (toggle_lag)
  		mlx5_lag_enable_change(esw->dev);
-@@ -1632,15 +1656,29 @@ int mlx5_eswitch_enable(struct mlx5_eswi
+@@ -1630,15 +1654,29 @@ int mlx5_eswitch_enable(struct mlx5_eswitch *esw, int num_vfs)
  /* When disabling sriov, free driver level resources. */
  void mlx5_eswitch_disable_sriov(struct mlx5_eswitch *esw, bool clear_vf)
  {
@@ -138,7 +140,7 @@ Change-Id: If8ceed540532722bac8ced6220f4e4ac7e413297
  
  	esw_info(esw->dev, "Unload vfs: mode(%s), nvfs(%d), necvfs(%d), active vports(%d)\n",
  		 esw->mode == MLX5_ESWITCH_LEGACY ? "LEGACY" : "OFFLOADS",
-@@ -1657,9 +1695,17 @@ void mlx5_eswitch_disable_sriov(struct m
+@@ -1655,9 +1693,17 @@ void mlx5_eswitch_disable_sriov(struct mlx5_eswitch *esw, bool clear_vf)
  	}
  
  	if (esw->mode == MLX5_ESWITCH_OFFLOADS) {
@@ -156,7 +158,7 @@ Change-Id: If8ceed540532722bac8ced6220f4e4ac7e413297
  	}
  	/* Destroy legacy fdb when disabling sriov in legacy mode. */
  	if (esw->mode == MLX5_ESWITCH_LEGACY)
-@@ -1670,6 +1716,11 @@ void mlx5_eswitch_disable_sriov(struct m
+@@ -1668,6 +1714,11 @@ void mlx5_eswitch_disable_sriov(struct mlx5_eswitch *esw, bool clear_vf)
  	else
  		esw->esw_funcs.num_ec_vfs = 0;
  	atomic64_set(&esw->user_count, 0);
@@ -168,7 +170,7 @@ Change-Id: If8ceed540532722bac8ced6220f4e4ac7e413297
  }
  
  /* Free resources for corresponding eswitch mode. It is called by devlink
-@@ -1677,7 +1728,9 @@ void mlx5_eswitch_disable_sriov(struct m
+@@ -1675,7 +1726,9 @@ void mlx5_eswitch_disable_sriov(struct mlx5_eswitch *esw, bool clear_vf)
   */
  void mlx5_eswitch_disable_locked(struct mlx5_eswitch *esw)
  {
@@ -178,7 +180,7 @@ Change-Id: If8ceed540532722bac8ced6220f4e4ac7e413297
  
  #if IS_ENABLED(CONFIG_MLXDEVM)
  	if (esw->mode == MLX5_ESWITCH_OFFLOADS)
-@@ -1705,19 +1758,41 @@ void mlx5_eswitch_disable_locked(struct
+@@ -1703,19 +1756,41 @@ void mlx5_eswitch_disable_locked(struct mlx5_eswitch *esw)
  		mlx5_esw_acls_ns_cleanup(esw);
  	}
  
@@ -220,7 +222,7 @@ Change-Id: If8ceed540532722bac8ced6220f4e4ac7e413297
  	mlx5_lag_enable_change(esw->dev);
  }
  
-@@ -1922,6 +1997,7 @@ bool mlx5_esw_host_functions_enabled(con
+@@ -1920,6 +1995,7 @@ bool mlx5_esw_host_functions_enabled(const struct mlx5_core_dev *dev)
  	return !dev->priv.eswitch->esw_funcs.host_funcs_disabled;
  }
  
@@ -228,7 +230,7 @@ Change-Id: If8ceed540532722bac8ced6220f4e4ac7e413297
  static int mlx5_devlink_esw_multiport_set(struct devlink *devlink, u32 id,
  					  struct devlink_param_gset_ctx *ctx)
  {
-@@ -2013,6 +2089,22 @@ static const struct devlink_param mlx5_e
+@@ -2011,6 +2087,22 @@ static const struct devlink_param mlx5_eswitch_params[] = {
  			     mlx5_devlink_esw_pet_insert_set,
  			     mlx5_devlink_esw_pet_insert_validate),
  };
@@ -251,7 +253,7 @@ Change-Id: If8ceed540532722bac8ced6220f4e4ac7e413297
  
  int mlx5_eswitch_init(struct mlx5_core_dev *dev)
  {
-@@ -2031,10 +2123,12 @@ int mlx5_eswitch_init(struct mlx5_core_d
+@@ -2029,10 +2121,12 @@ int mlx5_eswitch_init(struct mlx5_core_dev *dev)
  	esw->first_host_vport = mlx5_eswitch_first_host_vport_num(dev);
  	dev->priv.eswitch = esw;
  
@@ -264,7 +266,7 @@ Change-Id: If8ceed540532722bac8ced6220f4e4ac7e413297
  
  	esw->work_queue = create_singlethread_workqueue("mlx5_esw_wq");
  	if (!esw->work_queue) {
-@@ -2094,9 +2188,11 @@ reps_err:
+@@ -2092,9 +2186,11 @@ reps_err:
  abort:
  	if (esw->work_queue)
  		destroy_workqueue(esw->work_queue);
@@ -276,7 +278,7 @@ Change-Id: If8ceed540532722bac8ced6220f4e4ac7e413297
  	dev->priv.eswitch = NULL;
  	kfree(esw);
  	return err;
-@@ -2155,7 +2251,9 @@ void mlx5_eswitch_cleanup(struct mlx5_es
+@@ -2153,7 +2249,9 @@ void mlx5_eswitch_cleanup(struct mlx5_eswitch *esw)
  	esw_info(esw->dev, "cleanup\n");
  
  	debugfs_remove_recursive(esw->dbgfs);
@@ -286,7 +288,7 @@ Change-Id: If8ceed540532722bac8ced6220f4e4ac7e413297
  	destroy_workqueue(esw->work_queue);
  	WARN_ON(refcount_read(&esw->qos.refcnt));
  	mutex_destroy(&esw->state_lock);
-@@ -2167,8 +2265,13 @@ void mlx5_eswitch_cleanup(struct mlx5_es
+@@ -2165,8 +2263,13 @@ void mlx5_eswitch_cleanup(struct mlx5_eswitch *esw)
  	mutex_destroy(&esw->offloads.decap_tbl_lock);
  	esw_offloads_cleanup(esw);
  	mlx5_esw_vports_cleanup(esw);
@@ -300,7 +302,7 @@ Change-Id: If8ceed540532722bac8ced6220f4e4ac7e413297
  	kfree(esw);
  }
  
-@@ -2527,9 +2630,13 @@ int mlx5_eswitch_get_vport_config(struct
+@@ -2520,9 +2623,13 @@ int mlx5_eswitch_get_vport_config(struct mlx5_eswitch *esw,
  	ivi->linkstate = evport->info.link_state;
  	ivi->vlan = evport->info.vlan;
  	ivi->qos = evport->info.qos;
@@ -314,7 +316,7 @@ Change-Id: If8ceed540532722bac8ced6220f4e4ac7e413297
  	if (evport->qos.enabled) {
  		ivi->min_tx_rate = evport->qos.min_rate;
  		ivi->max_tx_rate = evport->qos.max_rate;
-@@ -2591,7 +2698,9 @@ int mlx5_eswitch_get_vport_stats(struct
+@@ -2584,7 +2691,9 @@ int mlx5_eswitch_get_vport_stats(struct mlx5_eswitch *esw,
  	struct mlx5_vport *vport = mlx5_eswitch_get_vport(esw, vport_num);
  	int outlen = MLX5_ST_SZ_BYTES(query_vport_counter_out);
  	u32 in[MLX5_ST_SZ_DW(query_vport_counter_in)] = {};
@@ -324,7 +326,7 @@ Change-Id: If8ceed540532722bac8ced6220f4e4ac7e413297
  	int err = 0;
  	u32 *out;
  
-@@ -2651,11 +2760,13 @@ int mlx5_eswitch_get_vport_stats(struct
+@@ -2644,11 +2753,13 @@ int mlx5_eswitch_get_vport_stats(struct mlx5_eswitch *esw,
  	vf_stats->broadcast =
  		MLX5_GET_CTR(out, received_eth_broadcast.packets);
  

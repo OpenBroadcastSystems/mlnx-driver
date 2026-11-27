@@ -6,9 +6,11 @@ Change-Id: Ia507d6a34814111d12e84ed0cc99dfc57e5273e7
  .../net/ethernet/mellanox/mlx5/core/en/ptp.h  | 22 ++++++++++++++++---
  1 file changed, 19 insertions(+), 3 deletions(-)
 
+diff --git a/drivers/net/ethernet/mellanox/mlx5/core/en/ptp.h b/drivers/net/ethernet/mellanox/mlx5/core/en/ptp.h
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/net/ethernet/mellanox/mlx5/core/en/ptp.h
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/en/ptp.h
-@@ -41,6 +41,9 @@ struct mlx5e_ptp {
+@@ -40,6 +40,9 @@ struct mlx5e_ptp {
  
  	/* data path - accessed per napi poll */
  	struct mlx5e_ch_stats     *stats;
@@ -18,7 +20,7 @@ Change-Id: Ia507d6a34814111d12e84ed0cc99dfc57e5273e7
  
  	/* control */
  	struct mlx5e_priv         *priv;
-@@ -51,14 +54,26 @@ struct mlx5e_ptp {
+@@ -50,14 +53,26 @@ struct mlx5e_ptp {
  
  static inline bool mlx5e_use_ptpsq(struct sk_buff *skb)
  {
@@ -31,6 +33,7 @@ Change-Id: Ia507d6a34814111d12e84ed0cc99dfc57e5273e7
  
 -	if (!skb_flow_dissect_flow_keys(skb, &fk, 0))
 -		return false;
+-
 +#ifdef HAVE_SKB_FLOW_DISSECT_FLOW_KEYS_HAS_3_PARAMS
 +        if (!skb_flow_dissect_flow_keys(skb, &fk, 0))
 +#elif defined(HAVE_SKB_FLOW_DISSECT_FLOW_KEYS_HAS_2_PARAMS)
@@ -42,12 +45,12 @@ Change-Id: Ia507d6a34814111d12e84ed0cc99dfc57e5273e7
 +#else
 +                return unlikely(vlan_get_protocol(skb) == htons(ETH_P_1588));
 +#endif
- 
++
 +#if defined(HAVE_SKB_FLOW_DISSECT_FLOW_KEYS_HAS_3_PARAMS) || defined(HAVE_SKB_FLOW_DISSECT_FLOW_KEYS_HAS_2_PARAMS)
  	if (fk.basic.n_proto == htons(ETH_P_1588))
  		return true;
  
-@@ -68,6 +83,7 @@ static inline bool mlx5e_use_ptpsq(struc
+@@ -67,6 +82,7 @@ static inline bool mlx5e_use_ptpsq(struct sk_buff *skb)
  
  	return (fk.basic.ip_proto == IPPROTO_UDP &&
  		fk.ports.dst == htons(PTP_EV_PORT));

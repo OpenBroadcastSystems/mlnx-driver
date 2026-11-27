@@ -6,6 +6,8 @@ Change-Id: I2bc4929d37c49f4addb109ac55eea46f50b1e54e
  .../net/ethernet/mellanox/mlx5/core/devlink.c | 453 +++++++++++++++++-
  1 file changed, 436 insertions(+), 17 deletions(-)
 
+diff --git a/drivers/net/ethernet/mellanox/mlx5/core/devlink.c b/drivers/net/ethernet/mellanox/mlx5/core/devlink.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/net/ethernet/mellanox/mlx5/core/devlink.c
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/devlink.c
 @@ -14,15 +14,59 @@
@@ -68,7 +70,7 @@ Change-Id: I2bc4929d37c49f4addb109ac55eea46f50b1e54e
  static u8 mlx5_fw_ver_major(u32 version)
  {
  	return (version >> 24) & 0xff;
-@@ -39,7 +83,6 @@ static u16 mlx5_fw_ver_subminor(u32 vers
+@@ -39,7 +83,6 @@ static u16 mlx5_fw_ver_subminor(u32 version)
  }
  
  #define DEVLINK_FW_STRING_LEN 32
@@ -76,7 +78,7 @@ Change-Id: I2bc4929d37c49f4addb109ac55eea46f50b1e54e
  static int
  mlx5_devlink_info_get(struct devlink *devlink, struct devlink_info_req *req,
  		      struct netlink_ext_ack *extack)
-@@ -49,6 +92,12 @@ mlx5_devlink_info_get(struct devlink *de
+@@ -49,6 +92,12 @@ mlx5_devlink_info_get(struct devlink *devlink, struct devlink_info_req *req,
  	u32 running_fw, stored_fw;
  	int err;
  
@@ -89,7 +91,7 @@ Change-Id: I2bc4929d37c49f4addb109ac55eea46f50b1e54e
  	err = devlink_info_version_fixed_put(req, "fw.psid", dev->board_id);
  	if (err)
  		return err;
-@@ -83,7 +132,9 @@ mlx5_devlink_info_get(struct devlink *de
+@@ -83,7 +132,9 @@ mlx5_devlink_info_get(struct devlink *devlink, struct devlink_info_req *req,
  					       DEVLINK_INFO_VERSION_GENERIC_FW,
  					       version_str);
  }
@@ -99,7 +101,7 @@ Change-Id: I2bc4929d37c49f4addb109ac55eea46f50b1e54e
  static int mlx5_devlink_reload_fw_activate(struct devlink *devlink, struct netlink_ext_ack *extack)
  {
  	struct mlx5_core_dev *dev = devlink_priv(devlink);
-@@ -104,6 +155,7 @@ static int mlx5_devlink_reload_fw_activa
+@@ -104,6 +155,7 @@ static int mlx5_devlink_reload_fw_activate(struct devlink *devlink, struct netli
  		return err;
  
  	err = mlx5_fw_reset_wait_reset_done(dev);
@@ -107,7 +109,7 @@ Change-Id: I2bc4929d37c49f4addb109ac55eea46f50b1e54e
  	if (err)
  		return err;
  
-@@ -111,7 +163,7 @@ static int mlx5_devlink_reload_fw_activa
+@@ -111,7 +163,7 @@ static int mlx5_devlink_reload_fw_activate(struct devlink *devlink, struct netli
  	err = mlx5_health_wait_pci_up(dev);
  	if (err)
  		NL_SET_ERR_MSG_MOD(extack, "FW activate aborted, PCI reads fail after reset");
@@ -116,7 +118,7 @@ Change-Id: I2bc4929d37c49f4addb109ac55eea46f50b1e54e
  	return err;
  }
  
-@@ -133,23 +185,32 @@ static int mlx5_devlink_trigger_fw_live_
+@@ -133,23 +185,32 @@ static int mlx5_devlink_trigger_fw_live_patch(struct devlink *devlink,
  
  	return mlx5_fw_reset_set_live_patch(dev);
  }
@@ -151,7 +153,7 @@ Change-Id: I2bc4929d37c49f4addb109ac55eea46f50b1e54e
  
  	sf_dev_allocated = mlx5_sf_dev_allocated(dev);
  	if (sf_dev_allocated) {
-@@ -179,9 +240,14 @@ static int mlx5_devlink_reload_down(stru
+@@ -179,9 +240,14 @@ static int mlx5_devlink_reload_down(struct devlink *devlink, bool netns_change,
  	if (mlx5_core_is_pf(dev) && pci_num_vf(pdev))
  		NL_SET_ERR_MSG_MOD(extack, "reload while VFs are present is unfavorable");
  
@@ -166,7 +168,7 @@ Change-Id: I2bc4929d37c49f4addb109ac55eea46f50b1e54e
  		break;
  	case DEVLINK_RELOAD_ACTION_FW_ACTIVATE:
  		if (limit == DEVLINK_RELOAD_LIMIT_NO_RESET)
-@@ -194,32 +260,54 @@ static int mlx5_devlink_reload_down(stru
+@@ -194,32 +260,54 @@ static int mlx5_devlink_reload_down(struct devlink *devlink, bool netns_change,
  		WARN_ON(1);
  		ret = -EOPNOTSUPP;
  	}
@@ -223,7 +225,7 @@ Change-Id: I2bc4929d37c49f4addb109ac55eea46f50b1e54e
  		break;
  	default:
  		/* Unsupported action should not get to this function */
-@@ -227,9 +315,47 @@ static int mlx5_devlink_reload_up(struct
+@@ -227,9 +315,47 @@ static int mlx5_devlink_reload_up(struct devlink *devlink, enum devlink_reload_a
  		ret = -EOPNOTSUPP;
  	}
  
@@ -271,7 +273,7 @@ Change-Id: I2bc4929d37c49f4addb109ac55eea46f50b1e54e
  static struct mlx5_devlink_trap *mlx5_find_trap_by_id(struct mlx5_core_dev *dev, int trap_id)
  {
  	struct mlx5_devlink_trap *dl_trap;
-@@ -282,8 +408,12 @@ static void mlx5_devlink_trap_fini(struc
+@@ -282,8 +408,12 @@ static void mlx5_devlink_trap_fini(struct devlink *devlink, const struct devlink
  
  static int mlx5_devlink_trap_action_set(struct devlink *devlink,
  					const struct devlink_trap *trap,
@@ -284,7 +286,7 @@ Change-Id: I2bc4929d37c49f4addb109ac55eea46f50b1e54e
  {
  	struct mlx5_core_dev *dev = devlink_priv(devlink);
  	struct mlx5_devlink_trap_event_ctx trap_event_ctx;
-@@ -292,7 +422,9 @@ static int mlx5_devlink_trap_action_set(
+@@ -292,7 +422,9 @@ static int mlx5_devlink_trap_action_set(struct devlink *devlink,
  	int err;
  
  	if (is_mdev_switchdev_mode(dev)) {
@@ -294,7 +296,7 @@ Change-Id: I2bc4929d37c49f4addb109ac55eea46f50b1e54e
  		return -EOPNOTSUPP;
  	}
  
-@@ -319,17 +451,23 @@ static int mlx5_devlink_trap_action_set(
+@@ -319,17 +451,23 @@ static int mlx5_devlink_trap_action_set(struct devlink *devlink,
  
  	return trap_event_ctx.err;
  }
@@ -320,7 +322,7 @@ Change-Id: I2bc4929d37c49f4addb109ac55eea46f50b1e54e
  	.rate_leaf_tx_share_set = mlx5_esw_devlink_rate_leaf_tx_share_set,
  	.rate_leaf_tx_max_set = mlx5_esw_devlink_rate_leaf_tx_max_set,
  	.rate_node_tx_share_set = mlx5_esw_devlink_rate_node_tx_share_set,
-@@ -337,29 +475,59 @@ static const struct devlink_ops mlx5_dev
+@@ -337,29 +475,59 @@ static const struct devlink_ops mlx5_devlink_ops = {
  	.rate_node_new = mlx5_esw_devlink_rate_node_new,
  	.rate_node_del = mlx5_esw_devlink_rate_node_del,
  	.rate_leaf_parent_set = mlx5_esw_devlink_rate_parent_set,
@@ -382,7 +384,7 @@ Change-Id: I2bc4929d37c49f4addb109ac55eea46f50b1e54e
  void mlx5_devlink_trap_report(struct mlx5_core_dev *dev, int trap_id, struct sk_buff *skb,
  			      struct devlink_port *dl_port)
  {
-@@ -377,7 +545,11 @@ void mlx5_devlink_trap_report(struct mlx
+@@ -377,7 +545,11 @@ void mlx5_devlink_trap_report(struct mlx5_core_dev *dev, int trap_id, struct sk_
  			      dl_trap->trap.action);
  		return;
  	}
@@ -394,7 +396,7 @@ Change-Id: I2bc4929d37c49f4addb109ac55eea46f50b1e54e
  }
  
  int mlx5_devlink_trap_get_num_active(struct mlx5_core_dev *dev)
-@@ -407,11 +579,16 @@ int mlx5_devlink_traps_get_action(struct
+@@ -407,11 +579,16 @@ int mlx5_devlink_traps_get_action(struct mlx5_core_dev *dev, int trap_id,
  	*action = dl_trap->trap.action;
  	return 0;
  }
@@ -411,7 +413,7 @@ Change-Id: I2bc4929d37c49f4addb109ac55eea46f50b1e54e
  }
  
  void mlx5_devlink_free(struct devlink *devlink)
-@@ -419,6 +596,8 @@ void mlx5_devlink_free(struct devlink *d
+@@ -419,6 +596,8 @@ void mlx5_devlink_free(struct devlink *devlink)
  	devlink_free(devlink);
  }
  
@@ -420,7 +422,7 @@ Change-Id: I2bc4929d37c49f4addb109ac55eea46f50b1e54e
  static int mlx5_devlink_enable_roce_validate(struct devlink *devlink, u32 id,
  					     union devlink_param_value val,
  					     struct netlink_ext_ack *extack)
-@@ -438,6 +617,7 @@ static int mlx5_devlink_enable_roce_vali
+@@ -438,6 +617,7 @@ static int mlx5_devlink_enable_roce_validate(struct devlink *devlink, u32 id,
  
  	return 0;
  }
@@ -428,7 +430,7 @@ Change-Id: I2bc4929d37c49f4addb109ac55eea46f50b1e54e
  
  #ifdef CONFIG_MLX5_ESWITCH
  static int mlx5_devlink_large_group_num_validate(struct devlink *devlink, u32 id,
-@@ -456,13 +636,16 @@ static int mlx5_devlink_large_group_num_
+@@ -456,13 +636,16 @@ static int mlx5_devlink_large_group_num_validate(struct devlink *devlink, u32 id
  }
  #endif
  
@@ -445,7 +447,7 @@ Change-Id: I2bc4929d37c49f4addb109ac55eea46f50b1e54e
  static int
  mlx5_devlink_hairpin_num_queues_validate(struct devlink *devlink, u32 id,
  					 union devlink_param_value val,
-@@ -485,7 +668,13 @@ mlx5_devlink_hairpin_queue_size_validate
+@@ -485,7 +668,13 @@ mlx5_devlink_hairpin_queue_size_validate(struct devlink *devlink, u32 id,
  	}
  
  	if (val32 > BIT(MLX5_CAP_GEN(dev, log_max_hairpin_num_packets))) {
@@ -459,7 +461,7 @@ Change-Id: I2bc4929d37c49f4addb109ac55eea46f50b1e54e
  		return -EINVAL;
  	}
  
-@@ -506,15 +695,26 @@ static void mlx5_devlink_hairpin_params_
+@@ -506,15 +695,26 @@ static void mlx5_devlink_hairpin_params_init_values(struct devlink *devlink)
  	do_div(link_speed64, 50000);
  
  	value.vu32 = link_speed64;
@@ -490,7 +492,7 @@ Change-Id: I2bc4929d37c49f4addb109ac55eea46f50b1e54e
  
  
  static int mlx5_devlink_ct_max_offloaded_conns_set(struct devlink *devlink, u32 id,
-@@ -542,8 +742,10 @@ static const struct devlink_param mlx5_d
+@@ -542,8 +742,10 @@ static const struct devlink_param mlx5_devlink_params[] = {
  			     mlx5_devlink_ct_action_on_nat_conns_get,
  			     mlx5_devlink_ct_action_on_nat_conns_set,
  			     NULL),
@@ -501,7 +503,7 @@ Change-Id: I2bc4929d37c49f4addb109ac55eea46f50b1e54e
  	DEVLINK_PARAM_DRIVER(MLX5_DEVLINK_PARAM_ID_CT_MAX_OFFLOADED_CONNS,
  			     "ct_max_offloaded_conns", DEVLINK_PARAM_TYPE_U32,
  			     BIT(DEVLINK_PARAM_CMODE_RUNTIME),
-@@ -557,39 +759,66 @@ static const struct devlink_param mlx5_d
+@@ -557,39 +759,66 @@ static const struct devlink_param mlx5_devlink_params[] = {
  			     NULL, NULL,
  			     mlx5_devlink_large_group_num_validate),
  #endif
@@ -570,7 +572,7 @@ Change-Id: I2bc4929d37c49f4addb109ac55eea46f50b1e54e
  
  static const struct devlink_param mlx5_devlink_eth_params[] = {
  	DEVLINK_PARAM_GENERIC(ENABLE_ETH, BIT(DEVLINK_PARAM_CMODE_DRIVERINIT),
-@@ -613,15 +842,26 @@ static int mlx5_devlink_eth_params_regis
+@@ -613,15 +842,26 @@ static int mlx5_devlink_eth_params_register(struct devlink *devlink)
  	if (!mlx5_eth_supported(dev))
  		return 0;
  
@@ -597,7 +599,7 @@ Change-Id: I2bc4929d37c49f4addb109ac55eea46f50b1e54e
  
  	mlx5_devlink_hairpin_params_init_values(devlink);
  
-@@ -635,7 +875,15 @@ static void mlx5_devlink_eth_params_unre
+@@ -635,7 +875,15 @@ static void mlx5_devlink_eth_params_unregister(struct devlink *devlink)
  	if (!mlx5_eth_supported(dev))
  		return;
  
@@ -613,7 +615,7 @@ Change-Id: I2bc4929d37c49f4addb109ac55eea46f50b1e54e
  			       ARRAY_SIZE(mlx5_devlink_eth_params));
  }
  
-@@ -665,15 +913,26 @@ static int mlx5_devlink_rdma_params_regi
+@@ -665,15 +913,26 @@ static int mlx5_devlink_rdma_params_register(struct devlink *devlink)
  	if (!IS_ENABLED(CONFIG_MLX5_INFINIBAND))
  		return 0;
  
@@ -640,7 +642,7 @@ Change-Id: I2bc4929d37c49f4addb109ac55eea46f50b1e54e
  	return 0;
  }
  
-@@ -682,7 +941,14 @@ static void mlx5_devlink_rdma_params_unr
+@@ -682,7 +941,14 @@ static void mlx5_devlink_rdma_params_unregister(struct devlink *devlink)
  	if (!IS_ENABLED(CONFIG_MLX5_INFINIBAND))
  		return;
  
@@ -655,7 +657,7 @@ Change-Id: I2bc4929d37c49f4addb109ac55eea46f50b1e54e
  			       ARRAY_SIZE(mlx5_devlink_rdma_params));
  }
  
-@@ -700,15 +966,26 @@ static int mlx5_devlink_vnet_params_regi
+@@ -700,15 +966,26 @@ static int mlx5_devlink_vnet_params_register(struct devlink *devlink)
  	if (!mlx5_vnet_supported(dev))
  		return 0;
  
@@ -682,7 +684,7 @@ Change-Id: I2bc4929d37c49f4addb109ac55eea46f50b1e54e
  	return 0;
  }
  
-@@ -719,7 +996,14 @@ static void mlx5_devlink_vnet_params_unr
+@@ -719,7 +996,14 @@ static void mlx5_devlink_vnet_params_unregister(struct devlink *devlink)
  	if (!mlx5_vnet_supported(dev))
  		return;
  
@@ -697,7 +699,7 @@ Change-Id: I2bc4929d37c49f4addb109ac55eea46f50b1e54e
  			       ARRAY_SIZE(mlx5_devlink_vnet_params));
  }
  
-@@ -793,13 +1077,21 @@ static int mlx5_devlink_max_uc_list_para
+@@ -793,13 +1077,21 @@ static int mlx5_devlink_max_uc_list_params_register(struct devlink *devlink)
  	if (!MLX5_CAP_GEN_MAX(dev, log_max_current_uc_list_wr_supported))
  		return 0;
  
@@ -719,7 +721,7 @@ Change-Id: I2bc4929d37c49f4addb109ac55eea46f50b1e54e
  					DEVLINK_PARAM_GENERIC_ID_MAX_MACS,
  					value);
  	return 0;
-@@ -813,22 +1105,41 @@ mlx5_devlink_max_uc_list_params_unregist
+@@ -813,22 +1105,41 @@ mlx5_devlink_max_uc_list_params_unregister(struct devlink *devlink)
  	if (!MLX5_CAP_GEN_MAX(dev, log_max_current_uc_list_wr_supported))
  		return;
  
@@ -761,7 +763,7 @@ Change-Id: I2bc4929d37c49f4addb109ac55eea46f50b1e54e
  };
  
  int mlx5_devlink_traps_register(struct devlink *devlink)
-@@ -836,41 +1147,105 @@ int mlx5_devlink_traps_register(struct d
+@@ -836,41 +1147,105 @@ int mlx5_devlink_traps_register(struct devlink *devlink)
  	struct mlx5_core_dev *core_dev = devlink_priv(devlink);
  	int err;
  
@@ -868,7 +870,7 @@ Change-Id: I2bc4929d37c49f4addb109ac55eea46f50b1e54e
  	err = mlx5_devlink_auxdev_params_register(devlink);
  	if (err)
  		goto auxdev_reg_err;
-@@ -878,23 +1253,67 @@ int mlx5_devlink_params_register(struct
+@@ -878,23 +1253,67 @@ int mlx5_devlink_params_register(struct devlink *devlink)
  	err = mlx5_devlink_max_uc_list_params_register(devlink);
  	if (err)
  		goto max_uc_list_err;

@@ -6,6 +6,8 @@ Change-Id: Id070db9cda61ed22b7d4beee0464cef5f9bd1856
  drivers/infiniband/core/cma_trace.h | 4 ++++
  1 file changed, 4 insertions(+)
 
+diff --git a/drivers/infiniband/core/cma_trace.h b/drivers/infiniband/core/cma_trace.h
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/infiniband/core/cma_trace.h
 +++ b/drivers/infiniband/core/cma_trace.h
 @@ -6,6 +6,7 @@

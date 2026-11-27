@@ -6,6 +6,8 @@ Change-Id: I6c8c40065bde5902ed1d2525d5435c5826672322
  drivers/nvme/target/fc.c | 79 ++++++++++++++++++++++++++++++++++++++++
  1 file changed, 79 insertions(+)
 
+diff --git a/drivers/nvme/target/fc.c b/drivers/nvme/target/fc.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/nvme/target/fc.c
 +++ b/drivers/nvme/target/fc.c
 @@ -2,6 +2,8 @@
@@ -17,7 +19,7 @@ Change-Id: I6c8c40065bde5902ed1d2525d5435c5826672322
  #ifdef pr_fmt
  #undef pr_fmt
  #endif
-@@ -1118,7 +1120,11 @@ nvmet_fc_alloc_target_assoc(struct nvmet
+@@ -1118,7 +1120,11 @@ nvmet_fc_alloc_target_assoc(struct nvmet_fc_tgtport *tgtport, void *hosthandle)
  	if (!assoc)
  		return NULL;
  
@@ -29,7 +31,7 @@ Change-Id: I6c8c40065bde5902ed1d2525d5435c5826672322
  	if (idx < 0)
  		goto out_free_assoc;
  
-@@ -1160,7 +1166,11 @@ nvmet_fc_alloc_target_assoc(struct nvmet
+@@ -1160,7 +1166,11 @@ nvmet_fc_alloc_target_assoc(struct nvmet_fc_tgtport *tgtport, void *hosthandle)
  out_put:
  	nvmet_fc_tgtport_put(tgtport);
  out_ida:
@@ -41,7 +43,7 @@ Change-Id: I6c8c40065bde5902ed1d2525d5435c5826672322
  out_free_assoc:
  	kfree(assoc);
  	return NULL;
-@@ -1186,7 +1196,11 @@ nvmet_fc_target_assoc_free(struct kref *
+@@ -1186,7 +1196,11 @@ nvmet_fc_target_assoc_free(struct kref *ref)
  	/* if pending Rcv Disconnect Association LS, send rsp now */
  	if (oldls)
  		nvmet_fc_xmt_ls_rsp(tgtport, oldls);
@@ -53,7 +55,7 @@ Change-Id: I6c8c40065bde5902ed1d2525d5435c5826672322
  	dev_info(tgtport->dev,
  		"{%d:%d} Association freed\n",
  		tgtport->fc_target_port.port_num, assoc->a_id);
-@@ -1386,7 +1400,11 @@ nvmet_fc_register_targetport(struct nvme
+@@ -1386,7 +1400,11 @@ nvmet_fc_register_targetport(struct nvmet_fc_port_info *pinfo,
  		goto out_regtgt_failed;
  	}
  
@@ -65,7 +67,7 @@ Change-Id: I6c8c40065bde5902ed1d2525d5435c5826672322
  	if (idx < 0) {
  		ret = -ENOSPC;
  		goto out_fail_kfree;
-@@ -1436,7 +1454,11 @@ nvmet_fc_register_targetport(struct nvme
+@@ -1436,7 +1454,11 @@ nvmet_fc_register_targetport(struct nvmet_fc_port_info *pinfo,
  out_free_newrec:
  	put_device(dev);
  out_ida_put:
@@ -89,7 +91,7 @@ Change-Id: I6c8c40065bde5902ed1d2525d5435c5826672322
  			tgtport->fc_target_port.port_num);
  
  	ida_destroy(&tgtport->assoc_cnt);
-@@ -2083,11 +2109,37 @@ nvmet_fc_alloc_tgt_pgs(struct nvmet_fc_f
+@@ -2083,11 +2109,37 @@ nvmet_fc_alloc_tgt_pgs(struct nvmet_fc_fcp_iod *fod)
  {
  	struct scatterlist *sg;
  	unsigned int nent;
@@ -127,7 +129,7 @@ Change-Id: I6c8c40065bde5902ed1d2525d5435c5826672322
  	fod->data_sg = sg;
  	fod->data_sg_cnt = nent;
  	fod->data_sg_cnt = fc_dma_map_sg(fod->tgtport->dev, sg, nent,
-@@ -2098,6 +2150,17 @@ nvmet_fc_alloc_tgt_pgs(struct nvmet_fc_f
+@@ -2098,6 +2150,17 @@ nvmet_fc_alloc_tgt_pgs(struct nvmet_fc_fcp_iod *fod)
  
  	return 0;
  

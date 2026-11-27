@@ -6,9 +6,11 @@ Change-Id: I88ce35f7a9dabc5771e42a007959c7a1547e7472
  drivers/net/ethernet/mellanox/mlx5/core/ecpf.c | 12 ++++++++++++
  1 file changed, 12 insertions(+)
 
+diff --git a/drivers/net/ethernet/mellanox/mlx5/core/ecpf.c b/drivers/net/ethernet/mellanox/mlx5/core/ecpf.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/net/ethernet/mellanox/mlx5/core/ecpf.c
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/ecpf.c
-@@ -553,7 +553,9 @@ static struct attribute *smart_nic_attrs
+@@ -522,7 +522,9 @@ static struct attribute *smart_nic_attrs[] = {
  	NULL,
  };
  
@@ -18,7 +20,7 @@ Change-Id: I88ce35f7a9dabc5771e42a007959c7a1547e7472
  
  static const struct sysfs_ops smart_nic_sysfs_ops = {
  	.show   = smart_nic_attr_show,
-@@ -562,7 +564,11 @@ static const struct sysfs_ops smart_nic_
+@@ -531,7 +533,11 @@ static const struct sysfs_ops smart_nic_sysfs_ops = {
  
  static struct kobj_type smart_nic_type = {
  	.sysfs_ops     = &smart_nic_sysfs_ops,
@@ -30,7 +32,7 @@ Change-Id: I88ce35f7a9dabc5771e42a007959c7a1547e7472
  };
  
  void mlx5_smartnic_sysfs_init(struct net_device *dev)
-@@ -715,11 +721,17 @@ static const struct sysfs_ops regex_sysf
+@@ -676,11 +682,17 @@ static const struct sysfs_ops regex_sysfs_ops = {
  	.store  = regex_attr_store
  };
  

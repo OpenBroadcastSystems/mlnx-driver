@@ -6,6 +6,8 @@ Change-Id: I76919c53f32485e22b1728756f79e3aa633259b2
  drivers/nvme/target/tcp.c | 122 ++++++++++++++++++++++++++++++++++++--
  1 file changed, 118 insertions(+), 4 deletions(-)
 
+diff --git a/drivers/nvme/target/tcp.c b/drivers/nvme/target/tcp.c
+index xxxxxxx..xxxxxxx 100644
 --- a/drivers/nvme/target/tcp.c
 +++ b/drivers/nvme/target/tcp.c
 @@ -3,6 +3,9 @@
@@ -18,7 +20,7 @@ Change-Id: I76919c53f32485e22b1728756f79e3aa633259b2
  #define pr_fmt(fmt) KBUILD_MODNAME ": " fmt
  #include <linux/module.h>
  #include <linux/init.h>
-@@ -321,18 +324,26 @@ static void nvmet_tcp_build_pdu_iovec(st
+@@ -321,18 +324,26 @@ static void nvmet_tcp_build_pdu_iovec(struct nvmet_tcp_cmd *cmd)
  
  	while (length) {
  		u32 iov_len = min_t(u32, length, sg->length - sg_offset);
@@ -48,7 +50,7 @@ Change-Id: I76919c53f32485e22b1728756f79e3aa633259b2
  }
  
  static void nvmet_tcp_fatal_error(struct nvmet_tcp_queue *queue)
-@@ -550,13 +561,25 @@ static void nvmet_tcp_execute_request(st
+@@ -550,13 +561,25 @@ static void nvmet_tcp_execute_request(struct nvmet_tcp_cmd *cmd)
  
  static int nvmet_try_send_data_pdu(struct nvmet_tcp_cmd *cmd)
  {
@@ -74,7 +76,7 @@ Change-Id: I76919c53f32485e22b1728756f79e3aa633259b2
  	if (ret <= 0)
  		return ret;
  
-@@ -577,17 +600,35 @@ static int nvmet_try_send_data(struct nv
+@@ -577,17 +600,35 @@ static int nvmet_try_send_data(struct nvmet_tcp_cmd *cmd, bool last_in_batch)
  	int ret;
  
  	while (cmd->cur_sg) {
@@ -110,7 +112,7 @@ Change-Id: I76919c53f32485e22b1728756f79e3aa633259b2
  		if (ret <= 0)
  			return ret;
  
-@@ -623,18 +664,34 @@ static int nvmet_try_send_data(struct nv
+@@ -623,18 +664,34 @@ static int nvmet_try_send_data(struct nvmet_tcp_cmd *cmd, bool last_in_batch)
  static int nvmet_try_send_response(struct nvmet_tcp_cmd *cmd,
  		bool last_in_batch)
  {
@@ -145,7 +147,7 @@ Change-Id: I76919c53f32485e22b1728756f79e3aa633259b2
  	if (ret <= 0)
  		return ret;
  	cmd->offset += ret;
-@@ -651,18 +708,35 @@ static int nvmet_try_send_response(struc
+@@ -651,18 +708,35 @@ static int nvmet_try_send_response(struct nvmet_tcp_cmd *cmd,
  
  static int nvmet_try_send_r2t(struct nvmet_tcp_cmd *cmd, bool last_in_batch)
  {
@@ -181,7 +183,7 @@ Change-Id: I76919c53f32485e22b1728756f79e3aa633259b2
  	if (ret <= 0)
  		return ret;
  	cmd->offset += ret;
-@@ -1470,7 +1544,9 @@ static void nvmet_tcp_data_ready(struct
+@@ -1470,7 +1544,9 @@ static void nvmet_tcp_data_ready(struct sock *sk)
  {
  	struct nvmet_tcp_queue *queue;
  
@@ -191,7 +193,7 @@ Change-Id: I76919c53f32485e22b1728756f79e3aa633259b2
  
  	read_lock_bh(&sk->sk_callback_lock);
  	queue = sk->sk_user_data;
-@@ -1533,14 +1609,27 @@ static int nvmet_tcp_set_queue_sock(stru
+@@ -1533,14 +1609,27 @@ static int nvmet_tcp_set_queue_sock(struct nvmet_tcp_queue *queue)
  	struct socket *sock = queue->sock;
  	struct inet_sock *inet = inet_sk(sock->sk);
  	int ret;
@@ -219,7 +221,7 @@ Change-Id: I76919c53f32485e22b1728756f79e3aa633259b2
  	if (ret < 0)
  		return ret;
  
-@@ -1555,8 +1644,19 @@ static int nvmet_tcp_set_queue_sock(stru
+@@ -1555,8 +1644,19 @@ static int nvmet_tcp_set_queue_sock(struct nvmet_tcp_queue *queue)
  		sock_set_priority(sock->sk, so_priority);
  
  	/* Set socket type of service */
@@ -239,7 +241,7 @@ Change-Id: I76919c53f32485e22b1728756f79e3aa633259b2
  
  	ret = 0;
  	write_lock_bh(&sock->sk->sk_callback_lock);
-@@ -1669,8 +1769,9 @@ static void nvmet_tcp_listen_data_ready(
+@@ -1669,8 +1769,9 @@ static void nvmet_tcp_listen_data_ready(struct sock *sk)
  {
  	struct nvmet_tcp_port *port;
  
@@ -250,7 +252,7 @@ Change-Id: I76919c53f32485e22b1728756f79e3aa633259b2
  	read_lock_bh(&sk->sk_callback_lock);
  	port = sk->sk_user_data;
  	if (!port)
-@@ -1687,6 +1788,9 @@ static int nvmet_tcp_add_port(struct nvm
+@@ -1687,6 +1788,9 @@ static int nvmet_tcp_add_port(struct nvmet_port *nport)
  	struct nvmet_tcp_port *port;
  	__kernel_sa_family_t af;
  	int ret;
@@ -260,7 +262,7 @@ Change-Id: I76919c53f32485e22b1728756f79e3aa633259b2
  
  	port = kzalloc(sizeof(*port), GFP_KERNEL);
  	if (!port)
-@@ -1730,7 +1834,17 @@ static int nvmet_tcp_add_port(struct nvm
+@@ -1730,7 +1834,17 @@ static int nvmet_tcp_add_port(struct nvmet_port *nport)
  	port->data_ready = port->sock->sk->sk_data_ready;
  	port->sock->sk->sk_data_ready = nvmet_tcp_listen_data_ready;
  	sock_set_reuseaddr(port->sock->sk);

@@ -6,6 +6,8 @@ Change-Id: I956a2e75f65943667e4733eb405cac50f1fce583
  include/linux/mlx5/driver.h | 36 +++++++++++++++++++++++++++++++++++-
  1 file changed, 35 insertions(+), 1 deletion(-)
 
+diff --git a/include/linux/mlx5/driver.h b/include/linux/mlx5/driver.h
+index xxxxxxx..xxxxxxx 100644
 --- a/include/linux/mlx5/driver.h
 +++ b/include/linux/mlx5/driver.h
 @@ -33,6 +33,8 @@
@@ -127,7 +129,7 @@ Change-Id: I956a2e75f65943667e4733eb405cac50f1fce583
  	u16			op;
  	bool			polling;
  	/* Track the max comp handlers */
-@@ -1394,8 +1425,10 @@ int mlx5_dm_sw_icm_alloc(struct mlx5_cor
+@@ -1394,8 +1425,10 @@ int mlx5_dm_sw_icm_alloc(struct mlx5_core_dev *dev, enum mlx5_sw_icm_type type,
  int mlx5_dm_sw_icm_dealloc(struct mlx5_core_dev *dev, enum mlx5_sw_icm_type type,
  			   u64 length, u16 uid, phys_addr_t addr, u32 obj_id);
  
@@ -138,7 +140,7 @@ Change-Id: I956a2e75f65943667e4733eb405cac50f1fce583
  
  int mlx5_sriov_blocking_notifier_register(struct mlx5_core_dev *mdev,
  					  int vf_id,
-@@ -1525,9 +1558,10 @@ bool mlx5_is_roce_on(struct mlx5_core_de
+@@ -1525,9 +1558,10 @@ bool mlx5_is_roce_on(struct mlx5_core_dev *dev);
  
  static inline bool mlx5_get_roce_state(struct mlx5_core_dev *dev)
  {
