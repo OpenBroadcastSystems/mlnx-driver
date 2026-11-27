@@ -38,7 +38,9 @@ static unsigned long fwctl_tainted;
 
 DEFINE_FREE(kfree_errptr, void *, if (!IS_ERR_OR_NULL(_T)) kfree(_T));
 DEFINE_FREE(kvfree_errptr, void *, if (!IS_ERR_OR_NULL(_T)) kvfree(_T));
-DEFINE_FREE(kvfree_wrapper, void *, kvfree(_T));
+#ifndef HAVE_CAN_USE_KVFREE_CLEANUP_NO_WRAPPER
+DEFINE_FREE(kvfree_wrapper, void *, if (!IS_ERR_OR_NULL(_T)) kvfree(_T));
+#endif
 
 #ifndef HAVE_CLEANUP_H
 /* from include/linux/slab.h, added in upstream 6.5 */
@@ -456,7 +458,7 @@ struct fwctl_device *_fwctl_alloc_device(struct device *parent,
 	return fwctl;
 #endif
 }
-EXPORT_SYMBOL_NS_GPL(_fwctl_alloc_device, FWCTL);
+EXPORT_SYMBOL_NS_GPL(_fwctl_alloc_device, "FWCTL");
 
 /**
  * fwctl_register - Register a new device to the subsystem
@@ -474,7 +476,7 @@ int fwctl_register(struct fwctl_device *fwctl)
 		return ret;
 	return 0;
 }
-EXPORT_SYMBOL_NS_GPL(fwctl_register, FWCTL);
+EXPORT_SYMBOL_NS_GPL(fwctl_register, "FWCTL");
 
 /**
  * fwctl_unregister - Unregister a device from the subsystem
@@ -512,7 +514,7 @@ void fwctl_unregister(struct fwctl_device *fwctl)
 	 */
 	fwctl->ops = NULL;
 }
-EXPORT_SYMBOL_NS_GPL(fwctl_unregister, FWCTL);
+EXPORT_SYMBOL_NS_GPL(fwctl_unregister, "FWCTL");
 
 static int __init fwctl_init(void)
 {

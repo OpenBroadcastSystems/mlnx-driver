@@ -268,8 +268,12 @@ static int nvme_map_user_request(struct request *req, u64 ubuffer,
 		bio_set_dev(bio, bdev);
 		if (meta_buffer && meta_len) {
 #ifdef HAVE_BLK_RQ_INTEGRITY_MAP_USER
+#ifdef HAVE_BLK_RQ_INTEGRITY_MAP_USER_GET_3_PARAM
+			ret = blk_rq_integrity_map_user(req, meta_buffer, meta_len);
+#else
 			ret = blk_rq_integrity_map_user(req, meta_buffer, meta_len,
 							meta_seed);
+#endif
 #else
 			ret = bio_integrity_map_user(bio, meta_buffer, meta_len,
 						     meta_seed);

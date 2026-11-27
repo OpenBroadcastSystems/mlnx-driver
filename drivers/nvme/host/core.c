@@ -764,7 +764,7 @@ void nvme_put_ns(struct nvme_ns *ns)
 {
 	kref_put(&ns->kref, nvme_free_ns);
 }
-EXPORT_SYMBOL_NS_GPL(nvme_put_ns, NVME_TARGET_PASSTHRU);
+EXPORT_SYMBOL_NS_GPL(nvme_put_ns, "NVME_TARGET_PASSTHRU");
 
 static inline void nvme_clear_nvme_request(struct request *req)
 {
@@ -1209,6 +1209,7 @@ int nvme_execute_rq(struct gendisk *disk, struct request *rq,
 #endif
 {
 	blk_status_t status;
+
 #ifdef HAVE_BLK_EXECUTE_RQ_2_PARAM
 	status = blk_execute_rq(rq, at_head);
 #else
@@ -1233,8 +1234,7 @@ void nvme_execute_rq(struct request *rq)
 #endif
 }
 #endif
-EXPORT_SYMBOL_NS_GPL(nvme_execute_rq, NVME_TARGET_PASSTHRU);
-
+EXPORT_SYMBOL_NS_GPL(nvme_execute_rq, "NVME_TARGET_PASSTHRU");
 
 /*
  * Returns 0 on success.  If the result is negative, it's a Linux error code;
@@ -1332,7 +1332,7 @@ u32 nvme_command_effects(struct nvme_ctrl *ctrl, struct nvme_ns *ns, u8 opcode)
 
 	return effects;
 }
-EXPORT_SYMBOL_NS_GPL(nvme_command_effects, NVME_TARGET_PASSTHRU);
+EXPORT_SYMBOL_NS_GPL(nvme_command_effects, "NVME_TARGET_PASSTHRU");
 
 u32 nvme_passthru_start(struct nvme_ctrl *ctrl, struct nvme_ns *ns, u8 opcode)
 {
@@ -1352,7 +1352,7 @@ u32 nvme_passthru_start(struct nvme_ctrl *ctrl, struct nvme_ns *ns, u8 opcode)
 	}
 	return effects;
 }
-EXPORT_SYMBOL_NS_GPL(nvme_passthru_start, NVME_TARGET_PASSTHRU);
+EXPORT_SYMBOL_NS_GPL(nvme_passthru_start, "NVME_TARGET_PASSTHRU");
 
 void nvme_passthru_end(struct nvme_ctrl *ctrl, struct nvme_ns *ns, u32 effects,
 		       struct nvme_command *cmd, int status)
@@ -1397,7 +1397,7 @@ void nvme_passthru_end(struct nvme_ctrl *ctrl, struct nvme_ns *ns, u32 effects,
 		break;
 	}
 }
-EXPORT_SYMBOL_NS_GPL(nvme_passthru_end, NVME_TARGET_PASSTHRU);
+EXPORT_SYMBOL_NS_GPL(nvme_passthru_end, "NVME_TARGET_PASSTHRU");
 
 /*
  * Recommended frequency for KATO commands per NVMe 1.4 section 7.12.1:
@@ -2646,11 +2646,19 @@ static int nvme_revalidate_disk(struct gendisk *disk)
 static int nvme_update_ns_info_generic(struct nvme_ns *ns,
 		struct nvme_ns_info *info)
 {
+#ifdef HAVE_BLK_MQ_UNFREEZE_QUEUE_2_PARAMS
+	unsigned int memflags;
+#endif
 #ifdef HAVE_QUEUE_LIMITS_COMMIT_UPDATE
 	struct queue_limits lim;
 	int ret;
 #endif
+
+#ifdef HAVE_BLK_MQ_UNFREEZE_QUEUE_2_PARAMS
+	memflags = blk_mq_freeze_queue(ns->disk->queue);
+#else
 	blk_mq_freeze_queue(ns->disk->queue);
+#endif
 #ifdef HAVE_QUEUE_LIMITS_COMMIT_UPDATE
 	lim = queue_limits_start_update(ns->disk->queue);
 	nvme_set_ctrl_limits(ns->ctrl, &lim);
@@ -2659,7 +2667,11 @@ static int nvme_update_ns_info_generic(struct nvme_ns *ns,
 	nvme_set_ctrl_limits(ns->ctrl, ns->disk->queue);
 #endif
 	set_disk_ro(ns->disk, nvme_ns_is_readonly(ns, info));
+#ifdef HAVE_BLK_MQ_UNFREEZE_QUEUE_2_PARAMS
+	blk_mq_unfreeze_queue(ns->disk->queue, memflags);
+#else
 	blk_mq_unfreeze_queue(ns->disk->queue);
+#endif
 
 	/* Hide the block-interface for these devices */
 #ifdef HAVE_QUEUE_LIMITS_COMMIT_UPDATE
@@ -2681,6 +2693,9 @@ static int nvme_update_ns_info_block(struct nvme_ns *ns,
 	struct nvme_id_ns_nvm *nvm = NULL;
 	struct nvme_zone_info zi = {};
 	struct nvme_id_ns *id;
+#ifdef HAVE_BLK_MQ_UNFREEZE_QUEUE_2_PARAMS
+	unsigned int memflags;
+#endif
 #ifdef HAVE_QUEUE_LIMITS_COMMIT_UPDATE
 	sector_t capacity;
 #endif
@@ -2712,7 +2727,11 @@ static int nvme_update_ns_info_block(struct nvme_ns *ns,
 			goto out;
 	}
 
+#ifdef HAVE_BLK_MQ_UNFREEZE_QUEUE_2_PARAMS
+	memflags = blk_mq_freeze_queue(ns->disk->queue);
+#else
 	blk_mq_freeze_queue(ns->disk->queue);
+#endif
 	ns->head->lba_shift = id->lbaf[lbaf].ds;
 	ns->noiob = le16_to_cpu(id->noiob);
 	ns->head->nuse = le64_to_cpu(id->nuse);
@@ -2752,7 +2771,11 @@ static int nvme_update_ns_info_block(struct nvme_ns *ns,
 
 	ret = queue_limits_commit_update(ns->disk->queue, &lim);
 	if (ret) {
+#ifdef HAVE_BLK_MQ_UNFREEZE_QUEUE_2_PARAMS
+		blk_mq_unfreeze_queue(ns->disk->queue, memflags);
+#else
 		blk_mq_unfreeze_queue(ns->disk->queue);
+#endif
 		goto out;
 	}
 
@@ -2785,7 +2808,11 @@ static int nvme_update_ns_info_block(struct nvme_ns *ns,
 	blk_queue_write_cache(ns->disk->queue, vwc, vwc);
 #endif
 	set_bit(NVME_NS_READY, &ns->flags);
+#ifdef HAVE_BLK_MQ_UNFREEZE_QUEUE_2_PARAMS
+	blk_mq_unfreeze_queue(ns->disk->queue, memflags);
+#else
 	blk_mq_unfreeze_queue(ns->disk->queue);
+#endif
 
 #ifdef CONFIG_BLK_DEV_ZONED
 	if (blk_queue_is_zoned(ns->queue)) {
@@ -2845,7 +2872,14 @@ static int nvme_update_ns_info(struct nvme_ns *ns, struct nvme_ns_info *info)
 		struct queue_limits *ns_lim = &ns->disk->queue->limits;
 		struct queue_limits lim;
 #endif
+#ifdef HAVE_BLK_MQ_UNFREEZE_QUEUE_2_PARAMS
+		unsigned int memflags;
+
+		memflags = blk_mq_freeze_queue(ns->head->disk->queue);
+#else
+
 		blk_mq_freeze_queue(ns->head->disk->queue);
+#endif
 #ifndef HAVE_QUEUE_LIMITS_COMMIT_UPDATE
 		if (unsupported)
 			ns->head->disk->flags |= GENHD_FL_HIDDEN;
@@ -2901,7 +2935,11 @@ static int nvme_update_ns_info(struct nvme_ns *ns, struct nvme_ns_info *info)
 		blk_queue_update_readahead(ns->head->disk->queue);
 #endif
 #endif
+#ifdef HAVE_BLK_MQ_UNFREEZE_QUEUE_2_PARAMS
+		blk_mq_unfreeze_queue(ns->head->disk->queue, memflags);
+#else
 		blk_mq_unfreeze_queue(ns->head->disk->queue);
+#endif
 	}
 
 	return ret;
@@ -4422,7 +4460,7 @@ struct nvme_ns *nvme_find_get_ns(struct nvme_ctrl *ctrl, unsigned nsid)
 	srcu_read_unlock(&ctrl->srcu, srcu_idx);
 	return ret;
 }
-EXPORT_SYMBOL_NS_GPL(nvme_find_get_ns, NVME_TARGET_PASSTHRU);
+EXPORT_SYMBOL_NS_GPL(nvme_find_get_ns, "NVME_TARGET_PASSTHRU");
 
 /*
  * Add the namespace to the controller list while keeping the list ordered.
@@ -5288,7 +5326,9 @@ int nvme_alloc_admin_tag_set(struct nvme_ctrl *ctrl, struct blk_mq_tag_set *set,
 		/* Reserved for fabric connect and keep alive */
 		set->reserved_tags = 2;
 	set->numa_node = ctrl->numa_node;
+#ifdef HAVE_BLK_MQ_F_NO_SCHED
 	set->flags = BLK_MQ_F_NO_SCHED;
+#endif
 	if (ctrl->ops->flags & NVME_F_BLOCKING)
 		set->flags |= BLK_MQ_F_BLOCKING;
 	set->cmd_size = cmd_size;
@@ -5394,7 +5434,9 @@ int nvme_alloc_io_tag_set(struct nvme_ctrl *ctrl, struct blk_mq_tag_set *set,
 		/* Reserved for fabric connect */
 		set->reserved_tags = 1;
 	set->numa_node = ctrl->numa_node;
+#ifdef HAVE_BLK_MQ_F_SHOULD_MERGE
 	set->flags = BLK_MQ_F_SHOULD_MERGE;
+#endif
 	if (ctrl->ops->flags & NVME_F_BLOCKING)
 		set->flags |= BLK_MQ_F_BLOCKING;
 	set->cmd_size = cmd_size,
@@ -5724,7 +5766,11 @@ void nvme_unfreeze(struct nvme_ctrl *ctrl)
 
 	srcu_idx = srcu_read_lock(&ctrl->srcu);
 	list_for_each_entry_rcu(ns, &ctrl->namespaces, list)
+#ifdef HAVE_BLK_MQ_UNFREEZE_QUEUE_2_PARAMS
+		blk_mq_unfreeze_queue_non_owner(ns->queue);
+#else
 		blk_mq_unfreeze_queue(ns->queue);
+#endif
 	srcu_read_unlock(&ctrl->srcu, srcu_idx);
 	clear_bit(NVME_CTRL_FROZEN, &ctrl->flags);
 }
@@ -5928,7 +5974,7 @@ struct nvme_ctrl *nvme_ctrl_from_file(struct file *file)
 		return NULL;
 	return file->private_data;
 }
-EXPORT_SYMBOL_NS_GPL(nvme_ctrl_from_file, NVME_TARGET_PASSTHRU);
+EXPORT_SYMBOL_NS_GPL(nvme_ctrl_from_file, "NVME_TARGET_PASSTHRU");
 
 /*
  * Check we didn't inadvertently grow the command structure sizes:

@@ -431,7 +431,11 @@ static int mlx5vf_add_migration_pages(struct mlx5_vhca_data_buffer *buf,
 		return -ENOMEM;
 
 	do {
+#ifdef HAVE_ALLOC_BULK_PAGES_API_RENAME /* Forward port */
+		filled = alloc_pages_bulk(GFP_KERNEL_ACCOUNT, to_fill,
+#else
 		filled = alloc_pages_bulk_array(GFP_KERNEL_ACCOUNT, to_fill,
+#endif
 						page_list);
 		if (!filled) {
 			ret = -ENOMEM;
@@ -1410,7 +1414,11 @@ static int alloc_recv_pages(struct mlx5_vhca_recv_buf *recv_buf,
 		return -ENOMEM;
 
 	for (;;) {
+#ifdef HAVE_ALLOC_BULK_PAGES_API_RENAME /* Forward port */
+		filled = alloc_pages_bulk(GFP_KERNEL_ACCOUNT,
+#else
 		filled = alloc_pages_bulk_array(GFP_KERNEL_ACCOUNT,
+#endif
 						npages - done,
 						recv_buf->page_list + done);
 		if (!filled)

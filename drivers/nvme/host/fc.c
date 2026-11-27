@@ -25,7 +25,9 @@
 #ifdef HAVE_SCSI_TRANSPORT_FC_FC_PORT_ROLE_NVME_TARGET
 #include <scsi/scsi_transport_fc.h>
 #endif
+#ifdef HAVE_BLK_MQ_PCI_H
 #include <linux/blk-mq-pci.h>
+#endif
 
 /* *************************** Data Structures/Defines ****************** */
 

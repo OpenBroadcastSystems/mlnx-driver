@@ -11,7 +11,9 @@
 #include <linux/async.h>
 #include <linux/blkdev.h>
 #include <linux/blk-mq.h>
+#ifdef HAVE_BLK_MQ_PCI_H
 #include <linux/blk-mq-pci.h>
+#endif
 #ifdef HAVE_BLK_INTEGRITY_H
 #include <linux/blk-integrity.h>
 #endif
@@ -370,7 +372,8 @@ static void nvme_peer_init_resource(struct nvme_queue *nvmeq,
 	nvmeq->resource.dd_data = dd_data;
 }
 
-int nvme_peer_flush_resource(struct nvme_peer_resource *resource, bool restart)
+int nvme_peer_flush_resource(struct nvme_peer_resource *resource,
+			     bool destroy_queues)
 {
 	struct nvme_queue *nvmeq = container_of(resource, struct nvme_queue,
 						resource);
@@ -381,7 +384,7 @@ int nvme_peer_flush_resource(struct nvme_peer_resource *resource, bool restart)
 	resource->dd_data = NULL;
 	mutex_unlock(&resource->lock);
 
-	if (restart) {
+	if (destroy_queues) {
 		nvme_suspend_queue(nvmeq->dev, nvmeq->qid);
 		ret = adapter_delete_sq(nvmeq->dev, nvmeq->qid);
 		if (ret)
@@ -430,8 +433,8 @@ struct nvme_peer_resource *nvme_peer_get_resource(struct pci_dev *pdev,
 						 "Recreate qid %d\n", nvmeq->qid);
 					if (ret) {
 						dev_err(dev->ctrl.device,
-							"Failed to recreate qid %d\n",
-							nvmeq->qid);
+							"Failed to recreate qid %d ret %d\n",
+							nvmeq->qid, ret);
 						mutex_unlock(&nvmeq->resource.lock);
 						continue;
 					}
@@ -682,7 +685,11 @@ static void nvme_pci_map_queues(struct blk_mq_tag_set *set)
 		 */
 		map->queue_offset = qoff;
 		if (i != HCTX_TYPE_POLL && offset)
+#ifdef HAVE_BLK_MQ_MAP_HW_QUEUES
+			blk_mq_map_hw_queues(map, dev->dev, offset);
+#else
 			blk_mq_pci_map_queues(map, to_pci_dev(dev->dev), offset);
+#endif
 		else
 			blk_mq_map_queues(map);
 		qoff += map->nr_queues;
@@ -1300,11 +1307,16 @@ static blk_status_t nvme_queue_rq(struct blk_mq_hw_ctx *hctx,
 }
 
 #ifdef HAVE_BLK_MQ_OPS_QUEUE_RQS
+#ifdef HAVE_STRUCT_RQ_LIST
+static void nvme_submit_cmds(struct nvme_queue *nvmeq, struct rq_list *rqlist)
+#else
 static void nvme_submit_cmds(struct nvme_queue *nvmeq, struct request **rqlist)
+#endif
 {
+	struct request *req;
+
 	spin_lock(&nvmeq->sq_lock);
-	while (!rq_list_empty(*rqlist)) {
-		struct request *req = rq_list_pop(rqlist);
+	while ((req = rq_list_pop(rqlist))) {
 		struct nvme_iod *iod = blk_mq_rq_to_pdu(req);
 
 		nvme_sq_copy_cmd(nvmeq, &iod->cmd);
@@ -1330,33 +1342,42 @@ static bool nvme_prep_rq_batch(struct nvme_queue *nvmeq, struct request *req)
 	return nvme_prep_rq(nvmeq->dev, req) == BLK_STS_OK;
 }
 
+#ifdef HAVE_STRUCT_RQ_LIST
+static void nvme_queue_rqs(struct rq_list *rqlist)
+#else
 static void nvme_queue_rqs(struct request **rqlist)
+#endif
 {
-	struct request *req, *next, *prev = NULL;
-	struct request *requeue_list = NULL;
+#ifdef HAVE_STRUCT_RQ_LIST
+        struct rq_list submit_list = { };
+        struct rq_list requeue_list = { };
+#else
+        struct request *submit_list = NULL;
+        struct request *requeue_list = NULL;
+        struct request **requeue_lastp = &requeue_list;
+#endif
+        struct nvme_queue *nvmeq = NULL;
+        struct request *req;
 
-	rq_list_for_each_safe(rqlist, req, next) {
-		struct nvme_queue *nvmeq = req->mq_hctx->driver_data;
+        while ((req = rq_list_pop(rqlist))) {
+                if (nvmeq && nvmeq != req->mq_hctx->driver_data)
+                        nvme_submit_cmds(nvmeq, &submit_list);
+                nvmeq = req->mq_hctx->driver_data;
 
-		if (!nvme_prep_rq_batch(nvmeq, req)) {
-			/* detach 'req' and add to remainder list */
-			rq_list_move(rqlist, &requeue_list, req, prev);
+                if (nvme_prep_rq_batch(nvmeq, req))
+#ifdef HAVE_STRUCT_RQ_LIST
+                        rq_list_add_head(&submit_list, req); /* reverse order */
+                else
+                        rq_list_add_tail(&requeue_list, req);
+#else
+                        rq_list_add(&submit_list, req); /* reverse order */
+                else
+                        rq_list_add_tail(&requeue_lastp, req);
+#endif
+        }
 
-			req = prev;
-			if (!req)
-				continue;
-		}
-
-		if (!next || req->mq_hctx != next->mq_hctx) {
-			/* detach rest of list, and submit */
-			req->rq_next = NULL;
-			nvme_submit_cmds(nvmeq, rqlist);
-			*rqlist = next;
-			prev = NULL;
-		} else
-			prev = req;
-	}
-
+        if (nvmeq)
+                nvme_submit_cmds(nvmeq, &submit_list);
 	*rqlist = requeue_list;
 }
 #endif /* HAVE_BLK_MQ_OPS_QUEUE_RQS */
@@ -1525,7 +1546,11 @@ static irqreturn_t nvme_irq(int irq, void *data)
 	if (nvme_poll_cq(nvmeq)) {
 #endif
 #ifdef HAVE_BLK_MQ_OPS_POLL_2_ARG
+#ifdef HAVE_STRUCT_RQ_LIST
+		if (!rq_list_empty(&iob.req_list))
+#else
 		if (!rq_list_empty(iob.req_list))
+#endif
 			nvme_pci_complete_batch(&iob);
 #endif
 		return IRQ_HANDLED;

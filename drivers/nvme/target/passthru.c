@@ -16,7 +16,7 @@
 #include "../host/nvme.h"
 #include "nvmet.h"
 
-MODULE_IMPORT_NS(NVME_TARGET_PASSTHRU);
+MODULE_IMPORT_NS("NVME_TARGET_PASSTHRU");
 
 /*
  * xarray to maintain one passthru subsystem per nvme controller.
@@ -312,7 +312,7 @@ static int nvmet_passthru_map_sg(struct nvmet_req *req, struct request *rq)
 	struct scatterlist *sg;
 	struct bio *bio;
 	int i;
-#ifndef HAVE_BLK_RQ_BIO_PREP
+#if !defined(HAVE_BLK_RQ_BIO_PREP) || !defined(HAVE_BIO_ADD_PC_PAGE)
 	int ret;
 #endif
 
@@ -349,13 +349,20 @@ static int nvmet_passthru_map_sg(struct nvmet_req *req, struct request *rq)
 #endif
 
 	for_each_sg(req->sg, sg, req->sg_cnt, i) {
+#ifdef HAVE_BIO_ADD_PC_PAGE
 		if (bio_add_pc_page(rq->q, bio, sg_page(sg), sg->length,
 				    sg->offset) < sg->length) {
 			nvmet_req_bio_put(req, bio);
 			return -EINVAL;
 		}
+#else
+		if (bio_add_page(bio, sg_page(sg), sg->length, sg->offset) <
+				 sg->length)
+			goto out_bio_put;
+#endif
 	}
 
+#ifdef HAVE_BIO_ADD_PC_PAGE
 #ifdef HAVE_BLK_RQ_BIO_PREP
 	blk_rq_bio_prep(rq, bio, req->sg_cnt);
 #else
@@ -367,6 +374,16 @@ static int nvmet_passthru_map_sg(struct nvmet_req *req, struct request *rq)
 #endif
 
 	return 0;
+#else
+	ret = blk_rq_append_bio(rq, bio);
+	if (ret)
+		goto out_bio_put;
+	return 0;
+
+out_bio_put:
+	nvmet_req_bio_put(req, bio);
+	return ret;
+#endif /* !HAVE_BIO_ADD_PC_PAGE */
 }
 
 static void nvmet_passthru_execute_cmd(struct nvmet_req *req)
