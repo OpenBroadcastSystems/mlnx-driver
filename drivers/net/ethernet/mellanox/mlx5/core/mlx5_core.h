@@ -43,7 +43,7 @@
 #include <linux/mlx5/driver.h>
 #include "lib/devcom.h"
 
-#define DRIVER_VERSION	"24.10-3.2.5"
+#define DRIVER_VERSION	"24.10-4.1.4"
 
 #ifndef BITS_TO_BYTES
 #define BITS_TO_BYTES(nr) DIV_ROUND_UP(nr, BITS_PER_BYTE)

@@ -748,28 +748,37 @@ static int mlx5e_ipsec_create_dwork(struct mlx5e_ipsec_sa_entry *sa_entry)
 	return 0;
 }
 
-static int mlx5e_xfrm_add_state(struct xfrm_state *x
+static int mlx5e_xfrm_add_state(
+#ifdef HAVE_XDO_DEV_STATE_DELETE_GET_NET_DEVICE
+				struct net_device *dev,
+				struct xfrm_state *x,
+				struct netlink_ext_ack *extack
+#else
+				struct xfrm_state *x
 #ifdef HAVE_XDO_XFRM_ADD_STATE_GET_EXTACK
 				, struct netlink_ext_ack *extack
 #endif
-				)
+#endif
+                                )
 {
 	struct mlx5e_ipsec_sa_entry *sa_entry = NULL;
+#ifndef HAVE_XDO_DEV_STATE_DELETE_GET_NET_DEVICE
 #if defined(HAVE_XFRM_STATE_REAL_DEV) || defined(HAVE_XFRM_DEV_REAL_DEV)
-	struct net_device *netdev = x->xso.real_dev;
+	struct net_device *dev = x->xso.real_dev;
 #else
-	struct net_device *netdev = x->xso.dev;
+	struct net_device *dev = x->xso.dev;
+#endif
 #endif
 	struct mlx5e_ipsec *ipsec;
 	struct mlx5e_priv *priv;
 	gfp_t gfp;
 	int err;
-#ifndef HAVE_XDO_XFRM_ADD_STATE_GET_EXTACK
+#if !defined(HAVE_XDO_XFRM_ADD_STATE_GET_EXTACK) && !defined(HAVE_XDO_DEV_STATE_DELETE_GET_NET_DEVICE)
 	struct netlink_ext_ack *extack;
 	extack = NULL;
 #endif
 
-	priv = netdev_priv(netdev);
+	priv = netdev_priv(dev);
 	if (!priv->ipsec)
 		return -EOPNOTSUPP;
 
@@ -884,7 +893,11 @@ err_xfrm:
 	return err;
 }
 
-static void mlx5e_xfrm_del_state(struct xfrm_state *x)
+static void mlx5e_xfrm_del_state(
+#ifdef HAVE_XDO_DEV_STATE_DELETE_GET_NET_DEVICE
+				  struct net_device *dev,
+#endif
+				  struct xfrm_state *x)
 {
 	struct mlx5e_ipsec_sa_entry *sa_entry = to_ipsec_sa_entry(x);
 	struct mlx5_accel_esp_xfrm_attrs *attrs = &sa_entry->attrs;
@@ -906,7 +919,11 @@ static void mlx5e_xfrm_del_state(struct xfrm_state *x)
 
 }
 
-static void mlx5e_xfrm_free_state(struct xfrm_state *x)
+static void mlx5e_xfrm_free_state(
+#ifdef HAVE_XDO_DEV_STATE_DELETE_GET_NET_DEVICE
+				   struct net_device *dev,
+#endif
+				   struct xfrm_state *x)
 {
 	struct mlx5e_ipsec_sa_entry *sa_entry = to_ipsec_sa_entry(x);
 	struct mlx5e_ipsec *ipsec = sa_entry->ipsec;
