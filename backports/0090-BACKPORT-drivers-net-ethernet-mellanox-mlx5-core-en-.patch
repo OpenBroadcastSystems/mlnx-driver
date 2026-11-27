@@ -18,7 +18,7 @@ Change-Id: Ia23b624c70bba29c7c30787e716f9f7dc3b2e30f
  
  struct mlx5_prio_hp {
  	u32 rate;
-@@ -177,6 +180,7 @@ struct mlx5e_flow_steering;
+@@ -182,6 +185,7 @@ struct mlx5e_flow_steering;
  struct mlx5e_rx_res;
  
  #ifdef CONFIG_MLX5_EN_ARFS
@@ -26,7 +26,7 @@ Change-Id: Ia23b624c70bba29c7c30787e716f9f7dc3b2e30f
  struct mlx5e_arfs_tables;
  
  int mlx5e_arfs_create_tables(struct mlx5e_flow_steering *fs,
-@@ -196,6 +200,7 @@ static inline int mlx5e_arfs_enable(stru
+@@ -201,6 +205,7 @@ static inline int mlx5e_arfs_enable(stru
  static inline int mlx5e_arfs_disable(struct mlx5e_flow_steering *fs)
  { return -EOPNOTSUPP; }
  #endif
@@ -34,7 +34,7 @@ Change-Id: Ia23b624c70bba29c7c30787e716f9f7dc3b2e30f
  
  #ifdef CONFIG_MLX5_EN_TLS
  struct mlx5e_accel_fs_tcp;
-@@ -260,10 +265,12 @@ void mlx5e_fs_set_state_destroy(struct m
+@@ -265,10 +270,12 @@ void mlx5e_fs_set_state_destroy(struct m
  void mlx5e_fs_set_vlan_strip_disable(struct mlx5e_flow_steering *fs, bool vlan_strip_disable);
  
  struct mlx5_core_dev *mlx5e_fs_get_mdev(struct mlx5e_flow_steering *fs);

@@ -8,7 +8,7 @@ Change-Id: Ic6376e87d71e8d327dc2a8ed72f6ba9d0fe6e2fe
 
 --- a/drivers/net/ethernet/mellanox/mlx5/core/sf/sf.h
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/sf/sf.h
-@@ -20,14 +20,35 @@ void mlx5_sf_table_cleanup(struct mlx5_c
+@@ -21,14 +21,35 @@ bool mlx5_sf_table_empty(const struct ml
  int mlx5_devlink_sf_port_new(struct devlink *devlink,
  			     const struct devlink_port_new_attrs *add_attr,
  			     struct netlink_ext_ack *extack,

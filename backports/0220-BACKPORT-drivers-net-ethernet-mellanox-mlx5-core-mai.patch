@@ -3,8 +3,8 @@ Subject: [PATCH] BACKPORT: drivers/net/ethernet/mellanox/mlx5/core/main.c
 
 Change-Id: I638714ff4c04c4667206e3bd3d9fad956c685d17
 ---
- .../net/ethernet/mellanox/mlx5/core/main.c    | 246 +++++++++++++++++-
- 1 file changed, 233 insertions(+), 13 deletions(-)
+ .../net/ethernet/mellanox/mlx5/core/main.c    | 237 +++++++++++++++++-
+ 1 file changed, 224 insertions(+), 13 deletions(-)
 
 --- a/drivers/net/ethernet/mellanox/mlx5/core/main.c
 +++ b/drivers/net/ethernet/mellanox/mlx5/core/main.c
@@ -595,30 +595,7 @@ Change-Id: I638714ff4c04c4667206e3bd3d9fad956c685d17
  	device_remove_file(&pdev->dev, mlx5_roce_enable_dev_attrs);
  	mlx5_devlink_free(devlink);
  }
-@@ -2372,6 +2548,10 @@ static int suspend(struct device *device
- 
- 	dev_info(&pdev->dev, "suspend was called\n");
- 
-+#ifdef HAVE_BASECODE_EXTRAS
-+	if (pdev->is_virtfn && !dev->priv.sriov.probe_vf)
-+		return 0;
-+#endif
- 	mlx5_unload_one(dev, true);
- 
- 	err = pci_save_state(pdev);
-@@ -2404,6 +2584,11 @@ static int resume(struct device *device)
- 
- 	dev_info(&pdev->dev, "resume was called\n");
- 
-+#ifdef HAVE_BASECODE_EXTRAS
-+	if (pdev->is_virtfn && !dev->priv.sriov.probe_vf)
-+		return 0;
-+#endif
-+
- 	err = pci_set_power_state(pdev, PCI_D0);
- 	if (err) {
- 		dev_warn(&pdev->dev, "pci_set_power_state failed with error code: %d\n", err);
-@@ -2446,6 +2631,11 @@ static pci_ers_result_t mlx5_pci_err_det
+@@ -2371,6 +2547,11 @@ static pci_ers_result_t mlx5_pci_err_det
  
  	mlx5_pci_trace(dev, "Enter, pci channel state = %d\n", state);
  
@@ -630,7 +607,7 @@ Change-Id: I638714ff4c04c4667206e3bd3d9fad956c685d17
  	mlx5_enter_error_state(dev, false);
  	mlx5_error_sw_reset(dev);
  	mlx5_unload_one(dev, false);
-@@ -2498,6 +2688,11 @@ static pci_ers_result_t mlx5_pci_slot_re
+@@ -2423,6 +2604,11 @@ static pci_ers_result_t mlx5_pci_slot_re
  	mlx5_core_info(dev, "%s Device state = %d pci_status: %d. Enter\n",
  		       __func__, dev->state, dev->pci_status);
  
@@ -642,7 +619,7 @@ Change-Id: I638714ff4c04c4667206e3bd3d9fad956c685d17
  	err = mlx5_pci_enable_device(dev);
  	if (err) {
  		mlx5_core_err(dev, "%s: mlx5_pci_enable_device failed with error code: %d\n",
-@@ -2530,12 +2725,19 @@ static void mlx5_pci_resume(struct pci_d
+@@ -2455,12 +2641,19 @@ static void mlx5_pci_resume(struct pci_d
  
  	mlx5_pci_trace(dev, "Enter, loading driver..\n");
  
@@ -662,7 +639,7 @@ Change-Id: I638714ff4c04c4667206e3bd3d9fad956c685d17
  
  	mlx5_pci_trace(dev, "Done, err = %d, device %s\n", err,
  		       !err ? "recovered" : "Failed");
-@@ -2554,6 +2756,12 @@ static void shutdown(struct pci_dev *pde
+@@ -2479,6 +2672,12 @@ static void shutdown(struct pci_dev *pde
  	int err;
  
  	mlx5_core_info(dev, "Shutdown was called\n");
@@ -675,7 +652,7 @@ Change-Id: I638714ff4c04c4667206e3bd3d9fad956c685d17
  	set_bit(MLX5_BREAK_FW_WAIT, &dev->intf_state);
  	err = mlx5_try_fast_unload(dev);
  	if (err) {
-@@ -2616,7 +2824,11 @@ MODULE_DEVICE_TABLE(pci, mlx5_core_pci_t
+@@ -2540,7 +2739,11 @@ MODULE_DEVICE_TABLE(pci, mlx5_core_pci_t
  void mlx5_disable_device(struct mlx5_core_dev *dev)
  {
  	mlx5_error_sw_reset(dev);
@@ -687,7 +664,7 @@ Change-Id: I638714ff4c04c4667206e3bd3d9fad956c685d17
  }
  
  int mlx5_recover_device(struct mlx5_core_dev *dev)
-@@ -2627,7 +2839,11 @@ int mlx5_recover_device(struct mlx5_core
+@@ -2551,7 +2754,11 @@ int mlx5_recover_device(struct mlx5_core
  			return -EIO;
  	}
  
@@ -699,7 +676,7 @@ Change-Id: I638714ff4c04c4667206e3bd3d9fad956c685d17
  }
  
  static struct pci_driver mlx5_core_driver = {
-@@ -2647,10 +2863,13 @@ static struct pci_driver mlx5_core_drive
+@@ -2564,10 +2771,13 @@ static struct pci_driver mlx5_core_drive
  	.shutdown	= shutdown,
  	.err_handler	= &mlx5_err_handler,
  	.sriov_configure   = mlx5_core_sriov_configure,
@@ -713,7 +690,7 @@ Change-Id: I638714ff4c04c4667206e3bd3d9fad956c685d17
  /**
   * mlx5_vf_get_core_dev - Get the mlx5 core device from a given VF PCI device if
   *                     mlx5_core is its driver.
-@@ -2692,6 +2911,7 @@ void mlx5_vf_put_core_dev(struct mlx5_co
+@@ -2609,6 +2819,7 @@ void mlx5_vf_put_core_dev(struct mlx5_co
  	mutex_unlock(&mdev->intf_state_mutex);
  }
  EXPORT_SYMBOL(mlx5_vf_put_core_dev);

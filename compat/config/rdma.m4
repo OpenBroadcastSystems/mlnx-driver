@@ -99,6 +99,37 @@ AC_DEFUN([BP_CHECK_RHTABLE],
 			])
 		])
 	])
+
+	AC_MSG_CHECKING([if netif_is_l3_master exists])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/netdevice.h>
+	],[
+		struct net_device ndev = {};
+		bool b = netif_is_l3_master(&ndev);
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_NETIF_IS_L3_MASTER, 1,
+		[netif_is_l3_master exists])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if IFF_VRF_MASTER exists])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/netdevice.h>
+	],[
+		int x = IFF_VRF_MASTER;
+
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_IFF_VRF_MASTER, 1,
+		[IFF_VRF_MASTER exists])
+	],[
+		AC_MSG_RESULT(no)
+	])
 ])
 
 
@@ -158,21 +189,6 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(yes)
 		MLNX_AC_DEFINE(HAVE_HMM_RANGE_FAULT_HAS_ONE_PARAM, 1,
 			[hmm_range_fault has one param])
-	],[
-		AC_MSG_RESULT(no)
-	])
-
-	AC_MSG_CHECKING([if rdma/ib_umem.h ib_umem_dmabuf_get_pinned defined])
-	MLNX_BG_LB_LINUX_TRY_COMPILE([
-	#include <rdma/ib_umem.h>
-	],[
-		ib_umem_dmabuf_get_pinned(NULL, 0, 0, 0, 0);
-
-		return 0;
-	],[
-		AC_MSG_RESULT(yes)
-		MLNX_AC_DEFINE(HAVE_IB_UMEM_DMABUF_GET_PINNED, 1,
-			[rdma/ib_umem.h ib_umem_dmabuf_get_pinned defined])
 	],[
 		AC_MSG_RESULT(no)
 	])
@@ -18514,6 +18530,19 @@ AC_DEFUN([LINUX_CONFIG_COMPAT],
 		AC_MSG_RESULT(yes)
 		MLNX_AC_DEFINE(HAVE_RQ_INTEGRITY_RETURN_BIO_VEC, 1,
 			[rq_integrity_vec returns struct bio_vec])
+	],[
+		AC_MSG_RESULT(no)
+	])
+
+	AC_MSG_CHECKING([if include/linux/container_of.h exists])
+	MLNX_BG_LB_LINUX_TRY_COMPILE([
+		#include <linux/container_of.h>
+	],[
+		return 0;
+	],[
+		AC_MSG_RESULT(yes)
+		MLNX_AC_DEFINE(HAVE_CONTAINER_OF_H, 1,
+			[include/linux/container_of.h exists])
 	],[
 		AC_MSG_RESULT(no)
 	])

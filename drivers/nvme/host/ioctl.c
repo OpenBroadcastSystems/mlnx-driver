@@ -870,7 +870,15 @@ retry:
 #ifdef HAVE_BLK_EXECUTE_RQ_NOWAIT_2_PARAM
 	blk_execute_rq_nowait(req, false);
 #else
+#ifdef HAVE_BLK_EXECUTE_RQ_NOWAIT_5_PARAM
+	blk_execute_rq_nowait(req->q, NULL, req, 0, nvme_uring_cmd_end_io);
+#else
+#ifdef HAVE_BLK_EXECUTE_RQ_NOWAIT_3_PARAM
 	blk_execute_rq_nowait(req, 0, nvme_uring_cmd_end_io);
+#else
+	blk_execute_rq_nowait(NULL, req, 0, nvme_uring_cmd_end_io);
+#endif
+#endif
 #endif
 	return -EIOCBQUEUED;
 }

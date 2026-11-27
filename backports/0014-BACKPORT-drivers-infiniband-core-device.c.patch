@@ -303,7 +303,7 @@ Change-Id: Ie8b30125f05f1dac2d0de3571f9d7d5940fe41d4
  	SET_DEVICE_OP(dev_ops, iw_accept);
  	SET_DEVICE_OP(dev_ops, iw_add_ref);
  	SET_DEVICE_OP(dev_ops, iw_connect);
-@@ -2804,14 +2887,32 @@ static int __init ib_core_init(void)
+@@ -2806,14 +2889,32 @@ static int __init ib_core_init(void)
  		goto err;
  
  	ib_comp_wq = alloc_workqueue("ib-comp-wq",
@@ -339,7 +339,7 @@ Change-Id: Ie8b30125f05f1dac2d0de3571f9d7d5940fe41d4
  	if (!ib_comp_unbound_wq)
  		goto err_comp;
  
-@@ -2841,11 +2942,17 @@ static int __init ib_core_init(void)
+@@ -2843,11 +2944,17 @@ static int __init ib_core_init(void)
  		goto err_mad;
  	}
  
@@ -357,7 +357,7 @@ Change-Id: Ie8b30125f05f1dac2d0de3571f9d7d5940fe41d4
  
  	ret = register_pernet_device(&rdma_dev_net_ops);
  	if (ret) {
-@@ -2868,9 +2975,15 @@ err_parent:
+@@ -2870,9 +2977,15 @@ err_parent:
  	nldev_exit();
  	unregister_pernet_device(&rdma_dev_net_ops);
  err_compat:
@@ -373,7 +373,7 @@ Change-Id: Ie8b30125f05f1dac2d0de3571f9d7d5940fe41d4
  err_mad:
  	ib_mad_cleanup();
  err_addr:
-@@ -2894,7 +3007,11 @@ static void __exit ib_core_cleanup(void)
+@@ -2896,7 +3009,11 @@ static void __exit ib_core_cleanup(void)
  	rdma_nl_unregister(RDMA_NL_LS);
  	nldev_exit();
  	unregister_pernet_device(&rdma_dev_net_ops);
@@ -385,7 +385,7 @@ Change-Id: Ie8b30125f05f1dac2d0de3571f9d7d5940fe41d4
  	ib_sa_cleanup();
  	ib_mad_cleanup();
  	addr_cleanup();
-@@ -2904,7 +3021,9 @@ static void __exit ib_core_cleanup(void)
+@@ -2906,7 +3023,9 @@ static void __exit ib_core_cleanup(void)
  	destroy_workqueue(ib_comp_wq);
  	/* Make sure that any pending umem accounting work is done. */
  	destroy_workqueue(ib_wq);

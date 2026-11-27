@@ -217,7 +217,7 @@ Change-Id: I604069d778d55d11ef9384205358ee3618401da2
  					    new_access_flags,
  					    IB_PEER_MEM_INVAL_SUPP);
  		if (IS_ERR(new_umem))
-@@ -1992,15 +2046,19 @@ static int mlx5_revoke_mr(struct mlx5_ib
+@@ -1992,8 +2046,10 @@ static int mlx5_revoke_mr(struct mlx5_ib
  	struct mlx5_ib_dev *dev = to_mdev(mr->ibmr.device);
  	struct mlx5_cache_ent *ent = mr->mmkey.cache_ent;
  	bool is_odp = is_odp_mr(mr);
@@ -227,6 +227,8 @@ Change-Id: I604069d778d55d11ef9384205358ee3618401da2
 +#endif
  	int rc = 0;
  
+ 	if (mr->mmkey.cacheable && !mlx5r_umr_revoke_mr(mr) && !cache_ent_find_and_store(dev, mr))
+@@ -2002,8 +2058,10 @@ static int mlx5_revoke_mr(struct mlx5_ib
  	if (is_odp)
  		mutex_lock(&to_ib_umem_odp(mr->umem)->umem_mutex);
  
@@ -235,8 +237,8 @@ Change-Id: I604069d778d55d11ef9384205358ee3618401da2
  		dma_resv_lock(to_ib_umem_dmabuf(mr->umem)->attach->dmabuf->resv, NULL);
 +#endif
  
- 	if (mr->mmkey.cacheable && !mlx5r_umr_revoke_mr(mr) && !cache_ent_find_and_store(dev, mr))
- 		goto out;
+ 	if (ent) {
+ 		xa_lock_irq(&ent->mkeys);
 @@ -2027,11 +2085,13 @@ out:
  		mutex_unlock(&to_ib_umem_odp(mr->umem)->umem_mutex);
  	}

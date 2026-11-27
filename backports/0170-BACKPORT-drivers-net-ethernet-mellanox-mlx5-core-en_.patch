@@ -804,7 +804,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  
  static int mlx5e_alloc_cq_common(struct mlx5e_priv *priv,
  				 struct mlx5e_cq_param *param,
-@@ -2113,6 +2414,9 @@ static int mlx5e_alloc_cq(struct mlx5e_p
+@@ -2112,6 +2413,9 @@ static int mlx5e_alloc_cq(struct mlx5e_p
  
  	cq->napi     = ccp->napi;
  	cq->ch_stats = ccp->ch_stats;
@@ -814,7 +814,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  
  	return err;
  }
-@@ -2238,6 +2542,7 @@ static void mlx5e_close_tx_cqs(struct ml
+@@ -2237,6 +2541,7 @@ static void mlx5e_close_tx_cqs(struct ml
  		mlx5e_close_cq(&c->sq[tc].cq);
  }
  
@@ -822,7 +822,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  static int mlx5e_mqprio_txq_to_tc(struct netdev_tc_txq *tc_to_txq, unsigned int txq)
  {
  	int tc;
-@@ -2273,7 +2578,7 @@ static int mlx5e_txq_get_qos_node_hw_id(
+@@ -2272,7 +2577,7 @@ static int mlx5e_txq_get_qos_node_hw_id(
  	*hw_id = params->mqprio.channel.hw_id[tc];
  	return 0;
  }
@@ -831,7 +831,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  static int mlx5e_open_sqs(struct mlx5e_channel *c,
  			  struct mlx5e_params *params,
  			  struct mlx5e_channel_param *cparam)
-@@ -2282,15 +2587,21 @@ static int mlx5e_open_sqs(struct mlx5e_c
+@@ -2281,15 +2586,21 @@ static int mlx5e_open_sqs(struct mlx5e_c
  
  	for (tc = 0; tc < mlx5e_get_dcb_num_tc(params); tc++) {
  		int txq_ix = c->ix + tc * params->num_channels;
@@ -853,7 +853,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  				       &c->priv->channel_stats[c->ix]->sq[tc]);
  		if (err)
  			goto err_close_sqs;
-@@ -2363,6 +2674,7 @@ static int mlx5e_set_sq_maxrate(struct n
+@@ -2362,6 +2673,7 @@ static int mlx5e_set_sq_maxrate(struct n
  	return 0;
  }
  
@@ -861,7 +861,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  static int mlx5e_set_tx_maxrate(struct net_device *dev, int index, u32 rate)
  {
  	struct mlx5e_priv *priv = netdev_priv(dev);
-@@ -2393,6 +2705,7 @@ static int mlx5e_set_tx_maxrate(struct n
+@@ -2392,6 +2704,7 @@ static int mlx5e_set_tx_maxrate(struct n
  
  	return err;
  }
@@ -869,7 +869,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  
  static int mlx5e_open_rxq_rq(struct mlx5e_channel *c, struct mlx5e_params *params,
  			     struct mlx5e_create_cq_param *ccp, struct mlx5e_rq_param *rq_params)
-@@ -2415,12 +2728,10 @@ static int mlx5e_open_queues(struct mlx5
+@@ -2414,12 +2727,10 @@ static int mlx5e_open_queues(struct mlx5
  	int err;
  
  	mlx5e_build_create_cq_param(&ccp, c);
@@ -882,7 +882,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  	err = mlx5e_open_cq(c->priv, icocq_moder, &cparam->icosq.cqp, &ccp,
  			    &c->icosq.cq);
  	if (err)
-@@ -2430,6 +2741,7 @@ static int mlx5e_open_queues(struct mlx5
+@@ -2429,6 +2740,7 @@ static int mlx5e_open_queues(struct mlx5
  	if (err)
  		goto err_close_icosq_cq;
  
@@ -890,7 +890,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  	err = mlx5e_open_cq(c->priv, params->tx_cq_moderation, &cparam->xdp_sq.cqp, &ccp,
  			    &c->xdpsq.cq);
  	if (err)
-@@ -2439,6 +2751,7 @@ static int mlx5e_open_queues(struct mlx5
+@@ -2438,6 +2750,7 @@ static int mlx5e_open_queues(struct mlx5
  				     &ccp, &c->rq_xdpsq.cq) : 0;
  	if (err)
  		goto err_close_xdp_tx_cqs;
@@ -898,7 +898,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  
  	spin_lock_init(&c->async_icosq_lock);
  
-@@ -2462,25 +2775,36 @@ static int mlx5e_open_queues(struct mlx5
+@@ -2461,25 +2774,36 @@ static int mlx5e_open_queues(struct mlx5
  	if (err)
  		goto err_close_sqs;
  
@@ -937,7 +937,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  
  err_close_sqs:
  	mlx5e_close_sqs(c);
-@@ -2492,6 +2816,7 @@ err_close_async_icosq:
+@@ -2491,6 +2815,7 @@ err_close_async_icosq:
  	mlx5e_close_icosq(&c->async_icosq);
  
  err_close_xdpsq_cq:
@@ -945,7 +945,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  	if (c->xdp)
  		mlx5e_close_cq(&c->rq_xdpsq.cq);
  
-@@ -2499,6 +2824,7 @@ err_close_xdp_tx_cqs:
+@@ -2498,6 +2823,7 @@ err_close_xdp_tx_cqs:
  	mlx5e_close_cq(&c->xdpsq.cq);
  
  err_close_tx_cqs:
@@ -953,7 +953,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  	mlx5e_close_tx_cqs(c);
  
  err_close_icosq_cq:
-@@ -2512,9 +2838,11 @@ err_close_async_icosq_cq:
+@@ -2511,9 +2837,11 @@ err_close_async_icosq_cq:
  
  static void mlx5e_close_queues(struct mlx5e_channel *c)
  {
@@ -965,7 +965,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  	/* The same ICOSQ is used for UMRs for both RQ and XSKRQ. */
  	cancel_work_sync(&c->icosq.recover_work);
  	mlx5e_close_rq(c->priv, &c->rq);
-@@ -2522,9 +2850,11 @@ static void mlx5e_close_queues(struct ml
+@@ -2521,9 +2849,11 @@ static void mlx5e_close_queues(struct ml
  	mlx5e_close_icosq(&c->icosq);
  	mutex_destroy(&c->icosq_recovery_lock);
  	mlx5e_close_icosq(&c->async_icosq);
@@ -977,7 +977,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  	mlx5e_close_tx_cqs(c);
  	mlx5e_close_cq(&c->icosq.cq);
  	mlx5e_close_cq(&c->async_icosq.cq);
-@@ -2578,12 +2908,21 @@ void mlx5e_trigger_napi_sched(struct nap
+@@ -2577,12 +2907,21 @@ void mlx5e_trigger_napi_sched(struct nap
  static int mlx5e_open_channel(struct mlx5e_priv *priv, int ix,
  			      struct mlx5e_params *params,
  			      struct mlx5e_channel_param *cparam,
@@ -999,7 +999,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  	struct mlx5e_channel *c;
  	unsigned int irq;
  	int err;
-@@ -2596,6 +2935,17 @@ static int mlx5e_open_channel(struct mlx
+@@ -2595,6 +2934,17 @@ static int mlx5e_open_channel(struct mlx
  	if (err)
  		return err;
  
@@ -1017,7 +1017,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  	c = kvzalloc_node(sizeof(*c), GFP_KERNEL, cpu_to_node(cpu));
  	if (!c)
  		return -ENOMEM;
-@@ -2609,30 +2959,40 @@ static int mlx5e_open_channel(struct mlx
+@@ -2608,30 +2958,40 @@ static int mlx5e_open_channel(struct mlx
  	c->netdev   = priv->netdev;
  	c->mkey_be  = cpu_to_be32(priv->mdev->mlx5e_res.hw_objs.mkey);
  	c->num_tc   = mlx5e_get_dcb_num_tc(params);
@@ -1059,7 +1059,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  
  err_napi_del:
  	netif_napi_del(&c->napi);
-@@ -2647,9 +3007,11 @@ static void mlx5e_rq_channel_activate(st
+@@ -2646,9 +3006,11 @@ static void mlx5e_rq_channel_activate(st
  	if (c->priv->shared_rq)
  		return;
  
@@ -1071,7 +1071,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  		mlx5e_activate_rq(&c->rq);
  }
  
-@@ -2674,9 +3036,11 @@ static void mlx5e_rq_channel_deactivate(
+@@ -2673,9 +3035,11 @@ static void mlx5e_rq_channel_deactivate(
  	if (c->priv->shared_rq)
  		return;
  
@@ -1083,7 +1083,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  		mlx5e_deactivate_rq(&c->rq);
  }
  
-@@ -2696,8 +3060,10 @@ static void mlx5e_deactivate_channel(str
+@@ -2695,8 +3059,10 @@ static void mlx5e_deactivate_channel(str
  
  static void mlx5e_close_channel(struct mlx5e_channel *c)
  {
@@ -1094,7 +1094,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  	mlx5e_close_queues(c);
  	mlx5e_qos_close_queues(c);
  	netif_napi_del(&c->napi);
-@@ -2724,12 +3090,20 @@ int mlx5e_open_channels(struct mlx5e_pri
+@@ -2723,12 +3089,20 @@ int mlx5e_open_channels(struct mlx5e_pri
  		goto err_free;
  
  	for (i = 0; i < chs->num; i++) {
@@ -1118,7 +1118,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  		if (err)
  			goto err_close_channels;
  	}
-@@ -2837,7 +3211,7 @@ int mlx5e_modify_tirs_packet_merge(struc
+@@ -2836,7 +3210,7 @@ int mlx5e_modify_tirs_packet_merge(struc
  	return mlx5e_rx_res_packet_merge_set_param(res, &priv->channels.params.packet_merge);
  }
  
@@ -1127,7 +1127,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  
  static int mlx5e_set_mtu(struct mlx5_core_dev *mdev,
  			 struct mlx5e_params *params, u16 mtu)
-@@ -2892,10 +3266,14 @@ MLX5E_DEFINE_PREACTIVATE_WRAPPER_CTX(mlx
+@@ -2891,10 +3265,14 @@ MLX5E_DEFINE_PREACTIVATE_WRAPPER_CTX(mlx
  
  void mlx5e_set_netdev_mtu_boundaries(struct mlx5e_priv *priv)
  {
@@ -1142,7 +1142,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  
  	/* MTU range: 68 - hw-specific max */
  	netdev->min_mtu = ETH_MIN_MTU;
-@@ -2903,6 +3281,12 @@ void mlx5e_set_netdev_mtu_boundaries(str
+@@ -2902,6 +3280,12 @@ void mlx5e_set_netdev_mtu_boundaries(str
  	mlx5_query_port_max_mtu(mdev, &max_mtu, 1);
  	netdev->max_mtu = min_t(unsigned int, MLX5E_HW2SW_MTU(params, max_mtu),
  				ETH_MAX_MTU);
@@ -1155,7 +1155,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  }
  
  static int mlx5e_netdev_set_tcs(struct net_device *netdev, u16 nch, u8 ntc,
-@@ -2936,6 +3320,10 @@ int mlx5e_update_tx_netdev_queues(struct
+@@ -2935,6 +3319,10 @@ int mlx5e_update_tx_netdev_queues(struct
  {
  	int nch, ntc, num_txqs, err;
  	int qos_queues = 0;
@@ -1166,7 +1166,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  
  	if (priv->htb)
  		qos_queues = mlx5e_htb_cur_leaf_nodes(priv->htb);
-@@ -2945,6 +3333,9 @@ int mlx5e_update_tx_netdev_queues(struct
+@@ -2944,6 +3332,9 @@ int mlx5e_update_tx_netdev_queues(struct
  	num_txqs = nch * ntc + qos_queues;
  	if (MLX5E_GET_PFLAG(&priv->channels.params, MLX5E_PFLAG_TX_PORT_TS))
  		num_txqs += ntc;
@@ -1176,7 +1176,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  
  	mlx5e_dbg(DRV, priv, "Setting num_txqs %d\n", num_txqs);
  	err = netif_set_real_num_tx_queues(priv->netdev, num_txqs);
-@@ -2952,16 +3343,26 @@ int mlx5e_update_tx_netdev_queues(struct
+@@ -2951,16 +3342,26 @@ int mlx5e_update_tx_netdev_queues(struct
  		netdev_warn(priv->netdev, "netif_set_real_num_tx_queues failed (%d > %d), %d\n",
  			    num_txqs, priv->netdev->num_tx_queues, err);
  
@@ -1204,7 +1204,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  	int err;
  	int i;
  
-@@ -2973,6 +3374,7 @@ static int mlx5e_update_netdev_queues(st
+@@ -2972,6 +3373,7 @@ static int mlx5e_update_netdev_queues(st
  	nch = priv->channels.params.num_channels;
  	ntc = priv->channels.params.mqprio.num_tc;
  	tc_to_txq = priv->channels.params.mqprio.tc_to_txq;
@@ -1212,7 +1212,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  	mode = priv->channels.params.mqprio.mode;
  
  	if (mode == TC_MQPRIO_MODE_DCB) {
-@@ -2980,6 +3382,7 @@ static int mlx5e_update_netdev_queues(st
+@@ -2979,6 +3381,7 @@ static int mlx5e_update_netdev_queues(st
  			tmp_tc_to_txq[i] = tc_to_txq[i];
  		mlx5e_mqprio_build_default_tc_to_txq(tc_to_txq, ntc, nch);
  	}
@@ -1220,7 +1220,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  
  	err = mlx5e_netdev_set_tcs(netdev, nch, ntc, tc_to_txq);
  	if (err)
-@@ -3007,14 +3410,19 @@ err_tcs:
+@@ -3006,14 +3409,19 @@ err_tcs:
  	WARN_ON_ONCE(mlx5e_netdev_set_tcs(netdev, old_num_txqs / old_ntc, old_ntc,
  					  old_tc_to_txq));
  err_out:
@@ -1241,7 +1241,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  static void mlx5e_set_default_xps_cpumasks(struct mlx5e_priv *priv,
  					   struct mlx5e_params *params)
  {
-@@ -3048,7 +3456,11 @@ static int mlx5e_num_channels_changed(st
+@@ -3047,7 +3455,11 @@ static int mlx5e_num_channels_changed(st
  	mlx5e_set_default_xps_cpumasks(priv, &priv->channels.params);
  
  	/* This function may be called on attach, before priv->rx_res is created. */
@@ -1253,7 +1253,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  		mlx5e_rx_res_rss_set_indir_uniform(priv->rx_res, count);
  
  	return 0;
-@@ -3109,7 +3521,9 @@ void mlx5e_activate_priv_channels(struct
+@@ -3108,7 +3520,9 @@ void mlx5e_activate_priv_channels(struct
  {
  	mlx5e_build_txq_maps(priv);
  	mlx5e_activate_channels(priv, &priv->channels);
@@ -1263,7 +1263,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  
  	/* dev_watchdog() wants all TX queues to be started when the carrier is
  	 * OK, including the ones in range real_num_tx_queues..num_tx_queues-1.
-@@ -3146,7 +3560,9 @@ void mlx5e_deactivate_priv_channels(stru
+@@ -3145,7 +3559,9 @@ void mlx5e_deactivate_priv_channels(stru
  	 */
  	netif_tx_disable(priv->netdev);
  
@@ -1273,7 +1273,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  	mlx5e_deactivate_channels(&priv->channels);
  }
  
-@@ -3393,8 +3809,11 @@ static int mlx5e_alloc_drop_rq(struct ml
+@@ -3392,8 +3808,11 @@ static int mlx5e_alloc_drop_rq(struct ml
  		return err;
  
  	/* Mark as unused given "Drop-RQ" packets never reach XDP */
@@ -1286,7 +1286,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  	rq->mdev = mdev;
  
  	return 0;
-@@ -3545,7 +3964,10 @@ static void mlx5e_cleanup_nic_tx(struct
+@@ -3544,7 +3963,10 @@ static void mlx5e_cleanup_nic_tx(struct
  	mlx5e_destroy_tises(priv);
  }
  
@@ -1298,7 +1298,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  {
  	int err;
  	int i;
-@@ -3579,6 +4001,23 @@ static void mlx5e_mqprio_build_default_t
+@@ -3578,6 +4000,23 @@ static void mlx5e_mqprio_build_default_t
  	}
  }
  
@@ -1322,7 +1322,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  static void mlx5e_mqprio_build_tc_to_txq(struct netdev_tc_txq *tc_to_txq,
  					 struct tc_mqprio_qopt *qopt)
  {
-@@ -3592,14 +4031,6 @@ static void mlx5e_mqprio_build_tc_to_txq
+@@ -3591,14 +4030,6 @@ static void mlx5e_mqprio_build_tc_to_txq
  	}
  }
  
@@ -1337,7 +1337,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  static void mlx5e_mqprio_rl_update_params(struct mlx5e_params *params,
  					  struct mlx5e_mqprio_rl *rl)
  {
-@@ -3629,11 +4060,7 @@ static void mlx5e_params_mqprio_channel_
+@@ -3628,11 +4059,7 @@ static void mlx5e_params_mqprio_channel_
  	mlx5e_mqprio_rl_update_params(params, rl);
  	mlx5e_mqprio_build_tc_to_txq(params->mqprio.tc_to_txq, &mqprio->qopt);
  }
@@ -1350,7 +1350,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  
  static int mlx5e_setup_tc_mqprio_dcb(struct mlx5e_priv *priv,
  				     struct tc_mqprio_qopt *mqprio)
-@@ -3672,6 +4099,7 @@ static int mlx5e_setup_tc_mqprio_dcb(str
+@@ -3671,6 +4098,7 @@ static int mlx5e_setup_tc_mqprio_dcb(str
  	return err;
  }
  
@@ -1358,7 +1358,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  static int mlx5e_mqprio_channel_validate(struct mlx5e_priv *priv,
  					 struct tc_mqprio_qopt_offload *mqprio)
  {
-@@ -3802,9 +4230,17 @@ static int mlx5e_setup_tc_mqprio_channel
+@@ -3801,9 +4229,17 @@ static int mlx5e_setup_tc_mqprio_channel
  
  	return 0;
  }
@@ -1377,7 +1377,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  {
  	/* MQPRIO is another toplevel qdisc that can't be attached
  	 * simultaneously with the offloaded HTB.
-@@ -3812,6 +4248,7 @@ int mlx5e_setup_tc_mqprio(struct mlx5e_p
+@@ -3811,6 +4247,7 @@ int mlx5e_setup_tc_mqprio(struct mlx5e_p
  	if (WARN_ON(mlx5e_selq_is_htb_enabled(&priv->selq)))
  		return -EINVAL;
  
@@ -1385,7 +1385,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  	switch (mqprio->mode) {
  	case TC_MQPRIO_MODE_DCB:
  		return mlx5e_setup_tc_mqprio_dcb(priv, &mqprio->qopt);
-@@ -3820,48 +4257,184 @@ int mlx5e_setup_tc_mqprio(struct mlx5e_p
+@@ -3819,48 +4256,184 @@ int mlx5e_setup_tc_mqprio(struct mlx5e_p
  	default:
  		return -EOPNOTSUPP;
  	}
@@ -1570,7 +1570,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  
  void mlx5e_fold_sw_stats64(struct mlx5e_priv *priv, struct rtnl_link_stats64 *s)
  {
-@@ -3869,13 +4442,27 @@ void mlx5e_fold_sw_stats64(struct mlx5e_
+@@ -3868,13 +4441,27 @@ void mlx5e_fold_sw_stats64(struct mlx5e_
  
  	for (i = 0; i < priv->stats_nch; i++) {
  		struct mlx5e_channel_stats *channel_stats = priv->channel_stats[i];
@@ -1601,7 +1601,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  
  		for (j = 0; j < priv->max_opened_tc; j++) {
  			struct mlx5e_sq_stats *sq_stats = &channel_stats->sq[j];
-@@ -3903,14 +4490,26 @@ void mlx5e_fold_sw_stats64(struct mlx5e_
+@@ -3902,14 +4489,26 @@ void mlx5e_fold_sw_stats64(struct mlx5e_
  	}
  }
  
@@ -1630,7 +1630,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  
  	/* In switchdev mode, monitor counters doesn't monitor
  	 * rx/tx stats of 802_3. The update stats mechanism
-@@ -3952,6 +4551,10 @@ mlx5e_get_stats(struct net_device *dev,
+@@ -3951,6 +4550,10 @@ mlx5e_get_stats(struct net_device *dev,
  	stats->rx_errors = stats->rx_length_errors + stats->rx_crc_errors +
  			   stats->rx_frame_errors;
  	stats->tx_errors = stats->tx_aborted_errors + stats->tx_carrier_errors;
@@ -1641,7 +1641,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  }
  
  static void mlx5e_nic_set_rx_mode(struct mlx5e_priv *priv)
-@@ -3978,7 +4581,11 @@ static int mlx5e_set_mac(struct net_devi
+@@ -3977,7 +4580,11 @@ static int mlx5e_set_mac(struct net_devi
  		return -EADDRNOTAVAIL;
  
  	netif_addr_lock_bh(netdev);
@@ -1653,7 +1653,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  	netif_addr_unlock_bh(netdev);
  
  	mlx5e_nic_set_rx_mode(priv);
-@@ -4011,11 +4618,27 @@ static int set_feature_lro(struct net_de
+@@ -4010,11 +4617,27 @@ static int set_feature_lro(struct net_de
  	new_params = *cur_params;
  
  	if (enable)
@@ -1681,7 +1681,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  
  	if (!(cur_params->packet_merge.type == MLX5E_PACKET_MERGE_SHAMPO &&
  	      new_params.packet_merge.type == MLX5E_PACKET_MERGE_LRO)) {
-@@ -4026,13 +4649,26 @@ static int set_feature_lro(struct net_de
+@@ -4025,13 +4648,26 @@ static int set_feature_lro(struct net_de
  		}
  	}
  
@@ -1710,7 +1710,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  static int set_feature_hw_gro(struct net_device *netdev, bool enable)
  {
  	struct mlx5e_priv *priv = netdev_priv(netdev);
-@@ -4060,6 +4696,7 @@ out:
+@@ -4059,6 +4695,7 @@ out:
  	mutex_unlock(&priv->state_lock);
  	return err;
  }
@@ -1718,7 +1718,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  
  static int set_feature_cvlan_filter(struct net_device *netdev, bool enable)
  {
-@@ -4205,6 +4842,7 @@ int mlx5e_vlan_rx_kill_vid(struct net_de
+@@ -4204,6 +4841,7 @@ int mlx5e_vlan_rx_kill_vid(struct net_de
  }
  
  #ifdef CONFIG_MLX5_EN_ARFS
@@ -1726,7 +1726,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  static int set_feature_arfs(struct net_device *netdev, bool enable)
  {
  	struct mlx5e_priv *priv = netdev_priv(netdev);
-@@ -4218,6 +4856,7 @@ static int set_feature_arfs(struct net_d
+@@ -4217,6 +4855,7 @@ static int set_feature_arfs(struct net_d
  	return err;
  }
  #endif
@@ -1734,7 +1734,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  
  static int mlx5e_handle_feature(struct net_device *netdev,
  				netdev_features_t *features,
-@@ -4242,6 +4881,7 @@ static int mlx5e_handle_feature(struct n
+@@ -4241,6 +4880,7 @@ static int mlx5e_handle_feature(struct n
  	return 0;
  }
  
@@ -1742,7 +1742,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  void mlx5e_set_xdp_feature(struct net_device *netdev)
  {
  	struct mlx5e_priv *priv = netdev_priv(netdev);
-@@ -4260,6 +4900,7 @@ void mlx5e_set_xdp_feature(struct net_de
+@@ -4259,6 +4899,7 @@ void mlx5e_set_xdp_feature(struct net_de
  		val |= NETDEV_XDP_ACT_RX_SG;
  	xdp_set_features_flag(netdev, val);
  }
@@ -1750,7 +1750,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  
  int mlx5e_set_features(struct net_device *netdev, netdev_features_t features)
  {
-@@ -4270,7 +4911,9 @@ int mlx5e_set_features(struct net_device
+@@ -4269,7 +4910,9 @@ int mlx5e_set_features(struct net_device
  	mlx5e_handle_feature(netdev, &oper_features, feature, handler)
  
  	err |= MLX5E_HANDLE_FEATURE(NETIF_F_LRO, set_feature_lro);
@@ -1760,7 +1760,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  	err |= MLX5E_HANDLE_FEATURE(NETIF_F_HW_VLAN_CTAG_FILTER,
  				    set_feature_cvlan_filter);
  	err |= MLX5E_HANDLE_FEATURE(NETIF_F_HW_TC, set_feature_hw_tc);
-@@ -4278,17 +4921,23 @@ int mlx5e_set_features(struct net_device
+@@ -4277,17 +4920,23 @@ int mlx5e_set_features(struct net_device
  	err |= MLX5E_HANDLE_FEATURE(NETIF_F_RXFCS, set_feature_rx_fcs);
  	err |= MLX5E_HANDLE_FEATURE(NETIF_F_HW_VLAN_CTAG_RX, set_feature_rx_vlan);
  #ifdef CONFIG_MLX5_EN_ARFS
@@ -1784,7 +1784,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  
  	return 0;
  }
-@@ -4296,6 +4945,7 @@ int mlx5e_set_features(struct net_device
+@@ -4295,6 +4944,7 @@ int mlx5e_set_features(struct net_device
  static netdev_features_t mlx5e_fix_uplink_rep_features(struct net_device *netdev,
  						       netdev_features_t features)
  {
@@ -1792,7 +1792,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  	features &= ~NETIF_F_HW_TLS_RX;
  	if (netdev->features & NETIF_F_HW_TLS_RX)
  		netdev_warn(netdev, "Disabling hw_tls_rx, not supported in switchdev mode\n");
-@@ -4303,11 +4953,16 @@ static netdev_features_t mlx5e_fix_uplin
+@@ -4302,11 +4952,16 @@ static netdev_features_t mlx5e_fix_uplin
  	features &= ~NETIF_F_HW_TLS_TX;
  	if (netdev->features & NETIF_F_HW_TLS_TX)
  		netdev_warn(netdev, "Disabling hw_tls_tx, not supported in switchdev mode\n");
@@ -1810,7 +1810,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  	features &= ~NETIF_F_GRO_HW;
  	if (netdev->features & NETIF_F_GRO_HW)
  		netdev_warn(netdev, "Disabling HW_GRO, not supported in switchdev mode\n");
-@@ -4315,6 +4970,7 @@ static netdev_features_t mlx5e_fix_uplin
+@@ -4314,6 +4969,7 @@ static netdev_features_t mlx5e_fix_uplin
  	features &= ~NETIF_F_HW_VLAN_CTAG_FILTER;
  	if (netdev->features & NETIF_F_HW_VLAN_CTAG_FILTER)
  		netdev_warn(netdev, "Disabling HW_VLAN CTAG FILTERING, not supported in switchdev mode\n");
@@ -1818,7 +1818,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  
  	return features;
  }
-@@ -4342,28 +4998,39 @@ static netdev_features_t mlx5e_fix_featu
+@@ -4341,28 +4997,39 @@ static netdev_features_t mlx5e_fix_featu
  			netdev_warn(netdev, "Dropping C-tag vlan stripping offload due to S-tag vlan\n");
  	}
  
@@ -1859,7 +1859,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  	if (priv->xsk.refcnt) {
  		if (features & NETIF_F_LRO) {
  			netdev_warn(netdev, "LRO is incompatible with AF_XDP (%u XSKs are active)\n",
-@@ -4376,16 +5043,19 @@ static netdev_features_t mlx5e_fix_featu
+@@ -4375,16 +5042,19 @@ static netdev_features_t mlx5e_fix_featu
  			features &= ~NETIF_F_GRO_HW;
  		}
  	}
@@ -1879,7 +1879,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  	}
  
  	/* LRO/HW-GRO features cannot be combined with RX-FCS */
-@@ -4394,16 +5064,20 @@ static netdev_features_t mlx5e_fix_featu
+@@ -4393,16 +5063,20 @@ static netdev_features_t mlx5e_fix_featu
  			netdev_warn(netdev, "Dropping LRO feature since RX-FCS is requested\n");
  			features &= ~NETIF_F_LRO;
  		}
@@ -1900,7 +1900,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  
  	if (mlx5e_is_uplink_rep(priv)) {
  		features = mlx5e_fix_uplink_rep_features(netdev, features);
-@@ -4417,6 +5091,7 @@ static netdev_features_t mlx5e_fix_featu
+@@ -4416,6 +5090,7 @@ static netdev_features_t mlx5e_fix_featu
  	return features;
  }
  
@@ -1908,7 +1908,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  static bool mlx5e_xsk_validate_mtu(struct net_device *netdev,
  				   struct mlx5e_channels *chs,
  				   struct mlx5e_params *new_params,
-@@ -4425,7 +5100,11 @@ static bool mlx5e_xsk_validate_mtu(struc
+@@ -4424,7 +5099,11 @@ static bool mlx5e_xsk_validate_mtu(struc
  	u16 ix;
  
  	for (ix = 0; ix < chs->params.num_channels; ix++) {
@@ -1920,7 +1920,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  			mlx5e_xsk_get_pool(&chs->params, chs->params.xsk, ix);
  		struct mlx5e_xsk_param xsk;
  		int max_xdp_mtu;
-@@ -4458,7 +5137,8 @@ static bool mlx5e_xsk_validate_mtu(struc
+@@ -4457,7 +5136,8 @@ static bool mlx5e_xsk_validate_mtu(struc
  
  	return true;
  }
@@ -1930,7 +1930,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  static bool mlx5e_params_validate_xdp(struct net_device *netdev,
  				      struct mlx5_core_dev *mdev,
  				      struct mlx5e_params *params)
-@@ -4476,7 +5156,11 @@ static bool mlx5e_params_validate_xdp(st
+@@ -4475,7 +5155,11 @@ static bool mlx5e_params_validate_xdp(st
  			    mlx5e_xdp_max_mtu(params, NULL));
  		return false;
  	}
@@ -1942,7 +1942,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  		netdev_warn(netdev, "MTU(%d) > %d, too big for an XDP program not aware of multi buffer\n",
  			    params->sw_mtu,
  			    mlx5e_xdp_max_mtu(params, NULL));
-@@ -4485,6 +5169,7 @@ static bool mlx5e_params_validate_xdp(st
+@@ -4484,6 +5168,7 @@ static bool mlx5e_params_validate_xdp(st
  
  	return true;
  }
@@ -1950,7 +1950,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  
  int mlx5e_change_mtu(struct net_device *netdev, int new_mtu,
  		     mlx5e_fp_preactivate preactivate)
-@@ -4492,12 +5177,31 @@ int mlx5e_change_mtu(struct net_device *
+@@ -4491,12 +5176,31 @@ int mlx5e_change_mtu(struct net_device *
  	struct mlx5e_priv *priv = netdev_priv(netdev);
  	struct mlx5e_params new_params;
  	struct mlx5e_params *params;
@@ -1982,7 +1982,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  
  	new_params = *params;
  	new_params.sw_mtu = new_mtu;
-@@ -4505,18 +5209,22 @@ int mlx5e_change_mtu(struct net_device *
+@@ -4504,18 +5208,22 @@ int mlx5e_change_mtu(struct net_device *
  	if (err)
  		goto out;
  
@@ -2005,7 +2005,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  
  	if (params->packet_merge.type == MLX5E_PACKET_MERGE_LRO)
  		reset = false;
-@@ -4534,7 +5242,10 @@ int mlx5e_change_mtu(struct net_device *
+@@ -4533,7 +5241,10 @@ int mlx5e_change_mtu(struct net_device *
  		 * If XSK is active, XSK RQs are linear.
  		 * Reset if the RQ size changed, even if it's non-linear.
  		 */
@@ -2017,7 +2017,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  		    sz_old == sz_new)
  			reset = false;
  	}
-@@ -4704,15 +5415,24 @@ int mlx5e_set_vf_mac(struct net_device *
+@@ -4703,15 +5414,24 @@ int mlx5e_set_vf_mac(struct net_device *
  	return mlx5_eswitch_set_vport_mac(mdev->priv.eswitch, vf + 1, mac);
  }
  
@@ -2042,7 +2042,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  
  #ifdef HAVE_NETDEV_OPS_NDO_SET_VF_TRUNK_RANGE
  static int mlx5e_add_vf_vlan_trunk_range(struct net_device *dev, int vf,
-@@ -4752,6 +5472,7 @@ static int mlx5e_set_vf_spoofchk(struct
+@@ -4751,6 +5471,7 @@ static int mlx5e_set_vf_spoofchk(struct
  	return mlx5_eswitch_set_vport_spoofchk(mdev->priv.eswitch, vf + 1, setting);
  }
  
@@ -2050,7 +2050,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  static int mlx5e_set_vf_trust(struct net_device *dev, int vf, bool setting)
  {
  	struct mlx5e_priv *priv = netdev_priv(dev);
-@@ -4759,14 +5480,31 @@ static int mlx5e_set_vf_trust(struct net
+@@ -4758,14 +5479,31 @@ static int mlx5e_set_vf_trust(struct net
  
  	return mlx5_eswitch_set_vport_trust(mdev->priv.eswitch, vf + 1, setting);
  }
@@ -2083,7 +2083,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  					   max_tx_rate, min_tx_rate);
  }
  
-@@ -4822,6 +5560,7 @@ int mlx5e_get_vf_config(struct net_devic
+@@ -4821,6 +5559,7 @@ int mlx5e_get_vf_config(struct net_devic
  	return 0;
  }
  
@@ -2091,7 +2091,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  int mlx5e_get_vf_stats(struct net_device *dev,
  		       int vf, struct ifla_vf_stats *vf_stats)
  {
-@@ -4831,13 +5570,19 @@ int mlx5e_get_vf_stats(struct net_device
+@@ -4830,13 +5569,19 @@ int mlx5e_get_vf_stats(struct net_device
  	return mlx5_eswitch_get_vport_stats(mdev->priv.eswitch, vf + 1,
  					    vf_stats);
  }
@@ -2111,7 +2111,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  		return false;
  
  	if (!mlx5e_is_uplink_rep(priv))
-@@ -4845,7 +5590,9 @@ mlx5e_has_offload_stats(const struct net
+@@ -4844,7 +5589,9 @@ mlx5e_has_offload_stats(const struct net
  
  	return mlx5e_rep_has_offload_stats(dev, attr_id);
  }
@@ -2121,7 +2121,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  static int
  mlx5e_get_offload_stats(int attr_id, const struct net_device *dev,
  			void *sp)
-@@ -4858,6 +5605,7 @@ mlx5e_get_offload_stats(int attr_id, con
+@@ -4857,6 +5604,7 @@ mlx5e_get_offload_stats(int attr_id, con
  	return mlx5e_rep_get_offload_stats(attr_id, dev, sp);
  }
  #endif
@@ -2129,7 +2129,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  
  static bool mlx5e_tunnel_proto_supported_tx(struct mlx5_core_dev *mdev, u8 proto_type)
  {
-@@ -4873,6 +5621,112 @@ static bool mlx5e_tunnel_proto_supported
+@@ -4872,6 +5620,112 @@ static bool mlx5e_tunnel_proto_supported
  	}
  }
  
@@ -2242,7 +2242,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  static bool mlx5e_gre_tunnel_inner_proto_offload_supported(struct mlx5_core_dev *mdev,
  							   struct sk_buff *skb)
  {
-@@ -4893,9 +5747,13 @@ static netdev_features_t mlx5e_tunnel_fe
+@@ -4892,9 +5746,13 @@ static netdev_features_t mlx5e_tunnel_fe
  						     netdev_features_t features)
  {
  	unsigned int offset = 0;
@@ -2256,7 +2256,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  
  	switch (vlan_get_protocol(skb)) {
  	case htons(ETH_P_IP):
-@@ -4918,6 +5776,7 @@ static netdev_features_t mlx5e_tunnel_fe
+@@ -4917,6 +5775,7 @@ static netdev_features_t mlx5e_tunnel_fe
  		if (mlx5e_tunnel_proto_supported_tx(priv->mdev, IPPROTO_IPIP))
  			return features;
  		break;
@@ -2264,7 +2264,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  	case IPPROTO_UDP:
  		udph = udp_hdr(skb);
  		port = be16_to_cpu(udph->dest);
-@@ -4925,6 +5784,7 @@ static netdev_features_t mlx5e_tunnel_fe
+@@ -4924,6 +5783,7 @@ static netdev_features_t mlx5e_tunnel_fe
  		/* Verify if UDP port is being offloaded by HW */
  		if (mlx5_vxlan_lookup_port(priv->mdev->vxlan, port))
  			return features;
@@ -2272,7 +2272,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  
  #if IS_ENABLED(CONFIG_GENEVE)
  		/* Support Geneve offload for default UDP port */
-@@ -4950,7 +5810,9 @@ netdev_features_t mlx5e_features_check(s
+@@ -4949,7 +5809,9 @@ netdev_features_t mlx5e_features_check(s
  	struct mlx5e_priv *priv = netdev_priv(netdev);
  
  	features = vlan_features_check(skb, features);
@@ -2282,7 +2282,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  
  	/* Validate if the tunneled packet is being offloaded by HW */
  	if (skb->encapsulation &&
-@@ -4991,7 +5853,11 @@ unlock:
+@@ -4990,7 +5852,11 @@ unlock:
  	rtnl_unlock();
  }
  
@@ -2294,7 +2294,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  {
  	struct mlx5e_priv *priv = netdev_priv(dev);
  
-@@ -4999,12 +5865,17 @@ static void mlx5e_tx_timeout(struct net_
+@@ -4998,12 +5864,17 @@ static void mlx5e_tx_timeout(struct net_
  	queue_work(priv->wq, &priv->tx_timeout_work);
  }
  
@@ -2312,7 +2312,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  		netdev_warn(netdev, "can't set XDP while HW-GRO/LRO is on, disable them first\n");
  		return -EINVAL;
  	}
-@@ -5079,15 +5950,33 @@ static int mlx5e_xdp_set(struct net_devi
+@@ -5078,15 +5949,33 @@ static int mlx5e_xdp_set(struct net_devi
  	/* exchanging programs w/o reset, we update ref counts on behalf
  	 * of the channels RQs here.
  	 */
@@ -2346,7 +2346,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  	}
  
  unlock:
-@@ -5100,23 +5989,81 @@ unlock:
+@@ -5099,23 +5988,81 @@ unlock:
  	return err;
  }
  
@@ -2430,7 +2430,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  {
  	struct mlx5e_priv *priv = netdev_priv(dev);
  	struct mlx5_core_dev *mdev = priv->mdev;
-@@ -5127,13 +6074,35 @@ static int mlx5e_bridge_getlink(struct s
+@@ -5126,13 +6073,35 @@ static int mlx5e_bridge_getlink(struct s
  	if (err)
  		return err;
  	mode = setting ? BRIDGE_MODE_VEPA : BRIDGE_MODE_VEB;
@@ -2469,7 +2469,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  {
  	struct mlx5e_priv *priv = netdev_priv(dev);
  	struct mlx5_core_dev *mdev = priv->mdev;
-@@ -5168,37 +6137,186 @@ static int mlx5e_bridge_setlink(struct n
+@@ -5167,37 +6136,186 @@ static int mlx5e_bridge_setlink(struct n
  }
  #endif
  
@@ -2658,7 +2658,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  
  	/* these ndo's are not upstream yet */
  #ifdef HAVE_NETDEV_OPS_NDO_SET_VF_TRUNK_RANGE
-@@ -5207,14 +6325,42 @@ const struct net_device_ops mlx5e_netdev
+@@ -5206,14 +6324,42 @@ const struct net_device_ops mlx5e_netdev
  #endif
  
  	.ndo_set_vf_spoofchk     = mlx5e_set_vf_spoofchk,
@@ -2703,7 +2703,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  };
  
  u32 mlx5e_choose_lro_timeout(struct mlx5_core_dev *mdev, u32 wanted_timeout)
-@@ -5241,7 +6387,11 @@ static void mlx5e_init_delay_drop(struct
+@@ -5240,7 +6386,11 @@ static void mlx5e_init_delay_drop(struct
  	INIT_WORK(&priv->delay_drop.work, mlx5e_delay_drop_handler);
  }
  
@@ -2716,7 +2716,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  {
  	struct mlx5e_params *params = &priv->channels.params;
  	struct mlx5_core_dev *mdev = priv->mdev;
-@@ -5261,7 +6411,9 @@ void mlx5e_build_nic_params(struct mlx5e
+@@ -5260,7 +6410,9 @@ void mlx5e_build_nic_params(struct mlx5e
  	MLX5E_SET_PFLAG(params, MLX5E_PFLAG_SKB_TX_MPWQE, mlx5e_tx_mpwqe_supported(mdev));
  
  	/* XDP SQ */
@@ -2726,7 +2726,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  
  	/* set CQE compression */
  	params->rx_cqe_compress_def = false;
-@@ -5270,6 +6422,9 @@ void mlx5e_build_nic_params(struct mlx5e
+@@ -5269,6 +6421,9 @@ void mlx5e_build_nic_params(struct mlx5e
  		params->rx_cqe_compress_def = slow_pci_heuristic(mdev);
  
  	MLX5E_SET_PFLAG(params, MLX5E_PFLAG_RX_CQE_COMPRESS, params->rx_cqe_compress_def);
@@ -2736,7 +2736,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  	MLX5E_SET_PFLAG(params, MLX5E_PFLAG_RX_NO_CSUM_COMPLETE, false);
  
  	/* RQ */
-@@ -5283,6 +6438,12 @@ void mlx5e_build_nic_params(struct mlx5e
+@@ -5282,6 +6437,12 @@ void mlx5e_build_nic_params(struct mlx5e
  	rx_cq_period_mode = MLX5_CAP_GEN(mdev, cq_period_start_from_cqe) ?
  			MLX5_CQ_PERIOD_MODE_START_FROM_CQE :
  			MLX5_CQ_PERIOD_MODE_START_FROM_EQE;
@@ -2749,7 +2749,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  	params->rx_dim_enabled = MLX5_CAP_GEN(mdev, cq_moderation);
  	params->tx_dim_enabled = MLX5_CAP_GEN(mdev, cq_moderation);
  	mlx5e_set_rx_cq_mode_params(params, rx_cq_period_mode);
-@@ -5292,11 +6453,19 @@ void mlx5e_build_nic_params(struct mlx5e
+@@ -5291,11 +6452,19 @@ void mlx5e_build_nic_params(struct mlx5e
  	mlx5_query_min_inline(mdev, &params->tx_min_inline_mode);
  
  	MLX5E_SET_PFLAG(params, MLX5E_PFLAG_PER_CH_STATS, true);
@@ -2769,7 +2769,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  	/* Do not update netdev->features directly in here
  	 * on mlx5e_attach_netdev() we will call mlx5e_update_features()
  	 * To update netdev->features please modify mlx5e_fix_features()
-@@ -5306,19 +6475,28 @@ void mlx5e_build_nic_params(struct mlx5e
+@@ -5305,19 +6474,28 @@ void mlx5e_build_nic_params(struct mlx5e
  static void mlx5e_set_netdev_dev_addr(struct net_device *netdev)
  {
  	struct mlx5e_priv *priv = netdev_priv(netdev);
@@ -2802,7 +2802,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  static int mlx5e_vxlan_set_port(struct net_device *netdev, unsigned int table,
  				unsigned int entry, struct udp_tunnel_info *ti)
  {
-@@ -5351,6 +6529,13 @@ void mlx5e_vxlan_set_netdev_info(struct
+@@ -5350,6 +6528,13 @@ void mlx5e_vxlan_set_netdev_info(struct
  
  	priv->netdev->udp_tunnel_nic_info = &priv->nic_info;
  }
@@ -2816,7 +2816,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  
  static bool mlx5e_tunnel_any_tx_proto_supported(struct mlx5_core_dev *mdev)
  {
-@@ -5360,7 +6545,11 @@ static bool mlx5e_tunnel_any_tx_proto_su
+@@ -5359,7 +6544,11 @@ static bool mlx5e_tunnel_any_tx_proto_su
  		if (mlx5e_tunnel_proto_supported_tx(mdev, mlx5_get_proto_by_tunnel_type(tt)))
  			return true;
  	}
@@ -2828,7 +2828,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  }
  
  static void mlx5e_build_nic_netdev(struct net_device *netdev)
-@@ -5373,10 +6562,15 @@ static void mlx5e_build_nic_netdev(struc
+@@ -5372,10 +6561,15 @@ static void mlx5e_build_nic_netdev(struc
  	SET_NETDEV_DEV(netdev, mdev->device);
  
  	netdev->netdev_ops = &mlx5e_netdev_ops;
@@ -2844,7 +2844,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  	netdev->watchdog_timeo    = 15 * HZ;
  
  	netdev->ethtool_ops	  = &mlx5e_ethtool_ops;
-@@ -5388,7 +6582,9 @@ static void mlx5e_build_nic_netdev(struc
+@@ -5387,7 +6581,9 @@ static void mlx5e_build_nic_netdev(struc
  	netdev->vlan_features    |= NETIF_F_TSO6;
  	netdev->vlan_features    |= NETIF_F_RXCSUM;
  	netdev->vlan_features    |= NETIF_F_RXHASH;
@@ -2854,7 +2854,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  
  	netdev->mpls_features    |= NETIF_F_SG;
  	netdev->mpls_features    |= NETIF_F_HW_CSUM;
-@@ -5403,12 +6599,17 @@ static void mlx5e_build_nic_netdev(struc
+@@ -5402,12 +6598,17 @@ static void mlx5e_build_nic_netdev(struc
  	 * for inner TIRs while having it enabled for outer TIRs. Due to this,
  	 * block LRO altogether if the firmware declares tunneled LRO support.
  	 */
@@ -2872,7 +2872,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  
  	netdev->hw_features       = netdev->vlan_features;
  	netdev->hw_features      |= NETIF_F_HW_VLAN_CTAG_TX;
-@@ -5420,40 +6621,52 @@ static void mlx5e_build_nic_netdev(struc
+@@ -5419,40 +6620,52 @@ static void mlx5e_build_nic_netdev(struc
  		netdev->hw_enc_features |= NETIF_F_HW_CSUM;
  		netdev->hw_enc_features |= NETIF_F_TSO;
  		netdev->hw_enc_features |= NETIF_F_TSO6;
@@ -2925,7 +2925,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  
  	mlx5_query_port_fcs(mdev, &fcs_supported, &fcs_enabled);
  
-@@ -5463,8 +6676,12 @@ static void mlx5e_build_nic_netdev(struc
+@@ -5462,8 +6675,12 @@ static void mlx5e_build_nic_netdev(struc
  	if (MLX5_CAP_ETH(mdev, scatter_fcs))
  		netdev->hw_features |= NETIF_F_RXFCS;
  
@@ -2938,7 +2938,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  
  	netdev->features          = netdev->hw_features;
  
-@@ -5472,7 +6689,9 @@ static void mlx5e_build_nic_netdev(struc
+@@ -5471,7 +6688,9 @@ static void mlx5e_build_nic_netdev(struc
  	if (fcs_enabled)
  		netdev->features  &= ~NETIF_F_RXALL;
  	netdev->features  &= ~NETIF_F_LRO;
@@ -2948,7 +2948,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  	netdev->features  &= ~NETIF_F_RXFCS;
  
  #define FT_CAP(f) MLX5_CAP_FLOWTABLE(mdev, flow_table_properties_nic_receive.f)
-@@ -5484,8 +6703,10 @@ static void mlx5e_build_nic_netdev(struc
+@@ -5483,8 +6702,10 @@ static void mlx5e_build_nic_netdev(struc
  		netdev->hw_features      |= NETIF_F_HW_TC;
  #endif
  #ifdef CONFIG_MLX5_EN_ARFS
@@ -2959,7 +2959,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  	}
  
  	netdev->features         |= NETIF_F_HIGHDMA;
-@@ -5493,8 +6714,12 @@ static void mlx5e_build_nic_netdev(struc
+@@ -5492,8 +6713,12 @@ static void mlx5e_build_nic_netdev(struc
  
  	netdev->priv_flags       |= IFF_UNICAST_FLT;
  
@@ -2972,7 +2972,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  	mlx5e_set_netdev_dev_addr(netdev);
  	mlx5e_macsec_build_netdev(priv);
  	mlx5e_ipsec_build_netdev(priv);
-@@ -5547,8 +6772,14 @@ static int mlx5e_nic_init(struct mlx5_co
+@@ -5546,8 +6771,14 @@ static int mlx5e_nic_init(struct mlx5_co
  	struct mlx5e_flow_steering *fs;
  	int err;
  
@@ -2988,7 +2988,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  
  	mlx5e_init_delay_drop(priv, &priv->channels.params);
  
-@@ -5578,8 +6809,10 @@ static int mlx5e_nic_init(struct mlx5_co
+@@ -5577,8 +6808,10 @@ static int mlx5e_nic_init(struct mlx5_co
  	if (take_rtnl)
  		rtnl_lock();
  
@@ -2999,7 +2999,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  
  	if (take_rtnl)
  		rtnl_unlock();
-@@ -5674,6 +6907,7 @@ static void mlx5e_cleanup_nic_rx(struct
+@@ -5673,6 +6906,7 @@ static void mlx5e_cleanup_nic_rx(struct
  	priv->rx_res = NULL;
  }
  
@@ -3007,7 +3007,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  static void mlx5e_set_mqprio_rl(struct mlx5e_priv *priv)
  {
  	struct mlx5e_params *params;
-@@ -5690,6 +6924,7 @@ static void mlx5e_set_mqprio_rl(struct m
+@@ -5689,6 +6923,7 @@ static void mlx5e_set_mqprio_rl(struct m
  	priv->mqprio_rl = rl;
  	mlx5e_mqprio_rl_update_params(params, rl);
  }
@@ -3015,7 +3015,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  
  static int mlx5e_init_nic_tx(struct mlx5e_priv *priv)
  {
-@@ -5705,7 +6940,9 @@ static int mlx5e_init_nic_tx(struct mlx5
+@@ -5704,7 +6939,9 @@ static int mlx5e_init_nic_tx(struct mlx5
  	if (err)
  		goto err_destroy_tises;
  
@@ -3025,7 +3025,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  	mlx5e_dcbnl_initialize(priv);
  	return 0;
  
-@@ -5719,6 +6956,9 @@ static void mlx5e_nic_enable(struct mlx5
+@@ -5718,6 +6955,9 @@ static void mlx5e_nic_enable(struct mlx5
  	struct net_device *netdev = priv->netdev;
  	struct mlx5_core_dev *mdev = priv->mdev;
  	int err;
@@ -3035,7 +3035,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  
  	mlx5e_fs_init_l2_addr(priv->fs, netdev);
  	mlx5e_ipsec_init(priv);
-@@ -5731,11 +6971,22 @@ static void mlx5e_nic_enable(struct mlx5
+@@ -5730,11 +6970,22 @@ static void mlx5e_nic_enable(struct mlx5
  	if (!netif_running(netdev))
  		mlx5e_modify_admin_state(mdev, MLX5_PORT_DOWN);
  
@@ -3058,7 +3058,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  	mlx5e_enable_async_events(priv);
  	mlx5e_enable_blocking_events(priv);
  	if (mlx5e_monitor_counter_supported(priv))
-@@ -5751,7 +7002,12 @@ static void mlx5e_nic_enable(struct mlx5
+@@ -5750,7 +7001,12 @@ static void mlx5e_nic_enable(struct mlx5
  	rtnl_lock();
  	if (netif_running(netdev))
  		mlx5e_open(netdev);
@@ -3071,7 +3071,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  	netif_device_attach(netdev);
  	rtnl_unlock();
  }
-@@ -5766,6 +7022,13 @@ static void mlx5e_nic_disable(struct mlx
+@@ -5765,6 +7021,13 @@ static void mlx5e_nic_disable(struct mlx
  	rtnl_lock();
  	if (netif_running(priv->netdev))
  		mlx5e_close(priv->netdev);
@@ -3085,7 +3085,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  	netif_device_detach(priv->netdev);
  	rtnl_unlock();
  
-@@ -5783,7 +7046,9 @@ static void mlx5e_nic_disable(struct mlx
+@@ -5782,7 +7045,9 @@ static void mlx5e_nic_disable(struct mlx
  	}
  	mlx5e_disable_async_events(priv);
  	mlx5_lag_remove_netdev(mdev, priv->netdev);
@@ -3095,7 +3095,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  	mlx5e_macsec_cleanup(priv);
  	mlx5e_ipsec_cleanup(priv);
  }
-@@ -6062,12 +7327,16 @@ int mlx5e_attach_netdev(struct mlx5e_pri
+@@ -6061,12 +7326,16 @@ int mlx5e_attach_netdev(struct mlx5e_pri
  		/* Reducing the number of channels - RXFH has to be reset, and
  		 * mlx5e_num_channels_changed below will build the RQT.
  		 */
@@ -3112,7 +3112,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  	}
  	if (max_nch != priv->max_nch) {
  		mlx5_core_warn(priv->mdev,
-@@ -6239,8 +7508,12 @@ void mlx5e_destroy_netdev(struct mlx5e_p
+@@ -6238,8 +7507,12 @@ void mlx5e_destroy_netdev(struct mlx5e_p
  static int mlx5e_resume(struct auxiliary_device *adev)
  {
  	struct mlx5_adev *edev = container_of(adev, struct mlx5_adev, adev);
@@ -3125,7 +3125,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  	struct net_device *netdev = priv->netdev;
  	struct mlx5_core_dev *mdev = edev->mdev;
  	int err;
-@@ -6263,8 +7536,12 @@ static int mlx5e_resume(struct auxiliary
+@@ -6262,8 +7535,12 @@ static int mlx5e_resume(struct auxiliary
  
  static int mlx5e_suspend(struct auxiliary_device *adev, pm_message_t state)
  {
@@ -3138,7 +3138,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  	struct net_device *netdev = priv->netdev;
  	struct mlx5_core_dev *mdev = priv->mdev;
  
-@@ -6280,6 +7557,10 @@ static int mlx5e_suspend(struct auxiliar
+@@ -6279,6 +7556,10 @@ static int mlx5e_suspend(struct auxiliar
  	return 0;
  }
  
@@ -3149,7 +3149,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  static int mlx5e_probe(struct auxiliary_device *adev,
  		       const struct auxiliary_device_id *id)
  {
-@@ -6360,11 +7641,103 @@ err_devlink_unregister:
+@@ -6359,11 +7640,103 @@ err_devlink_unregister:
  	mlx5e_destroy_devlink(mlx5e_dev);
  	return err;
  }
@@ -3253,7 +3253,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  	pm_message_t state = {};
  
  	mlx5_core_uplink_netdev_set(priv->mdev, NULL);
-@@ -6373,9 +7746,16 @@ static void mlx5e_remove(struct auxiliar
+@@ -6372,9 +7745,16 @@ static void mlx5e_remove(struct auxiliar
  	unregister_netdev(priv->netdev);
  	mlx5e_suspend(adev, state);
  	priv->profile->cleanup(priv);
@@ -3270,7 +3270,7 @@ Change-Id: I7a7535a6dc0de61d945d1bfd4d1deaec46a97423
  }
  
  static const struct auxiliary_device_id mlx5e_id_table[] = {
-@@ -6398,7 +7778,9 @@ int mlx5e_init(void)
+@@ -6397,7 +7777,9 @@ int mlx5e_init(void)
  {
  	int ret;
  

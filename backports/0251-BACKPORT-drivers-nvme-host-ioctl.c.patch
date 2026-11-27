@@ -4,8 +4,8 @@ Subject: [PATCH] BACKPORT: drivers/nvme/host/ioctl.c
 Change-Id: I903826da68809529a8f9b41d4e4ad8d06ede3db5
 Signed-off-by: Dana Benbasat <dbenbasat@nvidia.com>
 ---
- drivers/nvme/host/ioctl.c | 311 +++++++++++++++++++++++++++++++++++++++++++---
- 1 file changed, 296 insertions(+), 15 deletions(-)
+ drivers/nvme/host/ioctl.c | 319 ++++++++++++++++++++++++++++++++++++--
+ 1 file changed, 304 insertions(+), 15 deletions(-)
 
 --- a/drivers/nvme/host/ioctl.c
 +++ b/drivers/nvme/host/ioctl.c
@@ -575,7 +575,7 @@ Signed-off-by: Dana Benbasat <dbenbasat@nvidia.com>
  	/* to free bio on completion, as req->bio will be null at that time */
  	pdu->bio = req->bio;
  	pdu->meta_len = d.metadata_len;
-@@ -633,18 +863,27 @@ retry:
+@@ -633,18 +863,35 @@ retry:
  		pdu->u.meta_buffer = nvme_to_user_ptr(d.metadata);
  		req->end_io = nvme_uring_cmd_end_io_meta;
  	} else {
@@ -586,7 +586,15 @@ Signed-off-by: Dana Benbasat <dbenbasat@nvidia.com>
 +#ifdef HAVE_BLK_EXECUTE_RQ_NOWAIT_2_PARAM
  	blk_execute_rq_nowait(req, false);
 +#else
++#ifdef HAVE_BLK_EXECUTE_RQ_NOWAIT_5_PARAM
++	blk_execute_rq_nowait(req->q, NULL, req, 0, nvme_uring_cmd_end_io);
++#else
++#ifdef HAVE_BLK_EXECUTE_RQ_NOWAIT_3_PARAM
 +	blk_execute_rq_nowait(req, 0, nvme_uring_cmd_end_io);
++#else
++	blk_execute_rq_nowait(NULL, req, 0, nvme_uring_cmd_end_io);
++#endif
++#endif
 +#endif
  	return -EIOCBQUEUED;
  }
@@ -603,7 +611,7 @@ Signed-off-by: Dana Benbasat <dbenbasat@nvidia.com>
  	return false;
  }
  
-@@ -657,7 +896,11 @@ static int nvme_ctrl_ioctl(struct nvme_c
+@@ -657,7 +904,11 @@ static int nvme_ctrl_ioctl(struct nvme_c
  	case NVME_IOCTL_ADMIN64_CMD:
  		return nvme_user_cmd64(ctrl, NULL, argp, 0, open_for_write);
  	default:
@@ -615,7 +623,7 @@ Signed-off-by: Dana Benbasat <dbenbasat@nvidia.com>
  	}
  }
  
-@@ -698,9 +941,11 @@ static int nvme_ns_ioctl(struct nvme_ns
+@@ -698,9 +949,11 @@ static int nvme_ns_ioctl(struct nvme_ns
  #endif
  	case NVME_IOCTL_SUBMIT_IO:
  		return nvme_submit_io(ns, argp);
@@ -627,7 +635,7 @@ Signed-off-by: Dana Benbasat <dbenbasat@nvidia.com>
  	case NVME_IOCTL_IO64_CMD:
  		return nvme_user_cmd64(ns->ctrl, ns, argp, flags,
  				       open_for_write);
-@@ -709,16 +954,27 @@ static int nvme_ns_ioctl(struct nvme_ns
+@@ -709,16 +962,27 @@ static int nvme_ns_ioctl(struct nvme_ns
  	}
  }
  
@@ -655,7 +663,7 @@ Signed-off-by: Dana Benbasat <dbenbasat@nvidia.com>
  
  	if (is_ctrl_ioctl(cmd))
  		return nvme_ctrl_ioctl(ns->ctrl, cmd, argp, open_for_write);
-@@ -737,9 +993,14 @@ long nvme_ns_chr_ioctl(struct file *file
+@@ -737,9 +1001,14 @@ long nvme_ns_chr_ioctl(struct file *file
  	return nvme_ns_ioctl(ns, cmd, argp, 0, open_for_write);
  }
  
@@ -671,7 +679,7 @@ Signed-off-by: Dana Benbasat <dbenbasat@nvidia.com>
  	/* NVMe passthrough requires big SQE/CQE support */
  	if ((issue_flags & (IO_URING_F_SQE128|IO_URING_F_CQE32)) !=
  	    (IO_URING_F_SQE128|IO_URING_F_CQE32))
-@@ -780,7 +1041,9 @@ int nvme_ns_chr_uring_cmd(struct io_urin
+@@ -780,7 +1049,9 @@ int nvme_ns_chr_uring_cmd(struct io_urin
  
  	return nvme_ns_uring_cmd(ns, ioucmd, issue_flags);
  }
@@ -681,7 +689,7 @@ Signed-off-by: Dana Benbasat <dbenbasat@nvidia.com>
  int nvme_ns_chr_uring_cmd_iopoll(struct io_uring_cmd *ioucmd,
  				 struct io_comp_batch *iob,
  				 unsigned int poll_flags)
-@@ -800,6 +1063,7 @@ int nvme_ns_chr_uring_cmd_iopoll(struct
+@@ -800,6 +1071,7 @@ int nvme_ns_chr_uring_cmd_iopoll(struct
  	rcu_read_unlock();
  	return ret;
  }
@@ -689,7 +697,7 @@ Signed-off-by: Dana Benbasat <dbenbasat@nvidia.com>
  #ifdef CONFIG_NVME_MULTIPATH
  static int nvme_ns_head_ctrl_ioctl(struct nvme_ns *ns, unsigned int cmd,
  		void __user *argp, struct nvme_ns_head *head, int srcu_idx,
-@@ -817,18 +1081,29 @@ static int nvme_ns_head_ctrl_ioctl(struc
+@@ -817,18 +1089,29 @@ static int nvme_ns_head_ctrl_ioctl(struc
  	return ret;
  }
  
@@ -719,7 +727,7 @@ Signed-off-by: Dana Benbasat <dbenbasat@nvidia.com>
  
  	srcu_idx = srcu_read_lock(&head->srcu);
  	ns = nvme_find_path(head);
-@@ -875,7 +1150,9 @@ out_unlock:
+@@ -875,7 +1158,9 @@ out_unlock:
  	srcu_read_unlock(&head->srcu, srcu_idx);
  	return ret;
  }
@@ -729,7 +737,7 @@ Signed-off-by: Dana Benbasat <dbenbasat@nvidia.com>
  int nvme_ns_head_chr_uring_cmd(struct io_uring_cmd *ioucmd,
  		unsigned int issue_flags)
  {
-@@ -891,6 +1168,7 @@ int nvme_ns_head_chr_uring_cmd(struct io
+@@ -891,6 +1176,7 @@ int nvme_ns_head_chr_uring_cmd(struct io
  	return ret;
  }
  
@@ -737,7 +745,7 @@ Signed-off-by: Dana Benbasat <dbenbasat@nvidia.com>
  int nvme_ns_head_chr_uring_cmd_iopoll(struct io_uring_cmd *ioucmd,
  				      struct io_comp_batch *iob,
  				      unsigned int poll_flags)
-@@ -915,16 +1193,18 @@ int nvme_ns_head_chr_uring_cmd_iopoll(st
+@@ -915,16 +1201,18 @@ int nvme_ns_head_chr_uring_cmd_iopoll(st
  	srcu_read_unlock(&head->srcu, srcu_idx);
  	return ret;
  }
@@ -757,7 +765,7 @@ Signed-off-by: Dana Benbasat <dbenbasat@nvidia.com>
  
  	ret = nvme_uring_cmd_checks(issue_flags);
  	if (ret)
-@@ -943,6 +1223,7 @@ int nvme_dev_uring_cmd(struct io_uring_c
+@@ -943,6 +1231,7 @@ int nvme_dev_uring_cmd(struct io_uring_c
  
  	return ret;
  }

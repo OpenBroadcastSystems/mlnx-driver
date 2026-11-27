@@ -316,4 +316,15 @@ static inline bool __netdev_tx_sent_queue(struct netdev_queue *dev_queue,
 }
 #endif /* HAVE___NETDEV_TX_SENT_QUEUE */
 
+#ifndef HAVE_NETIF_IS_L3_MASTER
+static inline bool netif_is_l3_master(const struct net_device *dev)
+{
+#ifdef HAVE_IFF_VRF_MASTER
+	return dev->priv_flags & IFF_VRF_MASTER;
+#else
+	return false;
+#endif /* HAVE_IFF_VRF_MASTER */
+}
+#endif	/* HAVE_NETIF_IS_L3_MASTER */
+
 #endif	/* _COMPAT_LINUX_NETDEVICE_H */
